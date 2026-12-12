@@ -887,7 +887,8 @@ static void runMenu(MenuState & m) {
 }
 
 extern "C" void app_main() {
-  fixFlashVoltage();  // vddsdio.h: back to 3.3 V if the reset button left the PSRAM out
+  fixFlashVoltage();                        // vddsdio.h: back to 3.3 V if the reset button left the PSRAM out
+  audioQuiet(GPIO_NUM_25, LEDC_CHANNEL_7);  // board.h: the speaker silent
   if (loaderMode == LOADER_MODE_NETWORK) {
     loaderMode = 0;  // a reset from there comes back to the menu
     networkMain();

@@ -10,6 +10,9 @@
 #pragma once
 #include <string>
 
+#include "driver/gpio.h"
+#include "driver/ledc.h"
+
 enum Board {
   BOARD_UNKNOWN,
   BOARD_TTGO_VGA32,
@@ -40,3 +43,6 @@ const char * boardName(BoardInfo const & b);  // as ESPectrum names it; nullptr 
 // for the foot of the menu (an ESPectrum without PSRAM says so); nullptr for BOARD_UNKNOWN
 const char * boardShortName(BoardInfo const & b);
 std::string boardSummary(BoardInfo const & b);  // for the log: every value read
+
+// An audio output (GPIO 25, and GPIO 26 on the ESPectrum+) silent and held, not floating
+void audioQuiet(gpio_num_t pin, ledc_channel_t channel);
