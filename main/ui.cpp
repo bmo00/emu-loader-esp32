@@ -997,7 +997,7 @@ void Ui::options(Config & c) {
     }
   };
   // what the selected option does, in the box below the options
-  auto help = [&]() {
+  auto helpBox = [&]() {
     Line const & l = LINES[sel];
     box(RX - 4, 146, 320 - RX - 2, 62, PANEL, DIM);
     std::string h = tr(l.help == S_COUNT ? l.label : l.help);
@@ -1019,7 +1019,7 @@ void Ui::options(Config & c) {
     box(RX - 4, TOP - 4, 320 - RX, 6 * STEP, BLACK, BLACK, 0);
     for (int i = 0; i < COUNT; ++i)
       if (LINES[i].section == LINES[sel].section) row(i);
-    help();
+    helpBox();
   };
   bool full = true;
   for (;;) {
@@ -1067,7 +1067,7 @@ void Ui::options(Config & c) {
       } else if (l.id == BLUETOOTH || l.id == HELP) {
         if (!change && k != fabgl::VK_RIGHT) continue;
         if (l.id == HELP)
-          help();
+          Ui::help();  // the help screen (the box of the options is helpBox)
         else
           bluetooth(c);
         full = true;
@@ -1104,7 +1104,7 @@ void Ui::options(Config & c) {
     }
     if (was != sel) row(was);
     row(sel);
-    help();
+    helpBox();
   }
 }
 
