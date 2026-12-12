@@ -4,25 +4,30 @@
 
 You need the board, a USB cable and an SD card formatted as FAT32.
 
-> **Take the microSD card out of the board before connecting it to the computer**, whatever the way of
-> installing. On the TTGO VGA32 and similar boards the card holds GPIO12, a pin the chip reads when it
-> starts: with the card in, the flash gets the wrong voltage, and backing up, installing or restoring
-> can fail, or say it went well without writing anything. Put it back once the board is installed.
+> **The microSD card must be out of the board when connecting it to the computer**, whatever the
+> installation method. On the TTGO VGA32 and similar boards the microSD card pulls GPIO12 (MTDI) high, a
+> strapping pin that selects the flash voltage at boot: with the card inserted the chip can power the
+> flash at 1.8 V instead of 3.3 V, and the backup, the installation or the restore can fail, or end
+> without errors having written nothing. The card goes back in once the board is installed.
 
 ## Web installer
-The easiest way: open the **[web installer](https://bmo00.github.io/emu-loader-esp32/)** with Chrome, Edge or Opera on a computer
-(Firefox, Safari and phones cannot reach the USB port).
+The simplest method: the **[web installer](https://bmo00.github.io/emu-loader-esp32/)** runs in Chrome,
+Edge or Opera on a computer (Firefox, Safari and mobile browsers do not support Web Serial).
 
 <img src="../images/installer.png" width="640" alt="Web installer">
 
-1. Choose the version (the latest one by default).
-2. Tick *I have taken the microSD card out of the board*, **Connect**, and choose the port of the board. If it is not in the list, install the driver of
-   its USB chip: [CH340](https://www.wch-ic.com/downloads/CH341SER_ZIP.html) (TTGO VGA32 and most boards) or [CP210x](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers).
-3. **Back up** (recommended): the whole flash is downloaded as a file, about 2 minutes.
-4. **Install**: the flash is erased and the loader written, about a minute; the board restarts.
+1. **Version**: the latest published one by default.
+2. **Connection**: tick *The microSD card is out of the board*, press **Connect** and choose the port
+   of the board. If it is not listed, the driver of its USB chip is missing:
+   [CH340](https://www.wch-ic.com/downloads/CH341SER_ZIP.html) (TTGO VGA32 and most boards) or
+   [CP210x](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers). The **port speed** is
+   460800 by default; with long or poor cables, or when the board stops answering, a lower speed (230400
+   or 115200) is more reliable.
+3. **Back up** (recommended): downloads the whole flash as a file, in about 2 minutes.
+4. **Install**: erases the flash and writes the loader, in about a minute; the board restarts by itself.
 5. Prepare the card (step 3 below) and switch the board on.
 
-*Restore a backup* writes a backup back, to return to what the board had.
+*Restore a backup* writes a backup made before and brings back the previous contents of the board.
 
 ## With esptool
 [esptool](https://github.com/espressif/esptool) on a computer, and the files of the

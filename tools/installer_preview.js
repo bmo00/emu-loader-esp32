@@ -77,9 +77,12 @@ server.listen(0, async () => {
     const all = await page.$$eval('#version option', o => o.map(x => x.value));
     check(all.length === 2 && all[0] === 'v1.0.0-beta1', `${lang}: test versions with the checkbox, newest first`);
     await page.uncheck('#tests');
-    const title = await page.textContent('[data-t=s1]');
-    const first = { en: /Choose/, es: /Elige/, pt: /Escolhe/, it: /Scegli/, fr: /Choisissez/ };
-    check(first[lang].test(title), `${lang}: texts in the language`);
+    const title = await page.textContent('[data-t=s2]');
+    const second = { en: /^Connection/, es: /^Conexión/, pt: /^Ligação/, it: /^Collegamento/, fr: /^Connexion/ };
+    check(second[lang].test(title), `${lang}: texts in the language`);
+    const bauds = await page.$$eval('#baud option', o => o.map(x => x.value));
+    check(bauds.join() === '115200,230400,460800,921600', `${lang}: the port speeds`);
+    check((await page.inputValue('#baud')) === '460800', `${lang}: 460800 by default`);
     check((await page.inputValue('#lang')) === lang, `${lang}: the language menu shows it`);
     check(
       (await page.$$eval('[data-t=driver] a', a => a.map(x => x.href))).join() ===
