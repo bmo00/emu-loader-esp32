@@ -79,7 +79,13 @@ void Ui::filterCell() {
   text(filterX, 202, filterName(lang, filter), filter == FILTER_ALL ? GREY : AMBER, true);
 }
 
-// "Select an emulator", or the auto boot countdown in its place
+// Where the cards and the version box go: the minimal view has no "Select an emulator" nor keys, so
+// its cards and its box are taller
+Ui::CardsGeometry Ui::cardsGeometry() const {
+  if (layout == MENU_MINIMAL) return { 32, 118, 160, 46, 14, 60, 80, 98, 168, 186 };
+  return { 66, 80, 151, 34, 6, 44, 54, 66, 155, 171 };
+}
+
 // The computers of the selected card, from right to left: where they are comes from the clock, so a
 // late call (the card read meanwhile) jumps ahead instead of slowing down
 void Ui::scrollModels() {
@@ -87,7 +93,8 @@ void Ui::scrollModels() {
   static constexpr int PIXELS_PER_SECOND = 40;
   // the carousel: its big card; the cards: inside the selected one
   bool big = layout == MENU_CAROUSEL;
-  int width = big ? 240 : 92, x = big ? modelsX : modelsX + 4, y = big ? 86 : 120;
+  int width = big ? 240 : 92, x = big ? modelsX : modelsX + 4,
+      y = big ? 86 : cardsGeometry().cardY + cardsGeometry().modelsDy;
   // what does not fit in the card scrolls; what fits stays still, centred
   if (big && (int)latin1(models).size() * 6 <= width) {
     strip(x, y, width, std::string((width / 6 - latin1(models).size()) / 2, ' ') + models + std::string(width / 6, ' '),
@@ -112,7 +119,8 @@ void Ui::countdown(int seconds) {
 // Where the version shown is among them: a thin bar on the right of the version box, the part lit
 // in amber; nothing with one version or none
 void Ui::positionBar(int at, int count) {
-  const int X = 307, Y = 155, H = 27;
+  CardsGeometry g = cardsGeometry();
+  const int X = 307, Y = g.boxY + 4, H = g.boxH - 7;
   if (count < 2) {
     box(X, Y, 3, H, BLACK, BLACK, 0);
     return;
@@ -125,10 +133,11 @@ void Ui::positionBar(int at, int count) {
 
 // The arrows of the version box: lit (white) for a moment when the version changes
 void Ui::versionArrows(int lit) {
-  if (layout != MENU_CARDS) return;  // the other views have no version box
+  if (layout != MENU_CARDS && layout != MENU_MINIMAL) return;  // the other views have no version box
+  CardsGeometry g = cardsGeometry();
   RGB888 base = arrowsShown ? AMBER : BLACK;
-  triangle(14, 162, 2, lit == 2 ? WHITE : base);
-  triangle(14, 174, 3, lit == 3 ? WHITE : base);
+  triangle(14, g.boxY + g.boxH / 2 - 6, 2, lit == 2 ? WHITE : base);
+  triangle(14, g.boxY + g.boxH / 2 + 6, 3, lit == 3 ? WHITE : base);
 }
 
 void Ui::screensaver() {
@@ -313,7 +322,10 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
     clear();
     header();
     subtitle = -1;  // the countdown, in the bar at the top
-    keysGrid();
+    if (layout == MENU_MINIMAL)
+      filterX = -1;  // no keys: the filter shows in the count of the versions, "1/3 (16)"
+    else
+      keysGrid();
     foot();
     for (auto & k : cardKey) k = -1;
     tableKey = -1;
@@ -335,7 +347,7 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
   }
   if (layout == MENU_CAROUSEL)
     menuCarousel(list, ver, sel, loaded);
-  else if (layout == MENU_CARDS)
+  else if (layout == MENU_CARDS || layout == MENU_MINIMAL)
     menuCards(list, ver, sel, loaded);
   else
     menuList(list, ver, sel, loaded);
@@ -346,10 +358,11 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
 // The cards: three emulators side by side (more scroll), and the version in a box under them
 void Ui::menuCards(std::vector<Emulator> const & list, std::vector<int> const & ver, int sel,
                    std::string const & loaded) {
+  CardsGeometry g = cardsGeometry();
   if (cardsFrame) {
     cardsFrame = false;
-    centered(160, 40, tr(S_SELECT), GREY);
-    box(4, 151, 312, 34, BLACK, AMBER);
+    if (layout != MENU_MINIMAL) centered(160, 40, tr(S_SELECT), GREY);
+    box(4, g.boxY, 312, g.boxH, BLACK, AMBER);
   }
   // three cards, scrolling if there are more emulators; only the ones that changed are drawn
   int count = list.size();
@@ -364,13 +377,16 @@ void Ui::menuCards(std::vector<Emulator> const & list, std::vector<int> const & 
     int key = ((n * 2 + on) * FILTER_COUNT + filter) * 1000 + nv;
     if (cardKey[i] == key) continue;
     cardKey[i] = key;
-    box(x, 66, 100, 80, on ? DARK : BLACK, on ? SELLINE : DIM, on ? 3 : 1);
+    box(x, g.cardY, 100, g.cardH, on ? DARK : BLACK, on ? SELLINE : DIM, on ? 3 : 1);
     if (art[n].data)
-      image(x + (100 - art[n].w) / 2, 72 + (32 - art[n].h) / 2, art[n]);
+      image(x + (100 - art[n].w) / 2, g.cardY + g.artDy + (32 - art[n].h) / 2, art[n]);
     else
-      centered(x + 50, 82, e.title.substr(0, 11), WHITE);
-    centered(x + 50, 110, e.system, on ? WHITE : GREY, true);
-    centered(x + 50, 132, format(tr(nv == 1 ? S_VERSIONS_ONE : S_VERSIONS_MANY), nv), on ? CYAN : GREY, true);
+      centered(x + 50, g.cardY + g.artDy + 10, e.title.substr(0, 11), WHITE);
+    // the minimal view: the system in the big font when it fits
+    bool small = layout != MENU_MINIMAL || latin1(e.system).size() > 11;
+    centered(x + 50, g.cardY + g.systemDy + (small ? 1 : 0), e.system, on ? WHITE : GREY, small);
+    centered(x + 50, g.cardY + g.countDy, format(tr(nv == 1 ? S_VERSIONS_ONE : S_VERSIONS_MANY), nv), on ? CYAN : GREY,
+             true);
     if (on) {
       models = e.models;
       modelsX = x;
@@ -378,8 +394,8 @@ void Ui::menuCards(std::vector<Emulator> const & list, std::vector<int> const & 
       scrollModels();
     }
   }
-  triangle(1, 106, 0, first > 0 ? WHITE : BLACK);
-  triangle(318, 106, 1, first + shown < count ? WHITE : BLACK);
+  triangle(1, g.cardY + g.cardH / 2, 0, first > 0 ? WHITE : BLACK);
+  triangle(318, g.cardY + g.cardH / 2, 1, first + shown < count ? WHITE : BLACK);
 
   // version box: its lines are written over the old ones
   Emulator const & e = list[sel];
@@ -394,8 +410,8 @@ void Ui::menuCards(std::vector<Emulator> const & list, std::vector<int> const & 
     size_t cut = s.rfind(" (");
     std::string what = s.substr(0, cut), how = cut == std::string::npos ? "" : s.substr(cut + 1);
     bool fits = (int)latin1(what).size() <= 34;
-    line(fits ? 24 : 22, 155, fits ? 34 : 47, what, AMBER, !fits);
-    line(22, 171, 47, how, GREY, true);
+    line(fits ? 24 : 22, g.line1, fits ? 34 : 47, what, AMBER, !fits);
+    line(22, g.line2, 47, how, GREY, true);
     positionBar(0, 0);
     return;
   }
@@ -421,16 +437,16 @@ void Ui::menuCards(std::vector<Emulator> const & list, std::vector<int> const & 
     int x = std::max(L0, CX - cells * 4);
     int lead = (x - L0) / 8;
     x = L0 + lead * 8;
-    line(L0, 155, lead, "", WHITE, false);
+    line(L0, g.line1, lead, "", WHITE, false);
     if (origin) {
-      line(x, 155, 2, "", WHITE, false);
-      icon(x, 158, 10 + v.origin, WHITE);
+      line(x, g.line1, 2, "", WHITE, false);
+      icon(x, g.line1 + 3, 10 + v.origin, WHITE);
       x += 16;
     }
     int n = latin1(shown).size();
-    line(x, 155, n, shown, WHITE, false);
+    line(x, g.line1, n, shown, WHITE, false);
     x += n * 8;
-    if (x < L0 + CELLS * 8) line(x, 155, (L0 + CELLS * 8 - x) / 8, "", WHITE, false);
+    if (x < L0 + CELLS * 8) line(x, g.line1, (L0 + CELLS * 8 - x) / 8, "", WHITE, false);
   }
   char pos[40];
   int at = std::find(visible.begin(), visible.end(), ver[sel]) - visible.begin();
@@ -464,7 +480,7 @@ void Ui::menuCards(std::vector<Emulator> const & list, std::vector<int> const & 
   // small font (6 px), inside the box and right of the arrows (x 10-18), which it would cover
   const int X0 = 22, CHARS = 47, END = X0 + CHARS * 6;
   int posChars = latin1(pos).size();
-  line(X0, 171, posChars, pos, GREY, true);
+  line(X0, g.line2, posChars, pos, GREY, true);
   int x = X0 + posChars * 6;
   // the centred part: " - " between texts (18 px), one space before the mark
   auto gap = [&](size_t i) { return i == 0 ? 0 : pieces[i].icon ? 6 : 18; };
@@ -472,7 +488,7 @@ void Ui::menuCards(std::vector<Emulator> const & list, std::vector<int> const & 
   for (size_t i = 0; i < pieces.size(); ++i) width += latin1(pieces[i].text).size() * 6 + gap(i);
   int start = std::max(x + 12, CX - width / 2);
   start = X0 + (start - X0 + 5) / 6 * 6;  // on the grid of the cells
-  line(x, 171, (start - x) / 6, "", GREY, true);
+  line(x, g.line2, (start - x) / 6, "", GREY, true);
   x = start;
   // the mark goes last and always whole: a line too long loses text, not the mark
   int markWidth = 0;
@@ -483,16 +499,16 @@ void Ui::menuCards(std::vector<Emulator> const & list, std::vector<int> const & 
     int end = mark ? END : END - markWidth;
     if (i) {
       if (x + gap(i) > end) continue;
-      line(x, 171, gap(i) / 6, mark ? " " : " - ", GREY, true);
+      line(x, g.line2, gap(i) / 6, mark ? " " : " - ", GREY, true);
       x += gap(i);
     }
     int n = std::min<int>(latin1(pieces[i].text).size(), (end - x) / 6);
     if (n <= 0) continue;
-    line(x, 171, n, pieces[i].text, pieces[i].color, true);
-    if (mark) icon(x + 2, 172, pieces[i].icon, pieces[i].color);
+    line(x, g.line2, n, pieces[i].text, pieces[i].color, true);
+    if (mark) icon(x + 2, g.line2 + 1, pieces[i].icon, pieces[i].color);
     x += n * 6;
   }
-  if (x < END) line(x, 171, (END - x) / 6, "", GREY, true);
+  if (x < END) line(x, g.line2, (END - x) / 6, "", GREY, true);
 }
 
 // The list: the emulators in a column on the left, the versions of the selected one in a table

@@ -51,8 +51,14 @@ public:
   Filter filter = FILTER_ALL;
   bool videoSync = true;  // checkbox of the video screen
   bool verify = true;     // show fingerprint checks
-  int layout = 0;         // MenuLayout (themes.h): how the menu shows the emulators (menu=)
-  std::string pinned;     // version shown whatever the filter says (default= in loader.ini)
+  // the cards and the minimal view: card top and height, version box top and height, rows of the
+  // logo, the system, the models and the count inside a card, and the two lines of the box
+  struct CardsGeometry {
+    int cardY, cardH, boxY, boxH, artDy, systemDy, modelsDy, countDy, line1, line2;
+  };
+  CardsGeometry cardsGeometry() const;
+  int layout = 0;      // MenuLayout (themes.h): how the menu shows the emulators (menu=)
+  std::string pinned;  // version shown whatever the filter says (default= in loader.ini)
 
 private:
   bool yesNo();
