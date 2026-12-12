@@ -25,6 +25,7 @@
 #include "text.h"
 #include "update.h"
 #include "web.h"
+#include "wifi.h"
 
 static std::mutex lock;
 static UpdateSettings settings;
@@ -346,7 +347,9 @@ static void scan() {
     if (o.state == OFFER_NEW) ++r.fresh;
   std::lock_guard<std::mutex> g(lock);
   r.serial = result.serial + 1;
-  result = std::move(r);  // not a copy: without PSRAM a second list did not always fit
+  result = std::move(r);          // not a copy: without PSRAM a second list did not always fit
+  result.offers.shrink_to_fit();  // the room the list grew into, given back (some KB without PSRAM)
+  result.errors.shrink_to_fit();
 }
 
 static void scanTask(void *) {
@@ -405,6 +408,13 @@ GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const
   GetResult res = GET_FAILED;
   LOG("versions: getting %s, %u bytes free, largest block %u", o.asset.c_str(), (unsigned)esp_get_free_heap_size(),
       (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+  // without PSRAM the handshake of TLS needs what is left: the name on the network waits meanwhile
+  bool noPsram = !heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
+  if (noPsram) {
+    wifiPauseName(true);
+    LOG("versions: name on the network off for the download, %u bytes free, largest block %u",
+        (unsigned)esp_get_free_heap_size(), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+  }
   runWithTlsStack([&]() {
     cardLock();
     if (emulator) makeParents(dest);
@@ -472,6 +482,7 @@ GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const
     }
     cardUnlock();
   });
+  if (noPsram) wifiPauseName(false);
   if (res == GET_SAVED) {
     // its fingerprint now, so the page and the menu know what it is
     if (stage) stage(N_CHECKING);

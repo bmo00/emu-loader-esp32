@@ -126,9 +126,16 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
     if (e != ESP_OK) {
       error = hexError("connect", e);
       // what failed: the memory of TLS (and whether the reserved buffer was free), or the network
-      char why[96];
-      snprintf(why, sizeof(why), " (errno %d, TLS memory not given %u times, up to %u bytes, reserve %s)",
-               esp_http_client_get_errno(h), (unsigned)tlsFailures, (unsigned)tlsFailedBytes,
+      // which host: github.com or the one of the redirection (release-assets.githubusercontent.com)
+      char where[160] = "";
+      esp_http_client_get_url(h, where, sizeof(where));
+      const char * host = strstr(where, "://");
+      host = host ? host + 3 : where;
+      const char * end = strchr(host, '/');
+      char why[96 + sizeof(where)];
+      snprintf(why, sizeof(why), " (hop %d %.*s, errno %d, TLS memory not given %u times, up to %u bytes, reserve %s)",
+               hops, (int)(end ? end - host : strlen(host)), host, esp_http_client_get_errno(h), (unsigned)tlsFailures,
+               (unsigned)tlsFailedBytes,
                !inputBuffer      ? "none"
                : inputBufferUsed ? "in use"
                                  : "free");
