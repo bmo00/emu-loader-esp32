@@ -58,11 +58,11 @@ const T = {
     'Sur la TTGO VGA32 et les cartes semblables, la microSD force à l’état haut le GPIO12 (MTDI), broche de configuration (strapping) qui sélectionne la tension de la flash au démarrage : avec la carte insérée, la puce peut alimenter la flash en 1,8 V au lieu de 3,3 V, et la sauvegarde, l’installation ou la restauration peuvent échouer, ou se terminer sans erreur sans rien avoir écrit.',
   ],
   sdin: [
-    'The flash did not keep the data written (Chip Erase ignored even after clearing its write protection, or MD5 mismatch). Check that the microSD card is out of the board, connect again and repeat; if it fails again, choose a lower port speed.',
-    'La flash no ha conservado los datos escritos (borrado ignorado incluso tras quitar su protección contra escritura, o MD5 distinto). Comprobar que la microSD está fuera de la placa, volver a conectar y repetir; si vuelve a fallar, elegir una velocidad de puerto menor.',
-    'A flash não conservou os dados escritos (apagamento ignorado mesmo depois de retirar a proteção contra escrita, ou MD5 diferente). Verificar que o microSD está fora da placa, voltar a ligar e repetir; se voltar a falhar, escolher uma velocidade de porta menor.',
-    'La flash non ha conservato i dati scritti (cancellazione ignorata anche dopo aver tolto la protezione da scrittura, o MD5 diverso). Verificare che la microSD sia fuori dalla scheda, ricollegare e ripetere; se fallisce di nuovo, scegliere una velocità della porta inferiore.',
-    'La flash n’a pas conservé les données écrites (effacement ignoré même après avoir retiré la protection en écriture, ou MD5 différent). Vérifier que la microSD est hors de la carte, reconnecter et recommencer ; en cas de nouvel échec, choisir une vitesse de port inférieure.',
+    'The flash did not keep the data written (the flash is not empty after erasing it, or the MD5 differs). Check that the microSD card is out of the board, connect again and repeat; if it fails again, choose a lower port speed.',
+    'La flash no ha conservado los datos escritos (la flash no queda vacía tras el borrado, o el MD5 es distinto). Comprobar que la microSD está fuera de la placa, volver a conectar y repetir; si vuelve a fallar, elegir una velocidad de puerto menor.',
+    'A flash não conservou os dados escritos (a flash não fica vazia após o apagamento, ou o MD5 é diferente). Verificar que o microSD está fora da placa, voltar a ligar e repetir; se voltar a falhar, escolher uma velocidade de porta menor.',
+    'La flash non ha conservato i dati scritti (la flash non risulta vuota dopo la cancellazione, o l’MD5 è diverso). Verificare che la microSD sia fuori dalla scheda, ricollegare e ripetere; se fallisce di nuovo, scegliere una velocità della porta inferiore.',
+    'La flash n’a pas conservé les données écrites (la flash n’est pas vide après l’effacement, ou le MD5 est différent). Vérifier que la microSD est hors de la carte, reconnecter et recommencer ; en cas de nouvel échec, choisir une vitesse de port inférieure.',
   ],
   baud: ['Port speed', 'Velocidad del puerto', 'Velocidade da porta', 'Velocità della porta', 'Vitesse du port'],
   baudhint: [
@@ -538,21 +538,32 @@ async function quietly(fn) {
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// whole flash: protection cleared, erased, then written at 0 and checked (MD5 computed by the chip). A
-// Chip Erase that ends at once was ignored by the flash: the protection is cleared and it is tried once
-// more; if it ends at once again (the microSD card in, a cable), or the MD5 differs, the write failed.
-const MIN_ERASE_MS = 1500;
+// whole flash: protection cleared if set, erased, then written at 0 and checked (MD5 computed by the
+// chip). The time a Chip Erase takes says nothing (a flash almost empty is erased in half a second), so
+// some blocks are read back after it: if they are not empty (0xFF) the erase was ignored, the protection
+// is cleared and it is tried once more. The MD5 at the end tells a write that did not take (the microSD
+// card in the board).
+const PROBE = 4096;
+async function erased() {
+  for (const at of [0, flashBytes / 2, flashBytes - PROBE]) {
+    const block = await loader.readFlash(at, PROBE);
+    if (block.some(b => b !== 0xff)) {
+      terminal.writeLine(`Not erased at 0x${at.toString(16)}`);
+      return false;
+    }
+  }
+  return true;
+}
 async function erase() {
-  const started = Date.now();
   await loader.eraseFlash();
-  return Date.now() - started >= MIN_ERASE_MS;
+  return erased();
 }
 async function write(data, done) {
   state(tr('erasing'));
   progress(0, 1);
   if ((await quietly(flashStatus)) & PROTECTED) await quietly(unprotect);
   if (!(await erase())) {
-    terminal.writeLine('Chip Erase ended at once: clearing the protection of the flash and erasing again');
+    terminal.writeLine('The flash is not empty after Chip Erase: clearing its protection and erasing again');
     await quietly(unprotect);
     if (!(await erase())) throw new Error(tr('sdin'));
   }
