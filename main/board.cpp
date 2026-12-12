@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "driver/gpio.h"
+#include "driver/ledc.h"
 #include "esp_flash.h"
 #include "esp_heap_caps.h"
 #include "esp_spi_flash.h"
@@ -12,6 +13,31 @@
 
 #include "sdkconfig.h"
 #include "zxkeyboard.h"
+
+// An audio output held as a sound driver keeps it when silent: the PWM of LEDC (high speed, 8 bits,
+// 80 MHz / 256 = 312.5 kHz) at duty 0. Floating, the amplifier of the speaker hears the radio
+// (Bluetooth, WiFi) and the flash being written; held by the DAC it was worse.
+void audioQuiet(gpio_num_t pin, ledc_channel_t channel) {
+  ledc_timer_config_t timer = {};
+  timer.speed_mode = LEDC_HIGH_SPEED_MODE;
+  timer.duty_resolution = LEDC_TIMER_8_BIT;
+  timer.timer_num = LEDC_TIMER_3;
+  timer.freq_hz = 312500;
+  timer.clk_cfg = LEDC_USE_APB_CLK;
+  ledc_channel_config_t c = {};
+  c.gpio_num = pin;
+  c.speed_mode = LEDC_HIGH_SPEED_MODE;
+  c.channel = channel;
+  c.timer_sel = LEDC_TIMER_3;
+  c.duty = 0;
+  esp_err_t e = ledc_timer_config(&timer);
+  if (e == ESP_OK) e = ledc_channel_config(&c);
+  if (e != ESP_OK) {  // the pin low, at least
+    gpio_reset_pin(pin);
+    gpio_set_direction(pin, GPIO_MODE_OUTPUT);
+    gpio_set_level(pin, 0);
+  }
+}
 
 BoardInfo detectBoard() {
   BoardInfo b;
@@ -45,6 +71,9 @@ BoardInfo detectBoard() {
   zxScan(b.rows);  // every half row, for the log
   // the pins go back to how they were: GPIO 26 and 27 are also the second PS/2 port
   if (!b.zxKeyboard && !b.mcpKeyboard) zxRelease();
+  // the ESPectrum+ has stereo audio, its left channel on GPIO 26 (free there: the keyboard expander is
+  // on GPIO 27 and 0): that input of the amplifier held too, or it hears the radio
+  if (b.mcpKeyboard) audioQuiet(GPIO_NUM_26, LEDC_CHANNEL_6);
   return b;
 }
 

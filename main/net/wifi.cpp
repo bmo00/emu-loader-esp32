@@ -79,6 +79,17 @@ static void onEvent(void *, esp_event_base_t base, int32_t id, void * data) {
   }
 }
 
+// The name on the network (<hostname>.local): its task and records take some 5 KB of internal RAM
+static std::string mdnsHost;
+static bool mdnsOn = false;
+static bool mdnsStart() {
+  if (mdnsOn || mdns_init() != ESP_OK) return mdnsOn;
+  mdns_hostname_set(mdnsHost.c_str());
+  mdns_instance_name_set("Emu Loader ESP32");
+  mdns_service_add(nullptr, "_http", "_tcp", 80, nullptr, 0);
+  return mdnsOn = true;
+}
+
 bool wifiBegin(std::string const & hostname) {
   if (esp_netif_init() != ESP_OK || esp_event_loop_create_default() != ESP_OK) return false;
   sta = esp_netif_create_default_wifi_sta();
@@ -113,12 +124,18 @@ bool wifiBegin(std::string const & hostname) {
   esp_wifi_set_storage(WIFI_STORAGE_RAM);
   esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, onEvent, nullptr);
   esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, onEvent, nullptr);
-  if (mdns_init() == ESP_OK) {
-    mdns_hostname_set(hostname.c_str());
-    mdns_instance_name_set("Emu Loader ESP32");
-    mdns_service_add(nullptr, "_http", "_tcp", 80, nullptr, 0);
-  }
+  mdnsHost = hostname;
+  mdnsStart();
   return true;
+}
+
+void wifiPauseName(bool pause) {
+  if (pause && mdnsOn) {
+    mdns_free();
+    mdnsOn = false;
+  } else if (!pause) {
+    mdnsStart();
+  }
 }
 
 static void join(std::string const & ssid, std::string const & password, bool withProtectedFrames) {
@@ -247,6 +264,6 @@ WifiStatus wifiStatus() {
 void wifiEnd() {
   esp_event_handler_unregister(WIFI_EVENT, ESP_EVENT_ANY_ID, onEvent);
   esp_event_handler_unregister(IP_EVENT, IP_EVENT_STA_GOT_IP, onEvent);
-  mdns_free();
+  wifiPauseName(true);
   esp_wifi_stop();
 }

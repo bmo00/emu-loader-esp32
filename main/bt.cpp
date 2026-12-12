@@ -82,6 +82,43 @@ static bool pairing() {
   return until && nowS() < until;
 }
 
+// Looking for devices (inquiry and BLE scan) is a burst of radio every moment, which the amplifier of
+// the speaker hears (ESPectrum stops it a while after it starts). So only for a while: at the start,
+// after a device leaves (to take it back), and while pairing. Classic pads come back by themselves
+// (incoming connections stay allowed); a BLE one turned on later needs the Bluetooth screen.
+static const uint32_t SCAN_MS = 60 * 1000;
+static btstack_timer_source_t scanTimer;
+static bool scanning = false;  // only on the thread of BTstack
+
+static void scanStop(btstack_timer_source_t *) {
+  uint32_t left = pairUntil;
+  uint32_t now = nowS();
+  if (left > now) {  // pairing: until it ends
+    btstack_run_loop_set_timer(&scanTimer, (left - now) * 1000 + 500);
+    btstack_run_loop_add_timer(&scanTimer);
+    return;
+  }
+  if (!scanning) return;
+  uni_bt_stop_scanning_unsafe();
+  scanning = false;
+  LOG("Bluetooth: no more looking for devices");
+}
+
+// on the thread of BTstack: look for devices for ms more
+static void scanFor(uint32_t ms) {
+  if (!scanning) {
+    uni_bt_start_scanning_and_autoconnect_unsafe();
+    scanning = true;
+  }
+  btstack_run_loop_remove_timer(&scanTimer);
+  btstack_run_loop_set_timer_handler(&scanTimer, scanStop);
+  btstack_run_loop_set_timer(&scanTimer, ms);
+  btstack_run_loop_add_timer(&scanTimer);
+}
+
+static btstack_context_callback_registration_t scanCall;
+static void scanNow(void *) { scanFor(SCAN_MS); }
+
 static int find(const uint8_t * addr) {
   for (int i = 0; i < knownCount; ++i)
     if (memcmp(known[i].addr, addr, 6) == 0) return i;
@@ -391,7 +428,7 @@ static void onInit(int, const char **) {}
 
 static void onInitComplete() {
   uni_virtual_device_set_enabled(false);  // the mouse some pads carry would take the place of a pad
-  uni_bt_start_scanning_and_autoconnect_unsafe();
+  scanFor(SCAN_MS);
   uni_bt_allow_incoming_connections(true);
   status = BT_ON;
   ++revision;
@@ -517,6 +554,7 @@ static uni_error_t onReady(uni_hid_device_t * d) {
 }
 
 static void onDisconnected(uni_hid_device_t * d) {
+  scanFor(SCAN_MS);  // to take it back when it comes again
   int idx = uni_hid_device_get_idx_for_instance(d);
   xSemaphoreTake(lock, portMAX_DELAY);
   int i = find(d->conn.btaddr), seat = -1;
@@ -589,6 +627,8 @@ static void forgetNow(void *) {
 }
 
 static void stopNow(void *) {
+  btstack_run_loop_remove_timer(&scanTimer);
+  scanning = false;
   uni_bt_stop_scanning_unsafe();
   uni_bt_allow_incoming_connections(false);
   hci_power_control(HCI_POWER_OFF);  // closes the connections first
@@ -680,6 +720,10 @@ int bluetoothPads(BtPad out[BT_PADS_MAX]) {
 
 void bluetoothPair(bool on) {
   pairUntil = on && status == BT_ON ? nowS() + PAIR_SECONDS : 0;
+  if (on && status == BT_ON && loopReady) {  // looking for devices again, while pairing and a while after
+    scanCall.callback = scanNow;
+    btstack_run_loop_execute_on_main_thread(&scanCall);
+  }
   ++revision;
 }
 

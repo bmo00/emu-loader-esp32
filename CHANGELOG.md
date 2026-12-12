@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.2] - 2026-12-13
+
+### Fixes
+
+- Boards without PSRAM: downloads from GitHub after a full search of versions failed with 0x7002
+  (the TLS handshake ran out of internal RAM). The list of versions keeps only the room it needs, and
+  the name on the network (mDNS) is off while a download runs; the log says the host of a failed
+  connection.
+- No more noise in the speaker while Bluetooth, WiFi or the flash are busy: the audio outputs (GPIO 25,
+  and GPIO 26 on the ESPectrum+) were left floating; they are now held silent from the start.
+- Bluetooth looks for devices only for a minute at the start, a minute after one leaves and while
+  pairing, not all the time (classic pads come back by themselves; a BLE one turned on later, from the
+  Bluetooth screen).
+
 ## [1.0.1] - 2026-12-12
 
 ### Changes
