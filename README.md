@@ -19,7 +19,9 @@ powering the board on returns to the menu. New images can also be sent over WiFi
 downloaded from GitHub, without taking the card out. Keyboards (PS/2, the ZX Spectrum membrane,
 Bluetooth), DB9 joysticks and Bluetooth pads work in the menu.
 
-<img src="docs/images/menu.png" width="480" alt="Main menu">
+<img src="docs/images/menu-cards.png" width="480" alt="Main menu">
+
+The menu has four views and six themes: see [Appearance](docs/en/menu.md#appearance).
 
 ## Quick start
 1. **Install** from the [web installer](https://bmo00.github.io/emu-loader-esp32/) (Chrome, Edge or Opera on a computer, with a USB
