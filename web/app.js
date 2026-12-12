@@ -540,19 +540,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // whole flash: protection cleared if set, erased, then written at 0 and checked (MD5 computed by the
 // chip). The time a Chip Erase takes says nothing (a flash almost empty is erased in half a second), so
-// some blocks are read back after it: if they are not empty (0xFF) the erase was ignored, the protection
-// is cleared and it is tried once more. The MD5 at the end tells a write that did not take (the microSD
-// card in the board).
-const PROBE = 4096;
+// after it the chip computes the MD5 of the whole flash, compared with that of an empty one (all 0xFF):
+// one command and a short answer, no read of the flash over the port. If it is not empty the erase was
+// ignored, the protection is cleared and it is tried once more. The MD5 at the end tells a write that
+// did not take (the microSD card in the board).
 async function erased() {
-  for (const at of [0, flashBytes / 2, flashBytes - PROBE]) {
-    const block = await loader.readFlash(at, PROBE);
-    if (block.some(b => b !== 0xff)) {
-      terminal.writeLine(`Not erased at 0x${at.toString(16)}`);
-      return false;
-    }
-  }
-  return true;
+  const empty = md5hex(new Uint8Array(flashBytes).fill(0xff));
+  let md5 = String(await loader.flashMd5sum(0, flashBytes)).toLowerCase();
+  // the ROM (no stub) answers the MD5 as text, which esptool-js gives as the hex of its characters
+  if (md5.length === 64) md5 = md5.replace(/../g, h => String.fromCharCode(parseInt(h, 16)));
+  if (md5 !== empty) terminal.writeLine(`The flash is not empty: MD5 ${md5}`);
+  return md5 === empty;
 }
 async function erase() {
   await loader.eraseFlash();
