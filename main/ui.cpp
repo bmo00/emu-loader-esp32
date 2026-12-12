@@ -239,6 +239,8 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
     keysGrid();
     foot();
     for (auto & k : cardKey) k = -1;
+    tableKey = -1;
+    for (auto & r : rowKey) r = -1;
     cardsFrame = true;
   }
   if (list.empty()) {
@@ -504,6 +506,7 @@ void Ui::menuCarousel(std::vector<Emulator> const & list, std::vector<int> const
   int key = (sel * FILTER_COUNT + filter) * 1000 + (int)visible.size();
   if (cardKey[0] != key) {
     cardKey[0] = key;
+    for (auto & r : rowKey) r = -1;  // the card reaches the top of the rows
     box(0, 28, 320, 102, BLACK, BLACK, 0);
     if (sel > 0) box(-1, 36, 22, 76, PANEL, DIM);
     if (sel + 1 < count) box(299, 36, 22, 76, PANEL, DIM);
@@ -528,18 +531,35 @@ void Ui::menuCarousel(std::vector<Emulator> const & list, std::vector<int> const
     modelsStart = esp_timer_get_time() / 1000;
     scrollModels();
   }
-  box(28, 128, 264, 58, BLACK, BLACK, 0);
+  // the three versions: each row only when it changes, an empty one cleared (no blinking); all of it
+  // again after the card above, which reaches its top
+  const int EMPTY = -2, NOTHING = -3;
   if (visible.empty()) {
-    const char * kindName = tr((Str)(S_STAGE_ALPHA + STAGE_RELEASE + FILTER_RELEASE - filter));
-    centered(160, 148, format(tr(S_NO_VERSIONS), kindName), AMBER, true);
+    if (rowKey[0] != NOTHING) {
+      for (auto & r : rowKey) r = NOTHING;
+      box(28, 128, 264, 58, BLACK, BLACK, 0);
+      const char * kindName = tr((Str)(S_STAGE_ALPHA + STAGE_RELEASE + FILTER_RELEASE - filter));
+      centered(160, 148, format(tr(S_NO_VERSIONS), kindName), AMBER, true);
+    }
     return;
+  }
+  if (rowKey[0] == NOTHING) {
+    box(28, 128, 264, 58, BLACK, BLACK, 0);
+    for (auto & r : rowKey) r = -1;
   }
   int at = std::find(visible.begin(), visible.end(), ver[sel]) - visible.begin();
   for (int r = -1; r <= 1; ++r) {
-    int i = at + r;
-    if (i < 0 || i >= (int)visible.size()) continue;
+    int i = at + r, y = 147 + r * 15;
+    if (i < 0 || i >= (int)visible.size()) {
+      if (rowKey[r + 1] != EMPTY) box(64, y - 3, 192, 15, BLACK, BLACK, 0);
+      rowKey[r + 1] = EMPTY;
+      continue;
+    }
     Version const & v = e.versions[visible[i]];
-    versionRow(64, 147 + r * 15, 192, v, r == 0, v.id == loaded);
+    int key = ((visible[i] * 2 + (r == 0)) * 2 + (v.id == loaded)) * 8 + (int)v.check;
+    if (rowKey[r + 1] == key) continue;
+    rowKey[r + 1] = key;
+    versionRow(64, y, 192, v, r == 0, v.id == loaded);
   }
   line(28, 176, 44, versionDetail(e, e.versions[ver[sel]], at, visible.size(), loaded), WHITE, true);
 }

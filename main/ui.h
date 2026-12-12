@@ -57,8 +57,10 @@ public:
 private:
   bool yesNo();
   void icon(int x, int y, int kind, RGB888 color);
-  int cardKey[3] = { -1, -1, -1 };  // what each card slot shows, to redraw only changes
-  std::string models;               // scroller of the selected card: its text, x of the card
+  int cardKey[3] = { -1, -1, -1 };                 // what each card slot shows, to redraw only changes
+  int tableKey = -1;                               // the list: the emulator and filter its table of versions shows
+  int rowKey[7] = { -1, -1, -1, -1, -1, -1, -1 };  // and what each of its rows shows
+  std::string models;                              // scroller of the selected card: its text, x of the card
   int modelsX = -1;
   int64_t modelsStart = 0;                               // ms when they started scrolling
   int barDrawn = -1;                                     // progress bar (Screen::bar)
