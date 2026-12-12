@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.0.1] - 2026-12-12
+
+### Changes
+
+- The menu starts in the cards view (`menu=cards`).
+- New minimal view (`menu=minimal`): the cards without "Select an emulator" and without the keys,
+  with taller cards and version box; the foot with the board and the devices found stays.
+- List view: the rows of the versions show the name (up to 14 characters), the kind and the date;
+  the line under the table shows the position on the left and, centred, the origin and fingerprint
+  marks, the whole name and "loaded" in green. No arrows under the column of emulators.
+- The help link of the options reads "Show the help".
+
+### Fixes
+
+- The screen saver no longer starts right after coming back from the options or another screen.
+- Less flicker in the list and the carousel: only the rows that change are drawn again.
+- The help link of the options opens the help screen.
+- WiFi mode: while a file is received, written to the card or a new loader is installed, the keys
+  that leave the screen (Esc, F12, Ctrl+Alt+Delete, U, N and their pad buttons) do nothing.
+
 ## [1.0.0] - 2026-12-12
 
 First release of Emu Loader ESP32: a boot menu for ESP32 boards with VGA and an SD card slot. It is

@@ -9,6 +9,6 @@ int themeIndex(std::string const & key);  // -1 if not a theme
 
 // How the menu shows the emulators (menu= in loader.ini): a column and a table of versions, one big
 // card at a time, or three cards side by side with the version under them
-enum MenuLayout { MENU_LIST, MENU_CAROUSEL, MENU_CARDS, MENU_LAYOUT_COUNT };
+enum MenuLayout { MENU_LIST, MENU_CAROUSEL, MENU_CARDS, MENU_MINIMAL, MENU_LAYOUT_COUNT };
 extern const char * const MENU_KEYS[MENU_LAYOUT_COUNT];
 int menuIndex(std::string const & key);  // -1 if not a layout

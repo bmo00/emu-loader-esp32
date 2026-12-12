@@ -851,6 +851,9 @@ static void runMenu(MenuState & m) {
       m.countdown = 0;
       bool partial = false, nothing = false;
       boot = handleKey(m, k, fingerprints, partial, nothing);
+      // the time without keys counts from now: a key may have opened a screen (options, help,
+      // Bluetooth...) for minutes, after which the screen saver would start at once
+      lastKey = nowMs();
       if (!boot && nothing && !counting) {
         // a key that does nothing: nothing is drawn again (the screen blinked)
       } else if (!boot) {

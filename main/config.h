@@ -21,9 +21,8 @@ struct Config {
       false;                   // the next emulator booted with the setting gets no hardware reset button (rst_button=0)
   bool compositeSync = false;  // CRT modes: both sync pulses on the HSync pin (SCART), also in the emulators
   bool loaderOffer = true;     // the WiFi mode offers a newer loader found on GitHub
-  int theme = 0;
-  int menu =
-      0;  // MenuLayout (themes.h): how the menu shows the emulators (menu=)               // the look of the screens (ThemeId, screen.h): theme=
+  int theme = 0;               // the look of the screens (ThemeId, screen.h): theme=
+  int menu = 2;                // MenuLayout (themes.h, MENU_CARDS): how the menu shows the emulators (menu=)
   bool boardSync = true;       // tell the emulators the board (and its PSRAM) they run on, as they find it
   bool startMsgOff = false;    // the start message of the emulators (with its countdown) not shown: only
                                // with boardSync, as some find the board only while they show it

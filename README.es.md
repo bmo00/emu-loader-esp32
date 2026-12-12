@@ -19,7 +19,9 @@ arranca. El botón de reset, o encender la placa, vuelve al menú. También se p
 nuevas por WiFi desde un navegador o descargarlas de GitHub, sin sacar la tarjeta. En el menú
 funcionan teclados (PS/2, el del ZX Spectrum, Bluetooth), joysticks DB9 y mandos Bluetooth.
 
-<img src="docs/images/menu.png" width="480" alt="Menú principal">
+<img src="docs/images/menu-cards.png" width="480" alt="Menú principal">
+
+El menú tiene cuatro vistas y seis temas: ver [Apariencia](docs/es/menu.md#apariencia).
 
 ## Empezar
 1. **Instala el loader** con el [instalador web](https://bmo00.github.io/emu-loader-esp32/) (Chrome,

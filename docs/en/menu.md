@@ -2,15 +2,15 @@
 
 [README](../../README.md) · [Installation](installation.md) · [SD card](sd-card.md) · **Menu** · [Controllers](controllers.md) · [Keyboards](keyboards.md) · [WiFi and web page](wifi.md) · [Settings](loader-ini.md) · [Español](../es/menu.md)
 
-<img src="../images/menu.png" width="480" alt="Main menu">
+<img src="../images/menu-cards.png" width="480" alt="Main menu">
 
 Choose an emulator with Left and Right, a version with Up and Down, and press Enter. The loader
 saves the settings of the emulator that was running, flashes the one chosen, gives it back the
 settings it had and starts it. The reset button, or switching the board on, comes back here.
 
-On the left, a card for each emulator with at least one image on the card (three at a time; more
-scroll, with arrows under the column), with the system and how many versions it has. On the right, the
-versions of the selected one in a table, seven at a time, with the selected one in view. With no
+A card for each emulator with at least one image on the card (three at a time; more scroll), with
+the system and how many versions it has; under them, the selected version in a box. The menu has
+other views: see [Appearance](#appearance). With no
 images at all, the place of the cards says where to copy them; W still opens the
 [WiFi mode](wifi.md) to upload them.
 
@@ -19,17 +19,31 @@ images at all, the place of the cards says where to copy them; W still opens the
 When an emulator is already loaded it starts by itself after a few seconds (*Auto boot*) unless a
 key is pressed; the countdown shows at the top right.
 
-### Views and themes
-The menu has three views (Options, Appearance, *Menu*): the **list** above, a **carousel** with one
-big card at a time and three versions under it, and three **cards** side by side with the version in
-a box under them. On the selected card of the carousel and of the cards, the
-computers it emulates scroll from right to left (ESPectrum: 48K, 128K, +2, +2A, +3, Pentagon, TK90X,
-TK95 and ZX81 with its ROM; CPCESP: CPC 464, 664 and 6128; MSPX: MSX1 PAL and NTSC).
+## Appearance
+The view of the menu and the theme are chosen in Options, Appearance (also in `loader.ini` and on the
+web page). On the selected card of every view but the list, the computers the emulator runs scroll
+from right to left (ESPectrum: 48K, 128K, +2, +2A, +3, Pentagon, TK90X, TK95 and ZX81 with its ROM;
+CPCESP: CPC 464, 664 and 6128; MSPX: MSX1 PAL and NTSC).
 
-<img src="../images/menu-carousel.png" width="320" alt="Carousel view"> <img src="../images/menu-cards.png" width="320" alt="Cards view">
+### Views
+**Cards** (the default): three cards side by side, the version in a box under them.
 
-The colours of every screen follow the theme (Options, Appearance, *Theme*): Graphite (the default),
-Night, Greys, Spectrum, Amstrad and MSX.
+<img src="../images/menu-cards.png" width="480" alt="Cards view">
+
+**Minimal**: the cards without the title and the keys, taller. The keys work the same; F1 shows them.
+
+<img src="../images/menu-minimal.png" width="480" alt="Minimal view">
+
+**List**: the emulators in a column, the versions of the selected one in a table.
+
+<img src="../images/menu.png" width="480" alt="List view">
+
+**Carousel**: one big card at a time, three versions under it.
+
+<img src="../images/menu-carousel.png" width="480" alt="Carousel view">
+
+### Themes
+The colours of every screen: Graphite (the default), Night, Greys, Spectrum, Amstrad and MSX.
 
 <img src="../images/themes.png" width="640" alt="The six themes">
 
@@ -62,10 +76,11 @@ Joysticks, pads and the ZX Spectrum keyboard have their own keys: see
 [Controllers](controllers.md).
 
 ## What the screen says
-**Each version** of the table (and of the carousel) shows its name (green when it is the one loaded),
-a mark of where it is published (GitHub, Patreon, web, private), its fingerprint mark, its kind
+**Each version** of the table shows its name (green when it is the one loaded), its kind
 (Release, RC, Pre, Beta, Alpha) and the date it was published when the fingerprint list knows it
-(`11/08/25`). Under the table, the selected one with its position and its whole name, followed by:
+(`11/08/25`); in the carousel, also a mark of where it is published (GitHub, Patreon, web, private)
+and its fingerprint mark. Under the table, the position of the selected one on the left and, centred,
+those two marks, its whole name and:
 
 | Text | Meaning |
 |---|---|
@@ -73,9 +88,10 @@ a mark of where it is published (GitHub, Patreon, web, private), its fingerprint
 | `(upg)` | an [update file](sd-card.md#emulator-images), the app alone: its version is the one of its fingerprint |
 | `loaded` | the version now in the board: it boots at once, without flashing |
 | `needs PSRAM`, `old partitions`, `no ZX keyboard` | it cannot run, or only in part: see [What can run](sd-card.md#what-can-run) |
-| two marks beside each version | where it comes from and its fingerprint (below) |
+| two marks | where it comes from and its fingerprint (below) |
 
-In the cards view the same is in the version box under the cards, on two lines.
+In the cards and minimal views the same is in the version box under the cards, on two lines. The
+minimal view has no keys on the screen: they work the same, and F1 shows them.
 
 **The foot**, under a line: the board and the video mode on the left; on the right, the
 keyboards (ZX membrane, PS/2, Bluetooth) and joysticks found with the Bluetooth mark, and under them the

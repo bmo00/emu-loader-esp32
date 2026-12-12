@@ -618,10 +618,11 @@ static void syncEasterEgg(Version const & version) {
 // The start message of the emulators (logo, Patreon link and a countdown of some seconds), shown until
 // it is seen once: StartMsg off. ESPectrum has it from 1.2, CPCESP and MSPX in all their versions. Each
 // version keeps it its own way: ESPectrum 1.2 to 1.5.pr3 as the text "true"/"false" (in "storage" up
-// to 1.4, in "espectrum" from 1.5), 1.5 as a number. Where between 1.5.pr4 and 1.5 that changed is not
-// known, nor the type of CPCESP and MSPX: the type is the one the emulator wrote (it writes all its
-// settings at its first start), and only one is left. With none written yet, ESPectrum by its version;
-// CPCESP and MSPX are left until they have written theirs.
+// to 1.4, in "espectrum" from 1.5), 1.5 as a number; CPCESP 1.0 as text (in "cpcesp") and MSPX 0.1 as a
+// number (in "espectrum"), both read in their images. The type is the one the emulator wrote, when it
+// wrote one, and only one is left; with none written yet, the one of the emulator. MSPX also shows the
+// message, with a shorter countdown, at one start in 32 whatever its setting (esp_random() & 31 == 0):
+// that cannot be turned off from outside.
 static void syncStartMsg(Version const & version) {
   std::string emulator = emulatorKey(version.id);
   bool espectrum = emulator == "espectrum";
@@ -644,10 +645,8 @@ static void syncStartMsg(Version const & version) {
     text = false;
   else if (espectrum)  // none written, or both (as earlier loaders left 1.5.pr3)
     text = versionBefore(version.shown(), "1.5.pr4");
-  else {
-    nvs_flash_deinit_partition("nvs");
-    return;
-  }
+  else
+    text = emulator == "cpcesp";  // CPCESP as text, MSPX as a number
   nvs_handle_t h;
   if (nvs_open_from_partition("nvs", space, NVS_READWRITE, &h) == ESP_OK) {
     if (texts + numbers == 1) {
