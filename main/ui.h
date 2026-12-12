@@ -75,7 +75,9 @@ private:
   void positionBar(int at, int count);
   void menuCarousel(std::vector<Emulator> const & list, std::vector<int> const & ver, int sel,
                     std::string const & loaded);
-  void versionRow(int x0, int y, int w, Version const & v, bool on, bool isLoaded);
+  void versionRow(int x0, int y, int w, Version const & v, bool on, bool isLoaded, bool marks = true);
+  void versionLine(int x0, int y, int chars, Emulator const & e, Version const & v, int at, int count,
+                   std::string const & loaded);
   std::string versionDetail(Emulator const & e, Version const & v, int at, int count, std::string const & loaded);
 
   Image flags[LANG_COUNT];

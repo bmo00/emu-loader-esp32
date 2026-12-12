@@ -188,19 +188,27 @@ void Ui::splashRow(int row, Str label, std::string const & value, RGB888 color) 
 // The kind of a version in the column of the menu, the same in every language
 static const char * const STAGE_SHORT[STAGE_COUNT] = { "Alpha", "Beta", "Pre", "RC", "Release" };
 
-// One version in a row of the menu (list and carousel): its name, where it is published, the
-// fingerprint mark, its kind and its date. x0: the left of the row; the name gets `chars` cells.
-void Ui::versionRow(int x0, int y, int w, Version const & v, bool on, bool isLoaded) {
+// The marks of the fingerprint, by Check: their icon (1 tick, 2 cross, 3 dots) and colour
+static const int CHECK_ICON[] = { 3, 2, 1, 1, 2 };
+static RGB888 checkColor(int c) {
+  const RGB888 COLOR[] = { GREY, RED, AMBER, GREEN, RED };
+  return COLOR[c];
+}
+
+// One version in a row of the menu (list and carousel): its name, where it is published and the
+// fingerprint mark (with marks), its kind and its date. x0: the left of the row. Without the marks
+// (the list, which shows them in the line under its table) the name takes their place.
+void Ui::versionRow(int x0, int y, int w, Version const & v, bool on, bool isLoaded, bool marks) {
   box(x0, y - 3, w, 15, on ? DARK : PANEL, on ? SELLINE : PANEL, on ? 1 : 0);
   std::string name = latin1(v.shown());
-  if (name.size() > 10) name = name.substr(0, 9) + "~";
+  size_t room = marks ? 10 : 14;
+  if (name.size() > room) name = name.substr(0, room - 1) + "~";
   text(x0 + 6, y, utf8(name), on ? SELTEXT : isLoaded ? GREEN : GREY, true);
-  if (v.origin > ORIGIN_NONE && v.origin < ORIGIN_COUNT) icon(x0 + 70, y + 1, 10 + v.origin, WHITE);
-  if (verify) {
-    static const int ICON[] = { 3, 2, 1, 1, 2 };  // by Check
-    const RGB888 ICON_COLOR[] = { GREY, RED, AMBER, GREEN, RED };
-    icon(x0 + 80, y + 1, ICON[(int)v.check], ICON_COLOR[(int)v.check]);
-  }
+  if (!marks) {
+    // nothing else: the kind and the date below
+  } else if (v.origin > ORIGIN_NONE && v.origin < ORIGIN_COUNT)
+    icon(x0 + 70, y + 1, 10 + v.origin, WHITE);
+  if (marks && verify) { icon(x0 + 80, y + 1, CHECK_ICON[(int)v.check], checkColor(v.check)); }
   int stage = v.stage >= 0 && v.stage < STAGE_COUNT ? (int)v.stage : (int)STAGE_RELEASE;
   text(x0 + 92, y, STAGE_SHORT[stage], on ? SELTEXT : stage == STAGE_RELEASE ? RGB888(85, 255, 85) : PURE_AMBER, true);
   if (v.date) {
@@ -209,6 +217,75 @@ void Ui::versionRow(int x0, int y, int w, Version const & v, bool on, bool isLoa
              (unsigned)(v.date / 10000 % 100));
     text(x0 + 142, y, date, on ? SELTEXT : GREY, true);
   }
+}
+
+// The line under the versions of the list: where the version is among them on the left, always in
+// the same place; centred in the rest, the marks of where it is published and of its fingerprint, its
+// whole name, what keeps it from starting (or that it is an update file) and "loaded", in green. Each
+// cell is written over the old line, nothing cleared first: it does not blink.
+void Ui::versionLine(int x0, int y, int chars, Emulator const & e, Version const & v, int at, int count,
+                     std::string const & loaded) {
+  char pos[40];
+  if (count < (int)e.versions.size())
+    snprintf(pos, sizeof(pos), "%d/%d (%d)", at + 1, count, (int)e.versions.size());
+  else
+    snprintf(pos, sizeof(pos), "%d/%d", at + 1, count);
+  std::string cells(chars, ' ');  // in the codepage of the fonts, a character a cell
+  std::vector<RGB888> color(chars, GREY);
+  auto put = [&](int c, std::string const & t, RGB888 colour) {
+    for (char ch : latin1(t)) {
+      if (c >= chars) break;
+      cells[c] = ch;
+      color[c++] = colour;
+    }
+    return c;
+  };
+  int posEnd = put(0, pos, GREY);
+  bool origin = v.origin > ORIGIN_NONE && v.origin < ORIGIN_COUNT;
+  std::string name = latin1(v.shown()), extra;
+  RGB888 extraColor = GREY;
+  static const Str PROBLEM_TEXT[] = { S_COUNT, S_OLD_LAYOUT, S_NEEDS_PSRAM, S_NO_ZX_KEYBOARD };
+  Problem p = problem(v);
+  if (p != PROBLEM_NONE) {
+    extra = latin1(tr(PROBLEM_TEXT[p]));
+    extraColor = p == PROBLEM_KEYBOARD ? AMBER : RED;
+  } else if (v.app()) {
+    extra = "(upg)";
+    extraColor = CYAN;
+  }
+  bool isLoaded = v.id == loaded;
+  std::string loadedText = latin1(tr(S_LOADED));
+  // the centred part, in cells: a mark takes two (8 px and a gap), " · " three between texts
+  auto width = [&]() {
+    return (origin ? 2 : 0) + (verify ? 2 : 0) + (int)name.size() + (extra.empty() ? 0 : 3 + (int)extra.size()) +
+           (isLoaded ? 3 + (int)loadedText.size() : 0);
+  };
+  int room = chars - posEnd - 2;
+  if (width() > room && name.size() > 2)
+    name = name.substr(0, std::max<int>(1, name.size() - (width() - room) - 1)) + "~";
+  int c = std::max(posEnd + 2, (chars - width()) / 2);
+  int markCell[2] = { -1, -1 };
+  if (origin) {
+    markCell[0] = c;
+    c += 2;
+  }
+  if (verify) {
+    markCell[1] = c;
+    c += 2;
+  }
+  c = put(c, utf8(name), WHITE);
+  if (!extra.empty()) c = put(put(c, " · ", GREY), utf8(extra), extraColor);
+  if (isLoaded) put(put(c, " · ", GREY), tr(S_LOADED), GREEN);
+  // runs of one colour, then the marks over their cells
+  auto same = [](RGB888 a, RGB888 b) { return a.R == b.R && a.G == b.G && a.B == b.B; };
+  for (int i = 0; i < chars;) {
+    int j = i;
+    while (j < chars && same(color[j], color[i])) ++j;
+    line(x0 + i * 6, y, j - i, utf8(cells.substr(i, j - i)), color[i], true);
+    i = j;
+  }
+  if (markCell[0] >= 0) icon(x0 + markCell[0] * 6 + 2, y + 1, 10 + v.origin, WHITE);
+  if (markCell[1] >= 0) icon(x0 + markCell[1] * 6 + 2, y + 1, CHECK_ICON[(int)v.check], checkColor(v.check));
 }
 
 // Under the versions: where the selected one is among them, its whole name, and what keeps it from
@@ -445,20 +522,24 @@ void Ui::menuList(std::vector<Emulator> const & list, std::vector<int> const & v
     text(10, y + 34, utf8(sys), on ? SELTEXT : GREY, true);
     text(102 - (int)num.size() * 6, y + 34, num, on ? SELTEXT : CYAN, true);
   }
-  // another emulator above or below the selected one: arrows under the column
-  triangle(46, 178, 2, sel > 0 ? CYAN : BLACK);
-  triangle(66, 178, 3, sel + 1 < count ? CYAN : BLACK);
   models.clear();
   modelsX = -1;
 
-  // the table of versions, seven rows, the selected one in view
+  // the table of versions, seven rows, the selected one in view. Its frame and headings only when
+  // the emulator or the filter change; each row only when what it shows changes (no blinking)
   Emulator const & e = list[sel];
   std::vector<int> visible = visibleVersions(e, filter, loaded, pinned);
-  box(112, 28, 204, 142, PANEL, DIM);
-  text(118, 32, tr(S_COL_VERSION), CYAN, true);
-  text(204, 32, tr(S_COL_TYPE), CYAN, true);
-  text(254, 32, tr(S_COL_DATE), CYAN, true);
-  box(116, 43, 196, 1, DIM, DIM, 0);
+  const int ROWS = 7;
+  int tkey = (sel * FILTER_COUNT + filter) * 1000 + (int)visible.size();
+  if (tableKey != tkey) {
+    tableKey = tkey;
+    for (auto & r : rowKey) r = -1;
+    box(112, 28, 204, 142, PANEL, DIM);
+    text(118, 32, tr(S_COL_VERSION), CYAN, true);
+    text(204, 32, tr(S_COL_TYPE), CYAN, true);
+    text(254, 32, tr(S_COL_DATE), CYAN, true);
+    box(116, 43, 196, 1, DIM, DIM, 0);
+  }
   if (visible.empty()) {
     // what there is not, inside the table, cut between words; the key of the filter under it
     const char * kindName = tr((Str)(S_STAGE_ALPHA + STAGE_RELEASE + FILTER_RELEASE - filter));
@@ -480,21 +561,26 @@ void Ui::menuList(std::vector<Emulator> const & list, std::vector<int> const & v
     return;
   }
   int at = std::find(visible.begin(), visible.end(), ver[sel]) - visible.begin();
-  const int ROWS = 7;
   int top = std::max(0, std::min(at - ROWS / 2, (int)visible.size() - ROWS));
   for (int r = 0; r < ROWS && top + r < (int)visible.size(); ++r) {
     Version const & v = e.versions[visible[top + r]];
-    versionRow(114, 50 + r * 16, 192, v, top + r == at, v.id == loaded);
+    bool on = top + r == at, isLoaded = v.id == loaded;
+    int key = ((visible[top + r] * 2 + on) * 2 + isLoaded) * 8 + (int)v.check;
+    if (rowKey[r] == key) continue;
+    rowKey[r] = key;
+    versionRow(114, 50 + r * 16, 192, v, on, isLoaded, false);
   }
   // where the version is among them: a thin bar on the right
   if (visible.size() > 1) {
     const int X = 310, Y = 47, H = 118;
     int thumb = std::max(4, H * ROWS / (int)visible.size());
     if (thumb > H) thumb = H;
-    box(X, Y, 2, H, DIM, DIM, 0);
-    box(X, Y + (H - thumb) * at / ((int)visible.size() - 1), 2, thumb, CYAN, CYAN, 0);
+    int y = Y + (H - thumb) * at / ((int)visible.size() - 1);
+    box(X, Y, 2, y - Y, DIM, DIM, 0);
+    box(X, y, 2, thumb, CYAN, CYAN, 0);
+    box(X, y + thumb, 2, Y + H - y - thumb, DIM, DIM, 0);
   }
-  line(112, 174, 34, versionDetail(e, e.versions[ver[sel]], at, visible.size(), loaded), WHITE, true);
+  versionLine(112, 174, 34, e, e.versions[ver[sel]], at, visible.size(), loaded);
 }
 
 // The carousel: one big card, the ones next to it at the edges, and three versions under it
