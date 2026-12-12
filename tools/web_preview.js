@@ -145,7 +145,7 @@ const db = [
 let settings = {
   language: lang,
   theme: 'grafito',
-  menu: 'list',
+  menu: 'cards',
   autoboot: 3,
   screensaver: 5,
   verify: 1,
