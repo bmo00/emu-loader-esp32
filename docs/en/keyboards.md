@@ -2,7 +2,7 @@
 
 [README](../../README.md) · [Installation](installation.md) · [SD card](sd-card.md) · [Menu](menu.md) · [Controllers](controllers.md) · **Keyboards** · [WiFi and web page](wifi.md) · [Settings](loader-ini.md) · [Español](../es/keyboards.md)
 
-What each key of a Spanish PS/2 or USB keyboard does in ESPectrum, CPCESP and MSPX: the keys of the
+What each key of a Spanish keyboard (PS/2; a USB one, through an adapter) does in ESPectrum, CPCESP and MSPX: the keys of the
 original computer and the functions of each emulator. At the top left of each key, what the PC
 keyboard has printed on it.
 

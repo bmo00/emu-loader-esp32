@@ -421,8 +421,18 @@ void networkMain() {
     auto kb = PS2.keyboard();
     bool ctrlAlt = (kb->isVKDown(fabgl::VK_LCTRL) || kb->isVKDown(fabgl::VK_RCTRL)) &&
                    (kb->isVKDown(fabgl::VK_LALT) || kb->isVKDown(fabgl::VK_RALT));
-    if (k == fabgl::VK_ESCAPE || k == fabgl::VK_F12 || (ctrlAlt && (k == fabgl::VK_DELETE || k == fabgl::VK_KP_DELETE)))
-      backToMenu();
+    bool leave =
+        k == fabgl::VK_ESCAPE || k == fabgl::VK_F12 || (ctrlAlt && (k == fabgl::VK_DELETE || k == fabgl::VK_KP_DELETE));
+    bool other = k == fabgl::VK_u || k == fabgl::VK_U || k == fabgl::VK_n || k == fabgl::VK_N;
+    // while a file comes in, is written to the card or a new loader is installed, the keys that leave
+    // this screen do nothing: a restart or the menu there would leave the file or the flash half done
+    // (sending a file to the browser only reads the card)
+    Activity busy = webActivity();
+    if ((leave || other) && (busy.restart || (busy.doing != N_COUNT && busy.doing != N_SENDING))) {
+      LOG("WiFi mode: key ignored while busy (%d)", (int)busy.doing);
+      continue;
+    }
+    if (leave) backToMenu();
     if (k == fabgl::VK_u || k == fabgl::VK_U) {
       versionsScreen();
       full = true;

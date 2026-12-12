@@ -8,7 +8,7 @@ int themeIndex(std::string const & key) {
   return -1;
 }
 
-const char * const MENU_KEYS[MENU_LAYOUT_COUNT] = { "list", "carousel", "cards" };
+const char * const MENU_KEYS[MENU_LAYOUT_COUNT] = { "list", "carousel", "cards", "minimal" };
 
 int menuIndex(std::string const & key) {
   for (int i = 0; i < MENU_LAYOUT_COUNT; ++i)

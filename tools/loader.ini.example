@@ -57,9 +57,10 @@ theme=grafito
 
 ; How the menu shows the emulators and their versions (also in the O screen and the web page).
 ;   list = the emulators in a column and a table of versions, carousel = a big card each,
-;   cards = three cards side by side and the version under them
-; Default: list
-menu=list
+;   cards = three cards side by side and the version under them,
+;   minimal = the cards without the title and the keys, taller
+; Default: cards
+menu=cards
 
 ; Versions shown in the menu (the F key cycles through them).
 ;   all        = every .bin found

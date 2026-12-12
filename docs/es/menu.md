@@ -2,15 +2,15 @@
 
 [README](../../README.es.md) · [Instalación](installation.md) · [Tarjeta SD](sd-card.md) · **Menú** · [Mandos](controllers.md) · [Teclados](keyboards.md) · [WiFi y página web](wifi.md) · [Ajustes](loader-ini.md) · [English](../en/menu.md)
 
-<img src="../images/menu.png" width="480" alt="Menú principal">
+<img src="../images/menu-cards.png" width="480" alt="Menú principal">
 
 Elige un emulador con las flechas izquierda y derecha, una versión con arriba y abajo, y pulsa
 Enter. El loader guarda la configuración del emulador que estaba funcionando, flashea el elegido, le
 devuelve la configuración que tenía y lo arranca. El botón de reset, o encender la placa, vuelve aquí.
 
-A la izquierda, una tarjeta por cada emulador con al menos una imagen en la tarjeta SD (tres a la vez;
-si hay más se desplazan, con flechas bajo la columna), con el sistema y cuántas versiones tiene. A la
-derecha, las versiones del elegido en una tabla, siete a la vez, con la elegida a la vista. Sin ninguna
+Una tarjeta por cada emulador con al menos una imagen en la tarjeta SD (tres a la vez; si hay más se
+desplazan), con el sistema y cuántas versiones tiene; debajo, la versión elegida en un recuadro. El
+menú tiene otras vistas: ver [Apariencia](#apariencia). Sin ninguna
 imagen, en el sitio de las tarjetas se indica dónde copiarlas; W sigue abriendo el
 [modo WiFi](wifi.md) para subirlas.
 
@@ -19,17 +19,32 @@ imagen, en el sitio de las tarjetas se indica dónde copiarlas; W sigue abriendo
 Cuando ya hay un emulador cargado, arranca solo a los pocos segundos (*Arranque automático*) salvo
 que se pulse una tecla; la cuenta atrás se ve arriba a la derecha.
 
-### Vistas y temas
-El menú tiene tres vistas (Opciones, Apariencia, *Menú*): la **lista** de arriba, un **carrusel** con
-una tarjeta grande cada vez y tres versiones debajo, y tres **tarjetas** una al lado de otra con la
-versión en un recuadro debajo. En la tarjeta elegida del carrusel y de las
-tarjetas se desplazan, de derecha a izquierda, los ordenadores que emula (ESPectrum: 48K, 128K, +2,
-+2A, +3, Pentagon, TK90X, TK95 y ZX81 con su ROM; CPCESP: CPC 464, 664 y 6128; MSPX: MSX1 PAL y NTSC).
+## Apariencia
+La vista del menú y el tema se eligen en Opciones, Apariencia (también en `loader.ini` y en la página
+web). En la tarjeta elegida de todas las vistas menos la lista se desplazan, de derecha a izquierda,
+los ordenadores que emula (ESPectrum: 48K, 128K, +2, +2A, +3, Pentagon, TK90X, TK95 y ZX81 con su ROM;
+CPCESP: CPC 464, 664 y 6128; MSPX: MSX1 PAL y NTSC).
 
-<img src="../images/menu-carousel.png" width="320" alt="Vista de carrusel"> <img src="../images/menu-cards.png" width="320" alt="Vista de tarjetas">
+### Vistas
+**Tarjetas** (la predeterminada): tres tarjetas una al lado de otra y la versión en un recuadro debajo.
 
-Los colores de todas las pantallas siguen el tema (Opciones, Apariencia, *Tema*): Grafito (el de
-fábrica), Noche, Grises, Spectrum, Amstrad y MSX.
+<img src="../images/menu-cards.png" width="480" alt="Vista de tarjetas">
+
+**Minimalista**: las tarjetas sin el título ni las teclas, más altas. Las teclas funcionan igual; F1
+las muestra.
+
+<img src="../images/menu-minimal.png" width="480" alt="Vista minimalista">
+
+**Lista**: los emuladores en una columna y las versiones del elegido en una tabla.
+
+<img src="../images/menu.png" width="480" alt="Vista de lista">
+
+**Carrusel**: una tarjeta grande cada vez y tres versiones debajo.
+
+<img src="../images/menu-carousel.png" width="480" alt="Vista de carrusel">
+
+### Temas
+Los colores de todas las pantallas: Grafito (el predeterminado), Noche, Grises, Spectrum, Amstrad y MSX.
 
 <img src="../images/themes.png" width="640" alt="Los seis temas">
 
@@ -62,10 +77,11 @@ Los joysticks, los mandos y el teclado ZX Spectrum tienen sus propias teclas: ve
 [Mandos](controllers.md).
 
 ## Qué dice la pantalla
-**Cada versión** de la tabla (y del carrusel) muestra su nombre (en verde si es la cargada), una marca
-de dónde se publica (GitHub, Patreon, web, privada), su marca de huella, su tipo (Release, RC, Pre,
-Beta, Alpha) y la fecha en que se publicó cuando la lista de huellas la conoce (`11/08/25`). Debajo de
-la tabla, la elegida con su posición y su nombre entero, seguido de:
+**Cada versión** de la tabla muestra su nombre (en verde si es la cargada), su tipo (Release, RC, Pre,
+Beta, Alpha) y la fecha en que se publicó cuando la lista de huellas la conoce (`11/08/25`); en el
+carrusel, también una marca de dónde se publica (GitHub, Patreon, web, privada) y su marca de huella.
+Debajo de la tabla, la posición de la elegida a la izquierda y, centradas, esas dos marcas, su nombre
+entero y:
 
 | Texto | Significado |
 |---|---|
@@ -73,9 +89,10 @@ la tabla, la elegida con su posición y su nombre entero, seguido de:
 | `(upg)` | un [fichero de actualización](sd-card.md#imágenes-de-los-emuladores), solo la aplicación: su versión es la de su huella |
 | `cargada` | la versión que tiene ahora la placa: arranca enseguida, sin flashear |
 | `necesita PSRAM`, `particiones antiguas`, `sin teclado ZX` | no puede arrancar, o solo en parte: ver [Qué puede arrancar](sd-card.md#qué-puede-arrancar) |
-| dos marcas junto a cada versión | de dónde viene y su huella (más abajo) |
+| dos marcas | de dónde viene y su huella (más abajo) |
 
-En la vista de tarjetas lo mismo está en el recuadro de la versión, debajo de las tarjetas, en dos líneas.
+En las vistas de tarjetas y minimalista lo mismo está en el recuadro de la versión, debajo de las
+tarjetas, en dos líneas. La minimalista no muestra las teclas: funcionan igual y F1 las enseña.
 
 **El pie**, debajo de una línea: la placa y el modo de vídeo a la izquierda; a la derecha,
 los teclados (membrana ZX, PS/2, Bluetooth) y joysticks encontrados con la marca de Bluetooth, y debajo

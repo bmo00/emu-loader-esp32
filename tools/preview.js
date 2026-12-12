@@ -424,8 +424,16 @@ function menu(
     });
     return;
   }
-  if (layout === 'cards') {
-    s.centered(160, 40, s.tr('S_SELECT'), GREY);
+  if (layout === 'cards' || layout === 'minimal') {
+    // minimal: the cards without "Select an emulator" nor the keys, taller, and a taller version box
+    const M = layout === 'minimal',
+      cy = M ? 32 : 66,
+      ch = M ? 118 : 80,
+      by = M ? 160 : 151,
+      bh = M ? 46 : 34,
+      l1 = by + (M ? 8 : 4),
+      l2 = by + (M ? 26 : 20);
+    if (!M) s.centered(160, 40, s.tr('S_SELECT'), GREY);
     // a card per emulator with images, up to three centred, scrolling when there are more (as Ui::menu)
     const first = Math.max(0, Math.min(sel - 1, list.length - 3));
     const shown = Math.min(list.length, 3);
@@ -436,37 +444,39 @@ function menu(
         on = n === sel,
         art = img(e.key),
         nv = e.versions.length;
-      s.box(x, 66, 100, 80, on ? DARK : BLACK, on ? SELLINE : DIM, on ? 3 : 1);
-      s.image(x + Math.floor((100 - art.w) / 2), 72 + Math.floor((32 - art.h) / 2), art);
-      s.centered(x + 50, 110, e.system, on ? WHITE : GREY, true);
+      s.box(x, cy, 100, ch, on ? DARK : BLACK, on ? SELLINE : DIM, on ? 3 : 1);
+      s.image(x + Math.floor((100 - art.w) / 2), cy + (M ? 14 : 6) + Math.floor((32 - art.h) / 2), art);
+      const small = !M || e.system.length > 11;
+      s.centered(x + 50, cy + (M ? 60 : 44) + (small ? 1 : 0), e.system, on ? WHITE : GREY, small);
       // the selected card: the computers it emulates, scrolling from right to left
       if (on && (e.models || MODELS[e.key])) {
         const loop = (e.models || MODELS[e.key]) + ' · ',
           w = loop.length * 6,
           start = x + 96 - (tick % w);
-        for (let k = -1; k <= 2; k++) s.clipped(start + k * w, 120, loop, CYAN, x + 4, x + 96);
+        for (let k = -1; k <= 2; k++) s.clipped(start + k * w, cy + (M ? 80 : 54), loop, CYAN, x + 4, x + 96);
       }
       s.centered(
         x + 50,
-        132,
+        cy + (M ? 98 : 66),
         s.tr(nv === 1 ? 'S_VERSIONS_ONE' : 'S_VERSIONS_MANY').replace('%d', nv),
         on ? CYAN : GREY,
         true,
       );
     });
-    s.tri(1, 106, 0, first > 0 ? WHITE : BLACK);
-    s.tri(318, 106, 1, first + 3 < list.length ? WHITE : BLACK);
+    s.tri(1, cy + ch / 2, 0, first > 0 ? WHITE : BLACK);
+    s.tri(318, cy + ch / 2, 1, first + 3 < list.length ? WHITE : BLACK);
     const e = list[sel];
-    s.box(4, 151, 312, 34, BLACK, AMBER);
+    s.box(4, by, 312, bh, BLACK, AMBER);
     if (e.versions.length > 1) {
-      s.tri(14, 162, 2, AMBER);
-      s.tri(14, 174, 3, AMBER);
+      s.tri(14, by + bh / 2 - 6, 2, AMBER);
+      s.tri(14, by + bh / 2 + 6, 3, AMBER);
     }
     // Ui::positionBar: where the version is among them
     if (e.versions.length > 1) {
-      const thumb = Math.max(3, Math.floor(27 / e.versions.length)),
-        top = 155 + Math.floor(((27 - thumb) * ver) / (e.versions.length - 1));
-      s.fill(307, 155, 3, 27, DIM);
+      const H = bh - 7,
+        thumb = Math.max(3, Math.floor(H / e.versions.length)),
+        top = by + 4 + Math.floor(((H - thumb) * ver) / (e.versions.length - 1));
+      s.fill(307, by + 4, 3, H, DIM);
       s.fill(307, top, 3, thumb, AMBER);
     }
     // as Ui::menu: first line centred, the origin icon and the version with its date (yyyymmdd in the database)
@@ -477,10 +487,10 @@ function menu(
     const titleShown = title.slice(0, 34 - (origin ? 2 : 0));
     let x1 = 24 + Math.floor((Math.max(24, CX - (titleShown.length + (origin ? 2 : 0)) * 4) - 24) / 8) * 8;
     if (origin) {
-      icon(s, x1, 158, 'origin:' + origin, WHITE);
+      icon(s, x1, l1 + 3, 'origin:' + origin, WHITE);
       x1 += 16;
     }
-    s.text(x1, 155, titleShown, WHITE);
+    s.text(x1, l1, titleShown, WHITE);
     const v = e.versions[ver],
       bad = incompatible(e.key, v),
       isLoaded = loaded === `${e.key}-${v}`;
@@ -489,7 +499,7 @@ function menu(
     );
     // second line, as Ui::menu: the position on the left; centred, kind, problem or (upg), loaded, mark
     const pos = `${ver + 1}/${e.versions.length}`;
-    s.text(22, 171, pos, GREY, true);
+    s.text(22, l2, pos, GREY, true);
     const pieces = [[stageName[0].toUpperCase() + stageName.slice(1), WHITE]];
     if (bad) pieces.push([s.tr('S_INCOMPATIBLE'), RED]);
     else if (upg) pieces.push(['(upg)', CYAN]);
@@ -501,10 +511,10 @@ function menu(
     let x = Math.max(22 + pos.length * 6 + 12, CX - Math.floor(width / 2));
     x = 22 + Math.floor((x - 22 + 5) / 6) * 6;
     pieces.forEach(([t, c, mark], i) => {
-      if (i && !mark) s.text(x, 171, ' - ', GREY, true);
+      if (i && !mark) s.text(x, l2, ' - ', GREY, true);
       x += gap([t, c, mark], i);
-      if (mark) icon(s, x + 2, 172, mark, c);
-      else s.text(x, 171, t, c, true);
+      if (mark) icon(s, x + 2, l2 + 1, mark, c);
+      else s.text(x, l2, t, c, true);
       x += t.length * 6;
     });
   } else {
@@ -528,18 +538,17 @@ function menu(
       };
     };
     const STAGE_SHORT = ['Alpha', 'Beta', 'Pre', 'RC', 'Release'];
-    const versionRow = (x0, y, w, r, on) => {
+    const checkColor = c => (c === 'ok' ? GREEN : c === 'known' ? AMBER : c === 'bad' ? RED : GREY);
+    // marks: the carousel; the list has them in the line under the table (Ui::versionLine)
+    const versionRow = (x0, y, w, r, on, marks = true) => {
       s.box(x0, y - 3, w, 15, on ? DARK : PANEL, on ? SELLINE : PANEL, on ? 1 : 0);
-      const name = r.v.length > 10 ? r.v.slice(0, 9) + '~' : r.v;
+      const room = marks ? 10 : 14;
+      const name = r.v.length > room ? r.v.slice(0, room - 1) + '~' : r.v;
       s.text(x0 + 6, y, name, on ? SELTEXT : r.loaded ? GREEN : GREY, true);
-      icon(s, x0 + 70, y + 1, 'origin:' + r.origin);
-      icon(
-        s,
-        x0 + 80,
-        y + 1,
-        r.check,
-        r.check === 'ok' ? GREEN : r.check === 'known' ? AMBER : r.check === 'bad' ? RED : GREY,
-      );
+      if (marks) {
+        icon(s, x0 + 70, y + 1, 'origin:' + r.origin);
+        icon(s, x0 + 80, y + 1, r.check, checkColor(r.check));
+      }
       s.text(x0 + 92, y, STAGE_SHORT[r.stage], on ? SELTEXT : r.stage === 4 ? LGREEN : PURE_AMBER, true);
       s.text(x0 + 142, y, r.date, on ? SELTEXT : GREY, true);
     };
@@ -568,8 +577,6 @@ function menu(
         s.text(10, y + 34, em.system.slice(0, 15 - num.length), on ? SELTEXT : GREY, true);
         s.text(102 - num.length * 6, y + 34, num, on ? SELTEXT : CYAN, true);
       });
-      if (sel > 0) s.tri(46, 178, 2, CYAN);
-      if (sel + 1 < list.length) s.tri(66, 178, 3, CYAN);
       s.box(112, 28, 204, 142, PANEL, DIM);
       s.text(118, 32, s.tr('S_COL_VERSION'), CYAN, true);
       s.text(204, 32, s.tr('S_COL_TYPE'), CYAN, true);
@@ -578,14 +585,31 @@ function menu(
       const ROWS = 7,
         top = Math.max(0, Math.min(ver - 3, e.versions.length - ROWS));
       for (let r = 0; r < ROWS && top + r < e.versions.length; r++)
-        versionRow(114, 50 + r * 16, 192, rowOf(e.key, e.versions[top + r], top + r), top + r === ver);
+        versionRow(114, 50 + r * 16, 192, rowOf(e.key, e.versions[top + r], top + r), top + r === ver, false);
       if (e.versions.length > 1) {
         const H = 118,
           thumb = Math.min(H, Math.max(4, Math.floor((H * ROWS) / e.versions.length)));
         s.fill(310, 47, 2, H, DIM);
         s.fill(310, 47 + Math.floor(((H - thumb) * ver) / (e.versions.length - 1)), 2, thumb, CYAN);
       }
-      centredIn(112, 34, 174, detail, WHITE);
+      // Ui::versionLine: the position on the left; centred, the marks, the name, a problem or (upg), loaded
+      const r = rowOf(e.key, v, ver),
+        pos = `${ver + 1}/${e.versions.length}`,
+        extra = bad ? [s.tr('S_INCOMPATIBLE'), RED] : upg ? ['(upg)', CYAN] : null,
+        isLoaded = loaded === `${e.key}-${v}`;
+      s.text(112, 174, pos, GREY, true);
+      const width = 4 + v.length + (extra ? 3 + extra[0].length : 0) + (isLoaded ? 3 + s.tr('S_LOADED').length : 0);
+      let c = Math.max(pos.length + 2, Math.floor((34 - width) / 2));
+      icon(s, 112 + c * 6 + 2, 175, 'origin:' + r.origin);
+      icon(s, 112 + (c + 2) * 6 + 2, 175, r.check, checkColor(r.check));
+      c += 4;
+      const put = (str, col) => {
+        s.text(112 + c * 6, 174, str, col, true);
+        c += str.length;
+      };
+      put(v, WHITE);
+      if (extra) (put(' · ', GREY), put(...extra));
+      if (isLoaded) (put(' · ', GREY), put(s.tr('S_LOADED'), GREEN));
     } else {
       // Ui::menuCarousel: one big card, the ones next to it at the edges, three versions under it
       if (sel > 0) s.box(-1, 36, 22, 76, PANEL, DIM);
@@ -617,20 +641,23 @@ function menu(
     const t = s.tr('S_BOOT_IN').replace('%d', countdown);
     s.text(314 - t.length * 6, 7, t, PURE_AMBER, true);
   }
-  footer(s, {
-    layout: 'A',
-    keys,
-    board,
-    video,
-    keyboard,
-    membrane,
-    btKeyboard,
-    pads,
-    mouse,
-    bt,
-    btConnected,
-    filter,
-  });
+  if (layout === 'minimal') {
+    foot(s, { board, video, keyboard, membrane, btKeyboard, pads, mouse, bt, btConnected });
+  } else
+    footer(s, {
+      layout: 'A',
+      keys,
+      board,
+      video,
+      keyboard,
+      membrane,
+      btKeyboard,
+      pads,
+      mouse,
+      bt,
+      btConnected,
+      filter,
+    });
 }
 const panel = s => s.box(20, 70, 280, 110, PANEL, SELLINE, 2);
 function ask(s, from) {
@@ -1891,6 +1918,29 @@ const shots = [
     'readme-menu-cards',
     'en',
     s => menu(s, { layout: 'cards', tick: 90, sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11' }),
+  ],
+  [
+    'readme-menu-minimal',
+    'en',
+    s => menu(s, { layout: 'minimal', tick: 90, sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11' }),
+  ],
+  [
+    'menu-minimal-es',
+    'es',
+    s =>
+      menu(s, {
+        layout: 'minimal',
+        tick: 90,
+        sel: 1,
+        ver: 0,
+        loaded: 'espectrum-1.4.11',
+        check: 'ok',
+        origin: 'github',
+        keyboard: true,
+        pads: ['md', 'bt'],
+        bt: 1,
+        btConnected: 1,
+      }),
   ],
   ['readme-options', 'en', s => options(s, 4)],
   ['readme-video', 'en', s => videoModes(s, 6, 1, true)],

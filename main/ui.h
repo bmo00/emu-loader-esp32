@@ -51,14 +51,22 @@ public:
   Filter filter = FILTER_ALL;
   bool videoSync = true;  // checkbox of the video screen
   bool verify = true;     // show fingerprint checks
-  int layout = 0;         // MenuLayout (themes.h): how the menu shows the emulators (menu=)
-  std::string pinned;     // version shown whatever the filter says (default= in loader.ini)
+  // the cards and the minimal view: card top and height, version box top and height, rows of the
+  // logo, the system, the models and the count inside a card, and the two lines of the box
+  struct CardsGeometry {
+    int cardY, cardH, boxY, boxH, artDy, systemDy, modelsDy, countDy, line1, line2;
+  };
+  CardsGeometry cardsGeometry() const;
+  int layout = 0;      // MenuLayout (themes.h): how the menu shows the emulators (menu=)
+  std::string pinned;  // version shown whatever the filter says (default= in loader.ini)
 
 private:
   bool yesNo();
   void icon(int x, int y, int kind, RGB888 color);
-  int cardKey[3] = { -1, -1, -1 };  // what each card slot shows, to redraw only changes
-  std::string models;               // scroller of the selected card: its text, x of the card
+  int cardKey[3] = { -1, -1, -1 };                 // what each card slot shows, to redraw only changes
+  int tableKey = -1;                               // the list: the emulator and filter its table of versions shows
+  int rowKey[7] = { -1, -1, -1, -1, -1, -1, -1 };  // and what each of its rows shows
+  std::string models;                              // scroller of the selected card: its text, x of the card
   int modelsX = -1;
   int64_t modelsStart = 0;                               // ms when they started scrolling
   int barDrawn = -1;                                     // progress bar (Screen::bar)
@@ -73,7 +81,9 @@ private:
   void positionBar(int at, int count);
   void menuCarousel(std::vector<Emulator> const & list, std::vector<int> const & ver, int sel,
                     std::string const & loaded);
-  void versionRow(int x0, int y, int w, Version const & v, bool on, bool isLoaded);
+  void versionRow(int x0, int y, int w, Version const & v, bool on, bool isLoaded, bool marks = true);
+  void versionLine(int x0, int y, int chars, Emulator const & e, Version const & v, int at, int count,
+                   std::string const & loaded);
   std::string versionDetail(Emulator const & e, Version const & v, int at, int count, std::string const & loaded);
 
   Image flags[LANG_COUNT];
