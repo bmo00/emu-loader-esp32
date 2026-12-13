@@ -14,8 +14,8 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 and its BTstack 
     idf.py build
 
 - `tools/make_assets.js` downloads the logos of ESPectrum and CPCESP (used with the permission of
-  their author, not stored in this repository), draws the name of MSPX and
-  the flags, and writes `main/generated/assets.inc`; without it the firmware builds and the menu shows
+  their author, not stored in this repository), draws the names of MSPX and
+  CoupESP and the flags, and writes `main/generated/assets.inc`; without it the firmware builds and the menu shows
   text.
 - The WiFi mode is in `main/net/`; its page, `main/net/page.html`, is built into the app compressed.
 - `sdkconfig.defaults`: one binary for every board, with PSRAM support and the Bluetooth controller

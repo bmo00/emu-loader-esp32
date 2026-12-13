@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "catalog.h"
+#include "emulators.h"
 
 static const uint32_t TAG_BASE = ('B' << 24) | ('T' << 16);
 
@@ -146,7 +147,7 @@ void btSlots(std::string slot[BT_SLOTS], std::vector<BtRecord> const & records,
 }
 
 int btShareWith(std::string const & emulator, int features) {
-  if (features < 0) return emulator == "espectrum" ? BT_SHARE_SLOTS : BT_SHARE_NONE;
+  if (features < 0) return behavesAs(emulator, "").emulator == "espectrum" ? BT_SHARE_SLOTS : BT_SHARE_NONE;
   if (!(features & FEATURE_BLUETOOTH)) return BT_SHARE_NONE;
   return features & FEATURE_BT_SLOTS ? BT_SHARE_SLOTS : BT_SHARE_KEYS;
 }

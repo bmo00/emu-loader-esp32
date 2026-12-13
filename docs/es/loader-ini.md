@@ -61,8 +61,8 @@ fichero.
 | Buscar también versiones nuevas de los emuladores al entrar en el modo WiFi | `update_check` | 1: se busca todo al arrancar el modo WiFi; 0: solo cuando se pide (U, o *Buscar* en la web) | 0 | O, web |
 | Incluir versiones de prueba | `update_channel` | `release`, o `prerelease` para que también se ofrezcan las versiones de prueba, del loader y de los emuladores (todos los repositorios de GitHub) | `release` | O, web |
 | Repositorio del loader | `update_repo` | `propietario/repo` en GitHub | `bmo00/emu-loader-esp32` | |
-| Repositorios de los emuladores | `repo_espectrum`, `repo_cpcesp`, `repo_mspx` | `propietario/repo`; vacío: ninguno | `EremusOne/ESPectrum`, `EremusOne/CPCESP_alpha`, vacío | |
-| Instaladores web de los emuladores | `web_espectrum`, `web_cpcesp`, `web_mspx` | dirección del `manifest.json` del botón *Instalar* de una página web; vacío: ninguno | `https://retroespmachine.com/firmware/espectrum/manifest.json`, `https://retroespmachine.com/firmware/cpcesp/manifest.json`, `https://zxespectrum.speccy.org/flash/mspx01.json` | |
+| Repositorios de los emuladores | `repo_espectrum`, `repo_cpcesp`, `repo_mspx`, `repo_coupesp` | `propietario/repo`; vacío: ninguno | `EremusOne/ESPectrum`, `EremusOne/CPCESP_alpha`, vacío, vacío | |
+| Instaladores web de los emuladores | `web_espectrum`, `web_cpcesp`, `web_mspx`, `web_coupesp` | dirección del `manifest.json` del botón *Instalar* de una página web; vacío: ninguno | `https://retroespmachine.com/firmware/espectrum/manifest.json`, `https://retroespmachine.com/firmware/cpcesp/manifest.json`, `https://zxespectrum.speccy.org/flash/mspx01.json`, vacío | |
 
 Un instalador web (ESP Web Tools) graba la placa desde el navegador con los ficheros que indica su
 manifiesto. El loader lee en él la versión y ofrece su imagen para ESP32 (la imagen completa de la

@@ -333,6 +333,19 @@ static void testConfig() {
   CHECK(emulatorVideoMode("espectrum", "1.4.15", V_VGA720_60) == 0 &&
         emulatorVideoMode("espectrum", "1.4.15", V_VGA384_50) == 1);
   CHECK(emulatorVideoMode("mspx", "0.1.alpha", V_CRT384) == 2 && emulatorVideoMode("amiga", "1", 0) == -1);
+  // CoupESP: as ESPectrum 1.5, its settings in "coupesp"
+  CHECK(behavesAs("coupesp", "0.1").emulator == "espectrum" && behavesAs("coupesp", "0.1").version == "1.5" &&
+        behavesAs("cpcesp", "1.0").emulator == "cpcesp" && behavesAs("cpcesp", "1.0").version == "1.0");
+  CHECK(!strcmp(emulatorNamespace("coupesp", "0.1"), "coupesp") && emulatorHasEasterEgg("coupesp", "0.1") &&
+        emulatorHasCompositeSync("coupesp", "0.1"));
+  CHECK(emulatorVideoMode("coupesp", "0.1", V_CRT768) == 2 && emulatorVideoMode("coupesp", "0.1", V_VGA720_60) == 0 &&
+        emulatorVideoMode("coupesp", "0.1", V_VGA720X576_50) == 1);
+  {
+    int mode = -1, aspect = -1;
+    CHECK(emulatorBootKeys("coupesp", "0.1", { 1, 'W' }, mode, aspect) && mode == 0 && aspect == 1);
+    CHECK(!emulatorBootKeys("coupesp", "0.1", { 4, 'W' }, mode, aspect));
+  }
+  CHECK(btShareWith("coupesp", -1) == BT_SHARE_SLOTS);
 
   // values of the options screen
   {
@@ -1413,15 +1426,16 @@ static void testTextWidths() {
 // Extra emulators of loader.ini: parsed, kept by Config, in the catalogue, on the web page, offered
 static void testExtraEmulators() {
   EmulatorInfo e;
-  CHECK(!parseExtraEmulator("", e) && !parseExtraEmulator("my emu", e) && !parseExtraEmulator("ESPectrum|x", e));
+  CHECK(!parseExtraEmulator("", e) && !parseExtraEmulator("my emu", e) && !parseExtraEmulator("ESPectrum|x", e) &&
+        !parseExtraEmulator("coupesp", e));
   CHECK(parseExtraEmulator(" MyEmu ", e) && e.key == "myemu" && e.title == "MyEmu" && e.extra && e.files.empty());
   CHECK(parseExtraEmulator(
             "myemu | My Emu | ZX Spectrum | 48K · 128K | someone/myemu | full.bin, full_lite.bin : lite ,", e) &&
         e.key == "myemu" && e.title == "My Emu" && e.system == "ZX Spectrum" && e.models == "48K · 128K" &&
         e.repo == "someone/myemu" && e.files.size() == 2 && e.files[0].first == "full.bin" &&
         e.files[0].second.empty() && e.files[1].first == "full_lite.bin" && e.files[1].second == "lite");
-  CHECK(parseExtraEmulator("coupesp | CoupESP | SAM Coupé | | | | https://example.com/coupesp/manifest.json", e) &&
-        e.repo.empty() && e.files.empty() && e.web == "https://example.com/coupesp/manifest.json" &&
+  CHECK(parseExtraEmulator("samemu | SAM Emu | SAM Coupé | | | | https://example.com/samemu/manifest.json", e) &&
+        e.repo.empty() && e.files.empty() && e.web == "https://example.com/samemu/manifest.json" &&
         parseExtraEmulator("myemu", e) && e.web.empty());
 
   write(SD_ROOT "/loader.ini",
@@ -1432,10 +1446,11 @@ static void testExtraEmulators() {
   c.load();
   // the web installers of the built-in emulators: given unless loader.ini says otherwise
   CHECK(c.emulatorWeb[0].find("/espectrum/manifest.json") != std::string::npos &&
-        c.emulatorWeb[2].find("speccy.org/flash/mspx") != std::string::npos);
-  CHECK(c.extraEmulators.size() == 4 && emulators().size() == 6 && emulators()[3].key == "myemu" &&
-        emulators()[5].key == "last" && emulators()[4].key == "other" && emulatorIndex("MYEMU") == 3 &&
-        findEmulator("toomany") == nullptr);
+        c.emulatorWeb[2].find("speccy.org/flash/mspx") != std::string::npos && c.emulatorWeb[3].empty() &&
+        c.emulatorRepo[3].empty());
+  CHECK(c.extraEmulators.size() == 4 && emulators().size() == 7 && emulators()[3].key == "coupesp" &&
+        emulators()[4].key == "myemu" && emulators()[6].key == "last" && emulators()[5].key == "other" &&
+        emulatorIndex("MYEMU") == 4 && findEmulator("toomany") == nullptr);
   CHECK(c.save() && read(SD_ROOT "/loader.ini").find("extra_emulator1=myemu|My Emu") != std::string::npos);
 
   // the catalogue: its folder, after the built-in ones; the version after its name or its folder
@@ -1464,16 +1479,16 @@ static void testExtraEmulators() {
     return r;
   };
   Installed have;
-  have.files[4].insert("my emu.2606232359.bin");
+  have.files[5].insert("my emu.2606232359.bin");
   std::vector<Release> rel = { release("v2606232359", false, { "full.bin", "full_lite.bin", "firmware.upg" }) };
-  std::vector<Offer> o = offersOf("someone/myemu", 4, rel, false, have);
+  std::vector<Offer> o = offersOf("someone/myemu", 5, rel, false, have);
   CHECK(o.size() == 2 && o[0].version == "2606232359" && o[0].file == "My Emu.2606232359.bin" &&
         o[0].state == OFFER_ON_CARD && o[0].asset == "full.bin" && o[1].version == "2606232359.lite" &&
-        o[1].file == "My Emu.2606232359.lite.bin" && o[1].state == OFFER_NEW && targetKey(4) == "myemu" &&
-        targetTitle(4) == "My Emu");
+        o[1].file == "My Emu.2606232359.lite.bin" && o[1].state == OFFER_NEW && targetKey(5) == "myemu" &&
+        targetTitle(5) == "My Emu" && targetKey(TARGET_COUPESP) == "coupesp");
   // without a list: the .bin and .zip files named after it
   rel = { release("v3", false, { "other-3.bin", "other-3.zip", "firmware.bin" }) };
-  o = offersOf("someone/other", 5, rel, false, have);
+  o = offersOf("someone/other", 6, rel, false, have);
   CHECK(o.size() == 2 && o[0].version == "3" && o[0].file == "other-3.bin");
 
   remove((dir + "/My Emu.2606232359.bin").c_str());
@@ -1481,7 +1496,7 @@ static void testExtraEmulators() {
   rmdir(dir.c_str());
   remove(SD_ROOT "/loader.ini");
   setExtraEmulators({});
-  CHECK(emulators().size() == 3);
+  CHECK(emulators().size() == 4);
 }
 
 // Logos on the card: checked whole before the menu uses them

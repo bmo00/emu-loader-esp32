@@ -254,7 +254,12 @@ def check_reading(api: Api, checks: Checks) -> dict:
         "fingerprint list", status == 200 and isinstance(db, list) and len(db) > 50, f"{count} entries"
     )
 
-    emulators = [e.get("key") for e in info.get("emulators", [])] or ["espectrum", "cpcesp", "mspx"]
+    emulators = [e.get("key") for e in info.get("emulators", [])] or [
+        "espectrum",
+        "cpcesp",
+        "mspx",
+        "coupesp",
+    ]
     for emulator in emulators:
         status, files = api.call("GET", "/api/list?" + query(emu=emulator), timeout=60)
         if status == 200 and isinstance(files, list | dict):

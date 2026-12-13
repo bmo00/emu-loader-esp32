@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..');
 const page = fs.readFileSync(path.join(ROOT, 'main/net/page.html'));
 let lang = process.argv[2] || 'en';
-const EMU = ['espectrum', 'cpcesp', 'mspx'];
+const EMU = ['espectrum', 'cpcesp', 'mspx', 'coupesp'];
 // path -> [size, time, what the menu knows of it]
 const files = new Map([
   [
@@ -290,6 +290,7 @@ const server = http.createServer((req, res) => {
         { key: 'espectrum', title: 'ESPectrum' },
         { key: 'cpcesp', title: 'CPCESP' },
         { key: 'mspx', title: 'MSPX' },
+        { key: 'coupesp', title: 'CoupESP' },
       ],
     });
   if (u.pathname === '/api/list')

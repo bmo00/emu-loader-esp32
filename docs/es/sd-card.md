@@ -20,7 +20,8 @@ WiFi (con la tarjeta sin ninguna, ofrece la última versión de cada emulador):
         |-- firmwares/
         |   |-- espectrum/          imágenes de ESPectrum
         |   |-- cpcesp/             imágenes de CPCESP
-        |   `-- mspx/               imágenes de MSPX
+        |   |-- mspx/               imágenes de MSPX
+        |   `-- coupesp/            imágenes de CoupESP
         `-- logos/                  opcional: logos del menú, <carpeta>.img (modo WiFi o tools/make_logo.py)
 
 Todo se puede hacer también sin sacar la tarjeta, desde la [página web](wifi.md) de la placa.
@@ -82,6 +83,7 @@ lee cada uno, sacado de los propios emuladores:
 | CPCESP hasta la 0.90 | `.sna` | | `.dsk` | |
 | CPCESP 1.0 | `.sna` | `.cdt` `.tzx` `.csw` | `.dsk` | `.zip` |
 | MSPX | | | | cartuchos `.rom` (MegaROM, SCC); su BIOS de MSX en `/.mspx/rom/` ([qué fichero](emulator-settings.md#notas-por-emulador)) |
+| CoupESP | | | | aún no se sabe (no se ha leído ninguna imagen) |
 
 El [explorador](wifi.md#tarjeta-sd) de la página web muestra, junto a cada fichero, qué emuladores
 lo leen.

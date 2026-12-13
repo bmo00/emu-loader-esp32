@@ -1,6 +1,6 @@
 // Makes the artwork of the menu in the loader format. The logos of ESPectrum and CPCESP are
 // downloaded from their sites (used with the permission of their author; they are not stored in this
-// repository); the name of MSPX (as its site shows it) and the flags are drawn here.
+// repository); the names of MSPX (as its site shows it) and CoupESP and the flags are drawn here.
 //   npm install playwright && node tools/make_assets.js
 // Output: main/generated/assets.inc, built into the firmware (not committed), and out/assets/*.img
 // for tools/preview.js. Run it before idf.py build; without it the menu shows text instead.
@@ -109,6 +109,23 @@ const FLAGS = {
           ['SP', '#e7352c'],
           ['X', '#fff'],
         ]),
+        448,
+        128,
+      ),
+      92,
+      28,
+      0,
+    ],
+    [
+      'coupesp',
+      svgUrl(
+        nameSvg(
+          [
+            ['Coup', '#fff'],
+            ['ESP', '#29a3e0'],
+          ],
+          22,
+        ),
         448,
         128,
       ),

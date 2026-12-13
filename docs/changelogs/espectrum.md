@@ -1,6 +1,6 @@
 # ESPectrum: version history
 
-[README](../../README.md) · [ESPectrum](espectrum.md) · [CPCESP](cpcesp.md) · [MSPX](mspx.md)
+[README](../../README.md) · [ESPectrum](espectrum.md) · [CPCESP](cpcesp.md) · [MSPX](mspx.md) · [CoupESP](coupesp.md)
 
 ESPectrum, the ZX Spectrum emulator. Releases on [GitHub](https://github.com/EremusOne/ESPectrum/releases) up to 1.4.15 and, from 1.5, on its [web page](https://retroespmachine.com/espectrum/); the prereleases are private.
 

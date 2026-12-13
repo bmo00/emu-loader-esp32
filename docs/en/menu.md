@@ -23,7 +23,7 @@ key is pressed; the countdown shows at the top right.
 The view of the menu and the theme are chosen in Options, Appearance (also in `loader.ini` and on the
 web page). On the selected card of every view but the list, the computers the emulator runs scroll
 from right to left (ESPectrum: 48K, 128K, +2, +2A, +3, Pentagon, TK90X, TK95 and ZX81 with its ROM;
-CPCESP: CPC 464, 664 and 6128; MSPX: MSX1 PAL and NTSC).
+CPCESP: CPC 464, 664 and 6128; MSPX: MSX1 PAL and NTSC; CoupESP: SAM Coupé).
 
 ### Views
 **Cards** (the default): three cards side by side, the version in a box under them.
@@ -176,7 +176,7 @@ would.
 
 | Emulator | Keys |
 |---|---|
-| ESPectrum, MSPX | 1 VGA 60 Hz, 2 VGA 50 Hz, 3 CRT 15 kHz; with 1 or 2, Q is 4:3 (320x240) and W 16:9 (360x200) |
+| ESPectrum, MSPX, CoupESP | 1 VGA 60 Hz, 2 VGA 50 Hz, 3 CRT 15 kHz; with 1 or 2, Q is 4:3 (320x240) and W 16:9 (360x200) |
 | CPCESP | the same as the loader (table above) |
 
 They win over *Apply the video mode to the emulators* for that boot only: the next boot from the

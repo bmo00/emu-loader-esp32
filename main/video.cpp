@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "catalog.h"
+#include "emulators.h"
 
 const VideoInfo VIDEO_INFO[VIDEO_COUNT] = {
   { "vga384_60", "VGA 384x288 60Hz", "1+Q" }, { "vga400_60", "VGA 400x300 60Hz", "2+Q" },
@@ -43,7 +44,10 @@ int videoFromKeys(int digit, char letter) {
   }
 }
 
-bool emulatorHasEasterEgg(const char * emulator, std::string const & version) {
+bool emulatorHasEasterEgg(const char * name, std::string const & shown) {
+  Alike a = behavesAs(name, shown);
+  const char * emulator = a.emulator.c_str();
+  std::string const & version = a.version;
   if (strcmp(emulator, "espectrum") == 0) return !versionBefore(version, "1.5");
   if (strcmp(emulator, "cpcesp") == 0) return !versionBefore(version, "1.0");
   return false;
@@ -53,8 +57,10 @@ bool emulatorHasCompositeSync(const char * emulator, std::string const & version
   return emulatorHasEasterEgg(emulator, version);  // the same versions so far
 }
 
-bool emulatorBootKeys(const char * emulator, std::string const & version, BootKeys keys, int & videomode,
-                      int & aspect) {
+bool emulatorBootKeys(const char * name, std::string const & shown, BootKeys keys, int & videomode, int & aspect) {
+  Alike a = behavesAs(name, shown);
+  const char * emulator = a.emulator.c_str();
+  std::string const & version = a.version;
   aspect = -1;
   // CPCESP: the same keys and modes as the loader
   if (strcmp(emulator, "cpcesp") == 0) {
@@ -73,6 +79,7 @@ bool emulatorBootKeys(const char * emulator, std::string const & version, BootKe
 }
 
 const char * emulatorNamespace(const char * emulator, std::string const & version) {
+  if (strcmp(emulator, "coupesp") == 0) return "coupesp";  // provisional: not read in an image yet
   // CPCESP up to 0.90.pr4 used "storage", as ESPectrum 1.4 (checked in the images)
   if (strcmp(emulator, "cpcesp") == 0) return versionBefore(version, "0.90.pr5") ? "storage" : "cpcesp";
   if (strcmp(emulator, "mspx") == 0) return "espectrum";
@@ -80,8 +87,11 @@ const char * emulatorNamespace(const char * emulator, std::string const & versio
   return nullptr;
 }
 
-int emulatorVideoMode(const char * emulator, std::string const & version, int mode) {
+int emulatorVideoMode(const char * name, std::string const & shown, int mode) {
   if (mode < 0 || mode >= VIDEO_COUNT) return -1;
+  Alike a = behavesAs(name, shown);
+  const char * emulator = a.emulator.c_str();
+  std::string const & version = a.version;
   // CPCESP: the row of its table of modes, the same number as the loader. 0.84 has another
   // table, still unknown; VGA 720x576 50Hz (9) only exists since 1.0.rc2: older ones get 720x288
   // 50Hz. 0.90.pr4 to pr8 only show 384x288 and 400x300 in VGA (their notes): 720 wide goes to

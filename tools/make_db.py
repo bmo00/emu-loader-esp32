@@ -14,7 +14,7 @@ gets it when its revision is newer (tools/pages_site.py, docs/en/technical.md). 
 the revision when they change the list; CI checks that a list that changed has a newer one.
 
 add: the images found (.bin, .upg, also inside .zip; folders searched) go to the list as "known". The
-emulator is the name of a folder of the path (espectrum, cpcesp, mspx) and the version comes from the
+emulator is the name of a folder of the path (espectrum, cpcesp, mspx, coupesp) and the version comes from the
 file name. For a whole flash image (.bin) of ESPectrum 1.2 or later (the only emulator that publishes
 .upg), its app is added too: the .upg of that version, the same bytes as the .bin from the app on.
 An app of an image already in the list takes its version, source and origin. Mark an entry "official"
@@ -47,7 +47,7 @@ LIST = TOOLS / "firmware.db"
 INC = TOOLS.parent / "main" / "firmware_db.inc"
 FORMAT = 1  # DB_FORMAT of main/fingerprint.h: what a loader can read
 HEADER = re.compile(r"^# emu-loader-esp32 firmware\.db format (\d+) revision (\d{10})$")
-EMULATORS = ("espectrum", "cpcesp", "mspx")
+EMULATORS = ("espectrum", "cpcesp", "mspx", "coupesp")
 ORIGINS = ("", "github", "patreon", "web", "private")  # order of enum Origin, fingerprint.h
 STAGES = ("alpha", "beta", "prerelease", "rc", "release")  # order of enum Stage, catalog.h
 STAGE_TAGS = (("alpha", "alpha"), ("beta", "beta"), ("pr", "prerelease"), ("rc", "rc"))

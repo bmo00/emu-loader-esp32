@@ -1,6 +1,6 @@
 # MSPX: version history
 
-[README](../../README.md) · [ESPectrum](espectrum.md) · [CPCESP](cpcesp.md) · [MSPX](mspx.md)
+[README](../../README.md) · [ESPectrum](espectrum.md) · [CPCESP](cpcesp.md) · [MSPX](mspx.md) · [CoupESP](coupesp.md)
 
 MSPX, the MSX1 emulator. The public version is on the web of the author (download at [zxespectrum.speccy.org/flash](https://zxespectrum.speccy.org/flash/)); the alphas before it were posted on Patreon.
 

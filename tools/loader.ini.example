@@ -34,7 +34,7 @@ autoboot=3
 ;   espectrum                    = an emulator, with its last booted version
 ;   espectrum/1.4.11             = emulator/version, as shown in the menu
 ;   cpcesp/CPCESP 0.84.1 alpha   = emulator/file name without .bin
-; Emulators: espectrum, cpcesp, mspx (or the folder of an extra emulator)
+; Emulators: espectrum, cpcesp, mspx, coupesp (or the folder of an extra emulator)
 ; Default: empty
 default=
 
@@ -110,9 +110,9 @@ scan_seconds=3
 
 ; Also set this video mode in the emulator before booting it, so it starts with
 ; the same kind of signal:
-;   CPCESP           the same mode
-;   ESPectrum, MSPX  VGA 60 Hz modes -> their VGA 60 Hz, VGA 50 Hz -> VGA 50 Hz,
-;                    CRT -> CRT (each one keeps its own resolution)
+;   CPCESP                    the same mode
+;   ESPectrum, MSPX, CoupESP  VGA 60 Hz modes -> their VGA 60 Hz, VGA 50 Hz -> VGA 50 Hz,
+;                             CRT -> CRT (each one keeps its own resolution)
 ; This replaces the mode chosen inside the emulator every time it is booted.
 ; Also the checkbox of the V screen (A or SPACE key) and of the O screen.
 ;   0 = leave the emulator settings alone, 1 = set the mode
@@ -134,6 +134,9 @@ center_x=0
 center_y=0
 
 ; --- Emulators ----------------------------------------------------------------
+
+; CoupESP is built on the code of ESPectrum 1.5 and none of its images has been read yet: in
+; video_sync, csync and the settings below, every version of it is treated as ESPectrum 1.5.
 
 ; When the loader found a DB9 adapter (joysticks) or a PS/2 mouse where the emulators read their
 ; "second PS/2 device" (see docs/en/controllers.md), turn it on in the emulator before booting it:
@@ -248,16 +251,18 @@ keyboard=
 update_repo=bmo00/emu-loader-esp32
 
 ; Releases of each emulator (empty: none). Their .bin and .zip files are offered.
-; Defaults: EremusOne/ESPectrum, EremusOne/CPCESP_alpha, none for MSPX
+; Defaults: EremusOne/ESPectrum, EremusOne/CPCESP_alpha, none for MSPX and CoupESP
 repo_espectrum=EremusOne/ESPectrum
 repo_cpcesp=EremusOne/CPCESP_alpha
 repo_mspx=
+repo_coupesp=
 
 ; Web installers of each emulator: the address of the manifest.json of the Install
 ; button of a web page (ESP Web Tools). Its version is offered too (empty: none).
 web_espectrum=https://retroespmachine.com/firmware/espectrum/manifest.json
 web_cpcesp=https://retroespmachine.com/firmware/cpcesp/manifest.json
 web_mspx=https://zxespectrum.speccy.org/flash/mspx01.json
+web_coupesp=
 
 ; Which versions, of the loader and of the emulators (all the GitHub repositories):
 ;   release    = only releases

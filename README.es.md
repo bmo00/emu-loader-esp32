@@ -6,10 +6,10 @@
 
 Menú de arranque para placas ESP32 con VGA y ranura de tarjeta SD (Lilygo TTGO VGA32, ESPectrum,
 ESPectrum+, Olimex ESP32-SBC-FabGL, RobGo-RG+; ver [Placas](docs/es/controllers.md#placas)) que
-ejecuta los emuladores ESPectrum (ZX Spectrum), CPCESP (Amstrad CPC) y MSPX (MSX).
+ejecuta los emuladores ESPectrum (ZX Spectrum), CPCESP (Amstrad CPC), MSPX (MSX) y CoupESP (SAM Coupé).
 
 > **Proyecto independiente.** Emu Loader ESP32 no es un producto oficial: el autor de ESPectrum,
-> CPCESP y MSPX no lo hace ni le da soporte. Los problemas con el loader, por favor, en las
+> CPCESP, MSPX y CoupESP no lo hace ni le da soporte. Los problemas con el loader, por favor, en las
 > [issues de este repositorio](https://github.com/bmo00/emu-loader-esp32/issues), no a los
 > emuladores.
 
@@ -28,7 +28,7 @@ El menú tiene cuatro vistas y seis temas: ver [Apariencia](docs/es/menu.md#apar
    Edge u Opera en un ordenador, con un cable USB), después de hacer una copia de la placa; o con
    esptool: ver [Instalación](docs/es/installation.md).
 2. **Pon una tarjeta SD** (FAT32), aunque esté vacía: el loader crea `loader.ini` y sus carpetas. Copia
-   las imágenes de los emuladores en `/.loader/firmwares/espectrum`, `cpcesp` o `mspx`, o descárgalas por
+   las imágenes de los emuladores en `/.loader/firmwares/espectrum`, `cpcesp`, `mspx` o `coupesp`, o descárgalas por
    WiFi (W).
 3. **Enciende la placa.** Prueba los modos de vídeo uno a uno: pulsa Enter cuando veas bien la
    imagen. Luego elige el idioma por su bandera, y un emulador, y pulsa Enter.
@@ -56,7 +56,7 @@ El menú tiene cuatro vistas y seis temas: ver [Apariencia](docs/es/menu.md#apar
 | [Compilar](docs/es/building.md) | compilar, parches, tests, releases, herramientas |
 | [Cambios](CHANGELOG.md) | qué cambió en cada versión del loader (en inglés) |
 | [Hoja de ruta](ROADMAP.md) | ideas para versiones posteriores (en inglés) |
-| Historial de los emuladores: [ESPectrum](docs/changelogs/espectrum.md), [CPCESP](docs/changelogs/cpcesp.md), [MSPX](docs/changelogs/mspx.md) | las notas de cada versión que conoce el loader, de GitHub y Patreon (en inglés) |
+| Historial de los emuladores: [ESPectrum](docs/changelogs/espectrum.md), [CPCESP](docs/changelogs/cpcesp.md), [MSPX](docs/changelogs/mspx.md), [CoupESP](docs/changelogs/coupesp.md) | las notas de cada versión que conoce el loader, de GitHub y Patreon (en inglés) |
 
 ## Limitaciones
 - El programa de un emulador puede ocupar como mucho 1920 KB, y ESPectrum 1.0 rc1 y anteriores no
@@ -100,12 +100,12 @@ Las herramientas usadas para compilar, probar y hacer las capturas, con sus lice
 
 Gráficos: los logos de ESPectrum y CPCESP los descarga de sus webs `tools/make_assets.js` al
 compilar, y se usan con permiso de su autor; son suyos y en este repositorio solo aparecen en las
-capturas de `docs/images`. El nombre de MSPX y las banderas los dibuja el mismo
+capturas de `docs/images`. Los nombres de MSPX y CoupESP y las banderas los dibuja el mismo
 script. La base de huellas de firmware
 (`tools/firmware.db`) guarda resúmenes SHA-256 de las imágenes de los emuladores, no las imágenes.
 
 ## Agradecimientos
-A Eremus, autor de ESPectrum, CPCESP y MSPX: este loader solo existe gracias a su trabajo. Y a todos
+A Eremus, autor de ESPectrum, CPCESP, MSPX y CoupESP: este loader solo existe gracias a su trabajo. Y a todos
 los que han ayudado a hacerlos, los mecenas, donantes, beta testers y la comunidad RetroESPMachine.
 
 Las imágenes de los emuladores no se incluyen.

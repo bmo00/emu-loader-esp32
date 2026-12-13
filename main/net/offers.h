@@ -18,7 +18,7 @@
 
 // What an offer is for: the loader, or 1 + the position of an emulator in emulators() (emulators.h)
 typedef int Target;
-static const Target TARGET_LOADER = 0, TARGET_ESPECTRUM = 1, TARGET_CPCESP = 2, TARGET_MSPX = 3;
+static const Target TARGET_LOADER = 0, TARGET_ESPECTRUM = 1, TARGET_CPCESP = 2, TARGET_MSPX = 3, TARGET_COUPESP = 4;
 static const Target TARGET_CLOCK = -1;  // not an offer: the clock step of a search (updates.h)
 static const Target TARGET_LIST = -2;   // nor this: the step of the list of known images
 std::string targetKey(Target t);        // "loader" or the folder of the emulator

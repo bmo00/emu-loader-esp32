@@ -303,8 +303,9 @@ const SAMPLE = {
     '0.90.pr9',
   ],
   mspx: ['0.1.alpha', '0.27.683.1.alpha', '0.27.683.alpha'],
+  coupesp: [],
 };
-const SYSTEM = { espectrum: 'ZX Spectrum', cpcesp: 'Amstrad CPC', mspx: 'MSX' };
+const SYSTEM = { espectrum: 'ZX Spectrum', cpcesp: 'Amstrad CPC', mspx: 'MSX', coupesp: 'SAM Coupé' };
 // releases published up to 1.0 need SPIFFS (checked with tools/check_firmware.py)
 const incompatible = (key, v) => key === 'espectrum' && /^1\.0($|beta|rc)/.test(v);
 // the computers each emulator emulates, as in main/catalog.cpp
@@ -312,6 +313,7 @@ const MODELS = {
   espectrum: '48K · 128K · +2 · +2A · +3 · Pentagon · TK90X · TK95 · ZX81 (ROM)',
   cpcesp: 'CPC 464 · 664 · 6128',
   mspx: 'MSX1 PAL · NTSC',
+  coupesp: 'SAM Coupé',
 };
 const LIST = Object.keys(SAMPLE).map(key => ({
   key,

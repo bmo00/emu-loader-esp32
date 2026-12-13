@@ -167,12 +167,16 @@ void Config::load() {
         emulatorRepo[1] = value;
       } else if (key == "repo_mspx") {
         emulatorRepo[2] = value;
+      } else if (key == "repo_coupesp") {
+        emulatorRepo[3] = value;
       } else if (key == "web_espectrum") {
         emulatorWeb[0] = value;
       } else if (key == "web_cpcesp") {
         emulatorWeb[1] = value;
       } else if (key == "web_mspx") {
         emulatorWeb[2] = value;
+      } else if (key == "web_coupesp") {
+        emulatorWeb[3] = value;
       } else if (key.compare(0, 14, "extra_emulator") == 0 && key.size() >= 15 && key.size() <= 16 &&
                  key.find_first_not_of("0123456789", 14) == std::string::npos && key[14] != '0' &&
                  atoi(key.c_str() + 14) <= MAX_EXTRA_EMULATORS && !value.empty()) {

@@ -30,6 +30,10 @@ cuida para que cada versión vuelva a encontrar la suya, y puede escribir alguna
 | `start_msg_off` (web, `loader.ini`) | ESPectrum desde la 1.2, CPCESP, MSPX | `StartMsg` desactivado, como lo guarda el emulador tras mostrar su mensaje de inicio una vez, en el tipo que usa: `false` (de la 1.2 a la 1.5.pr3, en `storage` hasta la 1.4) o 0 (1.5). Si el emulador ya lo escribió, se respeta su tipo y se quitan las otras copias; CPCESP y MSPX, solo entonces |
 | *Compartir emparejamientos con emuladores* | los que tienen Bluetooth (ESPectrum 1.5, MSPX 0.1) | los [emparejamientos Bluetooth](technical.md#emparejamientos-bluetooth); en ESPectrum y MSPX también sus posiciones de mando y teclado, y en ESPectrum 1.5 la de ratón (`btMouseMAC`, con `Mouse` 1) |
 
+**CoupESP** (SAM Coupé) está hecho sobre el código de ESPectrum 1.5 y todavía no se ha leído ninguna
+de sus imágenes: todas sus versiones se tratan como ESPectrum 1.5 en esta tabla, en los modos de vídeo y
+en las teclas de abajo, con sus ajustes en su propio espacio de nombres.
+
 Las opciones se explican en [Ajustes](loader-ini.md).
 
 ## Referencia
@@ -43,11 +47,12 @@ La configuración está en la partición NVS de la flash, en un espacio del emul
 | CPCESP | de la 0.84.1 a la 0.90.pr4 | `storage` |
 | CPCESP | 0.90.pr5 y posteriores | `cpcesp` |
 | MSPX | todas | `espectrum` |
+| CoupESP | todas | `coupesp` (provisional: aún no leído en una imagen) |
 
 ### Modo de vídeo escrito para cada modo del menú
 `videomode` es un entero de 8 bits sin signo:
 
-| Modo del menú | CPCESP desde la 1.0.rc2 | CPCESP de la 0.84.1 a la 1.0.rc1 | CPCESP de la 0.90.pr4 a la pr8 | ESPectrum, MSPX |
+| Modo del menú | CPCESP desde la 1.0.rc2 | CPCESP de la 0.84.1 a la 1.0.rc1 | CPCESP de la 0.90.pr4 a la pr8 | ESPectrum, MSPX, CoupESP |
 |---|---|---|---|---|
 | 0 VGA 384x288 60Hz | 0 | 0 | 0 | 0 |
 | 1 VGA 400x300 60Hz | 1 | 1 | 1 | 0 |
@@ -60,7 +65,7 @@ La configuración está en la partición NVS de la flash, en un espacio del emul
 | 8 CRT 768x288 50Hz | 8 | 8 | sin cambiar | 2 |
 | 9 VGA 720x576 50Hz | 9 | 5 | 3 | 1 |
 
-En ESPectrum y MSPX significa: 0 VGA a 60 Hz, 1 VGA a la frecuencia de la máquina emulada (50 Hz, o
+En ESPectrum, MSPX y CoupESP significa: 0 VGA a 60 Hz, 1 VGA a la frecuencia de la máquina emulada (50 Hz, o
 60 Hz en las máquinas NTSC), 2 CRT a 15 kHz. Su resolución es otra opción suya (`asp169` en
 ESPectrum: 320x240 4:3 o 360x200 16:9), que el loader no cambia. CPCESP 0.84 tiene otra tabla de
 modos y no se toca. CPCESP de la 0.90.pr4 a la pr8 solo muestra 384x288 y 400x300 en VGA, como
@@ -88,6 +93,7 @@ Eligen el modo de vídeo del propio emulador, cuando no da imagen:
 |---|---|---|
 | CPCESP | resolución: 1 384x288, 2 400x300, 3 720/768 de ancho (4+W: 720x576) | Q VGA 60 Hz, W VGA 50 Hz, E CRT |
 | ESPectrum | 1 VGA 60 Hz, 2 VGA 50 Hz, 3 CRT | Q 4:3, W 16:9 |
+| CoupESP | como ESPectrum 1.5 (supuesto) | como ESPectrum 1.5 (supuesto) |
 | MSPX | 1 VGA 60 Hz, 2 VGA 50 Hz (60 Hz en NTSC; desde la 0.27.683.1), 3 CRT (desde la 0.1); 320x240 | Q |
 
 ESPectrum y MSPX 0.1 también borran toda su configuración con 0+Z.

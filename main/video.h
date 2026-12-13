@@ -49,10 +49,12 @@ struct BootKeys {
 
 // What `keys` mean to a version of an emulator, as it reads them at power on: its "videomode" and,
 // in ESPectrum and MSPX, the aspect (0 4:3, 1 16:9; -1 not changed). False if they mean nothing to it.
+// CoupESP as ESPectrum 1.5 here and below (behavesAs, emulators.h).
 bool emulatorBootKeys(const char * emulator, std::string const & version, BootKeys keys, int & videomode, int & aspect);
 
 // NVS namespace where a version of an emulator keeps its settings, nullptr if unknown.
-// ESPectrum moved from "storage" (up to 1.4) to "espectrum" (1.5); MSPX uses "espectrum".
+// ESPectrum moved from "storage" (up to 1.4) to "espectrum" (1.5); MSPX uses "espectrum"; CoupESP
+// "coupesp" (provisional, not read in an image yet).
 const char * emulatorNamespace(const char * emulator, std::string const & version);
 
 // Whether a version of an emulator keeps its easter egg unlocked in its settings ("egg", u8, 1 when

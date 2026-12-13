@@ -20,7 +20,8 @@ and makes the folders. The images go in their folder, copied by hand or download
         |-- firmwares/
         |   |-- espectrum/          ESPectrum images
         |   |-- cpcesp/             CPCESP images
-        |   `-- mspx/               MSPX images
+        |   |-- mspx/               MSPX images
+        |   `-- coupesp/            CoupESP images
         `-- logos/                  optional: logos of the menu, <folder>.img (WiFi mode or tools/make_logo.py)
 
 Everything can also be done without taking the card out, from the
@@ -81,6 +82,7 @@ from the emulators themselves:
 | CPCESP up to 0.90 | `.sna` | | `.dsk` | |
 | CPCESP 1.0 | `.sna` | `.cdt` `.tzx` `.csw` | `.dsk` | `.zip` |
 | MSPX | | | | cartridges `.rom` (MegaROM, SCC); its MSX BIOS in `/.mspx/rom/` ([which file](emulator-settings.md#notes-per-emulator)) |
+| CoupESP | | | | not known yet (no image read) |
 
 The [explorer](wifi.md#sd-card) of the web page shows, next to each file, which emulators read it.
 

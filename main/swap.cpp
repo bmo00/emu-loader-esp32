@@ -19,6 +19,7 @@
 #include "bt.h"
 #include "btshare.h"
 #include "catalog.h"
+#include "emulators.h"
 #include "fingerprint.h"
 #include "flashsync.h"
 #include "input.h"
@@ -524,8 +525,9 @@ static void syncResetButton(Version const & version) {
 // reset_button_off, are written after this. Only with board_sync (config.h).
 static void syncBoard(Version const & version) {
   std::string emulator = emulatorKey(version.id);
-  std::string shown = version.shown();
-  bool espectrum = emulator == "espectrum", cpcesp = emulator == "cpcesp", mspx = emulator == "mspx";
+  Alike a = behavesAs(emulator, version.shown());
+  std::string const & shown = a.version;
+  bool espectrum = a.emulator == "espectrum", cpcesp = a.emulator == "cpcesp", mspx = a.emulator == "mspx";
   if ((espectrum && versionBefore(shown, "1.4.pr6")) || (cpcesp && versionBefore(shown, "1.0.rc1")) ||
       !(espectrum || cpcesp || mspx))
     return;
@@ -549,7 +551,7 @@ static void syncBoard(Version const & version) {
     break;
   default: break;  // RobGo-RG+ and boards not known: the emulator finds or asks
   }
-  const char * space = videoSpace(emulator, shown);
+  const char * space = videoSpace(emulator, version.shown());
   if (!space || nvs_flash_init_partition("nvs") != ESP_OK) return;
   nvs_handle_t h;
   if (nvs_open_from_partition("nvs", space, NVS_READWRITE, &h) == ESP_OK) {
@@ -625,8 +627,9 @@ static void syncEasterEgg(Version const & version) {
 // that cannot be turned off from outside.
 static void syncStartMsg(Version const & version) {
   std::string emulator = emulatorKey(version.id);
-  bool espectrum = emulator == "espectrum";
-  if (espectrum && versionBefore(version.shown(), "1.2")) return;
+  Alike a = behavesAs(emulator, version.shown());
+  bool espectrum = a.emulator == "espectrum";
+  if (espectrum && versionBefore(a.version, "1.2")) return;
   const char * space = videoSpace(emulator, version.shown());
   if (!space || nvs_flash_init_partition("nvs") != ESP_OK) return;
   int texts = 0, numbers = 0;
@@ -644,9 +647,9 @@ static void syncStartMsg(Version const & version) {
   else if (numbers && !texts)
     text = false;
   else if (espectrum)  // none written, or both (as earlier loaders left 1.5.pr3)
-    text = versionBefore(version.shown(), "1.5.pr4");
+    text = versionBefore(a.version, "1.5.pr4");
   else
-    text = emulator == "cpcesp";  // CPCESP as text, MSPX as a number
+    text = a.emulator == "cpcesp";  // CPCESP as text, MSPX as a number
   nvs_handle_t h;
   if (nvs_open_from_partition("nvs", space, NVS_READWRITE, &h) == ESP_OK) {
     if (texts + numbers == 1) {
@@ -676,7 +679,9 @@ static void syncCompositeSync(Version const & version, bool on) {
 }
 
 // The mouse setting of an emulator version: nullptr if it has none
-static const char * mouseKey(std::string const & emulator, std::string const & version) {
+static const char * mouseKey(std::string const & name, std::string const & shown) {
+  Alike a = behavesAs(name, shown);
+  std::string const &emulator = a.emulator, &version = a.version;
   if (emulator == "espectrum") return versionBefore(version, "1.4.pr2") ? nullptr : "Mouse";
   if (emulator == "cpcesp") return "mouse";  // with the DB9 adapter (FEATURE_DB9_ADAPTER), from 1.0.rc2
   return nullptr;
@@ -686,7 +691,9 @@ static void syncSecondPs2(Version const & version) {
   std::string emulator = emulatorKey(version.id);
   // ESPectrum always (images not read yet included); CPCESP from 1.0.rc2 and MSPX from 0.1 have the
   // same setting, found in their image
-  if (emulator != "espectrum" && !(version.features > 0 && (version.features & FEATURE_DB9_ADAPTER))) return;
+  if (behavesAs(emulator, version.shown()).emulator != "espectrum" &&
+      !(version.features > 0 && (version.features & FEATURE_DB9_ADAPTER)))
+    return;
   int port = hostBoard.zxBoard ? 1 : 2;  // the bit of the port the emulators use
   const char * mouse = (inputMousePorts() & port) ? mouseKey(emulator, version.shown()) : nullptr;
   bool joystick = hostBoard.zxBoard ? (inputPadPorts() & 1) || inputKeyboard() : (inputPadPorts() & 2) != 0;
@@ -787,7 +794,8 @@ static void writeSettings(Version const & version, SwapUi & ui, LaunchSettings c
 // while it starts wins over that, so it is said before starting it in CRT.
 static void warnCrtBootKeys(Version const & version, SwapUi & ui, LaunchSettings const & s) {
   bool crt = s.keys ? s.keys.digit == 3 : s.videoMode >= 0 && isCrtMode(s.videoMode);
-  if (!crt || emulatorKey(version.id) != "espectrum" || !versionBefore(version.version, "1.4.11")) return;
+  Alike a = behavesAs(emulatorKey(version.id), version.version);
+  if (!crt || a.emulator != "espectrum" || !versionBefore(a.version, "1.4.11")) return;
   LOG("%s may start in VGA: 3+Q asked for", version.id.c_str());
   ui.notice(S_CRT_PRESS_KEYS);
 }

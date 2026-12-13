@@ -39,7 +39,7 @@ std::vector<BtRecord> btWithout(std::vector<BtRecord> records, const uint8_t add
 
 // Whether the pairings go to an emulator image, from the features found in it (catalog.h;
 // -1 not read yet): none; its BTstack records; those and its joystick slots (btGP1MAC...). An image
-// not read yet: ESPectrum gets both, as before the features were read, others nothing.
+// not read yet: ESPectrum (and CoupESP) gets both, as before the features were read, others nothing.
 enum { BT_SHARE_NONE, BT_SHARE_KEYS, BT_SHARE_SLOTS };
 int btShareWith(std::string const & emulator, int features);
 

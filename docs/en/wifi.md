@@ -35,7 +35,7 @@ shows it: version, kind, *loaded*, where it comes from and its fingerprint mark.
 **Logo**: the one on the card of the menu. *Change logo* takes any image (PNG, JPG...): the page
 removes its transparent margins, fits it in 92x28 points of the 64 colours of the menu and saves it
 as `/.loader/logos/<folder>.img`. It goes before the logo built in, so it also changes the logo of
-ESPectrum, CPCESP or MSPX; *Remove logo* brings that one back. The menu shows it the next time it
+ESPectrum, CPCESP, MSPX or CoupESP; *Remove logo* brings that one back. The menu shows it the next time it
 starts. Without a logo, the card shows the name of the emulator.
 
 **To add images**: *Upload files*, or drop them anywhere on the page, into the folder chosen.

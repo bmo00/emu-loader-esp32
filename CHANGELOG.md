@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.0] - 2026-12-13
+
+### Features
+
+- Support for the new emulator CoupESP (SAM Coupé), by Eremus: its own card in the menu and folder on
+  the card (`/.loader/firmwares/coupesp`), with its settings saved and restored for each version like
+  those of the other emulators. No version of it is public yet: there is no repository or web
+  installer to look in for new versions (`repo_coupesp` and `web_coupesp` in `loader.ini` are empty).
+- CoupESP is built on the code of ESPectrum 1.5: until one of its images can be read, the video mode,
+  the keys held at power on and the settings the loader writes before booting it (board, second PS/2
+  device, reset button, start message, Bluetooth) are those of ESPectrum 1.5, in its own namespace
+  `coupesp`.
+
 ## [1.0.2] - 2026-12-13
 
 ### Fixes

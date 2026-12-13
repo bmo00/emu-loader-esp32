@@ -23,7 +23,7 @@ que se pulse una tecla; la cuenta atrás se ve arriba a la derecha.
 La vista del menú y el tema se eligen en Opciones, Apariencia (también en `loader.ini` y en la página
 web). En la tarjeta elegida de todas las vistas menos la lista se desplazan, de derecha a izquierda,
 los ordenadores que emula (ESPectrum: 48K, 128K, +2, +2A, +3, Pentagon, TK90X, TK95 y ZX81 con su ROM;
-CPCESP: CPC 464, 664 y 6128; MSPX: MSX1 PAL y NTSC).
+CPCESP: CPC 464, 664 y 6128; MSPX: MSX1 PAL y NTSC; CoupESP: SAM Coupé).
 
 ### Vistas
 **Tarjetas** (la predeterminada): tres tarjetas una al lado de otra y la versión en un recuadro debajo.
@@ -177,7 +177,7 @@ loader escribe en su configuración lo que esas teclas significan para ella, com
 
 | Emulador | Teclas |
 |---|---|
-| ESPectrum, MSPX | 1 VGA 60 Hz, 2 VGA 50 Hz, 3 CRT 15 kHz; con 1 o 2, Q es 4:3 (320x240) y W 16:9 (360x200) |
+| ESPectrum, MSPX, CoupESP | 1 VGA 60 Hz, 2 VGA 50 Hz, 3 CRT 15 kHz; con 1 o 2, Q es 4:3 (320x240) y W 16:9 (360x200) |
 | CPCESP | las mismas que el loader (tabla de arriba) |
 
 Mandan sobre *Aplicar el modo de vídeo a los emuladores* solo en ese arranque: el siguiente desde el

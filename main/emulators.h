@@ -1,4 +1,4 @@
-// The emulators the loader knows: those built in (ESPectrum, CPCESP, MSPX) and up to 16 extra ones
+// The emulators the loader knows: those built in (ESPectrum, CPCESP, MSPX, CoupESP) and up to 16 extra ones
 // described in loader.ini (extra_emulator1 to extra_emulator16). An extra emulator only runs: the loader
 // saves and restores its settings like those of the others, but writes none of them. Plain C++,
 // tested on the PC (tests/).
@@ -36,3 +36,13 @@ int emulatorIndex(std::string const & key);
 // <web installer>, only the folder required; <files>: "<file name>[:<suffix>]" separated by commas. False if the folder is not a
 // valid name (letters, digits, '-' and '_') or is a built-in one.
 bool parseExtraEmulator(std::string const & value, EmulatorInfo & out);
+
+// The emulator and version whose ways the loader follows for a version of an emulator: the same one,
+// except for CoupESP. CoupESP (SAM Coupé) is built on the code of ESPectrum 1.5 and none of its images
+// has been read yet: each version of it is treated as ESPectrum 1.5 (boot keys, video modes, settings
+// written at launch), but its settings are kept in its own namespace ("coupesp").
+struct Alike {
+  std::string emulator;
+  std::string version;
+};
+Alike behavesAs(std::string const & emulator, std::string const & version);

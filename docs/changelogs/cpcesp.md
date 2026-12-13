@@ -1,6 +1,6 @@
 # CPCESP: version history
 
-[README](../../README.md) · [ESPectrum](espectrum.md) · [CPCESP](cpcesp.md) · [MSPX](mspx.md)
+[README](../../README.md) · [ESPectrum](espectrum.md) · [CPCESP](cpcesp.md) · [MSPX](mspx.md) · [CoupESP](coupesp.md)
 
 CPCESP, the Amstrad CPC emulator. Releases on [GitHub](https://github.com/EremusOne/CPCESP_alpha/releases) (0.84.1, 0.85) and the web of the author (1.0); prereleases on Patreon, or private.
 

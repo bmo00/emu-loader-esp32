@@ -27,6 +27,10 @@ after them so that every version finds its own again, and can write a few of the
 | `start_msg_off` (web, `loader.ini`) | ESPectrum 1.2 on, CPCESP, MSPX | `StartMsg` off, as the emulator saves it after showing its start message once, in the type it uses: `false` (1.2 to 1.5.pr3, in `storage` up to 1.4) or 0 (1.5). Where the emulator wrote it already, its type is kept and other copies go; CPCESP and MSPX only then |
 | *Share the pairings with the emulators* | those with Bluetooth (ESPectrum 1.5, MSPX 0.1) | the [Bluetooth pairings](technical.md#bluetooth-pairings); in ESPectrum and MSPX also their joystick and keyboard slots, and in ESPectrum 1.5 its mouse slot (`btMouseMAC`, with `Mouse` 1) |
 
+**CoupESP** (SAM Coupé) is built on the code of ESPectrum 1.5, and none of its images has been read
+yet: every version of it is treated as ESPectrum 1.5 in this table, in the video modes and in the keys
+below, with its settings in its own namespace.
+
 The options are described in [Settings](loader-ini.md).
 
 ## Reference
@@ -40,11 +44,12 @@ The settings are in the NVS partition of the flash, in a namespace of the emulat
 | CPCESP | 0.84.1 to 0.90.pr4 | `storage` |
 | CPCESP | 0.90.pr5 and later | `cpcesp` |
 | MSPX | all | `espectrum` |
+| CoupESP | all | `coupesp` (provisional: not read in an image yet) |
 
 ### Video mode written for each mode of the menu
 `videomode` is an unsigned 8 bit integer:
 
-| Mode of the menu | CPCESP 1.0.rc2 on | CPCESP 0.84.1 to 1.0.rc1 | CPCESP 0.90.pr4 to pr8 | ESPectrum, MSPX |
+| Mode of the menu | CPCESP 1.0.rc2 on | CPCESP 0.84.1 to 1.0.rc1 | CPCESP 0.90.pr4 to pr8 | ESPectrum, MSPX, CoupESP |
 |---|---|---|---|---|
 | 0 VGA 384x288 60Hz | 0 | 0 | 0 | 0 |
 | 1 VGA 400x300 60Hz | 1 | 1 | 1 | 0 |
@@ -57,7 +62,7 @@ The settings are in the NVS partition of the flash, in a namespace of the emulat
 | 8 CRT 768x288 50Hz | 8 | 8 | not changed | 2 |
 | 9 VGA 720x576 50Hz | 9 | 5 | 3 | 1 |
 
-In ESPectrum and MSPX it means: 0 VGA at 60 Hz, 1 VGA at the frequency of the machine emulated
+In ESPectrum, MSPX and CoupESP it means: 0 VGA at 60 Hz, 1 VGA at the frequency of the machine emulated
 (50 Hz, or 60 Hz for NTSC machines), 2 CRT at 15 kHz. Their resolution is another setting of theirs
 (`asp169` in ESPectrum: 320x240 4:3 or 360x200 16:9), which the loader does not change. CPCESP 0.84
 has another table of modes and is left alone. CPCESP 0.90.pr4 to pr8 only show 384x288 and 400x300
@@ -85,6 +90,7 @@ They choose the video mode of the emulator itself, when it shows no picture:
 |---|---|---|
 | CPCESP | resolution: 1 384x288, 2 400x300, 3 720/768 wide (4+W: 720x576) | Q VGA 60 Hz, W VGA 50 Hz, E CRT |
 | ESPectrum | 1 VGA 60 Hz, 2 VGA 50 Hz, 3 CRT | Q 4:3, W 16:9 |
+| CoupESP | as ESPectrum 1.5 (assumed) | as ESPectrum 1.5 (assumed) |
 | MSPX | 1 VGA 60 Hz, 2 VGA 50 Hz (60 Hz for NTSC; from 0.27.683.1), 3 CRT (from 0.1); 320x240 | Q |
 
 ESPectrum and MSPX 0.1 also delete all their settings with 0+Z.

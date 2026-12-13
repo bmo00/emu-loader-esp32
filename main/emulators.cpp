@@ -5,7 +5,7 @@
 
 #include "text.h"
 
-static const int BUILT_IN = 3;
+static const int BUILT_IN = 4;
 
 static EmulatorInfo builtIn(const char * key, const char * title, const char * system, const char * models) {
   EmulatorInfo e;
@@ -22,6 +22,7 @@ static std::vector<EmulatorInfo> & all() {
             "48K · 128K · +2 · +2A · +3 · Pentagon · TK90X · TK95 · ZX81 (ROM)"),
     builtIn("cpcesp", "CPCESP", "Amstrad CPC", "CPC 464 · 664 · 6128"),
     builtIn("mspx", "MSPX", "MSX", "MSX1 PAL · NTSC"),
+    builtIn("coupesp", "CoupESP", "SAM Coupé", "SAM Coupé"),
   };
   return list;
 }
@@ -72,4 +73,9 @@ bool parseExtraEmulator(std::string const & value, EmulatorInfo & out) {
     }
   if (f.size() > 6) out.web = f[6];
   return true;
+}
+
+Alike behavesAs(std::string const & emulator, std::string const & version) {
+  if (emulator == "coupesp") return { "espectrum", "1.5" };
+  return { emulator, version };
 }

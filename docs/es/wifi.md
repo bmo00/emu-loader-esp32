@@ -35,7 +35,7 @@ Las imágenes de cada emulador, de la más nueva a la más antigua, cada una com
 **Logo**: el de la tarjeta del menú. *Cambiar logo* acepta cualquier imagen (PNG, JPG...): la página
 le quita los márgenes transparentes, la ajusta a 92x28 puntos de los 64 colores del menú y la guarda
 como `/.loader/logos/<carpeta>.img`. Va antes que el logo de serie, así que también cambia el de
-ESPectrum, CPCESP o MSPX; *Quitar logo* vuelve al de serie. El menú lo muestra la próxima vez que
+ESPectrum, CPCESP, MSPX o CoupESP; *Quitar logo* vuelve al de serie. El menú lo muestra la próxima vez que
 arranca. Sin logo, la tarjeta muestra el nombre del emulador.
 
 **Para añadir imágenes**: *Subir ficheros*, o suéltalas en cualquier parte de la página, en la
