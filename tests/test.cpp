@@ -750,6 +750,10 @@ static void testFingerprint() {
   mspx.id = "mspx/MSPX.0.1.alpha";
   mspx.version = "0.1.alpha";
   CHECK(problem(cpc84) == PROBLEM_PSRAM && problem(mspx) == PROBLEM_NONE);
+  Version coup = mspx;  // CoupESP too, every version
+  coup.id = "coupesp/CoupESP 0.1";
+  coup.version = "0.1";
+  CHECK(problem(coup) == PROBLEM_PSRAM);
   cpc84.features = 0;
   cpc84.dbVersion = "1.0";
   CHECK(problem(cpc84) == PROBLEM_PSRAM);

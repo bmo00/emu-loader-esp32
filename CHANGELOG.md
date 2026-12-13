@@ -11,7 +11,8 @@
 - CoupESP is built on the code of ESPectrum 1.5: until one of its images can be read, the video mode,
   the keys held at power on and the settings the loader writes before booting it (board, second PS/2
   device, reset button, start message, Bluetooth) are those of ESPectrum 1.5, in its own namespace
-  `coupesp`.
+  `coupesp`. Like CPCESP, it needs PSRAM in every version: on a board without it, its versions are
+  marked "needs PSRAM" and not flashed.
 
 ## [1.0.2] - 2026-12-13
 

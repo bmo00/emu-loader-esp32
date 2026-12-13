@@ -67,7 +67,7 @@ The newest release that can run is the one selected, unless you booted another o
 |---|---|
 | The program of an emulator can take **1920 KB** | a bigger one is not flashed: *Firmware too big for the slot*, with both sizes. The file can be bigger than that: official images also carry a bootloader that is not flashed (ESPectrum 1.5.pr4: a file of 2042 KB, a program of 1786 KB) |
 | `old partitions` (red, next to the version) | ESPectrum 1.0 rc1 and earlier keep their files in a SPIFFS partition the loader cannot give them ([layouts](technical.md#layouts-of-the-official-images)): not flashed. 1.0 rc2, rc3 and 1.0 can run |
-| `needs PSRAM` (red) | the image stops without PSRAM, or it is CPCESP (every version needs it), and the board has none: not flashed |
+| `needs PSRAM` (red) | the image stops without PSRAM, or it is CPCESP or CoupESP (every version needs it), and the board has none: not flashed |
 | `no ZX keyboard` (amber) | on an ESPectrum+, the image does not read its keyboard: it boots, with a PS/2 keyboard only |
 | `not compatible` (red) | inside a zip: an encrypted entry, a compression other than deflate, or a ZIP64 file |
 

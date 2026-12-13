@@ -280,7 +280,7 @@ La misma lectura busca en la imagen textos que dicen qué necesita o qué tiene,
 
 | Texto en la imagen | Dice |
 |---|---|
-| `Failed to init external RAM!` | se para sin PSRAM (CPCESP siempre la necesita, como dice su autor, sin el texto: se sabe por el emulador) |
+| `Failed to init external RAM!` | se para sin PSRAM (CPCESP y CoupESP siempre la necesitan, como dice su autor, sin el texto: se sabe por el emulador) |
 | `MCP23017` | lee el teclado de la ESPectrum+ |
 | `Bluepad32` | tiene Bluetooth: se comparten con él los emparejamientos |
 | `btGP1MAC` | asigna los mandos a posiciones como ESPectrum 1.5 |

@@ -278,7 +278,7 @@ The same read looks in the image for texts that tell what it needs or has, cache
 
 | Text in the image | Tells |
 |---|---|
-| `Failed to init external RAM!` | it stops without PSRAM (CPCESP always needs it, as its author says, without the text: known by the emulator) |
+| `Failed to init external RAM!` | it stops without PSRAM (CPCESP and CoupESP always need it, as their author says, without the text: known by the emulator) |
 | `MCP23017` | it reads the keyboard of the ESPectrum+ |
 | `Bluepad32` | it has Bluetooth: the pairings are shared with it |
 | `btGP1MAC` | it binds pads to slots as ESPectrum 1.5 does |

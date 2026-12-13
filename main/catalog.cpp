@@ -129,8 +129,12 @@ bool layoutBlocked(Version const & v) {
 HostBoard hostBoard;
 
 // CPCESP needs PSRAM, every version up to 1.0 as its author says, but goes on without it instead of
-// stopping with the text the others print, so it is known by the emulator
-static bool needsPsramByVersion(Version const & v) { return emulatorKey(v.id) == "cpcesp"; }
+// stopping with the text the others print, so it is known by the emulator; CoupESP needs it too, every
+// version, as its author says
+static bool needsPsramByVersion(Version const & v) {
+  std::string key = emulatorKey(v.id);
+  return key == "cpcesp" || key == "coupesp";
+}
 
 bool readsZxKeyboard(std::string const & emulator, int features, bool espectrumPlus) {
   if (emulator == "mspx") return false;

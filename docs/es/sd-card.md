@@ -68,7 +68,7 @@ detrás es un arreglo suyo (`1.0rc2.pr3.1`).
 |---|---|
 | El programa de un emulador puede ocupar **1920 KB** | uno más grande no se flashea: *Firmware demasiado grande*, con los dos tamaños. El fichero puede ser mayor: las imágenes oficiales también llevan un bootloader que no se flashea (ESPectrum 1.5.pr4: un fichero de 2042 KB, un programa de 1786 KB) |
 | `particiones antiguas` (en rojo, junto a la versión) | ESPectrum 1.0 rc1 y anteriores guardan sus ficheros en una partición SPIFFS que el loader no puede darles ([tablas](technical.md#tablas-de-particiones-de-las-imágenes-oficiales)): no se flashean. 1.0 rc2, rc3 y 1.0 sí arrancan |
-| `necesita PSRAM` (en rojo) | la imagen se para sin PSRAM, o es CPCESP (todas sus versiones la necesitan), y la placa no la tiene: no se flashea |
+| `necesita PSRAM` (en rojo) | la imagen se para sin PSRAM, o es CPCESP o CoupESP (todas sus versiones la necesitan), y la placa no la tiene: no se flashea |
 | `sin teclado ZX` (en ámbar) | en una ESPectrum+, la imagen no lee su teclado: arranca, solo con teclado PS/2 |
 | `no compatible` (en rojo) | dentro de un zip: una entrada cifrada, una compresión que no es deflate, o un fichero ZIP64 |
 
