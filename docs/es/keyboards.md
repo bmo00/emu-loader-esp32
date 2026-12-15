@@ -1,6 +1,6 @@
 # Teclados de los emuladores
 
-[README](../../README.es.md) · [Instalación](installation.md) · [Tarjeta SD](sd-card.md) · [Menú](menu.md) · [Mandos](controllers.md) · **Teclados** · [WiFi y página web](wifi.md) · [Ajustes](loader-ini.md) · [English](../en/keyboards.md)
+[README](../../README.es.md) · [Instalación](installation.md) · [Tarjeta SD](sd-card.md) · [Menú](menu.md) · [Mandos](controllers.md) · [Placas](boards.md) · **Teclados** · [WiFi y página web](wifi.md) · [Ajustes](loader-ini.md) · [English](../en/keyboards.md)
 
 Qué hace cada tecla de un teclado español (PS/2; uno USB, con adaptador) en ESPectrum, CPCESP y MSPX: las teclas del
 ordenador original y las funciones de cada emulador. Arriba a la izquierda de cada tecla, lo que pone

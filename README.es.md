@@ -5,7 +5,7 @@
 [English](README.md) · **Español**
 
 Menú de arranque para placas ESP32 con VGA y ranura de tarjeta SD (Lilygo TTGO VGA32, ESPectrum,
-ESPectrum+, Olimex ESP32-SBC-FabGL, RobGo-RG+; ver [Placas](docs/es/controllers.md#placas)) que
+ESPectrum+, Olimex ESP32-SBC-FabGL, RobGo-RG+; ver [Placas](docs/es/boards.md)) que
 ejecuta los emuladores ESPectrum (ZX Spectrum), CPCESP (Amstrad CPC) y MSPX (MSX).
 
 > **Proyecto independiente.** Emu Loader ESP32 no es un producto oficial: el autor de ESPectrum,
@@ -41,7 +41,8 @@ El menú tiene cuatro vistas y seis temas: ver [Apariencia](docs/es/menu.md#apar
 | [Instalación](docs/es/installation.md) | instalar, actualizar, volver atrás, los ficheros de una release |
 | [Tarjeta SD](docs/es/sd-card.md) | qué va en la tarjeta, los tipos de imagen (`.bin`, `.zip`, `.upg`), qué puede arrancar, los ficheros que lee cada emulador |
 | [Menú y modos de vídeo](docs/es/menu.md) | teclas, qué dice la pantalla, huellas, cómo se elige el modo de vídeo |
-| [Teclados, mandos y placas](docs/es/controllers.md) | teclados PS/2 y ZX, joysticks DB9, mandos y teclados Bluetooth, las placas que reconoce |
+| [Teclados y mandos](docs/es/controllers.md) | teclados PS/2 y ZX, joysticks DB9, mandos y teclados Bluetooth |
+| [Placas y GPIO](docs/es/boards.md) | las placas que reconoce, los pines que usa cada una |
 | [Teclados de los emuladores](docs/es/keyboards.md) | qué hace cada tecla del PC en ESPectrum, CPCESP y MSPX |
 | [Modo WiFi y página web](docs/es/wifi.md) | gestionar la tarjeta desde un navegador: imágenes, juegos, flashear, actualizaciones, versiones de GitHub |
 | [Ajustes](docs/es/loader-ini.md) | todos los ajustes del loader: qué hacen, sus valores, dónde se cambian |

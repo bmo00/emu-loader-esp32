@@ -1,6 +1,6 @@
-# Keyboards, controllers and boards
+# Keyboards and controllers
 
-[README](../../README.md) · [Installation](installation.md) · [SD card](sd-card.md) · [Menu](menu.md) · **Controllers** · [Keyboards](keyboards.md) · [WiFi and web page](wifi.md) · [Settings](loader-ini.md) · [Español](../es/controllers.md)
+[README](../../README.md) · [Installation](installation.md) · [SD card](sd-card.md) · [Menu](menu.md) · **Controllers** · [Boards](boards.md) · [Keyboards](keyboards.md) · [WiFi and web page](wifi.md) · [Settings](loader-ini.md) · [Español](../es/controllers.md)
 
 | What | Where it works | Needs |
 |---|---|---|
@@ -159,21 +159,4 @@ spare: an image inside a `.zip` is flashed after a short restart of the menu, wi
 unzipping needs the memory it took. Whether a pad then works in the emulator is up to the emulator.
 If a start with Bluetooth ever ends in a crash, the next one leaves it off, and says so.
 
-## Boards
-The loader finds out which board it runs on at start-up, in this order, and shows its name at the
-foot of the menu and on the web page:
-
-| Board | How it is recognised |
-|---|---|
-| ESPectrum+ | its keyboard chip (MCP23017) answers on the I2C bus |
-| RobGo-RG+ | the card answers on the Olimex pins and the board sends a clock on GPIO 2 |
-| Olimex ESP32-SBC-FabGL | the card answers on its pins (MISO on GPIO 35) |
-| ESPectrum (Antonio Villena), with or without PSRAM | a ZX Spectrum keyboard is connected |
-| Lilygo TTGO VGA32 | the card answers on its pins (MISO on GPIO 2) |
-
-The RobGo-RG (without +) is not told apart from the others. The values read are in the log (`board`
-line).
-
-**Pins.** First PS/2 port: GPIO 33 (clock) and 32 (data). Second PS/2 port: GPIO 26 and 27, only
-where they are free: not on ESPectrum (ZX keyboard) or ESPectrum+ (MCP23017). `ps2_port2=off` in
-`loader.ini` leaves the second port alone.
+The boards the loader recognises and their pins: [Boards and GPIO](boards.md).
