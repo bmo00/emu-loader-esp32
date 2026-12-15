@@ -1,6 +1,6 @@
-# Teclados, mandos y placas
+# Teclados y mandos
 
-[README](../../README.es.md) · [Instalación](installation.md) · [Tarjeta SD](sd-card.md) · [Menú](menu.md) · **Mandos** · [Teclados](keyboards.md) · [WiFi y página web](wifi.md) · [Ajustes](loader-ini.md) · [English](../en/controllers.md)
+[README](../../README.es.md) · [Instalación](installation.md) · [Tarjeta SD](sd-card.md) · [Menú](menu.md) · **Mandos** · [Placas](boards.md) · [Teclados](keyboards.md) · [WiFi y página web](wifi.md) · [Ajustes](loader-ini.md) · [English](../en/controllers.md)
 
 | Qué | Dónde funciona | Necesita |
 |---|---|---|
@@ -161,20 +161,4 @@ Bluetooth, porque descomprimir necesita la memoria que este ocupó. Que el mando
 el emulador depende del emulador. Si un arranque con Bluetooth acaba alguna vez en un fallo, el
 siguiente lo deja apagado, y lo dice.
 
-## Placas
-El loader averigua al arrancar en qué placa está, en este orden, y muestra su nombre en el pie del
-menú y en la página web:
-
-| Placa | Cómo se reconoce |
-|---|---|
-| ESPectrum+ | su chip de teclado (MCP23017) responde en el bus I2C |
-| RobGo-RG+ | la tarjeta responde en los pines de Olimex y la placa manda un reloj por GPIO 2 |
-| Olimex ESP32-SBC-FabGL | la tarjeta responde en sus pines (MISO en GPIO 35) |
-| ESPectrum (Antonio Villena), con o sin PSRAM | hay un teclado ZX Spectrum conectado |
-| Lilygo TTGO VGA32 | la tarjeta responde en sus pines (MISO en GPIO 2) |
-
-La RobGo-RG (sin +) no se distingue de las demás. Los valores leídos están en el log (línea `board`).
-
-**Pines.** Primer puerto PS/2: GPIO 33 (reloj) y 32 (datos). Segundo puerto PS/2: GPIO 26 y 27, solo
-donde están libres: no en ESPectrum (teclado ZX) ni en ESPectrum+ (MCP23017). `ps2_port2=off` en
-`loader.ini` hace que el loader no use el segundo puerto.
+Las placas que reconoce el loader y sus pines: [Placas y GPIO](boards.md).

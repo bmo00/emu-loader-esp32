@@ -5,7 +5,7 @@
 **English** · [Español](README.es.md)
 
 Boot menu for ESP32 boards with VGA and an SD card slot (Lilygo TTGO VGA32, ESPectrum, ESPectrum+,
-Olimex ESP32-SBC-FabGL, RobGo-RG+; see [Boards](docs/en/controllers.md#boards)) that runs the emulators
+Olimex ESP32-SBC-FabGL, RobGo-RG+; see [Boards](docs/en/boards.md)) that runs the emulators
 ESPectrum (ZX Spectrum), CPCESP (Amstrad CPC) and MSPX (MSX).
 
 > **Independent project.** Emu Loader ESP32 is not an official product: the author of ESPectrum,
@@ -39,7 +39,8 @@ The menu has four views and six themes: see [Appearance](docs/en/menu.md#appeara
 | [Installation](docs/en/installation.md) | installing, updating, going back, the files of a release |
 | [SD card](docs/en/sd-card.md) | what goes on the card, the kinds of image (`.bin`, `.zip`, `.upg`), what can run, the files each emulator reads |
 | [Menu and video modes](docs/en/menu.md) | keys, what the screen says, fingerprints, how the video mode is chosen |
-| [Keyboards, controllers and boards](docs/en/controllers.md) | PS/2 and ZX keyboards, DB9 joysticks, Bluetooth pads and keyboards, the boards recognised |
+| [Keyboards and controllers](docs/en/controllers.md) | PS/2 and ZX keyboards, DB9 joysticks, Bluetooth pads and keyboards |
+| [Boards and GPIO](docs/en/boards.md) | the boards recognised, the pins each one uses |
 | [Emulator keyboards](docs/en/keyboards.md) | what each PC key does in ESPectrum, CPCESP and MSPX |
 | [WiFi mode and web page](docs/en/wifi.md) | managing the card from a browser: images, games, flashing, updates, versions from GitHub |
 | [Settings](docs/en/loader-ini.md) | every setting: what it does, its values, where it is changed |
