@@ -2,7 +2,7 @@
 
 [README](../../README.md) · [ESPectrum](espectrum.md) · [CPCESP](cpcesp.md) · [MSPX](mspx.md)
 
-ESPectrum, the ZX Spectrum emulator. Releases on [GitHub](https://github.com/EremusOne/ESPectrum/releases) up to 1.4.15 and, from 1.5, on its [web page](https://retroespmachine.com/espectrum/); the prereleases are private.
+ESPectrum, the ZX Spectrum emulator. Releases on [GitHub](https://github.com/EremusOne/ESPectrum/releases) up to 1.4.15 and, from 1.5, on its [web page](https://espectrum.retroespmachine.com/); the prereleases are private.
 
 The changes of each version as the author published them, in the order they were published, newest first, in the style of [Keep a Changelog](https://keepachangelog.com/): Added, Changed, Fixed. The changes of test versions and of builds for patrons are listed once, in the version that includes them. Versions handed out privately are not listed. *Kind* is how the loader classes each version (its filter F).
 

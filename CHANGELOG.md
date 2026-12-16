@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.0.3] - 2026-12-16
+
+### Changes
+
+- References to zxespectrum.speccy.org removed: the emulators have a new web, and the MSPX installer is
+  looked for there.
+
+### Fixes
+
+- The search of versions finds MSPX again: the address it used is gone. A `loader.ini` made by an earlier
+  version keeps the old one; change its line to
+  `web_mspx=https://retroespmachine.com/firmware/mspx/manifest.json`.
+- MSPX "0.1 alpha", as its web names it, is known to be the 0.1.alpha of the list of known images and of
+  the files on the card.
+
 ## [1.0.2] - 2026-12-13
 
 ### Fixes

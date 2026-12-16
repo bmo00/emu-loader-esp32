@@ -2,7 +2,7 @@
 
 [README](../../README.md) · [ESPectrum](espectrum.md) · [CPCESP](cpcesp.md) · [MSPX](mspx.md)
 
-CPCESP, the Amstrad CPC emulator. Releases on [GitHub](https://github.com/EremusOne/CPCESP_alpha/releases) (0.84.1, 0.85) and the web of the author (1.0); prereleases on Patreon, or private.
+CPCESP, the Amstrad CPC emulator. Releases on [GitHub](https://github.com/EremusOne/CPCESP_alpha/releases) (0.84.1, 0.85) and its [web page](https://cpcesp.retroespmachine.com/) (1.0); prereleases on Patreon, or private.
 
 The changes of each version as the author published them, in the order they were published, newest first, in the style of [Keep a Changelog](https://keepachangelog.com/): Added, Changed, Fixed. The changes of test versions and of builds for patrons are listed once, in the version that includes them. Versions handed out privately are not listed. *Kind* is how the loader classes each version (its filter F).
 

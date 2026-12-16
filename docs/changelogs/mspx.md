@@ -2,7 +2,7 @@
 
 [README](../../README.md) · [ESPectrum](espectrum.md) · [CPCESP](cpcesp.md) · [MSPX](mspx.md)
 
-MSPX, the MSX1 emulator. The public version is on the web of the author (download at [zxespectrum.speccy.org/flash](https://zxespectrum.speccy.org/flash/)); the alphas before it were posted on Patreon.
+MSPX, the MSX1 emulator. The public version is on its [web page](https://mspx.retroespmachine.com/); the alphas before it were posted on Patreon.
 
 The changes of each version as the author published them, in the order they were published, newest first, in the style of [Keep a Changelog](https://keepachangelog.com/): Added, Changed, Fixed. The changes of test versions and of builds for patrons are listed once, in the version that includes them. Versions handed out privately are not listed. *Kind* is how the loader classes each version (its filter F).
 

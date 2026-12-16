@@ -11,7 +11,7 @@ const { chromium } = require('playwright');
 const OUT = path.join(__dirname, '..', 'out', 'assets');
 const INC = path.join(__dirname, '..', 'main', 'generated', 'assets.inc');
 
-const ESPECTRUM_LOGO = 'https://zxespectrum.speccy.org/wp-content/uploads/2023/05/ESPectrum-logo-v02-2.png';
+const ESPECTRUM_LOGO = 'https://retroespmachine.com/images/ESPectrum_logo.png';
 const CPCESP_LOGO = 'https://retroespmachine.com/images/CPCESP_logo.png';
 
 async function get(url) {

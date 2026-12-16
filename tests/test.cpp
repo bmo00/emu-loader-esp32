@@ -1100,6 +1100,12 @@ static void testOffers() {
   have.files[TARGET_ESPECTRUM].insert("espectrum.1.5.bin");
   CHECK(offersOfManifest(MANIFEST, TARGET_ESPECTRUM, m, have)[0].state == OFFER_ON_CARD);
   CHECK(offersOfManifest(MANIFEST, TARGET_LOADER, m, have).empty());
+  // a version with a space takes the name of the file names: the copy on the card is found
+  m.version = "0.1 alpha";
+  have.files[TARGET_MSPX].insert("mspx.0.1.alpha.bin");
+  o = offersOfManifest(MANIFEST, TARGET_MSPX, m, have);
+  CHECK(o.size() == 1 && o[0].version == "0.1.alpha" && o[0].file == "MSPX.0.1.alpha.bin" &&
+        o[0].state == OFFER_ON_CARD);
 }
 
 static void testHid() {
@@ -1432,7 +1438,7 @@ static void testExtraEmulators() {
   c.load();
   // the web installers of the built-in emulators: given unless loader.ini says otherwise
   CHECK(c.emulatorWeb[0].find("/espectrum/manifest.json") != std::string::npos &&
-        c.emulatorWeb[2].find("speccy.org/flash/mspx") != std::string::npos);
+        c.emulatorWeb[2].find("/mspx/manifest.json") != std::string::npos);
   CHECK(c.extraEmulators.size() == 4 && emulators().size() == 6 && emulators()[3].key == "myemu" &&
         emulators()[5].key == "last" && emulators()[4].key == "other" && emulatorIndex("MYEMU") == 3 &&
         findEmulator("toomany") == nullptr);

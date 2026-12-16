@@ -258,7 +258,7 @@
 "; button of a web page (ESP Web Tools). Its version is offered too (empty: none).\n"
 "web_espectrum=https://retroespmachine.com/firmware/espectrum/manifest.json\n"
 "web_cpcesp=https://retroespmachine.com/firmware/cpcesp/manifest.json\n"
-"web_mspx=https://zxespectrum.speccy.org/flash/mspx01.json\n"
+"web_mspx=https://retroespmachine.com/firmware/mspx/manifest.json\n"
 "\n"
 "; Which versions, of the loader and of the emulators (all the GitHub repositories):\n"
 ";   release    = only releases\n"

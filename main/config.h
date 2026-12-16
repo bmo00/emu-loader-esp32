@@ -51,7 +51,7 @@ struct Config {
   // Manifests of the web installers of the built-in emulators (net/manifest.h); empty: none
   std::string emulatorWeb[3] = { "https://retroespmachine.com/firmware/espectrum/manifest.json",
                                  "https://retroespmachine.com/firmware/cpcesp/manifest.json",
-                                 "https://zxespectrum.speccy.org/flash/mspx01.json" };
+                                 "https://retroespmachine.com/firmware/mspx/manifest.json" };
   // extra_emulator1 to extra_emulator16 (emulators.h); given to setExtraEmulators() by load()
   std::vector<EmulatorInfo> extraEmulators;
   bool updatePrereleases = false;  // update_channel=prerelease: also offer prereleases
