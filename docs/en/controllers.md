@@ -93,7 +93,7 @@ works (the emulators call it *Kbd / DB9 adapter*):
 | Adapter | Made by | |
 |---|---|---|
 | [ESPjoy](https://antoniovillena.es/store/product/espjoy/) | board by Antonio Villena; firmware [DB9_2_Keyboard](https://github.com/dacarsoft/DB9_2_Keyboard) by David Carrión | two joysticks; its firmware also sends USB keyboard codes when plugged into a computer |
-| [PowaJoy](https://github.com/hash6iron/DB9_2_Keyboard_ESPectrum) | Antonio Tamairón, to build with an Arduino Pro Mini or Nano; firmware forked from DB9_2_Keyboard | PS/2 only; adds a reset button (F11 in ESPectrum) |
+| [PowaJoy](https://github.com/hash6iron/PowaJoy) | Antonio Tamairón, to build with an Arduino Pro Mini or Nano; firmware forked from DB9_2_Keyboard | PS/2 only; adds a reset button (F11 in ESPectrum) |
 
 | Board | Where the adapter goes |
 |---|---|

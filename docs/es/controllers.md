@@ -96,7 +96,7 @@ de joystick de ESPectrum (en los emuladores, *Teclado / Adapt. DB9*):
 | Adaptador | De | |
 |---|---|---|
 | [ESPjoy](https://antoniovillena.es/store/product/espjoy/) | placa de Antonio Villena; firmware [DB9_2_Keyboard](https://github.com/dacarsoft/DB9_2_Keyboard) de David Carrión | dos joysticks; su firmware también manda códigos de teclado USB si se conecta a un ordenador |
-| [PowaJoy](https://github.com/hash6iron/DB9_2_Keyboard_ESPectrum) | Antonio Tamairón, para montar con un Arduino Pro Mini o Nano; firmware derivado de DB9_2_Keyboard | solo PS/2; añade un botón de reset (F11 en ESPectrum) |
+| [PowaJoy](https://github.com/hash6iron/PowaJoy) | Antonio Tamairón, para montar con un Arduino Pro Mini o Nano; firmware derivado de DB9_2_Keyboard | solo PS/2; añade un botón de reset (F11 en ESPectrum) |
 
 | Placa | Dónde va el adaptador |
 |---|---|
