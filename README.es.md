@@ -99,10 +99,9 @@ Código escrito a partir de otros proyectos:
 Las herramientas usadas para compilar, probar y hacer las capturas, con sus licencias, están en
 [docs/es/building.md](docs/es/building.md#herramientas).
 
-Gráficos: los logos de ESPectrum y CPCESP los descarga de sus webs `tools/make_assets.js` al
+Gráficos: los logos de ESPectrum, CPCESP y MSPX los descarga de su web `tools/make_assets.js` al
 compilar, y se usan con permiso de su autor; son suyos y en este repositorio solo aparecen en las
-capturas de `docs/images`. El logo de MSPX viene de la misma web y también es suyo. Las banderas las
-dibuja el mismo script. La base de huellas de firmware
+capturas de `docs/images`. Las banderas las dibuja el mismo script. La base de huellas de firmware
 (`tools/firmware.db`) guarda resúmenes SHA-256 de las imágenes de los emuladores, no las imágenes.
 
 ## Agradecimientos

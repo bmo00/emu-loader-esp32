@@ -96,10 +96,10 @@ Code written after other projects:
 The tools used to build, test and make the screenshots, with their licenses, are in
 [docs/en/building.md](docs/en/building.md#tools).
 
-Artwork: the logos of ESPectrum and CPCESP are downloaded from their sites by
+Artwork: the logos of ESPectrum, CPCESP and MSPX are downloaded from their web by
 `tools/make_assets.js` when building, and used with the permission of their author; they belong to
-him and appear in this repository only in the screenshots of `docs/images`. The logo of MSPX comes
-from the same web, and is his too. The flags are drawn by the same script. The firmware fingerprint database
+him and appear in this repository only in the screenshots of `docs/images`. The
+flags are drawn by the same script. The firmware fingerprint database
 (`tools/firmware.db`) holds SHA-256 digests of the emulator images, not the images.
 
 ## Thanks

@@ -1,6 +1,6 @@
-// Makes the artwork of the menu in the loader format. The logos of ESPectrum and CPCESP are
-// downloaded from their sites (used with the permission of their author; they are not stored in this
-// repository), and that of MSPX from the same web; the flags are drawn here.
+// Makes the artwork of the menu in the loader format. The logos of ESPectrum, CPCESP and MSPX are
+// downloaded from their web (used with the permission of their author; they are not stored in this
+// repository); the flags are drawn here.
 //   npm install playwright && node tools/make_assets.js
 // Output: main/generated/assets.inc, built into the firmware (not committed), and out/assets/*.img
 // for tools/preview.js. Run it before idf.py build; without it the menu shows text instead.
