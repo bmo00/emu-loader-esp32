@@ -2044,15 +2044,19 @@
       };
       const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-      // marks drawn as on the screen of the board, 8x8 (Ui::icon)
+      // marks drawn as on the screen of the board, 8x8, in layers of one colour (Ui::icon)
       const ART = [
         null,
-        [0xc3, 0xc3, 0x42, 0x44, 0x48, 0x70, 0xc0, 0xc0],
-        [0x9c, 0xbe, 0xbe, 0xbe, 0x9c, 0x80, 0x80, 0x80],
-        [0x3c, 0x5a, 0x99, 0xff, 0x99, 0x5a, 0x3c, 0x00],
-        [0x00, 0xff, 0xc3, 0xa5, 0x99, 0x81, 0xff, 0x00],
+        [['#fff', [0xc3, 0xc3, 0x42, 0x44, 0x48, 0x70, 0xc0, 0xc0]]],
+        [['#f55', [0x9c, 0xbe, 0xbe, 0xbe, 0x9c, 0x80, 0x80, 0x80]]],
+        [
+          ['#000', [0x00, 0x7e, 0x7e, 0x7e, 0x7e, 0x7e, 0x00, 0x00]],
+          ['#0ff', [0x7e, 0x81, 0x81, 0x81, 0x81, 0x81, 0x7e, 0x00]],
+          ['#05f', [0x00, 0x38, 0x24, 0x38, 0x28, 0x24, 0x00, 0x00]],
+          ['#0aa', [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3c]],
+        ],
+        [['#af5', [0x00, 0xff, 0xc3, 0xa5, 0x99, 0x81, 0xff, 0x00]]],
       ];
-      const ART_COLOR = [null, '#fff', '#f55', '#fa0', '#af5'];
       function originMark(o) {
         if (!o || o > 4) return null;
         const NS = 'http://www.w3.org/2000/svg',
@@ -2062,19 +2066,16 @@
         const t = document.createElementNS(NS, 'title');
         t.textContent = ORIGINS[o];
         s.append(t);
-        for (let r = 0; r < 8; r++)
-          for (let c = 0; c < 8; c++) {
-            const color = (ART[o][r] >> (7 - c)) & 1 ? ART_COLOR[o] : null;
-            if (color) {
-              const p = document.createElementNS(NS, 'rect');
-              p.setAttribute('x', c);
-              p.setAttribute('y', r);
-              p.setAttribute('width', 1);
-              p.setAttribute('height', 1);
-              p.setAttribute('fill', color);
-              s.append(p);
-            }
-          }
+        for (const [color, rows] of ART[o]) {
+          const p = document.createElementNS(NS, 'path');
+          let d = '';
+          rows.forEach((bits, r) => {
+            for (let c = 0; c < 8; c++) if ((bits >> (7 - c)) & 1) d += `M${c} ${r}h1v1h-1z`;
+          });
+          p.setAttribute('d', d);
+          p.setAttribute('fill', color);
+          s.append(p);
+        }
         return s;
       }
 

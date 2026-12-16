@@ -10,8 +10,8 @@
 | Bluetooth pads and keyboard | menu, and the emulators that have Bluetooth (ESPectrum 1.5, MSPX 0.1) | nothing: any board, with or without PSRAM |
 
 The foot of the menu shows a mark for each keyboard, mouse and joystick found, and the Bluetooth mark.
-Each kind of keyboard has its own: PS/2 (cyan frame), the membrane of the ZX Spectrum (grey, with the
-rainbow) and Bluetooth (blue frame, while one is connected). A PS/2 mouse is a cyan mouse. A joystick
+Each kind of keyboard has its own: PS/2 (grey frame), the membrane of the ZX Spectrum (grey, with the
+rainbow) and Bluetooth (blue frame, while one is connected). A PS/2 mouse is a grey mouse. A joystick
 on a DB9 adapter shows as a stick (Atari type) until a button only a Mega Drive pad has (A, START,
 MODE, X, Y, Z) arrives, then as a Mega Drive pad; a Bluetooth pad as a blue pad. In the Bluetooth
 screen a Bluetooth mouse is a blue mouse.
@@ -93,7 +93,7 @@ works (the emulators call it *Kbd / DB9 adapter*):
 | Adapter | Made by | |
 |---|---|---|
 | [ESPjoy](https://antoniovillena.es/store/product/espjoy/) | board by Antonio Villena; firmware [DB9_2_Keyboard](https://github.com/dacarsoft/DB9_2_Keyboard) by David Carrión | two joysticks; its firmware also sends USB keyboard codes when plugged into a computer |
-| [PowaJoy](https://github.com/hash6iron/DB9_2_Keyboard_ESPectrum) | Antonio Tamairón, to build with an Arduino Pro Mini or Nano; firmware forked from DB9_2_Keyboard | PS/2 only; adds a reset button (F11 in ESPectrum) |
+| [PowaJoy](https://github.com/hash6iron/PowaJoy) | Antonio Tamairón, to build with an Arduino Pro Mini or Nano; firmware forked from DB9_2_Keyboard | PS/2 only; adds a reset button (F11 in ESPectrum) |
 
 | Board | Where the adapter goes |
 |---|---|

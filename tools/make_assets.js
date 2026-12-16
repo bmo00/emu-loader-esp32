@@ -33,7 +33,7 @@ function svgUrl(svg, w, h) {
 
 // Runs in the browser: scales an image to w*h and returns RGBA2222 bytes. vivid: more saturation
 // and brightness first, so flag colours do not end up as dull ones of the 64 colour palette.
-async function convert({ src, w, h, inset, vivid }) {
+async function convert({ src, w, h, inset, vivid, trim }) {
   const img = new Image();
   img.src = src;
   await img.decode();
@@ -45,6 +45,7 @@ async function convert({ src, w, h, inset, vivid }) {
   const dx = img.width * inset,
     dy = img.height * inset;
   g.drawImage(img, dx, dy, img.width - 2 * dx, img.height - 2 * dy, 0, 0, w, h);
+  if (trim) trimmed(g, img, w, h);
   const d = g.getImageData(0, 0, w, h).data,
     out = [];
   if (vivid)
@@ -66,6 +67,51 @@ async function convert({ src, w, h, inset, vivid }) {
     out.push(a < 0.4 ? 0 : q(d[i]) | (q(d[i + 1]) << 2) | (q(d[i + 2]) << 4) | 0xc0);
   }
   return out;
+
+  // A wide logo without its black margins: 1 pixel left at the sides, the proportions kept. Each pixel
+  // is the mean of what it covers, and the red is pure, as the palette would make it pink.
+  function trimmed(g, img, w, h) {
+    const W = 3400,
+      H = Math.round((W * img.height) / img.width),
+      big = new OffscreenCanvas(W, H).getContext('2d');
+    big.imageSmoothingQuality = 'high';
+    big.drawImage(img, 0, 0, W, H);
+    const s = big.getImageData(0, 0, W, H).data;
+    let x0 = W,
+      y0 = H,
+      x1 = 0,
+      y1 = 0;
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const k = (y * W + x) * 4;
+        if (Math.max(s[k], s[k + 1], s[k + 2]) > 40) {
+          x0 = Math.min(x0, x);
+          y0 = Math.min(y0, y);
+          x1 = Math.max(x1, x + 1);
+          y1 = Math.max(y1, y + 1);
+        }
+        if (s[k] > 150 && s[k + 1] < 90 && s[k + 2] < 90) s.set([255, 0, 0], k);
+      }
+    const tw = w - 2,
+      th = Math.round((tw * (y1 - y0)) / (x1 - x0)),
+      top = (h - th) >> 1,
+      out = g.createImageData(w, h);
+    for (let i = 3; i < out.data.length; i += 4) out.data[i] = 255;
+    for (let y = 0; y < th; y++)
+      for (let x = 0; x < tw; x++) {
+        const sum = [0, 0, 0];
+        let n = 0;
+        const at = (a, b, i, of) => Math.round(a + ((b - a) * i) / of);
+        for (let v = at(y0, y1, y, th); v < at(y0, y1, y + 1, th); v++)
+          for (let u = at(x0, x1, x, tw); u < at(x0, x1, x + 1, tw); u++, n++)
+            for (let k = 0; k < 3; k++) sum[k] += s[(v * W + u) * 4 + k];
+        out.data.set(
+          sum.map(t => t / n),
+          ((top + y) * w + x + 1) * 4,
+        );
+      }
+    g.putImageData(out, 0, 0);
+  }
 }
 
 // the flags of the languages, 3:2
@@ -90,7 +136,7 @@ const FLAGS = {
 
 (async () => {
   const jobs = [
-    ['espectrum', dataUrl(await get(ESPECTRUM_LOGO), 'image/png'), 92, 27, 0],
+    ['espectrum', dataUrl(await get(ESPECTRUM_LOGO), 'image/png'), 92, 20, 0, false, true],
     ['cpcesp', dataUrl(await get(CPCESP_LOGO), 'image/png'), 92, 26, 0.01],
     ['mspx', dataUrl(await get(MSPX_LOGO), 'image/png'), 92, 31, 0],
   ];
@@ -102,12 +148,12 @@ const FLAGS = {
     table = [];
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  for (const [name, src, w, h, inset, vivid] of jobs) {
+  for (const [name, src, w, h, inset, vivid, trim] of jobs) {
     const head = Buffer.alloc(8);
     head.write('IMG1');
     head.writeUInt16LE(w, 4);
     head.writeUInt16LE(h, 6);
-    const pixels = await page.evaluate(convert, { src, w, h, inset, vivid: !!vivid });
+    const pixels = await page.evaluate(convert, { src, w, h, inset, vivid: !!vivid, trim: !!trim });
     const file = Buffer.concat([head, Buffer.from(pixels)]);
     fs.writeFileSync(path.join(OUT, `${name}.img`), file);
     // in the firmware: "IMG2", width, height, then (count, value) pairs

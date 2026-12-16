@@ -340,20 +340,45 @@ const index = (n, v) => {
 
 // fingerprint marks of Ui::icon
 // Ui::icon: fingerprint marks, and the origin of the image (8x8)
+// in layers of one colour
 const ORIGIN_ART = {
-  github: [0xc3, 0xc3, 0x42, 0x44, 0x48, 0x70, 0xc0, 0xc0],
-  patreon: [0x9c, 0xbe, 0xbe, 0xbe, 0x9c, 0x80, 0x80, 0x80],
-  web: [0x3c, 0x5a, 0x99, 0xff, 0x99, 0x5a, 0x3c, 0x00],
-  private: [0x00, 0xff, 0xc3, 0xa5, 0x99, 0x81, 0xff, 0x00],
+  github: [[WHITE, [0xc3, 0xc3, 0x42, 0x44, 0x48, 0x70, 0xc0, 0xc0]]],
+  patreon: [
+    [
+      [255, 85, 85],
+      [0x9c, 0xbe, 0xbe, 0xbe, 0x9c, 0x80, 0x80, 0x80],
+    ],
+  ],
+  web: [
+    [
+      [0, 0, 0],
+      [0x00, 0x7e, 0x7e, 0x7e, 0x7e, 0x7e, 0x00, 0x00],
+    ],
+    [
+      [0, 255, 255],
+      [0x7e, 0x81, 0x81, 0x81, 0x81, 0x81, 0x7e, 0x00],
+    ],
+    [
+      [0, 85, 255],
+      [0x00, 0x38, 0x24, 0x38, 0x28, 0x24, 0x00, 0x00],
+    ],
+    [
+      [0, 170, 170],
+      [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3c],
+    ],
+  ],
+  private: [
+    [
+      [170, 255, 85],
+      [0x00, 0xff, 0xc3, 0xa5, 0x99, 0x81, 0xff, 0x00],
+    ],
+  ],
 };
-const ORIGIN_COLOR = { github: WHITE, patreon: [255, 85, 85], web: AMBER, private: [170, 255, 85] };
 function icon(s, x, y, mark, c) {
   if (mark.startsWith('origin:')) {
-    const k = mark.slice(7);
-    for (let r = 0; r < 8; r++)
-      for (let i = 0; i < 8; i++) {
-        if ((ORIGIN_ART[k][r] >> (7 - i)) & 1) s.fill(x + i, y + r, 1, 1, ORIGIN_COLOR[k]);
-      }
+    for (const [color, rows] of ORIGIN_ART[mark.slice(7)])
+      for (let r = 0; r < 8; r++)
+        for (let i = 0; i < 8; i++) if ((rows[r] >> (7 - i)) & 1) s.fill(x + i, y + r, 1, 1, color);
     return;
   }
   if (mark === 'ok' || mark === 'known')
@@ -1078,23 +1103,22 @@ function btPadMark(s, x, y) {
   s.fill(x + 7, y + 2, 1, 1, WHITE);
 }
 function mouseMark(s, x, y, bluetooth) {
-  const frame = bluetooth ? [85, 170, 255] : CYAN;
+  const frame = bluetooth ? [85, 170, 255] : GREY;
   s.box(x, y, 7, 9, BLACK, frame);
   for (const c of [0, 6]) for (const r of [0, 8]) s.fill(x + c, y + r, 1, 1, BLACK);
   s.fill(x + 3, y + 1, 1, 3, frame);
   s.fill(x + 1, y + 4, 5, 1, frame);
   s.fill(x + 3, y + 2, 1, 1, WHITE);
 }
-// Screen::keyboardMark: 'ps2' cyan, 'zx' the membrane (grey, rainbow), 'bt' Bluetooth (blue)
+// Screen::keyboardMark: 'ps2' grey, 'zx' the membrane (grey, rainbow), 'bt' Bluetooth (blue)
 function kbdMark(s, x, y, kind = 'ps2') {
-  const frame = kind === 'zx' ? GREY : kind === 'bt' ? [85, 170, 255] : CYAN;
-  const keys = kind === 'ps2' ? GREY : WHITE;
+  const frame = kind === 'bt' ? [85, 170, 255] : GREY;
   s.box(x, y, 12, 7, BLACK, frame);
-  for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) s.fill(x + 2 + k * 2 + r, y + 2 + r * 2, 1, 1, keys);
+  for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) s.fill(x + 2 + k * 2 + r, y + 2 + r * 2, 1, 1, WHITE);
   if (kind === 'zx') {
     [RED, YELLOW, GREEN, CYAN].forEach((c, i) => s.fill(x + 7 + i, y + 5 - (i >= 2 ? 1 : 0), 1, 1, c));
-    s.fill(x + 2, y + 5, 4, 1, keys);
-  } else s.fill(x + 3, y + 5, 6, 1, keys);
+    s.fill(x + 2, y + 5, 4, 1, WHITE);
+  } else s.fill(x + 3, y + 5, 6, 1, WHITE);
 }
 
 // Screen::statsPanel: the diagnosis panel (X), small font, top right corner, over whatever screen is

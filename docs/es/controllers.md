@@ -10,9 +10,9 @@
 | Mandos y teclado Bluetooth | menú, y los emuladores que tienen Bluetooth (ESPectrum 1.5, MSPX 0.1) | nada: cualquier placa, con o sin PSRAM |
 
 El pie del menú muestra una marca por cada teclado, ratón y joystick encontrado, y la marca de
-Bluetooth. Cada tipo de teclado tiene la suya: PS/2 (marco cian), la membrana del ZX Spectrum (gris,
+Bluetooth. Cada tipo de teclado tiene la suya: PS/2 (marco gris), la membrana del ZX Spectrum (gris,
 con el arco iris) y Bluetooth (marco azul, mientras hay uno conectado). Un ratón PS/2 es un ratón
-cian. Un joystick en un adaptador DB9 sale como una palanca (tipo Atari) hasta que llega un botón
+gris. Un joystick en un adaptador DB9 sale como una palanca (tipo Atari) hasta que llega un botón
 que solo tiene un mando de Mega Drive (A, START, MODE, X, Y, Z), y entonces como un mando de Mega
 Drive; un mando Bluetooth, como un mando azul. En la pantalla de Bluetooth, un ratón Bluetooth es un
 ratón azul.
@@ -96,7 +96,7 @@ de joystick de ESPectrum (en los emuladores, *Teclado / Adapt. DB9*):
 | Adaptador | De | |
 |---|---|---|
 | [ESPjoy](https://antoniovillena.es/store/product/espjoy/) | placa de Antonio Villena; firmware [DB9_2_Keyboard](https://github.com/dacarsoft/DB9_2_Keyboard) de David Carrión | dos joysticks; su firmware también manda códigos de teclado USB si se conecta a un ordenador |
-| [PowaJoy](https://github.com/hash6iron/DB9_2_Keyboard_ESPectrum) | Antonio Tamairón, para montar con un Arduino Pro Mini o Nano; firmware derivado de DB9_2_Keyboard | solo PS/2; añade un botón de reset (F11 en ESPectrum) |
+| [PowaJoy](https://github.com/hash6iron/PowaJoy) | Antonio Tamairón, para montar con un Arduino Pro Mini o Nano; firmware derivado de DB9_2_Keyboard | solo PS/2; añade un botón de reset (F11 en ESPectrum) |
 
 | Placa | Dónde va el adaptador |
 |---|---|

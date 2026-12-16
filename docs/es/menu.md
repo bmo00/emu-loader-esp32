@@ -107,7 +107,7 @@ publica:
 |---|---|
 | rama de git blanca | GitHub |
 | P coral | Patreon |
-| globo ámbar | las webs de los emuladores |
+| monitor cian con una R | las webs de los emuladores |
 | sobre verde | privada |
 
 Con la opción *Verificar firmwares*, una segunda marca dice si la imagen es la oficial:

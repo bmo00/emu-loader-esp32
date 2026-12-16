@@ -102,6 +102,25 @@ Según su [esquema](https://github.com/OLIMEX/ESP32-SBC-FabGL/blob/main/HARDWARE
 |---|---|---|---|---|---|---|---|---|
 | Señal | 5 V | 3,3 V | GND | EN (reset del ESP32) | 2 | 34 | 0 | 39 |
 
+### Circuito de entrada de audio
+Para cargar cintas desde un reproductor o un móvil, la TTGO VGA32 y la Olimex necesitan un pequeño
+circuito entre el jack y un GPIO de entrada:
+
+![Circuito de entrada de audio](../images/audio-input.svg)
+
+| Circuito | TTGO VGA32 (J2) | Olimex (Access Bus) |
+|---|---|---|
+| 3,3 V | pin 8 | pin 2 |
+| GND | pin 7 | pin 3 |
+| GPIO 34 | pin 5 | pin 6 |
+| GPIO 39 (en vez del 34) | pin 6 | pin 8 |
+
+- Las dos resistencias dejan el GPIO a la mitad de 3,3 V y el diodo Zener limita los picos: su banda va
+  hacia el GPIO.
+- Los condensadores son cerámicos de 100 nF (marcados 104).
+- La alimentación sale del pin de 3,3 V, nunca del de 5 V (pin 1 del Access Bus).
+- En el menú del emulador hay que elegir el mismo GPIO.
+
 ### Diferencias en MSPX
 - No conoce la RobGo-RG ni la RobGo-RG+.
 - Su menú no permite elegir el GPIO de la entrada de audio ni el del botón de reset.

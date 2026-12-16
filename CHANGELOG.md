@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.4] - 2026-12-16
+
+### Changes
+
+- The logo of ESPectrum without its black margins: a quarter larger in the menu, easier to read on a CRT.
+- The mark of the versions published on the web of the emulators is the icon of that web.
+- The marks of the PS/2 keyboard and mouse are grey, as the one of the ZX Spectrum keyboard. The
+  Bluetooth ones stay blue.
+
 ## [1.0.3] - 2026-12-16
 
 ### Changes

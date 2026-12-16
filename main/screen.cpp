@@ -606,11 +606,11 @@ void Screen::padMark(int x, int y) {
   box(x + 5, y + 5, 1, 1, RED, RED, 0);  // fire button
 }
 
-// 7x9 mouse: its body, the line between the buttons and the wheel; blue as a Bluetooth keyboard, cyan
+// 7x9 mouse: its body, the line between the buttons and the wheel; blue as a Bluetooth keyboard, grey
 // as a PS/2 one
 void Screen::mouseMark(int x, int y, bool bluetooth) {
   const RGB888 BLUE_MARK(85, 170, 255);
-  RGB888 frame = bluetooth ? BLUE_MARK : CYAN;
+  RGB888 frame = bluetooth ? BLUE_MARK : GREY;
   box(x, y, 7, 9, BLACK, frame);
   for (int c : { 0, 6 })
     for (int r : { 0, 8 }) box(x + c, y + r, 1, 1, BLACK, BLACK, 0);  // round corners
@@ -640,21 +640,20 @@ void Screen::btPadMark(int x, int y) {
   box(x + 7, y + 2, 1, 1, WHITE, WHITE, 0);
 }
 
-// 12x7 keyboard: frame, two rows of keys and the space bar. The membrane of the ZX Spectrum: grey
-// frame, white keys and the rainbow at the corner; a Bluetooth one: blue frame, white keys
+// 12x7 keyboard: frame, two rows of white keys and the space bar. Grey frame, with the rainbow at the
+// corner for the membrane of the ZX Spectrum; a Bluetooth one: blue frame
 void Screen::keyboardMark(int x, int y, KeyboardKind kind) {
   const RGB888 BLUE_MARK(85, 170, 255);
-  RGB888 frame = kind == KB_MEMBRANE ? GREY : kind == KB_BLUETOOTH ? BLUE_MARK : CYAN;
-  RGB888 keys = kind == KB_PS2 ? GREY : WHITE;
+  RGB888 frame = kind == KB_BLUETOOTH ? BLUE_MARK : GREY;
   box(x, y, 12, 7, BLACK, frame);
   for (int r = 0; r < 2; ++r)
-    for (int k = 0; k < 4; ++k) box(x + 2 + k * 2 + r, y + 2 + r * 2, 1, 1, keys, keys, 0);
+    for (int k = 0; k < 4; ++k) box(x + 2 + k * 2 + r, y + 2 + r * 2, 1, 1, WHITE, WHITE, 0);
   if (kind == KB_MEMBRANE) {
     const RGB888 rainbow[4] = { RED, YELLOW, GREEN, PURE_CYAN };
     for (int i = 0; i < 4; ++i) box(x + 7 + i, y + 5 - (i >= 2), 1, 1, rainbow[i], rainbow[i], 0);
-    box(x + 2, y + 5, 4, 1, keys, keys, 0);  // a short space bar: the stripes take the rest
+    box(x + 2, y + 5, 4, 1, WHITE, WHITE, 0);  // a short space bar: the stripes take the rest
   } else
-    box(x + 3, y + 5, 6, 1, keys, keys, 0);  // space bar
+    box(x + 3, y + 5, 6, 1, WHITE, WHITE, 0);  // space bar
 }
 
 // The Bluetooth rune, 7x9
