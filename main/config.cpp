@@ -18,6 +18,9 @@
 
 static const char * const FILTER_KEY[FILTER_COUNT] = { "all", "release", "rc", "prerelease", "beta", "alpha" };
 
+// Web installers of the built-in emulators, in the order of OFFICIAL_WEB
+static const char * const WEB_KEY[WEB_COUNT] = { "web_espectrum", "web_cpcesp", "web_mspx" };
+
 // The loader.ini written on a card without one: tools/loader.ini.example (tools/make_ini.py)
 static const char * const TEMPLATE =
 #include "loader_ini.inc"
@@ -83,6 +86,7 @@ void Config::load() {
     }
   }
   extraEmulators.clear();
+  bool otherWeb = false;  // an address that is not the official one: the file is written again
   std::string text = readAll(INI), key, value;
   for (size_t p = 0; p < text.size();) {
     size_t e = text.find('\n', p);
@@ -167,12 +171,12 @@ void Config::load() {
         emulatorRepo[1] = value;
       } else if (key == "repo_mspx") {
         emulatorRepo[2] = value;
-      } else if (key == "web_espectrum") {
-        emulatorWeb[0] = value;
-      } else if (key == "web_cpcesp") {
-        emulatorWeb[1] = value;
-      } else if (key == "web_mspx") {
-        emulatorWeb[2] = value;
+      } else if (key.compare(0, 4, "web_") == 0) {
+        for (int i = 0; i < WEB_COUNT; ++i)
+          if (key == WEB_KEY[i]) {
+            emulatorWeb[i] = value.empty() ? "" : OFFICIAL_WEB[i];
+            otherWeb = otherWeb || value != emulatorWeb[i];
+          }
       } else if (key.compare(0, 14, "extra_emulator") == 0 && key.size() >= 15 && key.size() <= 16 &&
                  key.find_first_not_of("0123456789", 14) == std::string::npos && key[14] != '0' &&
                  atoi(key.c_str() + 14) <= MAX_EXTRA_EMULATORS && !value.empty()) {
@@ -198,10 +202,14 @@ void Config::load() {
   }
   if (!boardSync) startMsgOff = false;  // without the board, some emulators find it at their start message
   setExtraEmulators(extraEmulators);
+  if (otherWeb) {
+    std::string().swap(text);  // its room, for the save
+    save();
+  }
 }
 
 bool Config::save() const {
-  const int KEYS = 31;
+  const int KEYS = 31 + WEB_COUNT;
   const char * keys[KEYS] = { "autoboot",
                               "video",
                               "video_try",
@@ -232,7 +240,10 @@ bool Config::save() const {
                               "start_msg_off",
                               "loader_offer",
                               "update_check",
-                              "db_update" };
+                              "db_update",
+                              WEB_KEY[0],
+                              WEB_KEY[1],
+                              WEB_KEY[2] };
   char number[12], scan[12], cx[12], cy[12], saver[12];
   snprintf(saver, sizeof(saver), "%d", screensaver);
   snprintf(number, sizeof(number), "%d", autoboot);
@@ -269,7 +280,10 @@ bool Config::save() const {
                                 startMsgOff ? "1" : "0",
                                 loaderOffer ? "1" : "0",
                                 updateCheck ? "1" : "0",
-                                dbUpdate ? "1" : "0" };
+                                dbUpdate ? "1" : "0",
+                                emulatorWeb[0].c_str(),
+                                emulatorWeb[1].c_str(),
+                                emulatorWeb[2].c_str() };
   bool done[KEYS] = {};
 
   // line by line from loader.ini to loader.tmp: a copy of the whole file (13 KB, and more while it

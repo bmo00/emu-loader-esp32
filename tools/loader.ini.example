@@ -254,10 +254,11 @@ repo_cpcesp=EremusOne/CPCESP_alpha
 repo_mspx=
 
 ; Web installers of each emulator: the address of the manifest.json of the Install
-; button of a web page (ESP Web Tools). Its version is offered too (empty: none).
+; button of its web page (ESP Web Tools). Its version is offered too (empty: none).
+; Always the official ones: the loader puts them back if they are others.
 web_espectrum=https://retroespmachine.com/firmware/espectrum/manifest.json
 web_cpcesp=https://retroespmachine.com/firmware/cpcesp/manifest.json
-web_mspx=https://zxespectrum.speccy.org/flash/mspx01.json
+web_mspx=https://retroespmachine.com/firmware/mspx/manifest.json
 
 ; Which versions, of the loader and of the emulators (all the GitHub repositories):
 ;   release    = only releases

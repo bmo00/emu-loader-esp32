@@ -13,9 +13,8 @@ ESP-IDF 4.4.8 con Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 y su BTstack como
     node tools/make_assets.js
     idf.py build
 
-- `tools/make_assets.js` descarga los logos de ESPectrum y CPCESP (usados con permiso de su autor,
-  no se guardan en este repositorio), dibuja el nombre de MSPX y las banderas, y
-  escribe `main/generated/assets.inc`; sin él el firmware compila y el menú muestra texto.
+- `tools/make_assets.js` descarga los logos de ESPectrum, CPCESP y MSPX (usados con permiso de su autor,
+  no se guardan en este repositorio), dibuja las banderas y escribe `main/generated/assets.inc`; sin él el firmware compila y el menú muestra texto.
 - El modo WiFi está en `main/net/`; su página, `main/net/page.html`, va dentro del programa
   comprimida.
 - `sdkconfig.defaults`: un solo binario para todas las placas, con soporte de PSRAM y el controlador
