@@ -58,9 +58,3 @@ options). A screen to change them.
 
 The loader driven from a computer through its USB port: listing and booting versions, reading the
 log and the settings, for tests without anybody at the board.
-
-## 9. The speaker of the ESPectrum+ silent in the loader
-
-The speaker of the ESPectrum+ plays the interference of the radio (Bluetooth, WiFi) while the loader
-runs, which makes no sound of its own. Holding the audio pin low made no difference: it needs to be
-known how its amplifier is connected.
