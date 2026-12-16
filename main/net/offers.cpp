@@ -1,5 +1,6 @@
 #include "offers.h"
 
+#include <algorithm>
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
@@ -111,6 +112,8 @@ std::vector<Offer> offersOfManifest(std::string const & manifestUrl, Target emul
   o.repo = manifestUrl;
   o.url = url;
   o.version = m.version.size() > 1 && (m.version[0] == 'v' || m.version[0] == 'V') ? m.version.substr(1) : m.version;
+  // "0.1 alpha" is the 0.1.alpha of the file names and of the list of known images
+  std::replace(o.version.begin(), o.version.end(), ' ', '.');
   o.tag = o.version;
   o.asset = url.substr(url.rfind('/') + 1);
   o.file = fileName(emulators()[emulator - 1].title) + "." + o.version + ".bin";

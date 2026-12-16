@@ -9,6 +9,13 @@
 // Versions shown: all, or one kind of release (Stage = STAGE_RELEASE + FILTER_RELEASE - filter)
 enum Filter { FILTER_ALL, FILTER_RELEASE, FILTER_RC, FILTER_PRERELEASE, FILTER_BETA, FILTER_ALPHA, FILTER_COUNT };
 
+// Manifests of the web installers of the built-in emulators (net/manifest.h), in their order
+// (emulators.h). load() gives loader.ini these addresses when it has others
+static const int WEB_COUNT = 3;
+static const char * const OFFICIAL_WEB[WEB_COUNT] = { "https://retroespmachine.com/firmware/espectrum/manifest.json",
+                                                      "https://retroespmachine.com/firmware/cpcesp/manifest.json",
+                                                      "https://retroespmachine.com/firmware/mspx/manifest.json" };
+
 struct Config {
   int autoboot = 3;  // seconds before booting the loaded firmware, 0 disables it
   VideoMode video = VIDEO_VGA;
@@ -48,16 +55,14 @@ struct Config {
   std::string updateRepo = "bmo00/emu-loader-esp32";  // GitHub "owner/repo" of the loader releases
   // GitHub repositories of the built-in emulators (espectrum, cpcesp, mspx); empty: none
   std::string emulatorRepo[3] = { "EremusOne/ESPectrum", "EremusOne/CPCESP_alpha", "" };
-  // Manifests of the web installers of the built-in emulators (net/manifest.h); empty: none
-  std::string emulatorWeb[3] = { "https://retroespmachine.com/firmware/espectrum/manifest.json",
-                                 "https://retroespmachine.com/firmware/cpcesp/manifest.json",
-                                 "https://zxespectrum.speccy.org/flash/mspx01.json" };
+  // Web installers of the built-in emulators: OFFICIAL_WEB, or empty: not looked for
+  std::string emulatorWeb[WEB_COUNT] = { OFFICIAL_WEB[0], OFFICIAL_WEB[1], OFFICIAL_WEB[2] };
   // extra_emulator1 to extra_emulator16 (emulators.h); given to setExtraEmulators() by load()
   std::vector<EmulatorInfo> extraEmulators;
   bool updatePrereleases = false;  // update_channel=prerelease: also offer prereleases
   bool updateCheck = false;        // look for new versions of everything when the WiFi mode starts (else when asked)
   bool dbUpdate = true;            // the list of known images with each search of versions (fingerprint.h)
 
-  void load();        // creates the file if it does not exist
+  void load();        // creates the file if it does not exist, and puts the official web installers in it
   bool save() const;  // keeps the comments written by the user
 };

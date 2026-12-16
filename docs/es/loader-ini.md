@@ -62,7 +62,7 @@ fichero.
 | Incluir versiones de prueba | `update_channel` | `release`, o `prerelease` para que también se ofrezcan las versiones de prueba, del loader y de los emuladores (todos los repositorios de GitHub) | `release` | O, web |
 | Repositorio del loader | `update_repo` | `propietario/repo` en GitHub | `bmo00/emu-loader-esp32` | |
 | Repositorios de los emuladores | `repo_espectrum`, `repo_cpcesp`, `repo_mspx` | `propietario/repo`; vacío: ninguno | `EremusOne/ESPectrum`, `EremusOne/CPCESP_alpha`, vacío | |
-| Instaladores web de los emuladores | `web_espectrum`, `web_cpcesp`, `web_mspx` | dirección del `manifest.json` del botón *Instalar* de una página web; vacío: ninguno | `https://retroespmachine.com/firmware/espectrum/manifest.json`, `https://retroespmachine.com/firmware/cpcesp/manifest.json`, `https://zxespectrum.speccy.org/flash/mspx01.json` | |
+| Instaladores web de los emuladores | `web_espectrum`, `web_cpcesp`, `web_mspx` | dirección del `manifest.json` del botón *Instalar* de la página web de cada emulador. Siempre la oficial: el loader la repone al arrancar si el fichero tiene otra; vacío: no se busca | `https://retroespmachine.com/firmware/espectrum/manifest.json`, `https://retroespmachine.com/firmware/cpcesp/manifest.json`, `https://retroespmachine.com/firmware/mspx/manifest.json` | |
 
 Un instalador web (ESP Web Tools) graba la placa desde el navegador con los ficheros que indica su
 manifiesto. El loader lee en él la versión y ofrece su imagen para ESP32 (la imagen completa de la
