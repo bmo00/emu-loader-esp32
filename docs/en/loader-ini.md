@@ -61,7 +61,7 @@ The column *Changed from* says where else a setting can be changed:
 | Include test versions | `update_channel` | `release`, or `prerelease` to be offered test versions too, of the loader and of the emulators (all the GitHub repositories) | `release` | O, web |
 | Repository of the loader | `update_repo` | `owner/repo` on GitHub | `bmo00/emu-loader-esp32` | |
 | Repositories of the emulators | `repo_espectrum`, `repo_cpcesp`, `repo_mspx` | `owner/repo`; empty: none | `EremusOne/ESPectrum`, `EremusOne/CPCESP_alpha`, empty | |
-| Web installers of the emulators | `web_espectrum`, `web_cpcesp`, `web_mspx` | address of the `manifest.json` of the *Install* button of a web page; empty: none | `https://retroespmachine.com/firmware/espectrum/manifest.json`, `https://retroespmachine.com/firmware/cpcesp/manifest.json`, `https://retroespmachine.com/firmware/mspx/manifest.json` | |
+| Web installers of the emulators | `web_espectrum`, `web_cpcesp`, `web_mspx` | address of the `manifest.json` of the *Install* button of the web page of each emulator. Always the official one: the loader puts it back at start-up if the file has another; empty: not looked for | `https://retroespmachine.com/firmware/espectrum/manifest.json`, `https://retroespmachine.com/firmware/cpcesp/manifest.json`, `https://retroespmachine.com/firmware/mspx/manifest.json` | |
 
 A web installer (ESP Web Tools) flashes the board from the browser with the files its manifest
 lists. The loader reads the version in it and offers its image for the ESP32 (the whole flash image

@@ -1,6 +1,6 @@
 // Makes the artwork of the menu in the loader format. The logos of ESPectrum and CPCESP are
 // downloaded from their sites (used with the permission of their author; they are not stored in this
-// repository); the name of MSPX (as its site shows it) and the flags are drawn here.
+// repository), and that of MSPX from the same web; the flags are drawn here.
 //   npm install playwright && node tools/make_assets.js
 // Output: main/generated/assets.inc, built into the firmware (not committed), and out/assets/*.img
 // for tools/preview.js. Run it before idf.py build; without it the menu shows text instead.
@@ -13,6 +13,7 @@ const INC = path.join(__dirname, '..', 'main', 'generated', 'assets.inc');
 
 const ESPECTRUM_LOGO = 'https://retroespmachine.com/images/ESPectrum_logo.png';
 const CPCESP_LOGO = 'https://retroespmachine.com/images/CPCESP_logo.png';
+const MSPX_LOGO = 'https://retroespmachine.com/images/MSPX_logo.png';
 
 async function get(url) {
   const r = await fetch(url);
@@ -67,16 +68,6 @@ async function convert({ src, w, h, inset, vivid }) {
   return out;
 }
 
-// a name in letters of colours, for the emulators drawn here
-function nameSvg(parts, size = 26) {
-  return (
-    '<svg viewBox="0 0 112 32"><rect width="112" height="32" fill="#000"/>' +
-    `<text x="56" y="24" font-family="monospace" font-weight="900" font-size="${size}" text-anchor="middle">` +
-    parts.map(([t, c]) => `<tspan fill="${c}">${t}</tspan>`).join('') +
-    '</text></svg>'
-  );
-}
-
 // the flags of the languages, 3:2
 const FLAGS = {
   en:
@@ -101,21 +92,7 @@ const FLAGS = {
   const jobs = [
     ['espectrum', dataUrl(await get(ESPECTRUM_LOGO), 'image/png'), 92, 27, 0],
     ['cpcesp', dataUrl(await get(CPCESP_LOGO), 'image/png'), 92, 26, 0.01],
-    [
-      'mspx',
-      svgUrl(
-        nameSvg([
-          ['M', '#fff'],
-          ['SP', '#e7352c'],
-          ['X', '#fff'],
-        ]),
-        448,
-        128,
-      ),
-      92,
-      28,
-      0,
-    ],
+    ['mspx', dataUrl(await get(MSPX_LOGO), 'image/png'), 92, 31, 0],
   ];
   for (const lang of ['en', 'es', 'pt', 'it', 'fr'])
     jobs.push([`flag_${lang}`, svgUrl(FLAGS[lang], 210, 140), 21, 14, 0, true]); // inside an options row

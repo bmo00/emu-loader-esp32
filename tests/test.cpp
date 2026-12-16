@@ -210,6 +210,25 @@ static void testConfig() {
   d.load();
   CHECK(d.autoboot == 8 && d.video == V_CRT384 && !d.videoAuto && d.lang == LANG_ES && d.log);
 
+  // the web installers are always the official ones, in the file too; an empty one stays off
+  write(SD_ROOT "/loader.ini",
+        "; my note\nweb_espectrum=\nweb_mspx=https://zxespectrum.speccy.org/flash/mspx01.json\nwifi_ssid=a;b\n");
+  {
+    Config w;
+    w.load();
+    CHECK(w.emulatorWeb[0].empty() && w.emulatorWeb[1] == OFFICIAL_WEB[1] && w.emulatorWeb[2] == OFFICIAL_WEB[2]);
+    std::string saved = read(SD_ROOT "/loader.ini");
+    CHECK(saved.find(std::string("\nweb_mspx=") + OFFICIAL_WEB[2] + "\n") != std::string::npos &&
+          saved.find("speccy.org") == std::string::npos && saved.find("; my note\nweb_espectrum=\n") == 0 &&
+          saved.find("\nwifi_ssid=a;b\n") != std::string::npos);
+    // nothing to change: the file is left as it is
+    write(SD_ROOT "/loader.ini", std::string("web_mspx=") + OFFICIAL_WEB[2] + "\n");
+    w.load();
+    CHECK(read(SD_ROOT "/loader.ini") == std::string("web_mspx=") + OFFICIAL_WEB[2] + "\n");
+  }
+  write(SD_ROOT "/loader.ini",
+        "; my note\r\n[loader]\r\n autoboot = 8 ; slow TV\r\nVIDEO=CRT384\r\nlanguage=es\r\nlog=1\r\n");
+
   // saved line by line: lines longer than the piece read at a time, and a last one without its end
   {
     std::string longLine = "; " + std::string(300, 'x');
