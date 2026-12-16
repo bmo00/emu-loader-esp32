@@ -8,7 +8,7 @@ permite al [modo WiFi](wifi.md#novedades) encontrar y descargar sus versiones. E
 propio; los de los demás, que no tienen, se han dibujado para esta página. Súbelos desde la
 [página web](wifi.md#emuladores).
 
-<img src="../images/extras-1.png" width="300" alt="Menú con emuladores extra"> <img src="../images/extras-2.png" width="300" alt="Menú con emuladores extra"> <img src="../images/extras-3.png" width="300" alt="Menú con emuladores extra">
+<img src="../images/extras-1.png" width="300" alt="Menú con emuladores extra"> <img src="../images/extras-2.png" width="300" alt="Menú con emuladores extra"> <img src="../images/extras-3.png" width="300" alt="Menú con emuladores extra"> <img src="../images/extras-4.png" width="300" alt="Menú con emuladores extra">
 
 > Estos emuladores son proyectos de sus autores, sin relación con el loader: sus funciones, ficheros
 > y problemas están en sus repositorios. Sus imágenes pasan `tools/check_firmware.py` (caben en la
@@ -37,6 +37,9 @@ extra_emulator3=appleii | Apple II | Apple II | II · II+ · IIe | reyco2000/ESP
 extra_emulator4=pcxt | PC/XT | IBM PC/XT | CGA · Hercules · EGA | lgpf/xpc-esp32 | firmware.bin
 extra_emulator5=macplus | Mac Plus | Macintosh | | reyco2000/TTGOVGA32intosh | firmware.bin
 extra_emulator6=mc1000 | MC-1000 | CCE MC-1000 | | ESP-WORKS/TTGO-VGA32-MC-1000 | firmware.bin
+extra_emulator7=esp32-c64-fabgl2 | C64 | Commodore 64 | | Cx64/esp32-c64-fabgl2 |
+extra_emulator8=classic99 | Classic99 | TI-99/4A | | reyco2000/esp32-classic99 |
+extra_emulator9=amiga | Amiga 500 | Amiga | | Thaolia/VGA32-amiga | VGA32-amiga-kss-kickonly.bin
 ```
 
 ## Los emuladores
@@ -136,6 +139,57 @@ extra_emulator5=macplus | Mac Plus | Macintosh | | reyco2000/TTGOVGA32intosh | f
 
 ```
 extra_emulator6=mc1000 | MC-1000 | CCE MC-1000 | | ESP-WORKS/TTGO-VGA32-MC-1000 | firmware.bin
+```
+
+### C64
+
+<img src="../extra-emulators/logos/esp32-c64-fabgl2.png" width="224" alt="C64">
+
+| | |
+|---|---|
+| Sistema | Commodore 64 |
+| Proyecto | [Cx64/esp32-c64-fabgl2](https://github.com/Cx64/esp32-c64-fabgl2) |
+| Licencia | GPL-3.0 |
+| Qué lee | programas `.prg`, cintas `.t64`, discos `.d64` y `.d81`, cartuchos `.crt`, en `/c64`; ratón PS/2; teclado, ratón y mando Bluetooth (BLE), emparejados en su propio menú (F12) |
+| Logo | [`esp32-c64-fabgl2.png`](../extra-emulators/logos/esp32-c64-fabgl2.png) |
+| Ficheros | `esp32-c64-fabgl2-v<versión>-app.bin` y `-merged.bin`, el mismo emulador: vale cualquiera. Su nombre cambia con cada versión, por eso la carpeta tiene que llamarse `esp32-c64-fabgl2` |
+
+```
+extra_emulator7=esp32-c64-fabgl2 | C64 | Commodore 64 | | Cx64/esp32-c64-fabgl2 |
+```
+
+### Classic99
+
+<img src="../extra-emulators/logos/classic99.png" width="224" alt="Classic99">
+
+| | |
+|---|---|
+| Sistema | Texas Instruments TI-99/4A |
+| Proyecto | [reyco2000/esp32-classic99](https://github.com/reyco2000/esp32-classic99) |
+| Licencia | la de [Classic99](https://github.com/tursilion/classic99) (ver su repositorio) |
+| Qué lee | sus ROM en `/ti99/rom` (`994AROM.BIN`, `994AGROM.BIN`; `DISK.BIN` para los discos), no incluidas; cartuchos en `/ti99/carts`, discos `.dsk` en `/ti99/disks` |
+| Logo | [`classic99.png`](../extra-emulators/logos/classic99.png) |
+| Ficheros | `Classic99-<versión>-standalone-app.bin`, `-standalone-merged.bin` y `-esp32-bootloader-sdcard.zip`, el mismo emulador: basta con el primero |
+
+```
+extra_emulator8=classic99 | Classic99 | TI-99/4A | | reyco2000/esp32-classic99 |
+```
+
+### Amiga 500
+
+<img src="../extra-emulators/logos/amiga.png" width="224" alt="Amiga 500">
+
+| | |
+|---|---|
+| Sistema | Commodore Amiga 500 |
+| Proyecto | [Thaolia/VGA32-amiga](https://github.com/Thaolia/VGA32-amiga) |
+| Licencia | MIT (su propio código) |
+| Qué lee | discos `.adf` en la raíz de la tarjeta (`wb.adf` se inserta al arrancar; el botón de la TTGO VGA32 cambia de disco); ratón PS/2. Incluye un sustituto libre del Kickstart ([KickSlopStart](https://github.com/Thaolia/KickSlopStart)) |
+| Logo | [`amiga.png`](../extra-emulators/logos/amiga.png) |
+| Ficheros | `VGA32-amiga-kss-kickonly.bin`, guardado como `Amiga 500.<etiqueta>.bin` |
+
+```
+extra_emulator9=amiga | Amiga 500 | Amiga | | Thaolia/VGA32-amiga | VGA32-amiga-kss-kickonly.bin
 ```
 
 ## Otros

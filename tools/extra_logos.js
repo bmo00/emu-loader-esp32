@@ -66,6 +66,36 @@ const LOGOS = {
     ],
     96,
   ],
+  'esp32-c64-fabgl2': [
+    [
+      [
+        ['C', '#ffffff'],
+        ['64', '#55aaff'],
+      ],
+    ],
+    100,
+  ],
+  classic99: [
+    [
+      [
+        ['TI', '#ffffff'],
+        ['-', '#aaaaaa'],
+        ['99', '#ffaa00'],
+        ['/', '#aaaaaa'],
+        ['4A', '#ffffff'],
+      ],
+    ],
+    84,
+  ],
+  amiga: [
+    [
+      [
+        ['Amiga', '#ffffff'],
+        [' 500', '#ff5500'],
+      ],
+    ],
+    70,
+  ],
 };
 
 function svg(lines, size) {
