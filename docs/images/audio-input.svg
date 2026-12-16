@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" font-family="sans-serif" font-size="16" role="img" aria-label="Audio input circuit">
+  <rect width="760" height="330" fill="#fff" />
+  <g stroke="#000" stroke-width="2.5" fill="none">
+    <path d="M130 150H230M242 150H620M130 270H230M242 270H620" />
+    <path d="M230 132V168M242 132V168M230 252V288M242 252V288" />
+    <path d="M360 48V76M360 124V176M360 224V270" />
+    <path d="M350 76H370V124H350ZM350 176H370V224H350Z" />
+    <path d="M500 150V197M500 223V270M484 191L488 197H512L516 203" />
+  </g>
+  <path d="M500 198L487 223H513Z" />
+  <g>
+    <circle cx="360" cy="150" r="4.5" /><circle cx="360" cy="270" r="4.5" />
+    <circle cx="500" cy="150" r="4.5" /><circle cx="500" cy="270" r="4.5" />
+    <circle cx="130" cy="150" r="4.5" /><circle cx="130" cy="270" r="4.5" />
+    <circle cx="620" cy="150" r="4.5" /><circle cx="620" cy="270" r="4.5" /><circle cx="360" cy="48" r="4.5" />
+  </g>
+  <text x="118" y="156" text-anchor="end">AUDIO IN</text>
+  <text x="118" y="276" text-anchor="end">AUDIO GND</text>
+  <text x="236" y="122" text-anchor="middle">100 nF</text>
+  <text x="236" y="242" text-anchor="middle">100 nF</text>
+  <text x="380" y="106">10 kΩ</text>
+  <text x="380" y="206">10 kΩ</text>
+  <text x="524" y="216">Zener 3.3 V</text>
+  <text x="360" y="34" text-anchor="middle">3.3 V</text>
+  <text x="632" y="156">GPIO 34 / 39</text>
+  <text x="632" y="276">GND</text>
+</svg>

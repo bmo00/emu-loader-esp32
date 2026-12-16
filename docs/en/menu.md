@@ -106,7 +106,7 @@ published:
 |---|---|
 | white git branch | GitHub |
 | coral P | Patreon |
-| amber globe | the web pages of the emulators |
+| cyan monitor with an R | the web pages of the emulators |
 | green envelope | private |
 
 With the option *Verify firmwares* a second mark says how sure the loader is:

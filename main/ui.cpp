@@ -669,18 +669,26 @@ void Ui::menuCarousel(std::vector<Emulator> const & list, std::vector<int> const
 // 8x8 marks for the fingerprint: 1 tick, 2 cross, 3 dots
 void Ui::icon(int x, int y, int kind, RGB888 color) {
   if (kind > 10) {
-    // origin, 8x8: GitHub (a git branch), Patreon (its P), the web (a globe), private (an envelope)
-    static const uint8_t ART[4][8] = {
-      { 0xC3, 0xC3, 0x42, 0x44, 0x48, 0x70, 0xC0, 0xC0 },
-      { 0x9C, 0xBE, 0xBE, 0xBE, 0x9C, 0x80, 0x80, 0x80 },
-      { 0x3C, 0x5A, 0x99, 0xFF, 0x99, 0x5A, 0x3C, 0x00 },
-      { 0x00, 0xFF, 0xC3, 0xA5, 0x99, 0x81, 0xFF, 0x00 },
+    // origin, 8x8, in layers of one colour: GitHub (a git branch), Patreon (its P), the web (the icon of
+    // the site: a monitor with an R), private (an envelope)
+    const struct {
+      int origin;
+      RGB888 color;
+      uint8_t rows[8];
+    } LAYERS[] = {
+      { ORIGIN_GITHUB, WHITE, { 0xC3, 0xC3, 0x42, 0x44, 0x48, 0x70, 0xC0, 0xC0 } },
+      { ORIGIN_PATREON, RGB888(255, 85, 85), { 0x9C, 0xBE, 0xBE, 0xBE, 0x9C, 0x80, 0x80, 0x80 } },
+      { ORIGIN_WEB, INK, { 0x00, 0x7E, 0x7E, 0x7E, 0x7E, 0x7E, 0x00, 0x00 } },
+      { ORIGIN_WEB, RGB888(0, 255, 255), { 0x7E, 0x81, 0x81, 0x81, 0x81, 0x81, 0x7E, 0x00 } },
+      { ORIGIN_WEB, RGB888(0, 85, 255), { 0x00, 0x38, 0x24, 0x38, 0x28, 0x24, 0x00, 0x00 } },
+      { ORIGIN_WEB, RGB888(0, 170, 170), { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3C } },
+      { ORIGIN_PRIVATE, RGB888(170, 255, 85), { 0x00, 0xFF, 0xC3, 0xA5, 0x99, 0x81, 0xFF, 0x00 } },
     };
-    const RGB888 COLOR[4] = { WHITE, RGB888(255, 85, 85), AMBER, RGB888(170, 255, 85) };
-    int k = kind - 11;
-    for (int r = 0; r < 8; ++r)
-      for (int c = 0; c < 8; ++c)
-        if (ART[k][r] >> (7 - c) & 1) box(x + c, y + r, 1, 1, COLOR[k], COLOR[k], 0);
+    for (auto const & layer : LAYERS)
+      if (layer.origin == kind - 10)
+        for (int r = 0; r < 8; ++r)
+          for (int c = 0; c < 8; ++c)
+            if (layer.rows[r] >> (7 - c) & 1) box(x + c, y + r, 1, 1, layer.color, layer.color, 0);
     return;
   }
   if (kind == 1) {

@@ -103,6 +103,25 @@ From its [schematic](https://github.com/OLIMEX/ESP32-SBC-FabGL/blob/main/HARDWAR
 |---|---|---|---|---|---|---|---|---|
 | Signal | 5 V | 3.3 V | GND | EN (reset of the ESP32) | 2 | 34 | 0 | 39 |
 
+### Audio input circuit
+To load tapes from a player or a phone, the TTGO VGA32 and the Olimex need a small circuit between the
+jack and an input GPIO:
+
+![Audio input circuit](../images/audio-input.svg)
+
+| Circuit | TTGO VGA32 (J2) | Olimex (Access Bus) |
+|---|---|---|
+| 3.3 V | pin 8 | pin 2 |
+| GND | pin 7 | pin 3 |
+| GPIO 34 | pin 5 | pin 6 |
+| GPIO 39 (instead of 34) | pin 6 | pin 8 |
+
+- The two resistors hold the GPIO at half of 3.3 V, and the Zener diode limits the peaks: its band goes
+  to the GPIO.
+- The capacitors are 100 nF ceramic ones (marked 104).
+- Take the supply from the 3.3 V pin, never from the 5 V one (pin 1 of the Access Bus).
+- Choose the same GPIO in the menu of the emulator.
+
 ### Differences in MSPX
 - It does not know the RobGo-RG and RobGo-RG+.
 - Its menu does not choose the GPIO of the audio input or of the reset button.
