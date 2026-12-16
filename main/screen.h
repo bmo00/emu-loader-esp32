@@ -92,8 +92,8 @@ public:
   void padMark(int x, int y);                    // 7x9 joystick (Atari type)
   void megaDriveMark(int x, int y);              // 10x7 Mega Drive pad
   void btPadMark(int x, int y);                  // 10x7 Bluetooth pad
-  void mouseMark(int x, int y, bool bluetooth);  // 7x9 mouse: Bluetooth (blue) or PS/2 (cyan)
-  // 12x7 keyboards: PS/2 (cyan), ZX Spectrum membrane (black, with the rainbow), Bluetooth (blue)
+  void mouseMark(int x, int y, bool bluetooth);  // 7x9 mouse: Bluetooth (blue) or PS/2 (grey)
+  // 12x7 keyboards: PS/2 (grey), ZX Spectrum membrane (grey, with the rainbow), Bluetooth (blue)
   enum KeyboardKind { KB_PS2, KB_MEMBRANE, KB_BLUETOOTH };
   void keyboardMark(int x, int y, KeyboardKind kind = KB_PS2);
   void bluetoothMark(int x, int y, RGB888 color);  // 7x9

@@ -10,8 +10,8 @@
 | Bluetooth pads and keyboard | menu, and the emulators that have Bluetooth (ESPectrum 1.5, MSPX 0.1) | nothing: any board, with or without PSRAM |
 
 The foot of the menu shows a mark for each keyboard, mouse and joystick found, and the Bluetooth mark.
-Each kind of keyboard has its own: PS/2 (cyan frame), the membrane of the ZX Spectrum (grey, with the
-rainbow) and Bluetooth (blue frame, while one is connected). A PS/2 mouse is a cyan mouse. A joystick
+Each kind of keyboard has its own: PS/2 (grey frame), the membrane of the ZX Spectrum (grey, with the
+rainbow) and Bluetooth (blue frame, while one is connected). A PS/2 mouse is a grey mouse. A joystick
 on a DB9 adapter shows as a stick (Atari type) until a button only a Mega Drive pad has (A, START,
 MODE, X, Y, Z) arrives, then as a Mega Drive pad; a Bluetooth pad as a blue pad. In the Bluetooth
 screen a Bluetooth mouse is a blue mouse.
