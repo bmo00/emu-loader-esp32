@@ -331,6 +331,9 @@ const EXTRA = LIST.concat([
   { key: 'pcxt', system: 'IBM PC/XT', models: 'CGA · Hercules · EGA', versions: ['1.0'] },
   { key: 'macplus', system: 'Macintosh', models: '', versions: ['0.2.0', '0.1.0'] },
   { key: 'mc1000', system: 'CCE MC-1000', models: '', versions: ['0.0.9'] },
+  { key: 'esp32-c64-fabgl2', system: 'Commodore 64', models: '', versions: ['0.19.2-app', '0.19.1-app'] },
+  { key: 'classic99', system: 'TI-99/4A', models: '', versions: ['0.2.0-standalone-app'] },
+  { key: 'amiga', system: 'Amiga', models: '', versions: ['build-20261105-8c5ad37'] },
 ]);
 const index = (n, v) => {
   const i = LIST[n].versions.indexOf(v);
@@ -1908,6 +1911,7 @@ const shots = [
   ['readme-extras-1', 'en', s => menu(s, { list: EXTRA, tick: 60, sel: 3, ver: 0, loaded: '' })],
   ['readme-extras-2', 'en', s => menu(s, { list: EXTRA, tick: 40, sel: 5, ver: 0, loaded: '' })],
   ['readme-extras-3', 'en', s => menu(s, { list: EXTRA, tick: 20, sel: 8, ver: 0, loaded: '' })],
+  ['readme-extras-4', 'en', s => menu(s, { list: EXTRA, tick: 20, sel: 11, ver: 0, loaded: '' })],
   ['readme-sd', 'en', s => message(s, 'S_INSERT_SD')],
   [
     'readme-menu-carousel',
