@@ -38,6 +38,10 @@ emulator could have its own: one on the VGA monitor at 60 Hz, another in a CRT m
 A key that boots a version marked as a favourite without going through the cards, and a way to hide
 the versions that are kept on the card but not used, so the lists stay short.
 
+- **Number keys in the menu.** 1, 2, 3... boot an emulator at once, in the order of the cards: its
+  favourite version, or the one loaded on the board. Only once the menu is shown: the digits held at
+  power on still choose the video mode.
+
 ## 5. The notes of each version, on the screen and on the web page
 
 The histories of the emulators are in the repository ([ESPectrum](docs/changelogs/espectrum.md),
