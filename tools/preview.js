@@ -12,7 +12,8 @@ const VERSION = process.env.PREVIEW_VERSION || read('version.txt').toString().tr
 const LANGS = ['en', 'es', 'pt', 'it', 'fr'];
 const i18n = read('main/i18n.h').toString();
 const names = i18n.match(/enum Str \{([\s\S]*?)S_COUNT/)[1].match(/S_\w+/g);
-const table = i18n.slice(i18n.indexOf('STRINGS['));
+const texts = read('main/i18n.cpp').toString();
+const table = texts.slice(texts.indexOf('STRINGS['));
 const rows = [...table.matchAll(/^\s*\{ ((?:"[^"]*",?\s*)+)\},/gm)].map(m =>
   [...m[1].matchAll(/"([^"]*)"/g)].map(s => s[1]),
 );
@@ -20,7 +21,8 @@ const STR = Object.fromEntries(names.map((n, i) => [n, rows[i]]));
 // strings of the WiFi mode
 const netI18n = read('main/net/net_i18n.h').toString();
 const netNames = netI18n.match(/enum NStr \{([\s\S]*?)N_COUNT/)[1].match(/N_\w+/g);
-const netRows = [...netI18n.slice(netI18n.indexOf('NSTRINGS[')).matchAll(/^\s*\{ ((?:"[^"]*",?\s*)+)\},/gm)].map(m =>
+const netTexts = read('main/net/net_i18n.cpp').toString();
+const netRows = [...netTexts.slice(netTexts.indexOf('NSTRINGS[')).matchAll(/^\s*\{ ((?:"[^"]*",?\s*)+)\},/gm)].map(m =>
   [...m[1].matchAll(/"([^"]*)"/g)].map(s => s[1]),
 );
 netNames.forEach((n, i) => {

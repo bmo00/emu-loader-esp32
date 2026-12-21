@@ -152,8 +152,12 @@ sequenceDiagram
    no se vuelve a escribir). Si el emulador cambió su propio programa, también se guarda
    (`app.bin`) y se usa en lugar del fichero de la tarjeta hasta que ese fichero cambie.
 2. La imagen se lee una vez, de principio a fin (descomprimiéndola por el camino si está en un zip,
-   con el código de inflado de la ROM del ESP32), y solo se escriben los sectores de la flash que
-   cambian.
+   con el código de inflado de miniz compilado en el loader: el de la ROM del ESP32 lee mal los datos
+   de búferes en PSRAM en los chips de revisión 1), y solo se escriben los sectores de la flash que
+   cambian. La tarjeta se lee en bloques de 4 KB (`main/cardfile.h`): stdio la lee sector a sector.
+   Antes de tocar la flash se busca la imagen en el fichero; en un zip eso obliga a descomprimirlo
+   casi entero, así que, una vez grabada y comprobada, su sitio se guarda en
+   `settings/<versión>/zip.image` mientras el zip no cambie.
 3. Se restaura el NVS de la nueva versión, se añaden las
    [opciones que escribe el loader](emulator-settings.md), y el emulador se arranca con un reinicio
    de la CPU, después de parar el coprocesador del PS/2 del loader y soltar sus pines (el emulador
