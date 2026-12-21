@@ -15,6 +15,8 @@ const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..');
 const page = fs.readFileSync(path.join(ROOT, 'main/net/page.html'));
 let lang = process.argv[2] || 'en';
+// the simulated fault and the notices of the checks, out of the screenshots of the documentation
+const CLEAN = '#faultnote, #toasts { display: none !important; }';
 const EMU = ['espectrum', 'cpcesp', 'mspx'];
 // path -> [size, time, what the menu knows of it]
 const files = new Map([
@@ -819,7 +821,7 @@ const server = http.createServer((req, res) => {
   await p.evaluate(() => {
     document.getElementById('toasts').textContent = '';
   });
-  await p.screenshot({ path: path.join(ROOT, `out/preview/web-${lang}.png`), fullPage: true });
+  await p.screenshot({ path: path.join(ROOT, `out/preview/web-${lang}.png`), fullPage: true, style: CLEAN });
   await p.evaluate(() => {
     document.getElementById('queue').textContent = '';
   });
@@ -853,7 +855,7 @@ const server = http.createServer((req, res) => {
   await p.evaluate(() => {
     document.getElementById('toasts').textContent = '';
   });
-  await p.screenshot({ path: path.join(ROOT, `out/preview/web-zip-${lang}.png`) });
+  await p.screenshot({ path: path.join(ROOT, `out/preview/web-zip-${lang}.png`), style: CLEAN });
   await p.click('#emus button:nth-child(1)');
 
   // the explorer of the card
@@ -929,7 +931,7 @@ const server = http.createServer((req, res) => {
   await p.evaluate(() => {
     document.getElementById('toasts').textContent = '';
   });
-  await p.screenshot({ path: path.join(ROOT, `out/preview/web-sd-${lang}.png`), fullPage: true });
+  await p.screenshot({ path: path.join(ROOT, `out/preview/web-sd-${lang}.png`), fullPage: true, style: CLEAN });
 
   // versions on GitHub: search, by what they are for, get one, get all the new ones
   await tab(3);
@@ -951,7 +953,7 @@ const server = http.createServer((req, res) => {
   await p.evaluate(() => {
     document.getElementById('toasts').textContent = '';
   });
-  await p.screenshot({ path: path.join(ROOT, `out/preview/web-versions-${lang}.png`), fullPage: true });
+  await p.screenshot({ path: path.join(ROOT, `out/preview/web-versions-${lang}.png`), fullPage: true, style: CLEAN });
   // a version the board cannot run (it needs PSRAM): in red, and asked before it is downloaded
   const unfit = await p.$('#vlist .offer:has-text("CPCESP.0.84.1.bin")');
   check(
@@ -986,7 +988,7 @@ const server = http.createServer((req, res) => {
     // a setting the documentation does not show
     document.getElementById('set_easter_eggs').closest('.set').hidden = true;
   });
-  await p.screenshot({ path: path.join(ROOT, `out/preview/web-loader-${lang}.png`), fullPage: true });
+  await p.screenshot({ path: path.join(ROOT, `out/preview/web-loader-${lang}.png`), fullPage: true, style: CLEAN });
   await p.evaluate(() => {
     document.getElementById('set_easter_eggs').closest('.set').hidden = false;
   });
@@ -1026,7 +1028,7 @@ const server = http.createServer((req, res) => {
     'differences of two sources',
   );
   check((await p.textContent('#nvsout')).includes('2'), 'the settings that are the same are counted');
-  await p.screenshot({ path: path.join(ROOT, `out/preview/web-nvs-${lang}.png`), fullPage: true });
+  await p.screenshot({ path: path.join(ROOT, `out/preview/web-nvs-${lang}.png`), fullPage: true, style: CLEAN });
 
   // the update part: a new version on GitHub
   await part(4);

@@ -12,7 +12,7 @@ You need the board, a USB cable and an SD card formatted as FAT32.
 > the flash at start-up, and the flash can get 1.8 V instead of 3.3 V.
 
 ## Web installer
-The simplest method: the **[web installer](https://bmo00.github.io/emu-loader-esp32/)** runs in Chrome,
+The simplest method: the **[web installer](https://bmo00.github.io/emu-loader-esp32/install/)** runs in Chrome,
 Edge or Opera on a computer (Firefox, Safari and mobile browsers do not support Web Serial).
 
 <img src="../images/installer.png" width="640" alt="Web installer">
@@ -60,7 +60,7 @@ The version running is at the foot of the menu, on the right.
 | How | |
 |---|---|
 | Without a cable | from the web page of the board or from GitHub: see [Updates of the loader](wifi.md#loader). Settings and card stay as they are |
-| Over USB | the [web installer](https://bmo00.github.io/emu-loader-esp32/) (it erases the whole flash, the Bluetooth pairings too; take the card out of the board first), or `esptool.py --chip esp32 --baud 460800 write_flash 0x220000 loader-<version>.bin` |
+| Over USB | the [web installer](https://bmo00.github.io/emu-loader-esp32/install/) (it erases the whole flash, the Bluetooth pairings too; take the card out of the board first), or `esptool.py --chip esp32 --baud 460800 write_flash 0x220000 loader-<version>.bin` |
 
 ## Files of a release
 | File | Address | Use |

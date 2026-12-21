@@ -76,7 +76,7 @@ CI (trabajo *Code format*):
 | C++ (`main/`, `tests/`) | clang-format 23 | `.clang-format` | `clang-format -i main/*.cpp main/*.h main/net/*.cpp main/net/*.h tests/test.cpp` | `--dry-run --Werror` |
 | Python (`tools/`, `tests/`) | ruff | `ruff.toml` | `ruff format tools tests` | `ruff check tools tests` |
 | Shell (`tools/*.sh`, `tests/run.sh`) | shfmt, shellcheck | opciones en `tools/check_format.sh` | `shfmt -i 2 -ci -bn -w tests/run.sh tools/*.sh` | `shellcheck tests/run.sh tools/*.sh` |
-| JavaScript, HTML y los workflows | prettier 3 | `.prettierrc.json` | `prettier --write web/app.js web/index.html tools/*.js main/net/page.html .github/workflows/*.yml` | `--check` |
+| JavaScript, HTML y los workflows | prettier 3 | `.prettierrc.json` | `prettier --write web/*.html web/*.js web/install/*.html web/install/*.js tools/*.js main/net/page.html .github/workflows/*.yml` | `--check` |
 | Workflows (`.github/workflows/`) | actionlint | | | `actionlint .github/workflows/*.yml` |
 
 `tools/check_format.sh` hace todas las comprobaciones, igual que el trabajo *Code format*: ejecútalo antes de un push.
@@ -109,17 +109,22 @@ Las reglas que no cubren las herramientas:
 - **Shell**: `set -euo pipefail`, un comentario al principio con qué hace el script y cómo se usa, y
   una función por tarea.
 - **Web**: `main/net/page.html` y `web/` no se compilan ni tienen dependencias, salvo la copia de
-  esptool-js en `web/esptool-js/`.
+  esptool-js en `web/install/esptool-js/`.
 
-## Instalador web
-`web/` es el [instalador web](https://bmo00.github.io/emu-loader-esp32/), una página estática que
-flashea la placa desde el navegador por Web Serial con
-[esptool-js](https://github.com/espressif/esptool-js) (`web/esptool-js/bundle.js`, su paquete npm
-0.7.1, sin cambios). `.github/workflows/pages.yml` la publica en GitHub Pages con el
-`loader-full-<versión>.bin` de cada release y su lista, `versions.json` (tamaño y SHA-256, que la
-página comprueba): el navegador no puede descargar los ficheros de las releases desde otra web. Se
-ejecuta tras cada release, a mano, o cuando cambia `web/` en `main`. `tools/installer_preview.js`
-prueba la página en un navegador sin placa.
+## Página de inicio e instalador web
+`web/` es el sitio de GitHub Pages: la [página de inicio](https://bmo00.github.io/emu-loader-esp32/)
+(`index.html` con sus textos en inglés, `home.js` con los demás idiomas; sus capturas son las de
+`docs/images/`) y, en `web/install/`, el
+[instalador web](https://bmo00.github.io/emu-loader-esp32/install/), una página estática que flashea
+la placa desde el navegador por Web Serial con
+[esptool-js](https://github.com/espressif/esptool-js) (`web/install/esptool-js/bundle.js`, su paquete
+npm 0.7.1, sin cambios).
+
+`.github/workflows/pages.yml` las publica con el `loader-full-<versión>.bin` de cada release y su
+lista, `versions.json` (tamaño y SHA-256, que el instalador comprueba): el navegador no puede
+descargar los ficheros de las releases desde otra web. Se ejecuta tras cada release, a mano, o cuando
+cambian `web/` o las capturas en `main`. `tools/installer_preview.js` prueba las dos páginas en un
+navegador sin placa.
 
 ## Releases
 Las hace `.github/workflows/release.yml`:
@@ -162,7 +167,7 @@ publicar el instalador web (`tools/pages_site.py`).
 | `tools/ci_plan.py` | qué tiene que hacer una ejecución de CI según los ficheros cambiados, y qué pasa con las releases al fusionar |
 | `tools/release_notes.py <versión> [--dated]` | muestra la sección de `CHANGELOG.md` de una versión; `--dated` falla si su título no tiene fecha |
 | `tools/package_release.sh <versión>` | empaqueta una compilación en los ficheros de una release, en `dist/`: `loader-full`, `loader`, bootloader, `loader.ini.example`, `debug-<versión>.zip`, `SHA256SUMS` |
-| `tools/pages_site.py --repo <propietario/repo>` | prepara el sitio del instalador web: `web/`, la imagen completa de cada release y `versions.json` |
+| `tools/pages_site.py --repo <propietario/repo>` | prepara el sitio: la página de inicio y el instalador (`web/`), sus capturas, la imagen completa de cada release y `versions.json` |
 | `tools/remove_release.py <etiqueta> [--replace]` | borra una release y su etiqueta antes de volver a publicarla (solo con `--replace` si la release existe) |
 
 Herramientas usadas solo para compilar, probar o hacer las capturas (no van en el firmware):
@@ -171,7 +176,7 @@ Herramientas usadas solo para compilar, probar o hacer las capturas (no van en e
 |---|---|---|
 | [esptool](https://github.com/espressif/esptool) | unir las imágenes de la release | GPL v2 |
 | [Playwright](https://github.com/microsoft/playwright) y Chromium | gráficos, capturas, tests de la página web | Apache 2.0, BSD 3-clause |
-| [esptool-js](https://github.com/espressif/esptool-js) (con pako) | el instalador web, en `web/` | Apache 2.0 (pako: MIT y Zlib) |
+| [esptool-js](https://github.com/espressif/esptool-js) (con pako) | el instalador web, en `web/install/` | Apache 2.0 (pako: MIT y Zlib) |
 | GitHub Actions: `actions/configure-pages`, `actions/upload-pages-artifact`, `actions/deploy-pages` | publicar el instalador web | MIT |
 | [Zig](https://ziglang.org) (paquete `ziglang`) | compilador de C++ de los tests del PC | MIT |
 | GitHub Actions: `actions/checkout`, `actions/setup-node`, `actions/setup-python`, `actions/cache`, `actions/upload-artifact`, `actions/download-artifact` | workflows de CI y de release | MIT |

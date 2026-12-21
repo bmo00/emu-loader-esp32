@@ -24,6 +24,6 @@ step "Python (ruff check)" ruff check tools tests
 step "Shell (shfmt)" shfmt -i 2 -ci -bn -d tests/run.sh tools/*.sh
 step "Shell (shellcheck)" shellcheck tests/run.sh tools/*.sh
 step "Workflows (actionlint)" actionlint .github/workflows/*.yml
-step "JavaScript, HTML and YAML (prettier)" "${prettier[@]}" --check web/app.js web/index.html tools/*.js \
+step "JavaScript, HTML and YAML (prettier)" "${prettier[@]}" --check web/*.html web/*.js web/install/*.html web/install/*.js tools/*.js \
   main/net/page.html tools/package.json .github/workflows/*.yml .github/dependabot.yml
 exit "$status"

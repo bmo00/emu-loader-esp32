@@ -3,7 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Emu Loader ESP32 - web installer</title>
+    <title>Emu Loader ESP32</title>
+    <meta
+      name="description"
+      content="Boot menu for ESP32 boards with VGA and an SD card slot: keep the versions of ESPectrum (ZX Spectrum), CPCESP (Amstrad CPC) and MSPX (MSX) on the card and choose one when the board is turned on."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Emu Loader ESP32" />
+    <meta
+      property="og:description"
+      content="Boot menu for ESP32 boards with VGA and an SD card slot: keep the versions of ESPectrum (ZX Spectrum), CPCESP (Amstrad CPC) and MSPX (MSX) on the card and choose one when the board is turned on."
+    />
+    <meta property="og:url" content="https://bmo00.github.io/emu-loader-esp32/" />
+    <meta property="og:image" content="https://bmo00.github.io/emu-loader-esp32/images/menu-cards.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <style>
       * {
         box-sizing: border-box;
@@ -19,11 +33,6 @@
       a {
         color: #0ff;
       }
-      button,
-      select,
-      input {
-        font: inherit;
-      }
       :focus-visible {
         outline: 2px solid #ff0;
         outline-offset: 2px;
@@ -34,24 +43,20 @@
         border-bottom: 4px solid;
         border-image: linear-gradient(90deg, #f00 25%, #ff0 25% 50%, #0f0 50% 75%, #0ff 75%) 1;
       }
-      header .top {
-        display: flex;
-        align-items: baseline;
-        gap: 8px;
-        max-width: 900px;
-        margin: auto;
-      }
       header b {
         color: #fa0;
         font-size: 18px;
+      }
+      header .home {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        text-decoration: none;
       }
       header .sub {
         color: #9a9a9a;
         font-size: 13px;
         flex: 1;
-      }
-      header .top {
-        align-items: center;
       }
       header .repo {
         color: #ddd;
@@ -61,68 +66,14 @@
       header .repo:hover {
         color: #0ff;
       }
-      #banner {
-        background: #520;
-        color: #fc8;
-        padding: 8px 14px;
-        display: none;
-      }
-      #banner.on {
-        display: block;
-      }
-      main {
-        max-width: 900px;
-        margin: auto;
-        padding: 12px;
-      }
-      h3 {
-        color: #fa0;
-        font-weight: normal;
-        margin: 18px 0 8px;
-      }
-      .hint {
-        color: #9a9a9a;
-        font-size: 13px;
-        margin: 4px 0;
-      }
-      .row {
+      header .top {
         display: flex;
-        flex-wrap: wrap;
+        align-items: center;
         gap: 8px;
-        align-items: center;
+        max-width: 1080px;
+        margin: auto;
       }
-      /* buttons as tall as the text boxes and lists of the page, one style for all */
-      .btn {
-        box-sizing: border-box;
-        height: 26px;
-        padding: 0 10px;
-        font-size: 14px;
-        white-space: nowrap; /* one line: its height is fixed */
-        background: #222;
-        color: #0ff;
-        border: 1px solid #0ff;
-        cursor: pointer;
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-      }
-      .btn.main {
-        background: #033;
-      }
-      .btn.danger {
-        color: #f66;
-        border-color: #f66;
-      }
-      .btn:disabled {
-        opacity: 0.5;
-        cursor: default;
-      }
-      [hidden] {
-        display: none !important;
-      }
-      /* lists as in the web page of the board: as tall as the buttons */
-      select {
-        box-sizing: border-box;
+      header select {
         height: 26px;
         padding: 1px 6px;
         font: 14px monospace;
@@ -131,85 +82,166 @@
         border: 1px solid #333;
         cursor: pointer;
       }
-      select:focus {
-        border-color: #0cc;
-        outline: none;
-      }
-      .step {
-        border: 1px solid #333;
-        padding: 10px 12px;
-        margin: 10px 0;
-      }
-      .step .n {
-        color: #0ff;
-        margin-right: 6px;
-      }
-      .ok {
-        color: #5d5;
-      }
-      .bad {
-        color: #f66;
-      }
-      .known {
-        color: #fa0;
-      }
-      .dim {
-        color: #9a9a9a;
-      }
-      #board {
-        margin: 6px 0 0;
-        font-size: 14px;
-      }
-      progress {
-        width: 100%;
-        height: 10px;
-        margin-top: 8px;
-      }
-      #state {
-        margin-top: 6px;
-        min-height: 20px;
-      }
-      details {
-        margin-top: 12px;
-      }
-      summary {
-        cursor: pointer;
-        color: #9a9a9a;
-      }
-      #log {
-        background: #000;
-        color: #9a9a9a;
-        font:
-          12px ui-monospace,
-          monospace;
-        padding: 8px;
-        max-height: 260px;
-        overflow: auto;
-        white-space: pre-wrap;
-        margin: 6px 0 0;
-      }
+      main,
       footer {
-        max-width: 900px;
-        margin: 20px auto;
-        padding: 0 12px 20px;
+        max-width: 1080px;
+        margin: auto;
+        padding: 12px 14px;
+      }
+      h1 {
+        color: #fff;
+        font-size: 26px;
+        font-weight: normal;
+        line-height: 1.25;
+        margin: 0 0 12px;
+      }
+      h2 {
+        color: #fa0;
+        font-size: 18px;
+        font-weight: normal;
+        margin: 36px 0 12px;
+      }
+      h3 {
+        font-size: 15px;
+        font-weight: normal;
+        margin: 0 0 6px;
+      }
+      p {
+        line-height: 1.5;
+        margin: 0 0 12px;
+      }
+      .hint {
         color: #9a9a9a;
         font-size: 13px;
       }
-      dialog {
-        background: #1b1b1b;
-        color: #ddd;
-        border: 1px solid #0ff;
-        max-width: 440px;
+      .hero {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 28px;
+        align-items: center;
+        margin-top: 20px;
       }
-      dialog::backdrop {
-        background: #000a;
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 16px 0 10px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        min-height: 38px;
+        padding: 4px 14px;
+        background: #222;
+        border: 1px solid #0ff;
+        text-decoration: none;
+      }
+      .btn.main {
+        background: #033;
+      }
+      .btn:hover {
+        background: #044;
+      }
+      img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+      }
+      .hero > img,
+      .shot img {
+        width: 100%;
+        border: 1px solid #333;
+      }
+      ol {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        counter-reset: n;
+      }
+      ol,
+      .cards,
+      .shots {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+      li,
+      .card {
+        border: 1px solid #333;
+        padding: 12px;
+        line-height: 1.5;
+      }
+      li::before {
+        counter-increment: n;
+        content: counter(n);
+        color: #0ff;
+        margin-right: 8px;
+      }
+      .card p {
+        margin: 0;
+        font-size: 14px;
+      }
+      .shots {
+        gap: 16px;
+      }
+      .shots.web {
+        grid-template-columns: repeat(2, 1fr);
+        margin-top: 16px;
+      }
+      .shot {
+        color: #9a9a9a;
+        font-size: 13px;
+        text-decoration: none;
+      }
+      .shot:hover {
+        color: #0ff;
+      }
+      .shot img {
+        aspect-ratio: 4 / 3;
+        object-fit: cover;
+        object-position: top;
+        margin-bottom: 6px;
+      }
+      footer {
+        margin-top: 36px;
+        color: #9a9a9a;
+        font-size: 13px;
+      }
+      footer nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 18px;
+        margin-bottom: 12px;
+      }
+      @media (max-width: 760px) {
+        .hero {
+          grid-template-columns: 1fr;
+          gap: 16px;
+          margin-top: 6px;
+        }
+        h1 {
+          font-size: 22px;
+        }
+        ol,
+        .cards,
+        .shots.web {
+          grid-template-columns: 1fr;
+        }
+        .shots {
+          grid-template-columns: repeat(2, 1fr);
+          gap: 12px;
+        }
+        header .sub {
+          visibility: hidden;
+        }
       }
     </style>
   </head>
   <body>
     <header>
       <div class="top">
-        <b>Emu Loader ESP32</b><span class="sub" data-t="title"></span>
+        <a class="home" href="./"><img src="icon.svg" width="26" height="26" alt="" /><b>Emu Loader ESP32</b></a>
+        <span class="sub"></span>
         <select id="lang" aria-label="Language">
           <option value="en">English</option>
           <option value="es">Español</option>
@@ -229,74 +261,334 @@
         ></a>
       </div>
     </header>
-    <div id="banner"></div>
     <main>
-      <p data-t="intro"></p>
-
-      <div class="step">
-        <span class="n">1</span><span data-t="s1"></span>
-        <div class="row" style="margin-top: 8px">
-          <select id="version"></select>
-          <label class="hint"><input type="checkbox" id="tests" /> <span data-t="tests"></span></label>
+      <section class="hero">
+        <div>
+          <h1 data-t="title">All your emulators on the SD card, and a menu to choose one</h1>
+          <p data-t="intro">
+            Boot menu for ESP32 boards with VGA and an SD card slot. It runs ESPectrum (ZX Spectrum), CPCESP (Amstrad
+            CPC) and MSPX (MSX), in the version you want, each with its own settings.
+          </p>
+          <div class="row">
+            <a class="btn main" id="install" href="install/" data-t="install">Install from the browser</a>
+            <a class="btn" href="#features" data-t="features">Features</a>
+            <a class="btn" data-doc="README" href="https://github.com/bmo00/emu-loader-esp32#readme" data-t="docs"
+              >Documentation</a
+            >
+          </div>
+          <p class="hint" data-t="browsers">
+            The installer needs Chrome, Edge or Opera on a computer, and a USB cable. It can back up the board first.
+          </p>
         </div>
-        <p class="hint" id="notes"></p>
+        <img src="images/menu-cards.png" width="960" height="720" alt="Emu Loader ESP32" />
+      </section>
+
+      <h2 data-t="how">How it works</h2>
+      <ol>
+        <li data-t="how1">Install the loader over USB, once.</li>
+        <li data-t="how2">Copy the images of the emulators to the card, or download them over WiFi.</li>
+        <li data-t="how3">Turn the board on and choose one. The reset button brings you back to the menu.</li>
+      </ol>
+
+      <h2 id="features" data-t="features">Features</h2>
+      <div class="cards">
+        <div class="card">
+          <h3>
+            <a
+              data-doc="menu.md"
+              href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/menu.md"
+              data-t="menu"
+              >Menu</a
+            >
+          </h3>
+          <p data-t="menu-text">
+            Four views and six themes, in five languages. A card for each emulator, number keys to boot it at once, auto
+            boot and help on the screen.
+          </p>
+        </div>
+        <div class="card">
+          <h3>
+            <a
+              data-doc="sd-card.md"
+              href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/sd-card.md"
+              data-t="versions"
+              >Emulators and versions</a
+            >
+          </h3>
+          <p data-t="versions-text">
+            ESPectrum, CPCESP and MSPX, with as many versions of each as fit on the card, as .bin, .upg or .zip files.
+            Up to 16 more emulators with a line in a text file.
+          </p>
+        </div>
+        <div class="card">
+          <h3>
+            <a
+              data-doc="technical.md"
+              href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/technical.md"
+              data-t="flash"
+              >Only what changes</a
+            >
+          </h3>
+          <p data-t="flash-text">
+            Only the flash sectors that differ are written, and the result is verified. The version already on the board
+            starts without flashing.
+          </p>
+        </div>
+        <div class="card">
+          <h3>
+            <a
+              data-doc="emulator-settings.md"
+              href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/emulator-settings.md"
+              data-t="settings"
+              >Settings of each version</a
+            >
+          </h3>
+          <p data-t="settings-text">
+            Each version keeps its own: saved to the card when you change, restored when you come back. A new version
+            can start with those of the one before it.
+          </p>
+        </div>
+        <div class="card">
+          <h3>
+            <a
+              data-doc="menu.md"
+              href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/menu.md"
+              data-t="images"
+              >Recognised images</a
+            >
+          </h3>
+          <p data-t="images-text">
+            Each file is known by its contents: real version, date, origin and whether it is official. What cannot run
+            on your board is marked and not flashed.
+          </p>
+        </div>
+        <div class="card">
+          <h3>
+            <a
+              data-doc="boards.md"
+              href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/boards.md"
+              data-t="boards"
+              >Boards</a
+            >
+          </h3>
+          <p data-t="boards-text">
+            It recognises the board by itself, with or without PSRAM, and leaves the emulators set for it.
+          </p>
+        </div>
+        <div class="card">
+          <h3>
+            <a
+              data-doc="menu.md"
+              href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/menu.md"
+              data-t="video"
+              >Video</a
+            >
+          </h3>
+          <p data-t="video-text">
+            VGA at 60 and 50 Hz and CRT at 15 kHz for TV sets. The first start tries the modes until you see the
+            picture.
+          </p>
+        </div>
+        <div class="card">
+          <h3>
+            <a
+              data-doc="controllers.md"
+              href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/controllers.md"
+              data-t="controllers"
+              >Keyboards, joysticks and mice</a
+            >
+          </h3>
+          <p data-t="controllers-text">
+            PS/2 and ZX Spectrum keyboards, DB9 joysticks for Atari and Mega Drive, and PS/2 mouse. The whole menu works
+            with a joystick alone.
+          </p>
+        </div>
+        <div class="card">
+          <h3>
+            <a
+              data-doc="controllers.md"
+              href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/controllers.md"
+              data-t="bluetooth"
+              >Bluetooth</a
+            >
+          </h3>
+          <p data-t="bluetooth-text">
+            Pads for Xbox, PlayStation, Switch, Wii, 8BitDo and others, with their battery. Paired once for the loader
+            and the emulators that have Bluetooth.
+          </p>
+        </div>
+        <div class="card">
+          <h3>
+            <a
+              data-doc="wifi.md"
+              href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/wifi.md"
+              data-t="wifi"
+              >WiFi</a
+            >
+          </h3>
+          <p data-t="wifi-text">
+            A web page for the phone and the computer: upload images, organise them, start one, change the logos and the
+            settings. A QR code opens it.
+          </p>
+        </div>
+        <div class="card">
+          <h3>
+            <a
+              data-doc="wifi.md"
+              href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/wifi.md"
+              data-t="online"
+              >Online downloads</a
+            >
+          </h3>
+          <p data-t="online-text">
+            It looks for new versions of the emulators and downloads them straight to the card, checked, from the page
+            or from the board.
+          </p>
+        </div>
+        <div class="card">
+          <h3>
+            <a data-doc="wifi.md" href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/wifi.md" data-t="sd"
+              >SD card explorer</a
+            >
+          </h3>
+          <p data-t="sd-text">
+            The whole card from the browser: upload, download, rename, move and delete. Next to each game, the emulators
+            that read it.
+          </p>
+        </div>
+        <div class="card">
+          <h3>
+            <a
+              data-doc="wifi.md"
+              href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/wifi.md"
+              data-t="nvs"
+              >NVS explorer</a
+            >
+          </h3>
+          <p data-t="nvs-text">
+            The settings each emulator keeps in the flash: see them, change them and compare two versions.
+          </p>
+        </div>
+        <div class="card">
+          <h3>
+            <a
+              data-doc="wifi.md"
+              href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/wifi.md"
+              data-t="diag"
+              >Diagnosis</a
+            >
+          </h3>
+          <p data-t="diag-text">
+            Live memory and processor load, screenshots of any screen, a log on the card and a report ready if something
+            fails.
+          </p>
+        </div>
+        <div class="card">
+          <h3>
+            <a
+              data-doc="installation.md"
+              href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/installation.md"
+              data-t="update"
+              >Updates</a
+            >
+          </h3>
+          <p data-t="update-text">
+            Over WiFi, from a file or from the card. A power cut during an update does not leave the board without a
+            loader.
+          </p>
+        </div>
+      </div>
+      <p style="margin-top: 14px">
+        <a
+          data-doc="features"
+          href="https://github.com/bmo00/emu-loader-esp32/blob/main/README.md#features"
+          data-t="all"
+          >The full list of features</a
+        >
+      </p>
+
+      <h2 data-t="shots">Screenshots</h2>
+      <div class="shots">
+        <a class="shot" href="images/menu-carousel.png"
+          ><img src="images/menu-carousel.png" width="960" height="720" alt="" loading="lazy" /><span
+            data-t="shot-menu-carousel"
+            >Carousel view</span
+          ></a
+        ><a class="shot" href="images/menu-minimal.png"
+          ><img src="images/menu-minimal.png" width="960" height="720" alt="" loading="lazy" /><span
+            data-t="shot-menu-minimal"
+            >Minimal view</span
+          ></a
+        ><a class="shot" href="images/themes.png"
+          ><img src="images/themes.png" width="1288" height="1456" alt="" loading="lazy" /><span data-t="shot-themes"
+            >The six themes</span
+          ></a
+        ><a class="shot" href="images/versions.png"
+          ><img src="images/versions.png" width="960" height="720" alt="" loading="lazy" /><span data-t="shot-versions"
+            >Online downloads</span
+          ></a
+        ><a class="shot" href="images/help.png"
+          ><img src="images/help.png" width="960" height="720" alt="" loading="lazy" /><span data-t="shot-help"
+            >Help on the board</span
+          ></a
+        ><a class="shot" href="images/video-modes.png"
+          ><img src="images/video-modes.png" width="960" height="720" alt="" loading="lazy" /><span
+            data-t="shot-video-modes"
+            >Video modes</span
+          ></a
+        ><a class="shot" href="images/bluetooth.png"
+          ><img src="images/bluetooth.png" width="960" height="720" alt="" loading="lazy" /><span
+            data-t="shot-bluetooth"
+            >Bluetooth</span
+          ></a
+        ><a class="shot" href="images/wifi.png"
+          ><img src="images/wifi.png" width="960" height="720" alt="" loading="lazy" /><span data-t="shot-wifi"
+            >WiFi mode</span
+          ></a
+        ><a class="shot" href="images/options.png"
+          ><img src="images/options.png" width="960" height="720" alt="" loading="lazy" /><span data-t="shot-options"
+            >Options</span
+          ></a
+        >
+      </div>
+      <div class="shots web">
+        <a class="shot" href="images/web.png"
+          ><img src="images/web.png" width="2000" height="1576" alt="" loading="lazy" /><span data-t="shot-web"
+            >Emulators, on the web page of the board</span
+          ></a
+        ><a class="shot" href="images/web-sd.png"
+          ><img src="images/web-sd.png" width="2000" height="1560" alt="" loading="lazy" /><span data-t="shot-web-sd"
+            >SD card explorer</span
+          ></a
+        ><a class="shot" href="images/web-versions.png"
+          ><img src="images/web-versions.png" width="2000" height="1564" alt="" loading="lazy" /><span
+            data-t="shot-web-versions"
+            >New versions</span
+          ></a
+        ><a class="shot" href="images/web-nvs.png"
+          ><img src="images/web-nvs.png" width="2000" height="1560" alt="" loading="lazy" /><span data-t="shot-web-nvs"
+            >NVS explorer</span
+          ></a
+        >
       </div>
 
-      <div class="step">
-        <span class="n">2</span><span data-t="s2"></span>
-        <p style="margin: 8px 0 0">
-          <label><input type="checkbox" id="sdout" /> <b data-t="sdout"></b></label>
-        </p>
-        <p class="hint" data-t="sdwhy"></p>
-        <p style="margin: 8px 0 0">
-          <label
-            ><span data-t="baud"></span>
-            <select id="baud" aria-label="Baud rate"></select>
-            baud</label
-          >
-        </p>
-        <p class="hint" data-t="baudhint"></p>
-        <div class="row" style="margin-top: 8px">
-          <button class="btn main" id="connect" data-t="connect"></button>
-          <button class="btn" id="disconnect" data-t="disconnect" hidden></button>
-        </div>
-        <p class="hint" data-t="driver"></p>
-        <div id="board" class="dim"></div>
-      </div>
-
-      <div class="step">
-        <span class="n">3</span><span data-t="s3"></span>
-        <div class="row" style="margin-top: 8px">
-          <button class="btn" id="backup" data-t="backup" disabled></button>
-        </div>
-        <p class="hint" data-t="backuphint"></p>
-      </div>
-
-      <div class="step">
-        <span class="n">4</span><span data-t="s4"></span>
-        <div class="row" style="margin-top: 8px">
-          <button class="btn main" id="install" data-t="install" disabled></button>
-          <button class="btn danger" id="restore" data-t="restore" disabled></button>
-          <input type="file" id="restorefile" accept=".bin" hidden />
-        </div>
-        <p class="hint" data-t="installhint"></p>
-      </div>
-
-      <progress id="bar" value="0" max="100" hidden></progress>
-      <div id="state"></div>
-      <details>
-        <summary data-t="log"></summary>
-        <pre id="log"></pre>
-      </details>
+      <h2 data-t="supported">Supported boards</h2>
+      <p>Lilygo TTGO VGA32 · ESPectrum · ESPectrum+ · Olimex ESP32-SBC-FabGL · RobGo-RG+</p>
+      <a class="btn main" href="install/" data-t="install">Install from the browser</a>
     </main>
     <footer>
-      <span data-t="after"></span>
-      <p data-t="independent"></p>
+      <nav>
+        <a href="https://github.com/bmo00/emu-loader-esp32" data-t="code">Source code</a>
+        <a href="https://github.com/bmo00/emu-loader-esp32/releases" data-t="releases">Releases</a>
+        <a href="https://github.com/bmo00/emu-loader-esp32/blob/main/CHANGELOG.md" data-t="changes">Changes</a>
+        <a href="https://github.com/bmo00/emu-loader-esp32/blob/main/ROADMAP.md" data-t="roadmap">Roadmap</a>
+        <a href="https://github.com/bmo00/emu-loader-esp32/issues" data-t="issues">Report a problem</a>
+      </nav>
+      <p data-t="independent">
+        Emu Loader ESP32 is an independent project: the author of the emulators neither develops nor supports it.
+        Problems with the loader are reported in the issues of its repository.
+      </p>
     </footer>
-    <dialog id="ask">
-      <p id="askText"></p>
-      <div class="row"><button class="btn danger" id="askYes"></button><button class="btn" id="askNo"></button></div>
-    </dialog>
-    <script type="module" src="app.js"></script>
+    <script src="home.js"></script>
   </body>
 </html>

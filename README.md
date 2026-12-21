@@ -2,7 +2,7 @@
 
 <p align="center"><img src="docs/images/logo.png" width="640" alt="Emu Loader ESP32"></p>
 
-**English** · [Español](README.es.md)
+**English** · [Español](README.es.md) · [Home page](https://bmo00.github.io/emu-loader-esp32/)
 
 Boot menu for ESP32 boards with VGA and an SD card slot (Lilygo TTGO VGA32, ESPectrum, ESPectrum+,
 Olimex ESP32-SBC-FabGL, RobGo-RG+; see [Boards](docs/en/boards.md)) that runs the emulators
@@ -25,12 +25,137 @@ board on, returns to the menu.
 The menu has four views and six themes: see [Appearance](docs/en/menu.md#appearance).
 
 ## Quick start
-1. **Install** from the [web installer](https://bmo00.github.io/emu-loader-esp32/) (Chrome, Edge or Opera on a computer, with a USB
+1. **Install** from the [web installer](https://bmo00.github.io/emu-loader-esp32/install/) (Chrome, Edge or Opera on a computer, with a USB
    cable), after a backup of the board, or with esptool: see [Installation](docs/en/installation.md).
 2. **Put an SD card** (FAT32), even an empty one: the loader makes `loader.ini` and its folders. Copy the
    emulator images into `/.loader/firmwares/espectrum`, `cpcesp` or `mspx`, or get them over WiFi (W).
 3. **Switch the board on.** It tries the video modes one by one: press Enter when you see the
    picture well. Then choose the language by its flag, and an emulator, and press Enter.
+
+## Features
+Everything the loader does, by subject. Each title links to the page with the details.
+
+### [Menu](docs/en/menu.md)
+- Four views (cards, minimal, list, carousel) and six themes (Graphite, Night, Greys, Spectrum, Amstrad, MSX).
+- Five languages: English, Spanish, Portuguese, Italian and French, chosen by their flag on the first start.
+- A card for each emulator, with its logo, its number of versions and the computers it emulates.
+- Number keys: 1 to 9 boot the emulator of that card at once.
+- Auto boot of the emulator loaded, or of a fixed version, after the seconds you choose.
+- It remembers the last version booted of each emulator.
+- Filter by kind: release, release candidate, prerelease, beta or alpha.
+- Help on the board: keys, buttons of each kind of pad and the meaning of every mark.
+- Every screen names the keys or buttons of whatever you used last.
+- Options by section, each one with its explanation, and a screen saver.
+
+### [Emulators and versions](docs/en/sd-card.md#emulator-images)
+- ESPectrum, CPCESP and MSPX, with as many versions of each as fit on the card.
+- Up to 16 more emulators with a [line in `loader.ini`](docs/en/extra-emulators.md): name, system, models, repository
+  and logo. There are nine ready to copy, such as ESPeccy, C64, Apple II or PC/XT.
+- `.bin` images, `.upg` update files and `.zip` files with one or several images, without unzipping them.
+- Subfolders up to three levels, and versions in the order they were published.
+- Only the flash sectors that change are written, and the result is verified. The version already on the
+  board starts without flashing.
+- An emulator that changed its own program (a custom ROM, for example) keeps that change.
+
+### [Recognising images](docs/en/menu.md#fingerprints-and-origin)
+- Each image is known by its contents (SHA-256), whatever its file is called, against a list of more than 150.
+- It shows the real version, its date, its kind, where it is published (GitHub, Patreon, web) and whether it
+  is the official file.
+- It finds out what each image needs: PSRAM, the ESPectrum+ keyboard, Bluetooth, old partitions.
+- What cannot run on your board is marked and not flashed.
+- The list of known images updates itself over WiFi.
+
+### [Settings of the emulators](docs/en/emulator-settings.md)
+- Each version keeps its own settings: saved to the card when you change, restored when you come back.
+- Copies are checked, and the previous one is kept in case one is damaged.
+- A new version can start with the settings of the one before it.
+- The settings of one version can be deleted with a key.
+
+What the loader can set in ESPectrum, CPCESP and MSPX before starting them, in the versions that have each
+option:
+
+- the video mode of the menu, and composite sync for SCART;
+- the board and its PSRAM, so they do not have to ask;
+- the DB9 adapter or the PS/2 mouse it found;
+- the Bluetooth devices, already assigned (ESPectrum 1.5 and MSPX 0.1);
+- no start message;
+- the reset button off, for boards that restart again and again.
+
+### [Boards](docs/en/boards.md)
+- It recognises the Lilygo TTGO VGA32, ESPectrum, ESPectrum+, Olimex ESP32-SBC-FabGL and RobGo-RG+ by itself.
+- One program for boards with and without PSRAM.
+- It corrects the voltage of the flash and the PSRAM when the card makes the board start at 1.8 V, which left
+  it without PSRAM.
+- The audio outputs are held silent in the menu.
+
+### [Video](docs/en/menu.md#video-modes)
+- Ten modes: VGA at 60 and 50 Hz, and CRT at 15 kHz for TV sets.
+- Automatic search on the first start: press Enter when you see the picture well.
+- A mode chosen in the menu goes back by itself if you do not confirm it.
+- Keys at power on to choose the mode blindly, and the boot keys of each emulator, in the menu.
+- Picture position and composite sync for CRT.
+
+### [Keyboards, joysticks and mice](docs/en/controllers.md)
+- PS/2 keyboard and the ZX Spectrum keyboard of the ESPectrum boards, both at the same time.
+- DB9 joysticks through an adapter (ESPjoy, PowaJoy): Atari and Mega Drive with 3 or 6 buttons, two at a time.
+- PS/2 mouse, turned on in the emulator.
+- Keyboards and mice can be plugged in and out with the board on. A mark shows each device found.
+- The whole menu can be used with a joystick or a pad alone, and there is an on-screen keyboard for the WiFi
+  password.
+
+### [Bluetooth](docs/en/controllers.md#bluetooth)
+- Pads for Xbox, DualShock, DualSense, Switch, Wii, Wii U, 8BitDo and others, classic and BLE, plus a keyboard.
+- Up to 4 devices paired, with their state and battery. The pad buzzes and shows its number.
+- Pad 1 is always the same one, whichever you switch on first.
+- Paired once for the loader and the emulators that have Bluetooth, in both directions (boards with PSRAM).
+- Mice can be paired for ESPectrum 1.5.
+- In the menu it works without PSRAM too.
+
+### [WiFi](docs/en/wifi.md)
+- It joins your network, hidden ones included, or creates its own where there is none.
+- A web page for the phone and the computer at `http://esp32loader.local`, with a QR code to open it.
+- **Images:** upload (also by dropping them), download, rename, move and delete, inside a zip too.
+- Images are recognised before they are sent, and checked on the card when they arrive.
+- **Boot from the page:** start a version, or flash it and stay in the WiFi mode.
+- **Logos:** any picture as the logo of an emulator, converted by the page.
+- **Settings:** those of the loader, by section.
+
+### [Online downloads](docs/en/wifi.md#news)
+- It looks for new versions of the emulators and of the loader on GitHub and in the official web installers.
+- They are downloaded straight to the card, from the page or from the board, one by one or all the new ones.
+- GitHub downloads are checked with their SHA-256.
+- Each version says whether it is new, on the card or installed, and whether it suits your board.
+- Test versions only if you ask for them.
+- With an empty card, it offers the latest ESPectrum and CPCESP.
+
+### [SD card](docs/en/sd-card.md)
+- An empty FAT32 card is enough: the loader makes its folders and `loader.ini`.
+- [Explorer of the whole card](docs/en/wifi.md#sd-card) on the web page: upload, download, new folder, rename, move
+  and delete.
+- Next to each game or program, the emulators that read it.
+- Every setting is in [`loader.ini`](docs/en/loader-ini.md), a text file with comments that can be edited on a
+  computer.
+- The speed of the card can be changed.
+
+### [NVS explorer](docs/en/wifi.md#nvs-explorer)
+- It shows the settings each emulator keeps in the flash, and the copy of each version.
+- It compares two versions and shows only what differs.
+- Values can be changed, added and deleted, with undo for the emulator loaded.
+
+### [Diagnosis](docs/en/wifi.md#diagnosis)
+- Live panel with the memory, the PSRAM, the load of each core and the stack of the tasks, in the
+  menu, the WiFi mode and the web page.
+- Screenshots of any screen with Print Screen or a pad button, to see and download on the page.
+- A log on the card, to read, download or clear from the page.
+- If the loader fails, it restarts and keeps where it was, ready for a report on GitHub.
+- Debug files in every release, and `SHA256SUMS` to check the downloads.
+
+### [Installing and updating](docs/en/installation.md)
+- Web installer over USB, in five languages, with backup and restore of the whole board.
+- Updates over WiFi, from GitHub or from a file, or with `update.bin` on the card.
+- A power cut during an update does not leave the board without a loader, and a new version that does not
+  start is given up.
+- After updating, the emulator loaded is put back with its settings.
 
 ## Documentation
 **Using it**
@@ -82,7 +207,7 @@ Software built into the firmware:
 | [Bluepad32](https://github.com/ricardoquesada/bluepad32) 4.2.0 | Bluetooth pads and keyboards; patched by `patches/bluepad32-*.patch` | Apache 2.0 |
 | [BTstack](https://github.com/bluekitchen/btstack) 1.6.2 (the one Bluepad32 4.2.0 brings) | Bluetooth host; patched by `patches/btstack-*.patch` | BlueKitchen license: free for personal, non-commercial use |
 | mbedTLS, lwIP, FatFs, wpa_supplicant, mDNS, esp_http_server (in ESP-IDF) | TLS support, network stack, card file system, WiFi, `.local` name, web server | Apache 2.0, BSD 3-clause, FatFs (BSD style), BSD, Apache 2.0, Apache 2.0 |
-| tinfl / miniz (in the ESP32 ROM; for the PC tests, the copy in ESP-IDF's esptool) | inflate of zip entries | MIT |
+| tinfl / miniz (the copy in ESP-IDF's esptool) | inflate of zip entries | MIT |
 
 BTstack may only be redistributed for personal benefit and not for any commercial purpose (its
 [license](https://github.com/bluekitchen/btstack/blob/master/LICENSE)); that applies to the binaries

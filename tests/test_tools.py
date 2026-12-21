@@ -80,12 +80,20 @@ class Plan(unittest.TestCase):
     """What a change makes CI do."""
 
     def test_parts(self) -> None:
-        """Each part runs for its files; the workflows run them all; the docs run none."""
+        """Each part runs for its files; the workflows run them all; the docs run none.
+
+        The screenshots check the site, whose home page shows them.
+        """
         self.assertEqual(
-            ci_plan.plan(["README.md", "docs/en/menu.md", "docs/images/menu.png"]),
+            ci_plan.plan(["README.md", "docs/en/menu.md"]),
             {"firmware": False, "tests": False, "web": False},
         )
-        self.assertEqual(ci_plan.plan(["web/app.js"]), {"firmware": False, "tests": False, "web": True})
+        self.assertEqual(
+            ci_plan.plan(["docs/images/menu.png"]), {"firmware": False, "tests": False, "web": True}
+        )
+        self.assertEqual(
+            ci_plan.plan(["web/install/app.js"]), {"firmware": False, "tests": False, "web": True}
+        )
         self.assertEqual(ci_plan.plan(["main/net/wifi.cpp"]), {"firmware": True, "tests": True, "web": False})
         self.assertEqual(ci_plan.plan(["main/net/page.html"]), {"firmware": True, "tests": True, "web": True})
         self.assertEqual(ci_plan.plan(["tools/make_db.py"]), {"firmware": False, "tests": True, "web": False})
@@ -154,6 +162,15 @@ class KnownImages(unittest.TestCase):
         self.assertEqual(len(ci_plan.list_check(old, self.HEAD.format(2026121101) + changed)), 1)
         self.assertEqual(ci_plan.list_check(old, self.HEAD.format(2026121102) + changed), [])
         self.assertEqual(len(ci_plan.list_check(old, changed)), 1)
+
+    def test_home_page_has_its_screenshots(self) -> None:
+        """pages_site.py copies the pages and every screenshot the home page shows."""
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            names = pages_site.copy_pages(out)
+            self.assertIn("menu-cards.png", names)
+            self.assertEqual(sorted(p.name for p in (out / "images").iterdir()), names)
+            self.assertTrue((out / "install" / "index.html").is_file())
 
     def test_published(self) -> None:
         """pages_site.py publishes the list with firmware.json: what the loader checks before using it."""

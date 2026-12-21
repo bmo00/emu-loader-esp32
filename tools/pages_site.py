@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Builds the site of the web installer for GitHub Pages.
+"""Builds the site of GitHub Pages: the home page and the web installer.
 
-The site is web/ with the full image (loader-full-<version>.bin) of every release that is not a
-draft next to it, and their list in versions.json (version, tag, prerelease, date, file, size,
+The site is web/ (the home page, and the installer in install/), the screenshots of docs/images that
+the home page shows, in images/, and the full image (loader-full-<version>.bin) of every release that is
+not a draft, with their list in versions.json (version, tag, prerelease, date, file, size,
 SHA-256): the browser cannot download the files of the releases themselves, GitHub does not allow it
 from other sites. Uses the GitHub CLI (gh) with GH_TOKEN.
 
@@ -22,6 +23,7 @@ import subprocess
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent.parent / "web"
+IMAGES = Path(__file__).resolve().parent.parent / "docs" / "images"
 LIST = Path(__file__).resolve().parent / "firmware.db"
 MAX_RELEASES = 100
 
@@ -62,9 +64,19 @@ def publish_list(out: Path) -> dict:
     return info
 
 
-def build(repo: str, out: Path) -> list[dict]:
-    """Copies web/ to `out`, adds the full image of each release and returns their list."""
+def copy_pages(out: Path) -> list[str]:
+    """Copies web/ to `out` with the screenshots its home page shows; returns their names."""
     shutil.copytree(WEB, out, dirs_exist_ok=True)
+    names = sorted(set(re.findall(r'"images/([\w-]+\.png)"', (WEB / "index.html").read_text("utf-8"))))
+    (out / "images").mkdir(exist_ok=True)
+    for name in names:
+        shutil.copyfile(IMAGES / name, out / "images" / name)
+    return names
+
+
+def build(repo: str, out: Path) -> list[dict]:
+    """Copies the pages to `out`, adds the full image of each release and returns their list."""
+    copy_pages(out)
     versions = []
     for release in releases(repo):
         if release["isDraft"]:
