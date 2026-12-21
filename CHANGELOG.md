@@ -8,6 +8,8 @@
   flashing it if it is not the one on the board. The version is the one of `default=` if it is of that
   emulator, else the one loaded, else the last one booted. A digit held with a letter is still one of
   the boot keys of the emulator, and the digits held at power on still choose the video mode.
+- The documentation is easier to read: shorter sentences, steps and tables, in English and Spanish. It also
+  says now that the emulators cannot use Bluetooth on boards without PSRAM.
 
 ## [1.0.4] - 2026-12-16
 

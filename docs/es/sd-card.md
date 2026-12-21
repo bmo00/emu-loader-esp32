@@ -9,9 +9,8 @@ arranca en cuanto se inserta una.
 <img src="../images/sd.png" width="480" alt="Inserta la tarjeta SD">
 
 ## Qué poner en ella
-Basta una tarjeta vacía (FAT32): en el primer arranque el loader escribe `loader.ini` con todos los
-ajustes y crea las carpetas. Las imágenes van en su carpeta, copiadas a mano o descargadas en el modo
-WiFi (con la tarjeta sin ninguna, ofrece la última versión de cada emulador):
+Basta una tarjeta vacía en FAT32: en el primer arranque el loader crea `loader.ini` y las carpetas.
+Después, copia las imágenes de los emuladores en su carpeta o descárgalas en el [modo WiFi](wifi.md).
 
     /
     |-- loader.ini                  ajustes del loader, se crea en el primer arranque
@@ -26,23 +25,26 @@ WiFi (con la tarjeta sin ninguna, ofrece la última versión de cada emulador):
 Todo se puede hacer también sin sacar la tarjeta, desde la [página web](wifi.md) de la placa.
 
 ## Imágenes de los emuladores
-Cópialas en la carpeta de su emulador, tal como se descargan. Se admiten subcarpetas (por ejemplo
-`Releases/` y `Prereleases/`, hasta tres niveles), y cualquier otra carpeta dentro de `firmwares` se
-convierte en otra entrada del menú (ver [Emuladores extra](loader-ini.md#emuladores-extra)).
+Cópialas en la carpeta de su emulador, tal como se descargan. Puedes ordenarlas en subcarpetas, por
+ejemplo `Releases/` y `Prereleases/`, hasta tres niveles.
+
+Cualquier otra carpeta que crees dentro de `firmwares` aparece en el menú como un emulador más: ver
+[Emuladores extra](loader-ini.md#emuladores-extra).
 
 | Fichero | Qué es |
 |---|---|
 | `.bin` | la imagen de un emulador, tal como la publica su autor |
-| `.zip` | una o varias imágenes comprimidas. Cada `.bin` o `.upg` de dentro es una versión; se descomprime mientras se flashea, no se escribe nada en la tarjeta |
-| `.upg` | el fichero de actualización de ESPectrum (sus versiones de prueba privadas, y el `firmware.upg` de sus releases en GitHub; CPCESP y MSPX no publican). Lleva el mismo programa que el `.bin` de esa versión, así que el loader lo instala directamente, tenga la versión que tenga antes |
+| `.zip` | una o varias imágenes comprimidas. Cada `.bin` o `.upg` de dentro aparece como una versión. No hace falta descomprimirlo |
+| `.upg` | un fichero de actualización de ESPectrum. Lleva el mismo programa que el `.bin` de esa versión y se instala igual, sin importar qué versión hubiera antes. CPCESP y MSPX no los publican |
 
-**Nombres.** La versión se lee del nombre, `<emulador><separador><versión>`, con `-`, `_`, `.` o un
-espacio como separador y en mayúsculas o minúsculas. Los nombres oficiales funcionan tal cual:
+**Nombres.** El loader lee la versión en el nombre del fichero: `<emulador><separador><versión>`. El
+separador puede ser `-`, `_`, `.` o un espacio, y da igual usar mayúsculas o minúsculas. Los nombres
+oficiales valen tal cual:
 
     ESPectrum.1.5.rc2.1.bin    CPCESP 0.84.1 alpha.bin    CPCESP-1.0.bin    MSPX.0.27.683.alpha.bin
 
-Los ficheros de actualización suelen llevar en el nombre el salto de versión que hacen, o ninguna
-versión:
+En los ficheros de actualización se usa la versión final del nombre o, si no lleva ninguna, la de la
+carpeta:
 
 | Nombre | Versión mostrada |
 |---|---|
@@ -50,26 +52,34 @@ versión:
 | `ESPectrum.1.4.15.upg` | 1.4.15 |
 | `Patreon/1.5.pr3/firmware.upg` | 1.5.pr3, por su carpeta |
 
-Cuando el loader conoce el fichero (ver [Huellas](menu.md#huellas-y-origen)) muestra su versión
-real, diga lo que diga el nombre. Si no conoce un fichero de actualización, pregunta antes de
-flashearlo. En un ordenador, `tools/check_firmware.py <ficheros>` dice qué es cada fichero.
+Si el loader conoce el fichero por su [huella](menu.md#huellas-y-origen), muestra su versión real, diga
+lo que diga el nombre. Si no conoce un fichero de actualización, pregunta antes de flashearlo. Para
+saber qué es cada fichero en un ordenador: `tools/check_firmware.py <ficheros>`.
 
-**Orden.** Las versiones se ordenan por orden de publicación, de la más nueva a la más antigua, según la
-fecha que conoce la lista de huellas; una sin fecha conserva su sitio por versión. Por versión, con el
-mismo número: release,
-release candidate (`rc`), prerelease (`pr`, `pre`), beta, alpha. Se selecciona la release
-más nueva que puede arrancar, salvo que la última que arrancaste fuera otra. Una prerelease de una
-release candidate (`1.0rc2.pr3`) es una prerelease y va antes de esa release candidate; un número
-detrás es un arreglo suyo (`1.0rc2.pr3.1`).
+**Orden.** Las versiones van de la más nueva a la más antigua, por la fecha en que se publicaron. Si el
+loader no conoce la fecha de una, la coloca por su número. Con el mismo número, el orden es: release,
+release candidate (`rc`), prerelease (`pr`, `pre`), beta y alpha.
+
+- `1.0rc2.pr3` es una prerelease de la 1.0rc2, anterior a ella.
+- `1.0rc2.pr3.1` es un arreglo de `1.0rc2.pr3`.
+
+**Selección.** El menú selecciona la última versión que arrancaste de cada emulador. Si aún no has
+arrancado ninguna, la release más nueva que funcione en la placa.
 
 ## Qué puede arrancar
-| Límite | Qué pasa |
+Cuando una versión no puede arrancar, o no del todo, el menú lo dice junto a su nombre:
+
+| Aviso | Qué significa |
 |---|---|
-| El programa de un emulador puede ocupar **1920 KB** | uno más grande no se flashea: *Firmware demasiado grande*, con los dos tamaños. El fichero puede ser mayor: las imágenes oficiales también llevan un bootloader que no se flashea (ESPectrum 1.5.pr4: un fichero de 2042 KB, un programa de 1786 KB) |
-| `particiones antiguas` (en rojo, junto a la versión) | ESPectrum 1.0 rc1 y anteriores guardan sus ficheros en una partición SPIFFS que el loader no puede darles ([tablas](technical.md#tablas-de-particiones-de-las-imágenes-oficiales)): no se flashean. 1.0 rc2, rc3 y 1.0 sí arrancan |
-| `necesita PSRAM` (en rojo) | la imagen se para sin PSRAM, o es CPCESP (todas sus versiones la necesitan), y la placa no la tiene: no se flashea |
-| `sin teclado ZX` (en ámbar) | en una ESPectrum+, la imagen no lee su teclado: arranca, solo con teclado PS/2 |
-| `no compatible` (en rojo) | dentro de un zip: una entrada cifrada, una compresión que no es deflate, o un fichero ZIP64 |
+| `particiones antiguas` (rojo) | no se flashea. Es ESPectrum 1.0 rc1 o anterior, que guarda sus ficheros en una partición de la flash que aquí no existe ([detalles](technical.md#tablas-de-particiones-de-las-imágenes-oficiales)). 1.0 rc2, rc3 y 1.0 sí arrancan |
+| `necesita PSRAM` (rojo) | no se flashea: la placa no tiene PSRAM y esa versión la necesita. Todas las de CPCESP la necesitan |
+| `no compatible` (rojo) | no se puede usar: es una imagen dentro de un zip que el loader no puede leer (cifrado, ZIP64, o con una compresión que no es deflate) |
+| `sin teclado ZX` (ámbar) | arranca, pero no lee el teclado de la ESPectrum+: hace falta uno PS/2 |
+
+**Tamaño.** El programa de un emulador puede ocupar como mucho **1920 KB**. Si es mayor, el loader
+muestra *Firmware demasiado grande* con los dos tamaños y no lo flashea. El fichero sí puede ser mayor,
+porque las imágenes oficiales llevan también un bootloader que no se flashea: el de ESPectrum 1.5.pr4
+ocupa 2042 KB, y su programa 1786 KB.
 
 ## Juegos y programas
 Van en cualquier sitio de la tarjeta; cada emulador tiene su propio explorador de ficheros. Lo que
@@ -78,17 +88,24 @@ lee cada uno, sacado de los propios emuladores:
 | Emulador | Snapshots | Cintas | Discos | Otros |
 |---|---|---|---|---|
 | ESPectrum 1.4 | `.sna` `.z80` `.sp`, `.p` (ZX81) | `.tap` `.tzx` | `.trd` `.scl` | `.rom`, `.esp` (su propio estado) |
-| ESPectrum 1.5 | lo mismo | lo mismo | también `.dsk` | también `.hdf` `.img` (DivIDE, DivMMC; sus ROM en `/.espectrum/rom`), `.zip`, música AY `.pt3` `.psg` `.vgm` `.vgz` (su propio reproductor, que también graba `.vgm`) y trucos `.pok`. En sus versiones de prueba: `.dsk` y `.zip` desde la 1.5.rc4, discos duros desde la rc5, música y trucos desde la rc6 |
+| ESPectrum 1.5 | lo mismo | lo mismo | también `.dsk` | también `.zip`, discos duros `.hdf` `.img`, música `.pt3` `.psg` `.vgm` `.vgz` y trucos `.pok` |
 | CPCESP hasta la 0.90 | `.sna` | | `.dsk` | |
 | CPCESP 1.0 | `.sna` | `.cdt` `.tzx` `.csw` | `.dsk` | `.zip` |
 | MSPX | | | | cartuchos `.rom` (MegaROM, SCC); su BIOS de MSX en `/.mspx/rom/` ([qué fichero](emulator-settings.md#notas-por-emulador)) |
+
+En ESPectrum 1.5:
+
+- Los discos duros son para DivIDE y DivMMC, con sus ROM en `/.espectrum/rom`.
+- La música suena en su propio reproductor, que también graba `.vgm`.
+- En sus versiones de prueba, `.dsk` y `.zip` funcionan desde la 1.5.rc4, los discos duros desde la rc5,
+  y la música y los trucos desde la rc6.
 
 El [explorador](wifi.md#tarjeta-sd) de la página web muestra, junto a cada fichero, qué emuladores
 lo leen.
 
 ## Qué escribe el loader
-El loader escribe por su cuenta dentro de `/.loader`. No lo edites; si lo borras, solo se pierde lo
-que dice la tabla:
+El loader escribe estos ficheros por su cuenta, dentro de `/.loader`. No los edites. Si los borras, solo
+pierdes lo que dice la tabla:
 
 | Ruta | Qué |
 |---|---|

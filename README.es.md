@@ -13,11 +13,12 @@ ejecuta los emuladores ESPectrum (ZX Spectrum), CPCESP (Amstrad CPC) y MSPX (MSX
 > [issues de este repositorio](https://github.com/bmo00/emu-loader-esp32/issues), no a los
 > emuladores.
 
-Las imágenes de los emuladores se guardan en la tarjeta SD. Al elegir una, se flashea en la
-partición del emulador de la placa, se le devuelve la configuración que tenía la última vez y se
-arranca. El botón de reset, o encender la placa, vuelve al menú. También se pueden enviar imágenes
-nuevas por WiFi desde un navegador o descargarlas de GitHub, sin sacar la tarjeta. En el menú
-funcionan teclados (PS/2, el del ZX Spectrum, Bluetooth), joysticks DB9 y mandos Bluetooth.
+Guardas las imágenes de los emuladores en la tarjeta SD y eliges una en el menú. El loader la flashea en la
+placa, le devuelve la configuración que tenía la última vez y la arranca. Con el botón de reset, o al
+encender la placa, vuelves al menú.
+
+- **Sin sacar la tarjeta:** envía imágenes nuevas por WiFi desde un navegador, o descárgalas de GitHub.
+- **Se maneja con** teclado (PS/2, el del ZX Spectrum o Bluetooth), joysticks DB9 y mandos Bluetooth.
 
 <img src="docs/images/menu-cards.png" width="480" alt="Menú principal">
 
@@ -68,7 +69,8 @@ El menú tiene cuatro vistas y seis temas: ver [Apariencia](docs/es/menu.md#apar
   se arranque.
 - El WiFi solo funciona en redes de 2,4 GHz.
 - El Bluetooth funciona en el menú, no en el modo WiFi (no hay memoria para los dos), y recuerda 4
-  dispositivos; en los emuladores, solo en los que lo tienen (ESPectrum 1.5, MSPX 0.1).
+  dispositivos; en los emuladores, solo en los que lo tienen (ESPectrum 1.5, MSPX 0.1) y en placas
+  con PSRAM.
 
 ## Licencias
 Este proyecto tiene licencia GNU General Public License versión 3 ([`LICENSE`](LICENSE)).

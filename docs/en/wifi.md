@@ -2,17 +2,18 @@
 
 [README](../../README.md) · [Installation](installation.md) · [SD card](sd-card.md) · [Menu](menu.md) · [Controllers](controllers.md) · [Boards](boards.md) · [Keyboards](keyboards.md) · **WiFi and web page** · [Settings](loader-ini.md) · [Español](../es/wifi.md)
 
-With W the loader restarts in its WiFi mode and serves a web page to manage the card from a phone or
-a computer: emulator images, games, updates and settings, without taking the card out.
+In the WiFi mode the board serves a web page to manage the card from a phone or a computer, without taking
+it out: emulator images, games, updates and settings.
 
 <img src="../images/wifi.png" width="480" alt="WiFi mode screen">
 
 1. Press **W** in the menu. The first time, choose your network and type its password
    ([Network](#network)).
-2. Open **`http://esp32loader.local`** in a browser of the same network, or the address the
-   screen shows (some Android phones and networks do not find the name: use the address). Or scan
-   the QR code of the screen with the phone: it opens the page; on the own network of the board, it
-   joins that network.
+2. Open the page in a browser on the same network, in one of these ways:
+   - scan the QR code of the screen with the phone;
+   - type **`http://esp32loader.local`**;
+   - if that name does not work (it happens on some Android phones and some networks), type the address the
+     screen shows.
 3. **ESC** on the board goes back to the menu (also F12 and Ctrl+Alt+Delete).
 
 Keys on the board: **N** networks, **U** versions on GitHub, **X** diagnosis panel, **Print Screen** screenshot.
@@ -86,18 +87,19 @@ An explorer of the whole card, for games and programs:
 ### News
 <img src="../images/web-versions.png" width="640" alt="Versions on GitHub">
 
-*Look for versions* asks GitHub for the releases of the loader and of the emulators, and the web
-installers of the emulators for the version they flash (ESPectrum from 1.5 and CPCESP from 1.0 are
-published that way). Each one says whether it is *new*, *on the card*, *installed* or *older*,
-with a link to its notes when it has them. *Download*
-saves it into the folder of its emulator; *Get the N new ones* takes them all. The tab shows how
+*Look for versions* checks for new versions of the loader and of the emulators, on GitHub and in the web
+installers of the emulators (ESPectrum from 1.5 and CPCESP from 1.0 are published there). The tab shows how
 many are new.
 
-- **Whether it suits this board**, from the list of known versions ([Fingerprints](technical.md#fingerprints)):
-  in amber, *untested*, a version the list does not have (a new one, usually: something may not work);
-  in red, *not compatible*, one that needs PSRAM on a board without it, does not read the keyboard of
-  an ESPectrum+ on that board, or has the old partitions this loader cannot start. Both can still be
-  downloaded: the page and the board say why and ask first. *Get the N new ones* leaves them out.
+Each version is marked *new*, *on the card*, *installed* or *older*, with a link to its notes when it has
+them. *Download* saves it into the folder of its emulator, and *Get the N new ones* downloads them all.
+
+- **Untested or not compatible versions.** They can still be downloaded, but the page and the board say why
+  and ask first. *Get the N new ones* leaves them out.
+  - *Untested*, in amber: the loader does not know that version yet, usually because it is very new.
+    Something may not work.
+  - *Not compatible*, in red: it needs PSRAM and the board has none, it does not read the keyboard of the
+    ESPectrum+, or it uses [old partitions](sd-card.md#what-can-run).
 - It needs a network with Internet (not the own network of the board). Downloads run at about
   100 KB/s and are checked against the SHA-256 GitHub gives.
 - Only releases on GitHub and the version of each web installer are found. Test versions, private
@@ -112,26 +114,47 @@ On the board, **U** shows the same list: Enter gets a version, R searches again.
 ### Loader
 <img src="../images/web-loader.png" width="640" alt="Loader tab">
 
-Four parts:
-- **Settings**: the [settings](loader-ini.md) marked *web*, applied when the menu starts again.
-- **Diagnosis**: when a fault restarted the loader, a line at the top of the page and a box first: where it was, ready to copy into a report, a link to open one on GitHub with it, the debug files of that version (its ELF, to read the addresses) and *Delete*. Then the diagnosis panel of the screen (X), live (once a second), then the log in a box of the page (*Reload*, download it or clear it; it is written with
-  *Write the log file* on), and the screenshots taken with Print Screen (a click opens one enlarged over the page; ↓ downloads it, ✕ deletes it).
-- **NVS explorer**: what each emulator keeps in its NVS partition, the one of the version loaded on
-  the board or the copy saved for each version (and its previous copy). *Show* lists them; *Compare*
-  shows only what differs between two. The values of blobs, such as the Bluetooth pairings, are not
-  shown: only their size and the start of their SHA-256.
-  It is also an editor: the values change in place (a list for `true`/`false`, numbers checked against
-  the range of their type), ✕ deletes a key (again to keep it), and the last row adds one (namespace,
-  key, type `u8` to `i32` or `str`, value). *Save* writes all the changes at once; *Revert* drops them.
-  In the settings of the emulator loaded they are written now, after a copy of the whole partition
-  (*Undo the last change* puts it back). In a saved copy they stay pending, in amber, and are written
-  when that version is loaded, before the settings the loader writes itself (↶ drops one). Blobs and
-  previous copies are not changed.
-- **Update**: *Install* the new version found on GitHub, or choose the file `loader-<version>.bin` of
-  a release. The board restarts twice and comes back in about a minute; the screen and the page show
-  the steps (*step 1 of 2*, *step 2 of 2*). Do not switch it off meanwhile (if the power fails, it
-  recovers at the next start). The emulator that was loaded gives its place to the update: it is
-  flashed again at the end, with its settings, so it stays loaded.
+#### Settings
+The [settings](loader-ini.md) that have *web* in the column *Changed from*. They are applied when the menu
+starts again.
+
+#### Diagnosis
+- **The last fault**, if one restarted the loader: where it was, a button to copy it, a link to open a
+  report on GitHub, the debug files of that version and *Delete*.
+- **The [diagnosis panel](menu.md#diagnosis-panel)**, updated once a second.
+- **The log**, which can be reloaded, downloaded or cleared. It is only written with the option *Write the
+  log file* on.
+- **The screenshots** taken with Print Screen. A click enlarges one, ↓ downloads it and ✕ deletes it.
+
+#### NVS explorer
+It shows the settings each emulator keeps (in an area of the flash called NVS): those of the emulator loaded
+on the board and the copy of each version on the card. *Show* lists them and *Compare* shows only what
+differs between two.
+
+They can also be changed:
+
+- Edit a value in place. Numbers are checked against their type.
+- ✕ deletes a key; pressed again, it keeps it.
+- The last row adds a key: namespace, key, type (`u8` to `i32`, or `str`) and value.
+- *Save* writes all the changes at once and *Revert* drops them.
+
+When the changes are applied:
+
+| Settings | When |
+|---|---|
+| those of the emulator loaded | at once. A copy is made first, and *Undo the last change* brings it back |
+| the copy of another version | when that version is booted. Until then they are in amber, and ↶ drops one |
+
+Binary data (blobs), such as the Bluetooth pairings, is neither shown nor changed: only its size and the
+start of its SHA-256 are seen. Previous copies cannot be changed either.
+
+#### Update
+Press *Install* if a new version was found on GitHub, or choose the file `loader-<version>.bin` of a release.
+
+The board restarts twice and comes back in about a minute. The screen and the page show the steps. **Do not
+switch it off meanwhile**; if the power fails, it recovers at the next start.
+
+The emulator that was loaded is flashed again at the end, with its settings.
 
 <img src="../images/web-nvs.png" width="640" alt="Two copies of the settings of ESPectrum compared">
 
@@ -140,11 +163,18 @@ Four parts:
 ## Network
 The first time, and with **N**, the board lists the networks around:
 
-- **A network**: Enter, then its password (Tab shows or hides it, F2 changes the keyboard layout).
-  Without a keyboard it is written with a joystick or pad on the keyboard of the screen: the D-pad
-  moves over it, A writes the character (or does the key: `ABC` capitals, `#+=` symbols, the space,
-  `<-` delete, `***` show or hide, `OK`), B deletes the last one (with nothing written, it goes
-  back), START accepts and MODE shows or hides the password. The arrows of a keyboard move on it too.
+- **A network**: press Enter and type its password. Tab shows or hides it, and F2 changes the keyboard
+  layout. Without a keyboard, it is typed with a joystick or a pad on the on-screen keyboard:
+
+  | Button | Action |
+  |---|---|
+  | D-pad | move over the keyboard |
+  | A | write the character, or use the selected key |
+  | B | delete the last character; with nothing written, go back |
+  | START | accept |
+  | MODE | show or hide the password |
+
+  The special keys are `ABC` (capitals), `#+=` (symbols), `<-` (delete), `***` (show or hide) and `OK`.
 
   <img src="../images/osk.png" width="480" alt="Keyboard on the screen">
 - **Other network**: for hidden networks; the name is typed too.

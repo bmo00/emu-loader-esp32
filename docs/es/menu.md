@@ -4,26 +4,36 @@
 
 <img src="../images/menu-cards.png" width="480" alt="Menú principal">
 
-Elige un emulador con las flechas izquierda y derecha, una versión con arriba y abajo, y pulsa
-Enter. El loader guarda la configuración del emulador que estaba funcionando, flashea el elegido, le
-devuelve la configuración que tenía y lo arranca. El botón de reset, o encender la placa, vuelve aquí.
+1. Elige un emulador con las flechas izquierda y derecha.
+2. Elige una versión con arriba y abajo.
+3. Pulsa Enter.
 
-Una tarjeta por cada emulador con al menos una imagen en la tarjeta SD (tres a la vez; si hay más se
-desplazan), con el sistema y cuántas versiones tiene; debajo, la versión elegida en un recuadro. El
-menú tiene otras vistas: ver [Apariencia](#apariencia). Sin ninguna
-imagen, en el sitio de las tarjetas se indica dónde copiarlas; W sigue abriendo el
-[modo WiFi](wifi.md) para subirlas.
+El loader guarda la configuración del emulador anterior, flashea el elegido, le devuelve la
+configuración que tenía y lo arranca. Para volver al menú, pulsa el botón de reset o apaga y enciende
+la placa.
+
+Cada emulador con al menos una imagen en la tarjeta SD tiene su tarjeta en el menú, con el sistema que
+emula y cuántas versiones hay. Se ven tres a la vez; si hay más, se desplazan. Debajo, un recuadro
+muestra la versión elegida. Hay otras formas de verlo: [Apariencia](#apariencia).
+
+Si no hay ninguna imagen, el menú indica dónde copiarlas. También puedes subirlas por WiFi: pulsa W
+para abrir el [modo WiFi](wifi.md).
 
 <img src="../images/menu-empty.png" width="320" alt="Menú sin imágenes de emuladores">
 
-Cuando ya hay un emulador cargado, arranca solo a los pocos segundos (*Arranque automático*) salvo
-que se pulse una tecla; la cuenta atrás se ve arriba a la derecha.
+**Arranque automático.** Si la placa ya tiene un emulador cargado, arranca solo a los pocos segundos.
+La cuenta atrás se ve arriba a la derecha; cualquier tecla la para.
 
 ## Apariencia
-La vista del menú y el tema se eligen en Opciones, Apariencia (también en `loader.ini` y en la página
-web). En la tarjeta elegida de todas las vistas menos la lista se desplazan, de derecha a izquierda,
-los ordenadores que emula (ESPectrum: 48K, 128K, +2, +2A, +3, Pentagon, TK90X, TK95 y ZX81 con su ROM;
-CPCESP: CPC 464, 664 y 6128; MSPX: MSX1 PAL y NTSC).
+La vista y el tema se eligen en Opciones, Apariencia. También en la página web y en `loader.ini`.
+
+La tarjeta elegida va mostrando los ordenadores que emula (en todas las vistas menos la lista):
+
+| Emulador | Ordenadores |
+|---|---|
+| ESPectrum | 48K, 128K, +2, +2A, +3, Pentagon, TK90X, TK95 y ZX81 (con su ROM) |
+| CPCESP | CPC 464, 664 y 6128 |
+| MSPX | MSX1 PAL y NTSC |
 
 ### Vistas
 **Tarjetas** (la predeterminada): tres tarjetas una al lado de otra y la versión en un recuadro debajo.
@@ -49,9 +59,9 @@ Los colores de todas las pantallas: Grafito (el predeterminado), Noche, Grises, 
 <img src="../images/themes.png" width="640" alt="Los seis temas">
 
 ## Teclas
-F1 las muestra también en la placa (EDIT en la membrana ZX; con un mando, Opciones > General > Ayuda),
-con los botones de cada tipo de mando y qué significan las marcas del pie y de las versiones (las
-flechas recorren sus secciones).
+La ayuda de la placa también las muestra, junto con los botones de cada mando y el significado de las
+marcas de la pantalla. Se abre con F1, con EDIT en el teclado ZX, o con un mando en Opciones > General >
+Ayuda. Las flechas cambian de sección.
 
 <img src="../images/help.png" width="480" alt="Ayuda, los botones de los mandos">
 
@@ -60,8 +70,8 @@ flechas recorren sus secciones).
 | ← → | emulador |
 | ↑ ↓ | versión (Re Pág / Av Pág: saltar 10 versiones; Inicio / Fin: la más nueva o la más antigua) |
 | Enter | arrancar la versión |
-| 1-9 | arrancar directamente el emulador de esa tarjeta, contando desde la izquierda (ver abajo) |
-| número pulsado + letra | arrancar la versión con las [teclas de arranque del emulador](#teclas-de-arranque-de-los-emuladores) |
+| 1-9 | arrancar el emulador de esa tarjeta, sin pasar por Enter ([más abajo](#teclas-numéricas)) |
+| número + letra a la vez | arrancar la versión con las [teclas de arranque del emulador](#teclas-de-arranque-de-los-emuladores) |
 | Supr | borrar la configuración guardada de la versión (pregunta antes) |
 | F | filtrar versiones: mostrar solo un tipo (release, release candidate, prerelease, beta, alpha) |
 | V | [modos de vídeo](#modos-de-vídeo) |
@@ -69,47 +79,68 @@ flechas recorren sus secciones).
 | W | [modo WiFi y página web](wifi.md) |
 | B | [Bluetooth](controllers.md#bluetooth) |
 | C | agradecimientos (demo) |
-| X | panel de diagnóstico: memoria interna (libre/bloque mayor, mínimo), PSRAM, carga de cada núcleo y las dos tareas con menos pila libre, en ámbar o rojo cuando van justas; también en el modo WiFi y en la web |
+| X | [panel de diagnóstico](#panel-de-diagnóstico) |
 | F1 | ayuda, con estas teclas |
 | Impr Pant | captura de pantalla en `/.loader/screenshots/` (en cualquier pantalla; parpadea la esquina superior izquierda) |
 | Ctrl+Alt+Supr, F12 | reiniciar el loader |
 
-**Teclas numéricas.** El 1 arranca el emulador de la primera tarjeta, el 2 el de la segunda, etc.,
-incluidos los emuladores extra, y lo flashea antes si no es el que está en la placa. La versión es la
-de `default=` en [loader.ini](loader-ini.md) si es de ese emulador; si no, la cargada en la placa; y
-si no, la última que se arrancó. La tecla actúa al soltarla, porque pulsada con una letra es una de
-las teclas de arranque. Los números pulsados al encender siguen eligiendo el [modo de
-vídeo](#modos-de-vídeo).
-
 Los joysticks, los mandos y el teclado ZX Spectrum tienen sus propias teclas: ver
 [Mandos](controllers.md).
 
+### Teclas numéricas
+El 1 arranca el emulador de la primera tarjeta, el 2 el de la segunda, y así hasta el 9. Cuentan
+también los emuladores extra. Si ese emulador no es el que está en la placa, el loader lo flashea antes.
+
+Arranca la primera de estas versiones que exista:
+
+1. La de `default` en [loader.ini](loader-ini.md#arranque), si es de ese emulador.
+2. La que está cargada en la placa.
+3. La última que arrancaste de ese emulador o, si no has arrancado ninguna, su release más nueva.
+
+Para arrancar otra versión, elígela con las flechas y pulsa Enter.
+
+El emulador arranca al **soltar** la tecla, porque un número pulsado junto con una letra tiene [otro
+uso](#teclas-de-arranque-de-los-emuladores). Los números pulsados al encender la placa eligen el [modo
+de vídeo](#modos-de-vídeo), no un emulador.
+
+### Panel de diagnóstico
+Se abre y se cierra con X, también en el modo WiFi, y la página web tiene el mismo. Muestra:
+
+- la memoria interna: libre, el bloque más grande y el mínimo al que ha llegado;
+- la PSRAM;
+- la carga de cada núcleo;
+- las dos tareas con menos pila libre.
+
+Los valores que van justos salen en ámbar o en rojo.
+
 ## Qué dice la pantalla
-**Cada versión** de la tabla muestra su nombre (en verde si es la cargada), su tipo (Release, RC, Pre,
-Beta, Alpha) y la fecha en que se publicó cuando la lista de huellas la conoce (`11/08/25`); en el
-carrusel, también una marca de dónde se publica (GitHub, Patreon, web, privada) y su marca de huella.
-Debajo de la tabla, la posición de la elegida a la izquierda y, centradas, esas dos marcas, su nombre
-entero y:
+**De cada versión** se ve:
+
+- su nombre, en verde si es la que está cargada en la placa;
+- su tipo: Release, RC, Pre, Beta o Alpha;
+- la fecha en que se publicó (`11/08/25`), si el loader la conoce.
+
+**De la versión elegida**, además, su nombre completo, dos marcas ([de dónde viene y su
+huella](#huellas-y-origen)) y alguno de estos textos:
 
 | Texto | Significado |
 |---|---|
-| `11/31` | posición entre las versiones mostradas; `4/9 (31)` cuando el filtro oculta algunas |
-| `(upg)` | un [fichero de actualización](sd-card.md#imágenes-de-los-emuladores), solo la aplicación: su versión es la de su huella |
-| `cargada` | la versión que tiene ahora la placa: arranca enseguida, sin flashear |
-| `necesita PSRAM`, `particiones antiguas`, `sin teclado ZX` | no puede arrancar, o solo en parte: ver [Qué puede arrancar](sd-card.md#qué-puede-arrancar) |
-| dos marcas | de dónde viene y su huella (más abajo) |
+| `11/31` | es la 11 de las 31 versiones |
+| `4/9 (31)` | lo mismo con un filtro puesto: la 4 de las 9 que se ven, de 31 en total |
+| `(upg)` | es un [fichero de actualización](sd-card.md#imágenes-de-los-emuladores) |
+| `cargada` | ya está en la placa: arranca enseguida, sin flashear |
+| `necesita PSRAM`, `particiones antiguas`, `sin teclado ZX` | no puede arrancar, o no funcionará del todo: ver [Qué puede arrancar](sd-card.md#qué-puede-arrancar) |
 
-En las vistas de tarjetas y minimalista lo mismo está en el recuadro de la versión, debajo de las
-tarjetas, en dos líneas. La minimalista no muestra las teclas: funcionan igual y F1 las enseña.
+En la vista de lista estos datos están debajo de la tabla; en las de tarjetas y minimalista, en el
+recuadro de la versión.
 
-**El pie**, debajo de una línea: la placa y el modo de vídeo a la izquierda; a la derecha,
-los teclados (membrana ZX, PS/2, Bluetooth) y joysticks encontrados con la marca de Bluetooth, y debajo
-la versión del loader.
+**En el pie** están la placa y el modo de vídeo a la izquierda. A la derecha, los teclados y joysticks
+encontrados, la marca de Bluetooth y la versión del loader.
 
 ### Huellas y origen
-El loader reconoce las imágenes conocidas por su contenido (SHA-256), mientras el menú espera. Una
-imagen conocida se muestra con su versión real, se llame como se llame, y con una marca de dónde se
-publica:
+El loader lleva una lista de las imágenes conocidas y las reconoce por su contenido (su huella
+SHA-256), no por el nombre del fichero. Lo comprueba mientras el menú espera. De una imagen conocida
+muestra la versión real, aunque el fichero se llame de otra forma, y una marca de dónde se publica:
 
 | Marca | Publicada en |
 |---|---|
@@ -130,31 +161,38 @@ Con la opción *Verificar firmwares*, una segunda marca dice si la imagen es la 
 Qué hay en la lista y cómo ampliarla: [Huellas](technical.md#huellas).
 
 ## Primer arranque
-Con una tarjeta sin `loader.ini`, después del modo de vídeo, el loader pregunta el idioma: las
-banderas de los cinco, la elegida en grande y sus textos en ese idioma. Las flechas eligen y Enter
-acepta; tras 10 segundos sin pulsar nada se queda el elegido (al principio, español). Se guarda en
-`loader.ini` y se cambia después en las opciones o en la web.
+Si la tarjeta no tiene `loader.ini`, el loader busca primero el [modo de vídeo](#modos-de-vídeo) y
+después pregunta el idioma. Elige una bandera con las flechas y pulsa Enter. Si no pulsas nada en 10
+segundos se queda el idioma marcado, que al principio es el español. Se puede cambiar después en las
+opciones o en la página web.
 
 <img src="../images/first-language.png" width="480" alt="Idioma del primer arranque">
 
 ## Opciones
 <img src="../images/options.png" width="480" alt="Pantalla de opciones">
 
-La tecla O las abre: las secciones a la izquierda (General, Apariencia, Vídeo, Emuladores, Bluetooth,
-Actualizaciones), las opciones de la que está en uso a la derecha y, debajo, qué hace la elegida.
-Arriba y abajo recorren las opciones (al llegar al final pasan a la sección siguiente; Tab o Av Pág
-saltan a ella), izquierda, derecha y ESPACIO cambian un valor, y ESC guarda y vuelve. Todas las
-opciones, con sus valores, están en [Ajustes](loader-ini.md).
+Se abren con O. A la izquierda están las secciones (General, Apariencia, Vídeo, Emuladores, Bluetooth y
+Actualizaciones), a la derecha las opciones de la sección, y debajo la explicación de la opción elegida.
+
+| Tecla | Acción |
+|---|---|
+| Arriba / Abajo | otra opción; al llegar al final, la sección siguiente |
+| Tab, Av Pág | la sección siguiente |
+| Izquierda / Derecha, Espacio | cambiar el valor |
+| ESC | guardar y volver |
+
+La lista completa de opciones y sus valores está en [Ajustes](loader-ini.md).
 
 ## Modos de vídeo
-La imagen se elige de una de estas tres formas:
+Hay tres formas de elegir el modo:
 
-1. **Sola, la primera vez** (y siempre que `video=auto`): los modos se muestran uno tras otro, unos
-   segundos cada uno, primero los más compatibles. Pulsa Enter cuando la veas bien.
-2. **V en el menú**: una lista de modos. Se prueba el elegido y solo se queda si se pulsa Enter en
-   10 segundos, así que un modo que la pantalla no puede mostrar se deshace solo.
-3. **Teclas pulsadas al encender**, cuando no se ve nada: un número y una letra de la tabla. La V
-   sola empieza la búsqueda del punto 1.
+1. **Automática, la primera vez** (y siempre que `video=auto`). El loader muestra los modos uno tras
+   otro, unos segundos cada uno, empezando por los más compatibles. Pulsa Enter cuando veas bien la
+   imagen.
+2. **Con V, en el menú.** Elige un modo de la lista y el loader lo prueba. Si lo ves bien, pulsa Enter
+   antes de 10 segundos. Si no, vuelve solo al modo anterior.
+3. **Al encender la placa, si no se ve nada.** Mantén pulsados un número y una letra de la tabla
+   mientras enciendes. Con la V sola empieza la búsqueda automática del punto 1.
 
 <img src="../images/video-modes.png" width="480" alt="Lista de modos de vídeo">
 
@@ -171,24 +209,24 @@ La imagen se elige de una de estas tres formas:
 | 8 | 3+E | CRT 768x288 50Hz | 15,6 kHz | 50,1 Hz |
 | 9 | 4+W | VGA 720x576 50Hz | 31,3 kHz | 50,1 Hz |
 
-Son los modos de CPCESP 1.0, con los mismos números, teclas y tiempos. En los modos CRT (televisores
-de 15 kHz) la imagen se mueve con *Imagen, posición horizontal (CRT)* y *vertical* en las opciones.
-Con *Aplicar el modo de vídeo a los emuladores* el emulador arranca en el mismo modo: ver
-[Configuración de los emuladores](emulator-settings.md#qué-escribe-el-loader-antes-de-arrancar).
+Son los modos de CPCESP 1.0, con los mismos números, teclas y tiempos.
+
+- **CRT** son los modos para televisores de 15 kHz. Si la imagen no queda centrada, muévela con *Imagen,
+  posición horizontal (CRT)* y *vertical* en las opciones.
+- Con la opción *Aplicar el modo de vídeo a los emuladores*, los emuladores arrancan en el mismo modo:
+  ver [Configuración de los emuladores](emulator-settings.md#qué-escribe-el-loader-antes-de-arrancar).
 
 ### Teclas de arranque de los emuladores
-Los emuladores leen sus propias teclas pulsadas al encender solo unos milisegundos después de
-arrancar: cuando arrancan desde el loader, las teclas que ya estaban pulsadas no se ven. En su lugar,
-en el menú, pulsa el número y la letra a la vez (mejor el número primero: la W sola abre el modo
-WiFi): la versión seleccionada arranca enseguida y el
-loader escribe en su configuración lo que esas teclas significan para ella, como haría el emulador.
+Cada emulador tiene sus propias teclas para elegir el modo de vídeo al encender. Si lo arrancas desde el
+loader no llega a verlas, así que se pulsan en el menú: **mantén pulsado el número y pulsa la letra**. La
+versión elegida arranca enseguida en ese modo de vídeo.
 
 | Emulador | Teclas |
 |---|---|
 | ESPectrum, MSPX | 1 VGA 60 Hz, 2 VGA 50 Hz, 3 CRT 15 kHz; con 1 o 2, Q es 4:3 (320x240) y W 16:9 (360x200) |
 | CPCESP | las mismas que el loader (tabla de arriba) |
 
-Mandan sobre *Aplicar el modo de vídeo a los emuladores* solo en ese arranque: el siguiente desde el
-menú vuelve a escribir el modo del menú si esa opción está activada. Con un número pulsado, la W
-arranca y no abre el modo WiFi. El 0+Z de ESPectrum (borrar su configuración) no se pasa: usa Supr en
-el menú.
+- Pulsa siempre el número primero: la W sola abre el modo WiFi.
+- Solo valen para ese arranque. Si está activada *Aplicar el modo de vídeo a los emuladores*, el
+  siguiente vuelve a usar el modo del menú.
+- El 0+Z de ESPectrum (borrar su configuración) no funciona aquí: usa Supr en el menú.
