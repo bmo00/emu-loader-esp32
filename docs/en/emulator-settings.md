@@ -2,32 +2,86 @@
 
 [README](../../README.md) · [SD card](sd-card.md) · [Menu](menu.md) · [Settings](loader-ini.md) · [How the loader works](technical.md) · [Español](../es/emulator-settings.md)
 
-Each emulator keeps its own settings (model, video, joysticks...) in the board. The loader looks
-after them so that every version finds its own again, and can write a few of them for you.
+Each emulator keeps its own settings on the board: model, video, joysticks... The loader keeps those of each
+version apart and can set some options for you.
 
 ## Saved for each version
-- **Saved** to the card before another version is flashed, in
-  `/.loader/settings/<emulator>/<version>/`, and **restored** when that version is booted again.
-- **A new version** is offered the settings of the last version used of the same emulator, when both
-  share their first two numbers and the last one is older (1.5.rc5 to 1.5.rc6, not back): an emulator
-  reads the settings of the versions before it, not those of a later one.
-- **Delete** in the menu removes the settings saved for the selected version.
-- Every copy is read back and checked before it replaces the previous one, which is kept. If a copy
-  is damaged the previous one is used; if neither is good, the loader asks before starting with
-  empty settings.
+- **They are saved and restored by themselves.** Before flashing another version, the loader copies the
+  settings to the card, in `/.loader/settings/<emulator>/<version>/`. When you boot that version again, it
+  brings them back.
+- **A new version can inherit the previous ones.** The loader offers to copy the settings of the last version
+  you used of that emulator if it is older and their first two numbers match: from 1.5.rc5 to 1.5.rc6, but
+  not the other way round, nor from 1.4 to 1.5.
+- **To delete them**, press Delete in the menu (*Reset settings*) on that version.
+- **If a copy is damaged**, the previous one is used, which is always kept. If neither is good, the loader
+  asks before booting with empty settings.
 
 ## What the loader writes before booting
-| Option | Emulators | What is written |
-|---|---|---|
-| *Apply the video mode to the emulators* | all | the video mode of the menu (`videomode`; table below) |
-| *Apply the video mode to the emulators*, menu in a CRT mode | ESPectrum 1.5 on, CPCESP 1.0 on | `csync` = the *composite sync* of the menu (`csync` in `loader.ini`), so they give the same signal |
-| `board_sync` (O, web, `loader.ini`) | ESPectrum 1.4.pr6 on, CPCESP 1.0.rc1 on, MSPX | what they find at their first start after being flashed: ESPectrum up to 1.5.rc5 and MSPX only with their start message on (without it, an ESPectrum board started as a TTGO VGA32 without PSRAM, with a picture out of sync); ESPectrum from 1.5.rc6 and CPCESP ask for the board. `psram_size` = the PSRAM in KB (ESPectrum 1.4.pr6.11 on, MSPX), and `Board` = the board the loader found (0 TTGO VGA32, 1 Olimex, 2 ESPectrum without PSRAM, 3 with it, 4 ESPectrum+ where the image reads its keyboard; on ESPectrum boards over any value, elsewhere only where it is missing or 255, so they no longer ask). With the board, what the emulator sets for it: `PS2Dev2` 1 on ESPectrum boards; on the ESPectrum+ `rst_button` 34 (CPCESP 0), `AudioInGPIO` 36 and `ayConfig` 1 (ESPectrum 1.5, CPCESP). The ones that ask also set them to 0 on the other boards |
-| *Turn on DB9 adapter or mouse in emulators* | ESPectrum, CPCESP 1.0.rc2 on, MSPX 0.1 on (those with the text *Kbd / DB9 adapter* in their image) | its *second PS/2 device* (`PS2Dev2`) to *keyboard / DB9 adapter* (1) or *mouse* (2), as the loader found an adapter or a mouse where the emulator reads it, when it was *none* or the other one; other values stay. With a mouse, also the mouse of the emulator when it was off: `Mouse` 1 (Kempston) in ESPectrum 1.4.pr2 on, `mouse` 1 (AMX) in CPCESP. MSPX has no mouse |
-| *Turn off the reset button (once)* | ESPectrum 1.4.11 on, CPCESP 1.0.rc1 on, MSPX (those with the setting `rst_button` in their image) | `rst_button` = 0, *no hardware button*, in the next one booted; then the option turns itself off. For a board that restarts again and again: a button set on a pin with nothing on it (GPI34, 36 and 39 have no pull-up) reads as held down, and a long press resets the ESP32 |
-| `start_msg_off` (web, `loader.ini`) | ESPectrum 1.2 on, CPCESP, MSPX | `StartMsg` off, as the emulator saves it after showing its start message once, in the type it uses: `false` (1.2 to 1.5.pr3, in `storage` up to 1.4) or 0 (1.5). Where the emulator wrote it already, its type is kept and other copies go; CPCESP and MSPX only then |
-| *Share the pairings with the emulators* | those with Bluetooth (ESPectrum 1.5, MSPX 0.1) | the [Bluetooth pairings](technical.md#bluetooth-pairings); in ESPectrum and MSPX also their joystick and keyboard slots, and in ESPectrum 1.5 its mouse slot (`btMouseMAC`, with `Mouse` 1) |
+Each of these options can be turned off in the [settings](loader-ini.md). In brackets, the name each value
+has in the settings of the emulator.
 
-The options are described in [Settings](loader-ini.md).
+### Video
+With *Apply the video mode to the emulators*, the emulator starts in the video mode of the menu
+(`videomode`). [This table](#video-mode-written-for-each-mode-of-the-menu) shows which one each mode becomes.
+
+If the menu is in a CRT mode, ESPectrum from 1.5 and CPCESP from 1.0 also get its [composite
+sync](loader-ini.md#composite-sync) (`csync`).
+
+### Board
+With *Tell the emulators the board* (`board_sync`), the emulator already knows which board it runs on and
+does not have to ask. Without it, some versions can start with the picture out of sync or without a keyboard.
+
+| Value | What is written | In which versions |
+|---|---|---|
+| Board (`Board`) | 0 TTGO VGA32, 1 Olimex, 2 ESPectrum without PSRAM, 3 ESPectrum with PSRAM, 4 ESPectrum+ | ESPectrum from 1.4.pr6, CPCESP from 1.0.rc1, MSPX |
+| PSRAM in KB (`psram_size`) | what the board has | ESPectrum from 1.4.pr6.11, MSPX |
+
+- On an ESPectrum or ESPectrum+ the loader always writes the board. On the others, only if the emulator has
+  none chosen yet.
+- The RobGo-RG+ is not written: the emulator finds it or asks.
+- An ESPectrum+ is written as 3 if that version does not read its keyboard.
+
+When it writes the board, it also sets what the emulator itself would set for it:
+
+| Board | Values |
+|---|---|
+| ESPectrum, ESPectrum+ | keyboard as the second PS/2 device (`PS2Dev2` 1) |
+| ESPectrum+ | reset button on GPIO 34 (`rst_button`; 0 in CPCESP), audio input on 36 (`AudioInGPIO`) and, in ESPectrum 1.5 and CPCESP, its AY chip (`ayConfig` 1) |
+| the others | 0 in all of them, in ESPectrum from 1.5.rc6 and in CPCESP |
+
+### DB9 adapter and mouse
+With *Turn on DB9 adapter or mouse in emulators*, if the loader found one of the two, it selects it as the
+*second PS/2 device* of the emulator (`PS2Dev2`: 1 adapter, 2 mouse). It only changes that setting if it was
+*none* or the other one of the two.
+
+With a mouse, it also turns on the one of the emulator if it was off: Kempston in ESPectrum from 1.4.pr2
+(`Mouse` 1) and AMX in CPCESP (`mouse` 1). MSPX has no mouse.
+
+It works in ESPectrum, CPCESP from 1.0.rc2 and MSPX from 0.1.
+
+### Reset button
+*Turn off the reset button (once)* is for a board that **restarts again and again** inside an emulator. It
+happens when the emulator has the button set on a pin with nothing connected: it reads it as held down all
+the time.
+
+The option leaves the next emulator you boot without a button (`rst_button` 0) and then turns itself off. It
+works in ESPectrum from 1.4.11, CPCESP from 1.0.rc1 and MSPX.
+
+### Start message
+When they start, the emulators show their logo, a link to Patreon and a countdown of a few seconds, until it
+has been seen once. With *Emulators without their start message* (`start_msg_off`) they skip it.
+
+The loader writes `StartMsg` as each version keeps it: the text `false` (ESPectrum 1.2 to 1.5.pr3, CPCESP) or
+the number 0 (ESPectrum from 1.5.pr4, MSPX). ESPectrum has it from 1.2. CPCESP and MSPX must have started once
+before.
+
+### Bluetooth
+With *Share the pairings with the emulators*, ESPectrum 1.5 and MSPX 0.1 get the paired devices already
+assigned: see [Shared with the emulators](controllers.md#shared-with-the-emulators). The details are in
+[Bluetooth pairings](technical.md#bluetooth-pairings).
+
+On a board without PSRAM the loader always turns the Bluetooth of the emulator off, because none can use it
+without PSRAM.
 
 ## Reference
 ### Where each emulator keeps its settings
@@ -57,26 +111,28 @@ The settings are in the NVS partition of the flash, in a namespace of the emulat
 | 8 CRT 768x288 50Hz | 8 | 8 | not changed | 2 |
 | 9 VGA 720x576 50Hz | 9 | 5 | 3 | 1 |
 
-In ESPectrum and MSPX it means: 0 VGA at 60 Hz, 1 VGA at the frequency of the machine emulated
-(50 Hz, or 60 Hz for NTSC machines), 2 CRT at 15 kHz. Their resolution is another setting of theirs
-(`asp169` in ESPectrum: 320x240 4:3 or 360x200 16:9), which the loader does not change. CPCESP 0.84
-has another table of modes and is left alone. CPCESP 0.90.pr4 to pr8 only show 384x288 and 400x300
-in VGA, as their notes say: the wide modes get 384x288 and the CRT ones are not changed.
+- **ESPectrum and MSPX**: 0 is VGA at 60 Hz; 1, VGA at the frequency of the emulated machine (50 Hz, or 60 Hz
+  for NTSC ones); 2, CRT at 15 kHz. The resolution is another option of theirs, which the loader does not
+  change (`asp169` in ESPectrum: 4:3 320x240 or 16:9 360x200).
+- **CPCESP 0.90.pr4 to pr8** only show 384x288 and 400x300 in VGA. The wide modes become 384x288 and the CRT
+  ones are not changed.
+- **CPCESP 0.84** has another table of modes and is left alone.
 
 ### Notes per emulator
-- **ESPectrum before 1.4.11** may start in VGA even with the CRT mode set: when it starts it can find
-  a ZX membrane keyboard that is not there (GPIO 34, 35 and 39 read high, as an audio input can leave
-  them; 1.4.11 reads them several times) and read 1+Q in it, which saves VGA over the CRT mode. Press
-  3+Q on the PS/2 keyboard several times while it starts: it wins over that. The menu says so before
-  starting one of these versions in CRT.
-- **CPCESP** takes settings without the key `arch` (the CPC model) as a first start and ignores the
-  rest, the video mode included. So when `arch` is missing the loader writes it too: the model used
-  last by any CPCESP version, or `6128`. CPCESP 1.0 also keeps a settings version in `version`
-  (1000099).
+- **ESPectrum before 1.4.11** sometimes starts in VGA even with the CRT mode chosen. If it does, press 3+Q
+  several times on the PS/2 keyboard while it starts. The menu warns before booting one of these versions in
+  CRT. The reason: it can detect a ZX keyboard that is not there and read 1+Q in it, which saves the VGA mode.
+- **CPCESP** ignores all its settings, the video mode included, if the CPC model (`arch`) is missing. When it
+  is, the loader writes it too: the last model you used in CPCESP, or `6128`.
 - **ESPectrum 1.5** starts with clean settings: those of the 1.4 versions are not offered to it.
-- **MSPX** uses the C-BIOS 0.29 inside its image unless an MSX BIOS (BIOS + BASIC, 32 KB) is in
-  `/.mspx/rom/`: `msx1p.rom` (PAL) or `msx1n.rom` (NTSC) from 0.1, with an optional extension ROM of
-  16 KB, `msx1p_extra.rom` or `msx1n_extra.rom`; `msx.rom` in 0.27.683.
+- **MSPX** has a free BIOS inside (C-BIOS 0.29). To use an MSX BIOS (BIOS + BASIC, 32 KB), copy it to
+  `/.mspx/rom/` with the right name:
+
+  | Version of MSPX | BIOS | Extension ROM (optional, 16 KB) |
+  |---|---|---|
+  | from 0.1, PAL | `msx1p.rom` | `msx1p_extra.rom` |
+  | from 0.1, NTSC | `msx1n.rom` | `msx1n_extra.rom` |
+  | 0.27.683 | `msx.rom` | |
 
 ### Keys held at power on, in the emulators
 They choose the video mode of the emulator itself, when it shows no picture:

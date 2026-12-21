@@ -13,11 +13,12 @@ ESPectrum (ZX Spectrum), CPCESP (Amstrad CPC) and MSPX (MSX).
 > the [issues of this repository](https://github.com/bmo00/emu-loader-esp32/issues), not to the
 > emulators.
 
-The emulator images are kept on the SD card. Choosing one flashes it into the emulator slot of the
-board, restores the settings it had the last time it ran and starts it. Pressing the reset button or
-powering the board on returns to the menu. New images can also be sent over WiFi from a browser or
-downloaded from GitHub, without taking the card out. Keyboards (PS/2, the ZX Spectrum membrane,
-Bluetooth), DB9 joysticks and Bluetooth pads work in the menu.
+You keep the emulator images on the SD card and choose one in the menu. The loader flashes it into the
+board, gives it back the settings it had the last time and starts it. The reset button, or switching the
+board on, returns to the menu.
+
+- **Without taking the card out:** send new images over WiFi from a browser, or download them from GitHub.
+- **It is used with** a keyboard (PS/2, the ZX Spectrum one or Bluetooth), DB9 joysticks and Bluetooth pads.
 
 <img src="docs/images/menu-cards.png" width="480" alt="Main menu">
 
@@ -65,7 +66,8 @@ The menu has four views and six themes: see [Appearance](docs/en/menu.md#appeara
 - Updating the loader over WiFi flashes the emulator loaded again the next time it is booted.
 - WiFi works on 2.4 GHz networks only.
 - Bluetooth works in the menu, not in the WiFi mode (no memory for both), and remembers 4 devices; in
-  the emulators, only those that have it (ESPectrum 1.5, MSPX 0.1).
+  the emulators, only those that have it (ESPectrum 1.5, MSPX 0.1) and on boards with
+  PSRAM.
 
 ## Licenses
 This project is licensed under the GNU General Public License version 3 ([`LICENSE`](LICENSE)).

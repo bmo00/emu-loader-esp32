@@ -4,26 +4,36 @@
 
 <img src="../images/menu-cards.png" width="480" alt="Main menu">
 
-Choose an emulator with Left and Right, a version with Up and Down, and press Enter. The loader
-saves the settings of the emulator that was running, flashes the one chosen, gives it back the
-settings it had and starts it. The reset button, or switching the board on, comes back here.
+1. Choose an emulator with Left and Right.
+2. Choose a version with Up and Down.
+3. Press Enter.
 
-A card for each emulator with at least one image on the card (three at a time; more scroll), with
-the system and how many versions it has; under them, the selected version in a box. The menu has
-other views: see [Appearance](#appearance). With no
-images at all, the place of the cards says where to copy them; W still opens the
-[WiFi mode](wifi.md) to upload them.
+The loader saves the settings of the previous emulator, flashes the one chosen, gives it back the
+settings it had and starts it. To return to the menu, press the reset button or switch the board off
+and on.
+
+Each emulator with at least one image on the SD card has a card in the menu, with the system it
+emulates and how many versions there are. Three are shown at a time; if there are more, they scroll. A
+box under them shows the selected version. There are other views: [Appearance](#appearance).
+
+If there are no images, the menu says where to copy them. You can also upload them over WiFi: press W to
+open the [WiFi mode](wifi.md).
 
 <img src="../images/menu-empty.png" width="320" alt="Menu without emulator images">
 
-When an emulator is already loaded it starts by itself after a few seconds (*Auto boot*) unless a
-key is pressed; the countdown shows at the top right.
+**Auto boot.** If the board already has an emulator loaded, it starts by itself after a few seconds.
+The countdown shows at the top right; any key stops it.
 
 ## Appearance
-The view of the menu and the theme are chosen in Options, Appearance (also in `loader.ini` and on the
-web page). On the selected card of every view but the list, the computers the emulator runs scroll
-from right to left (ESPectrum: 48K, 128K, +2, +2A, +3, Pentagon, TK90X, TK95 and ZX81 with its ROM;
-CPCESP: CPC 464, 664 and 6128; MSPX: MSX1 PAL and NTSC).
+The view and the theme are chosen in Options, Appearance. Also on the web page and in `loader.ini`.
+
+The selected card scrolls through the computers it emulates (in every view but the list):
+
+| Emulator | Computers |
+|---|---|
+| ESPectrum | 48K, 128K, +2, +2A, +3, Pentagon, TK90X, TK95 and ZX81 (with its ROM) |
+| CPCESP | CPC 464, 664 and 6128 |
+| MSPX | MSX1 PAL and NTSC |
 
 ### Views
 **Cards** (the default): three cards side by side, the version in a box under them.
@@ -48,9 +58,9 @@ The colours of every screen: Graphite (the default), Night, Greys, Spectrum, Ams
 <img src="../images/themes.png" width="640" alt="The six themes">
 
 ## Keys
-F1 shows them on the board too (EDIT on the ZX membrane; with a pad, Options > General > Help), with
-the buttons of each kind of pad and what the marks of the foot and of the versions mean (arrows go
-through its sections).
+The help on the board shows them too, with the buttons of each pad and the meaning of the marks on the
+screen. Open it with F1, with EDIT on the ZX keyboard, or with a pad in Options > General > Help. The
+arrows change the section.
 
 <img src="../images/help.png" width="480" alt="Help, the buttons of the pads">
 
@@ -59,7 +69,8 @@ through its sections).
 | Left / Right | emulator |
 | Up / Down | version (Page Up / Page Down: 10 at a time; Home / End: newest / oldest) |
 | Enter | boot the version |
-| digit held + letter | boot the version with the [boot keys of the emulator](#boot-keys-of-the-emulators) |
+| 1-9 | boot the emulator of that card, without pressing Enter ([below](#number-keys)) |
+| digit + letter together | boot the version with the [boot keys of the emulator](#boot-keys-of-the-emulators) |
 | Delete | *Reset settings*: delete the saved settings of the version (asks first) |
 | F | show only one kind of version: release, release candidate, prerelease, beta, alpha |
 | V | [video modes](#video-modes) |
@@ -67,7 +78,7 @@ through its sections).
 | W | [WiFi mode and web page](wifi.md) |
 | B | [Bluetooth](controllers.md#bluetooth) |
 | C | thanks screen |
-| X | diagnosis panel: internal memory (free/largest block, lowest), PSRAM, load of each core and the two tasks with the least stack left, in amber or red when short; also in the WiFi mode and on the web page |
+| X | [diagnosis panel](#diagnosis-panel) |
 | F1 | help, with these keys |
 | Print Screen | screenshot to `/.loader/screenshots/` (any screen; the top left corner flashes) |
 | Ctrl+Alt+Delete, F12 | restart the loader |
@@ -75,32 +86,59 @@ through its sections).
 Joysticks, pads and the ZX Spectrum keyboard have their own keys: see
 [Controllers](controllers.md).
 
+### Number keys
+1 boots the emulator of the first card, 2 the second, and so on up to 9. Extra emulators count too. If
+that emulator is not the one on the board, the loader flashes it first.
+
+It boots the first of these versions that exists:
+
+1. The one of `default` in [loader.ini](loader-ini.md#start-up), if it is of that emulator.
+2. The one loaded on the board.
+3. The last one you booted of that emulator or, if you have booted none, its newest release.
+
+To boot another version, select it with the arrows and press Enter.
+
+The emulator starts when the key is **released**, because a digit held with a letter has [another
+use](#boot-keys-of-the-emulators). Digits held while switching the board on choose the [video
+mode](#video-modes), not an emulator.
+
+### Diagnosis panel
+X opens and closes it, in the WiFi mode too, and the web page has the same one. It shows:
+
+- the internal memory: free, largest block and the lowest it has been;
+- the PSRAM;
+- the load of each core;
+- the two tasks with the least free stack.
+
+Values that are running short are in amber or red.
+
 ## What the screen says
-**Each version** of the table shows its name (green when it is the one loaded), its kind
-(Release, RC, Pre, Beta, Alpha) and the date it was published when the fingerprint list knows it
-(`11/08/25`); in the carousel, also a mark of where it is published (GitHub, Patreon, web, private)
-and its fingerprint mark. Under the table, the position of the selected one on the left and, centred,
-those two marks, its whole name and:
+**Each version** shows:
+
+- its name, in green if it is the one loaded on the board;
+- its kind: Release, RC, Pre, Beta or Alpha;
+- the date it was published (`11/08/25`), if the loader knows it.
+
+**The selected version** also shows its full name, two marks ([where it comes from and its
+fingerprint](#fingerprints-and-origin)) and some of these texts:
 
 | Text | Meaning |
 |---|---|
-| `11/31` | position among the versions shown; `4/9 (31)` when the filter hides some |
-| `(upg)` | an [update file](sd-card.md#emulator-images), the app alone: its version is the one of its fingerprint |
-| `loaded` | the version now in the board: it boots at once, without flashing |
-| `needs PSRAM`, `old partitions`, `no ZX keyboard` | it cannot run, or only in part: see [What can run](sd-card.md#what-can-run) |
-| two marks | where it comes from and its fingerprint (below) |
+| `11/31` | it is number 11 of the 31 versions |
+| `4/9 (31)` | the same with a filter on: number 4 of the 9 shown, out of 31 |
+| `(upg)` | it is an [update file](sd-card.md#emulator-images) |
+| `loaded` | it is already on the board: it boots at once, without flashing |
+| `needs PSRAM`, `old partitions`, `no ZX keyboard` | it cannot run, or will not work fully: see [What can run](sd-card.md#what-can-run) |
 
-In the cards and minimal views the same is in the version box under the cards, on two lines. The
-minimal view has no keys on the screen: they work the same, and F1 shows them.
+In the list view these are under the table; in the cards and minimal views, in the version box.
 
-**The foot**, under a line: the board and the video mode on the left; on the right, the
-keyboards (ZX membrane, PS/2, Bluetooth) and joysticks found with the Bluetooth mark, and under them the
-version of the loader.
+**The foot** has the board and the video mode on the left. On the right, the keyboards and joysticks
+found, the Bluetooth mark and the version of the loader.
 
 ### Fingerprints and origin
-The loader recognises the known images by their contents (SHA-256), while the menu waits. A known
-image is shown with its real version, whatever its file name, and with a mark of where it is
-published:
+The loader has a list of known images and recognises them by their contents (their SHA-256
+fingerprint), not by the file name. It checks them while the menu waits. For a known image it shows the
+real version, even if the file has another name, and a mark of where it is published:
 
 | Mark | Published on |
 |---|---|
@@ -121,31 +159,38 @@ With the option *Verify firmwares* a second mark says how sure the loader is:
 What the list holds and how to add to it: [Fingerprints](technical.md#fingerprints).
 
 ## First start
-On a card without `loader.ini`, after the video mode, the loader asks for the language: the flags of
-the five, the one chosen big and its texts in that language. Arrows choose and Enter accepts; after
-10 seconds without a key the one chosen stays (Spanish to begin with). It is saved in `loader.ini`
-and can be changed later in the options or on the web page.
+If the card has no `loader.ini`, the loader first looks for the [video mode](#video-modes) and then asks
+for the language. Choose a flag with the arrows and press Enter. After 10 seconds without a key, the
+selected language stays, which is Spanish to begin with. It can be changed later in the options or on
+the web page.
 
 <img src="../images/first-language.png" width="480" alt="Language of the first start">
 
 ## Options
 <img src="../images/options.png" width="480" alt="Options screen">
 
-O opens them: the sections on the left (General, Appearance, Video, Emulators, Bluetooth, Updates),
-the options of the one in use on the right and, under them, what the selected one does. Up and Down
-go through the options (on to the next section at the ends; Tab or Page Down jumps to it), Left,
-Right and Space change a value, ESC saves and goes back. Every option, with its values, is in
-[Settings](loader-ini.md).
+O opens them. The sections are on the left (General, Appearance, Video, Emulators, Bluetooth and
+Updates), the options of the section on the right, and the explanation of the selected option under them.
+
+| Key | Action |
+|---|---|
+| Up / Down | another option; at the end, the next section |
+| Tab, Page Down | the next section |
+| Left / Right, Space | change the value |
+| ESC | save and go back |
+
+The full list of options and their values is in [Settings](loader-ini.md).
 
 ## Video modes
-The picture is chosen in one of three ways:
+There are three ways to choose the mode:
 
-1. **By itself, the first time** (and whenever `video=auto`): the modes are shown one after another,
-   a few seconds each, the most compatible ones first. Press Enter when you see it well.
-2. **V in the menu**: a list of modes. The one chosen is tried, and kept only if Enter is pressed
-   within 10 seconds, so a mode the screen cannot show goes away by itself.
-3. **Keys held while switching on**, when nothing can be seen: a digit and a letter of the table. V
-   alone starts the search of point 1.
+1. **Automatically, the first time** (and whenever `video=auto`). The loader shows the modes one after
+   another, a few seconds each, the most compatible ones first. Press Enter when you see the picture
+   well.
+2. **With V, in the menu.** Choose a mode from the list and the loader tries it. If you see it well,
+   press Enter within 10 seconds. If not, the previous mode comes back by itself.
+3. **While switching the board on, if nothing can be seen.** Hold a digit and a letter of the table
+   while you switch it on. V alone starts the automatic search of point 1.
 
 <img src="../images/video-modes.png" width="480" alt="List of video modes">
 
@@ -162,23 +207,24 @@ The picture is chosen in one of three ways:
 | 8 | 3+E | CRT 768x288 50Hz | 15.6 kHz | 50.1 Hz |
 | 9 | 4+W | VGA 720x576 50Hz | 31.3 kHz | 50.1 Hz |
 
-They are the modes of CPCESP 1.0, with the same numbers, keys and timing. In the CRT modes (TV sets
-at 15 kHz) the picture moves with *Picture position, horizontal (CRT)* and *vertical* in the options.
-With *Apply the video mode to the emulators* the emulator starts in the same mode: see
-[Emulator settings](emulator-settings.md#what-the-loader-writes-before-booting).
+They are the modes of CPCESP 1.0, with the same numbers, keys and timing.
+
+- **CRT** modes are for TV sets at 15 kHz. If the picture is not centred, move it with *Picture position,
+  horizontal (CRT)* and *vertical* in the options.
+- With the option *Apply the video mode to the emulators*, the emulators start in the same mode: see
+  [Emulator settings](emulator-settings.md#what-the-loader-writes-before-booting).
 
 ### Boot keys of the emulators
-The emulators read their own keys held at power on only for a few milliseconds after starting: when
-they start from the loader, the keys held since before are not seen. Instead, in the menu, press the
-digit and the letter together (the digit first: W alone opens the WiFi mode): the selected version
-boots at once, and the loader writes in its settings what those keys mean to it, as the emulator
-would.
+Each emulator has its own keys to choose the video mode at power on. When it is started from the loader
+it does not get to see them, so they are pressed in the menu: **hold the digit and press the letter**.
+The selected version starts at once in that video mode.
 
 | Emulator | Keys |
 |---|---|
 | ESPectrum, MSPX | 1 VGA 60 Hz, 2 VGA 50 Hz, 3 CRT 15 kHz; with 1 or 2, Q is 4:3 (320x240) and W 16:9 (360x200) |
 | CPCESP | the same as the loader (table above) |
 
-They win over *Apply the video mode to the emulators* for that boot only: the next boot from the
-menu writes the mode of the menu again if that option is on. With a digit held, W boots and does not
-open the WiFi mode. 0+Z of ESPectrum (erase its settings) is not passed on: use Delete in the menu.
+- Always press the digit first: W alone opens the WiFi mode.
+- They only apply to that boot. If *Apply the video mode to the emulators* is on, the next one uses the
+  mode of the menu again.
+- 0+Z of ESPectrum (erase its settings) does not work here: use Delete in the menu.

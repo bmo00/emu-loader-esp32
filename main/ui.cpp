@@ -780,14 +780,15 @@ void Ui::help() {
     }
   };
   auto keysSection = [&]() {
-    static const char * const KEY[] = { "",  "",  "PgUp PgDn", "Home End", "ENTER", "DEL",       "F", "Ctrl+Alt+Del",
-                                        "V", "O", "C",         "W",        "B",     "1-4+Q/W/E", "X", "PrtScr" };
+    static const char * const KEY[] = { "",    "",  "PgUp PgDn",    "Home End", "ENTER", "1-9",
+                                        "DEL", "F", "Ctrl+Alt+Del", "V",        "O",     "C",
+                                        "W",   "B", "1-4+Q/W/E",    "X",        "PrtScr" };
     // the membrane of the ZX Spectrum (zxkeyboard.cpp): the arrows and DELETE with CAPS SHIFT (CS); the
     // keys it does not have, a dash
-    static const char * const ZX[] = { "CS+5 CS+8", "CS+6 CS+7", "-", "-", "ENTER", "CS+0",      "F", "-",
-                                       "V",         "O",         "C", "W", "B",     "1-4+Q/W/E", "X", "-" };
-    for (int i = 0; i < 16; ++i) {
-      int y = TOP + 2 + i * 11;
+    static const char * const ZX[] = { "CS+5 CS+8", "CS+6 CS+7", "-", "-", "ENTER", "1-9",       "CS+0", "F", "-",
+                                       "V",         "O",         "C", "W", "B",     "1-4+Q/W/E", "X",    "-" };
+    for (int i = 0; i < 17; ++i) {
+      int y = TOP + i * 11;
       if (membrane)
         text(RX, y, ZX[i], ZX[i][0] == '-' ? GREY : CYAN, true);
       else if (i < 2) {

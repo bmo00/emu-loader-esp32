@@ -24,3 +24,23 @@ bool findVersion(std::vector<Emulator> const & list, std::string const & spec, i
 // Last version booted of each emulator, kept on the card
 void rememberVersion(std::string const & id);
 int rememberedVersion(Emulator const & e);  // -1 if none
+
+// The version a number key boots: the default= of loader.ini (pinned) if it is of the emulator, else the
+// one loaded on the board, else the last one booted or the default of the emulator, among those shown
+int quickVersion(Emulator const & e, Filter filter, std::string const & loaded, std::string const & pinned);
+
+// The number keys of the menu. A digit held with a letter is the boot keys of the emulators, so a digit
+// alone acts when it is let go, and only if it was pressed in the menu with no other key after it.
+class NumberKeys {
+public:
+  // A key event; digit 1-9, or 0 for any other key. Returns the digit to act on, 0 if none.
+  int key(int digit, bool down);
+  // No event waiting: held is the digit down now (0 if none). A release may have been thrown away while
+  // the screen was drawn. Returns the digit to act on, 0 if none.
+  int idle(int held);
+  // The digit down now was pressed before the menu: it does nothing until it is let go.
+  void ignore(int held);
+
+private:
+  int pending = 0, ignored = 0;
+};
