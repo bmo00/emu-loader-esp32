@@ -1,15 +1,16 @@
 #include "store.h"
 
-#include <new>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
 
+#include "cardfile.h"
+
 static constexpr size_t BLOCK = 4096;
 // The block of a copy, only while it is read or written: its memory is free the rest of the time
 struct Block {
-  uint8_t * data = new (std::nothrow) uint8_t[BLOCK];
-  ~Block() { delete[] data; }
+  uint8_t * data = cardBuffer(BLOCK);
+  ~Block() { free(data); }
 };
 
 static bool readSum(std::string const & path, Sum & sum);
@@ -44,13 +45,13 @@ static bool exists(std::string const & path) {
 static bool sumFile(std::string const & path, Sum & sum, Progress const * progress, uint32_t expected, int from = 70) {
   Block b;
   uint8_t * block = b.data;
-  FILE * f = block ? fopen(path.c_str(), "rb") : nullptr;
-  if (!f) return false;
+  CardFile f;
+  if (!block || !f.open(path)) return false;
   sum.size = 0;
   sum.crc = 0;
-  size_t r;
+  long r;
   int shown = -1;
-  while ((r = fread(block, 1, BLOCK, f)) > 0) {
+  while ((r = f.readSome(sum.size, block, BLOCK)) > 0) {
     sum.crc = crc32Update(sum.crc, block, r);
     sum.size += r;
     if (progress && expected) {
@@ -58,9 +59,7 @@ static bool sumFile(std::string const & path, Sum & sum, Progress const * progre
       if (pc != shown && pc <= 100) (*progress)(shown = pc);
     }
   }
-  bool ok = !ferror(f);
-  fclose(f);
-  return ok;
+  return r == 0;
 }
 
 bool fileSum(std::string const & path, Sum & sum) { return sumFile(path, sum, nullptr, 0); }

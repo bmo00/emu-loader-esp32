@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "binfile.h"
+#include "cardfile.h"
 #include "catalog.h"
 #include "emulators.h"
 #include "sha256.h"
@@ -209,17 +210,17 @@ std::string jsonString(std::string const & s) {
 }
 
 bool checkApp(std::string const & path, AppInfo & info) {
-  FILE * f = fopen(path.c_str(), "rb");
-  if (!f) return false;
+  CardFile f(path);
+  if (!f.isOpen()) return false;
   uint8_t h[24 + 8 + 80];  // image header, first segment header, start of the app description
-  bool ok = fread(h, 1, sizeof(h), f) == sizeof(h) && h[0] == 0xE9 && h[1] > 0 && h[1] <= 16 && h[23] == 1;
+  bool ok = f.read(0, h, sizeof(h)) && h[0] == 0xE9 && h[1] > 0 && h[1] <= 16 && h[23] == 1;
   uint32_t magic;
   memcpy(&magic, h + 32, 4);
   ok = ok && magic == 0xABCD5432;  // ESP_APP_DESC_MAGIC_WORD
   uint32_t pos = 24;
   for (int i = 0; ok && i < h[1]; ++i) {
     uint32_t seg[2];
-    ok = fseek(f, pos, SEEK_SET) == 0 && fread(seg, 4, 2, f) == 2 && seg[1] < 0x400000;
+    ok = f.read(pos, seg, 8) && seg[1] < 0x400000;
     pos += 8 + seg[1];
   }
   // checksum byte at the end of a 16 byte boundary, then the digest
@@ -227,17 +228,16 @@ bool checkApp(std::string const & path, AppInfo & info) {
   Sha256 sha;
   // the web server task has a small stack: the buffer is reserved only while it runs
   const uint32_t BUF = 4096;
-  uint8_t *buf = (uint8_t *)malloc(BUF), want[32], got[32];
-  ok = ok && buf && fseek(f, 0, SEEK_SET) == 0;
+  uint8_t *buf = cardBuffer(BUF), want[32], got[32];
+  ok = ok && buf;
   for (uint32_t done = 0; ok && done < length - 32;) {
     uint32_t n = std::min<uint32_t>(BUF, length - 32 - done);
-    ok = fread(buf, 1, n, f) == n;
+    ok = f.read(done, buf, n);
     sha.update(buf, n);
     done += n;
   }
   free(buf);
-  ok = ok && fread(want, 1, 32, f) == 32;
-  fclose(f);
+  ok = ok && f.read(length - 32, want, 32);
   if (!ok) return false;
   sha.final(got);
   if (memcmp(got, want, 32) != 0) return false;

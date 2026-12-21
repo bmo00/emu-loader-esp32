@@ -154,7 +154,10 @@ sequenceDiagram
 2. The image is read once, from start to end (decompressed on the way if it is inside a zip, with
    the inflate code of miniz compiled into the loader: the copy in the ROM of the ESP32 reads wrong
    data from buffers in PSRAM on chips of revision 1), and only the flash sectors that differ are
-   written.
+   written. The card is read in blocks of 4 KB (`main/cardfile.h`): stdio asks it for one sector at a
+   time. Before the flash is touched the image is looked for in the file; in a zip that means
+   unzipping nearly all of it, so once it has been flashed and checked its place is kept in
+   `settings/<version>/zip.image`, for as long as the zip does not change.
 3. The NVS of the new version is restored, the [settings the loader writes](emulator-settings.md)
    are added, and the emulator is started with a restart of the CPU, after stopping the PS/2
    coprocessor of the loader and giving its pins back (the emulator finds the keyboard as after power

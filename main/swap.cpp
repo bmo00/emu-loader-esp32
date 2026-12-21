@@ -18,6 +18,7 @@
 #include "binfile.h"
 #include "bt.h"
 #include "btshare.h"
+#include "cardfile.h"
 #include "catalog.h"
 #include "fingerprint.h"
 #include "flashsync.h"
@@ -188,13 +189,11 @@ static Failure partToStore(const esp_partition_t * p, uint32_t len, std::string 
 
 static Failure fileToStore(std::string const & from, uint32_t len, std::string const & path, SwapUi & ui) {
   int64_t t = nowMs();
-  FILE * in = fopen(from.c_str(), "rb");
-  if (!in) return fail(S_ERR_READ, from);
-  Reader read = [in](uint32_t o, uint8_t * d, uint32_t n) {
-    return fseek(in, o, SEEK_SET) == 0 && fread(d, 1, n, in) == n;
-  };
+  CardFile in(from);
+  if (!in.isOpen()) return fail(S_ERR_READ, from);
+  Reader read = [&in](uint32_t o, uint8_t * d, uint32_t n) { return in.read(o, d, n); };
   SaveResult r = storeSave(path, len, read, true, progressOf(ui));
-  fclose(in);
+  in.close();
   return saved(r, path, t);
 }
 
@@ -272,6 +271,14 @@ static std::string readNvsString(const char * space, const char * key) {
 // "arch": the last one CPCESP used (any version, in settings/cpcesp/arch), or 6128.
 #define CPCESP_ARCH SETTINGS_DIR "/cpcesp/arch"
 
+// The SHA-256 of an image esp_image_verify has just checked: the one at its end, which it compared with
+// what it read. Read again only for an image without one.
+static esp_err_t shaOf(const esp_partition_t * p, esp_image_metadata_t const & meta, uint8_t sha[32]) {
+  if (!meta.image.hash_appended) return esp_partition_get_sha256(p, sha);
+  memcpy(sha, meta.image_digest, 32);
+  return ESP_OK;
+}
+
 // Saves the NVS and, if the emulator modified itself (update or custom ROM), its app.
 static Failure saveCurrent(State const & s, SwapUi & ui) {
   std::string d = dataDir(s.name);
@@ -298,7 +305,7 @@ static Failure saveCurrent(State const & s, SwapUi & ui) {
   esp_image_metadata_t meta;
   if (esp_image_verify(ESP_IMAGE_VERIFY_SILENT, &pos, &meta) != ESP_OK) return NO_FAILURE;
   uint8_t sha[32];
-  esp_err_t e = esp_partition_get_sha256(run, sha);
+  esp_err_t e = shaOf(run, meta, sha);
   if (e != ESP_OK) return fail(S_ERR_VERIFY, e);
   if (memcmp(sha, s.sha, 32) == 0) return NO_FAILURE;
   LOG("the firmware modified itself, saving %u bytes", (unsigned)meta.image_len);
@@ -354,8 +361,43 @@ static Failure inspect(std::string const & path, std::string const & entry, uint
   return NO_FAILURE;
 }
 
+// Where the image is inside a zip, written once it was flashed and checked: finding it means
+// unzipping nearly all of it, and flashing it unzips it again. One line, "<size> <mtime> <start>
+// <length> <entry>", with the size and time of the zip.
+static std::string zipImagePath(std::string const & id) { return dataDir(id) + "/zip.image"; }
+
+static void rememberZipImage(Version const & v, Info const & src, uint32_t start, uint32_t len) {
+  char t[64];
+  snprintf(t, sizeof(t), "%u %u %u %u ", (unsigned)src.srcSize, (unsigned)src.srcMtime, (unsigned)start, (unsigned)len);
+  writeText(zipImagePath(v.id), t + v.entry);
+}
+
+// False if it is not known, or the file is another one: then inspect() looks for it
+static bool knownZipImage(Version const & v, Info const & src, uint32_t & start, uint32_t & len) {
+  std::string t = readText(zipImagePath(v.id));
+  uint32_t values[4];
+  const char * p = t.c_str();
+  for (uint32_t & value : values) {
+    char * end;
+    value = strtoul(p, &end, 10);
+    if (end == p || *end != ' ') return false;
+    p = end + 1;
+  }
+  uint32_t from = values[2], length = values[3];
+  if (values[0] != src.srcSize || values[1] != src.srcMtime || v.entry != p) return false;
+  // it opens, with the memory to unzip it, and an image starts there: nothing is flashed otherwise
+  BinFile f;
+  uint8_t magic;
+  if (!length || length > slot0()->size || !f.open(v.path, v.entry) || from > f.size() || length > f.size() - from ||
+      !f.read(from, &magic, 1) || magic != 0xE9)
+    return false;
+  start = from;
+  len = length;
+  return true;
+}
+
 static Failure flashApp(std::string const & path, std::string const & entry, uint32_t start, uint32_t len, SwapUi & ui,
-                        const esp_partition_t * p = slot0()) {
+                        const esp_partition_t * p, uint8_t sha[32]) {
   BinFile f;
   if (!f.open(path, entry)) return fail(S_ERR_READ, fileName(path, entry));
   int64_t t = nowMs();
@@ -372,6 +414,7 @@ static Failure flashApp(std::string const & path, std::string const & entry, uin
   esp_image_metadata_t meta;
   esp_err_t e = esp_image_verify(ESP_IMAGE_VERIFY, &pos, &meta);
   LOG("image verified in %d ms", (int)(nowMs() - t));
+  if (e == ESP_OK) e = shaOf(p, meta, sha);
   return e == ESP_OK ? NO_FAILURE : fail(S_ERR_VERIFY, e);
 }
 
@@ -379,19 +422,19 @@ static Failure flashApp(std::string const & path, std::string const & entry, uin
 static Failure restoreNvs(std::string const & path, Sum const & sum, SwapUi & ui) {
   const esp_partition_t * p = nvsPart();
   int64_t t = nowMs();
-  FILE * f = nullptr;
-  if (!path.empty() && !(f = fopen(path.c_str(), "rb"))) return fail(S_ERR_NVS, path);
+  CardFile f;
+  if (!path.empty() && !f.open(path)) return fail(S_ERR_NVS, path);
   // no copy: empty settings, all 0xFF
-  Reader source = [f](uint32_t o, uint8_t * d, uint32_t n) {
-    if (!f) {
+  Reader source = [&f](uint32_t o, uint8_t * d, uint32_t n) {
+    if (!f.isOpen()) {
       memset(d, 0xFF, n);
       return true;
     }
-    return fseek(f, o, SEEK_SET) == 0 && fread(d, 1, n, f) == n;
+    return f.read(o, d, n);
   };
   SyncStats stats;
   SyncResult r = flashSync(flashOf(p), p->size, source, progressOf(ui), stats);
-  if (f) fclose(f);
+  f.close();
   logSync("settings", stats, t);
   if (r == SYNC_SOURCE_ERROR) return fail(S_ERR_NVS, path);
   if (r != SYNC_OK) return fail(S_ERR_NVS, std::string("write"));
@@ -811,8 +854,10 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
     // read again, the file may have been replaced; one the database knows is that same file
     if (!version.dbVersion) version.compat = -1;
     if (layoutBlocked(version)) return fail(S_ERR_COMPAT, std::string("SPIFFS"));
-    f = inspect(version.path, version.entry, start, len);
-    if (failed(f)) return f;
+    if (version.entry.empty() || !knownZipImage(version, src, start, len)) {
+      f = inspect(version.path, version.entry, start, len);
+      if (failed(f)) return f;
+    }
   }
 
   if (inFlash) {
@@ -903,18 +948,17 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
   else if (!entry.empty())
     source += std::string(", ") + ui.translate(S_FROM) + " " + fileName(path, "");
   ui.step(S_FLASHING, source);
-  f = flashApp(path, entry, start, len, ui);
+  f = flashApp(path, entry, start, len, ui, slot0(), n.sha);
   if (failed(f)) return f;
   ui.step(chosen.empty() ? S_SETTINGS_EMPTY : S_RESTORING, shortName(name));
   f = restoreNvs(chosen, sum, ui);
   if (failed(f)) return f;
   remove(NVS_UNDO);  // the copy kept by the NVS editor was of the settings of the previous one
   writeSettings(version, ui, settings);
-  e = esp_partition_get_sha256(slot0(), n.sha);
-  if (e != ESP_OK) return fail(S_ERR_VERIFY, e);
   // the file it came from, so a loader update can put it back without reading the whole card
   makeDataDir(name);
   writeText(dataDir(name) + "/source", version.path);
+  if (!entry.empty()) rememberZipImage(version, src, start, len);
   n.phase = READY;
   e = writeState(n);
   if (e == ESP_OK) e = esp_ota_set_boot_partition(slot0());
@@ -1032,7 +1076,8 @@ Failure updateLoader(SwapUi & ui) {
     LOG("update: %s saved, put back after the update", s.name);
   }
   ui.step(S_UPD_COPY, versions + " · " + ui.translate(S_UPD_KEEP_ON));
-  f = flashApp(UPDATE_BIN, "", start, len, ui, slot0());
+  uint8_t sha[32];
+  f = flashApp(UPDATE_BIN, "", start, len, ui, slot0(), sha);
   if (failed(f)) return nothing(f);
   esp_err_t e = esp_ota_set_boot_partition(slot0());  // checks the image
   if (e != ESP_OK) return nothing(fail(S_ERR_VERIFY, e));
@@ -1091,15 +1136,13 @@ static bool nvsUndoSave() {
 
 bool nvsUndo() {
   if (!nvsUndoAvailable()) return false;
-  FILE * f = fopen(NVS_UNDO, "rb");
-  if (!f) return false;
-  Reader source = [f](uint32_t o, uint8_t * d, uint32_t n) {
-    return fseek(f, o, SEEK_SET) == 0 && fread(d, 1, n, f) == n;
-  };
+  CardFile f(NVS_UNDO);
+  if (!f.isOpen()) return false;
+  Reader source = [&f](uint32_t o, uint8_t * d, uint32_t n) { return f.read(o, d, n); };
   SyncStats stats;
   int64_t t = nowMs();
   SyncResult r = flashSync(flashOf(nvsPart()), nvsPart()->size, source, [](int) {}, stats);
-  fclose(f);
+  f.close();
   logSync("NVS undo", stats, t);
   if (r != SYNC_OK) return false;
   remove(NVS_UNDO);

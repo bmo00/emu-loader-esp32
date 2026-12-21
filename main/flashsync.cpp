@@ -3,6 +3,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "cardfile.h"
+
 static constexpr uint32_t SECTOR = 4096;
 static constexpr uint32_t BLOCK = 16 * SECTOR;
 static constexpr uint32_t BLOCK_ERASE_FROM =
@@ -28,7 +30,7 @@ SyncResult flashSync(FlashIo const & flash, uint32_t len, Reader const & source,
                      SyncStats & stats) {
   if (len > flash.size) return SYNC_FLASH_ERROR;
   // two sectors, only while it runs
-  uint8_t *src = (uint8_t *)malloc(2 * SECTOR), *cur = src + SECTOR;
+  uint8_t *src = cardBuffer(2 * SECTOR), *cur = src + SECTOR;
   if (!src) return SYNC_SOURCE_ERROR;
   SyncResult r = run(flash, len, source, progress, stats, src, cur);
   free(src);
