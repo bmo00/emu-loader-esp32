@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "cardfile.h"
+
 struct ZipEntry {
   std::string name;  // full name inside the zip
   uint16_t method;   // 0 stored, 8 deflate
@@ -38,10 +40,10 @@ public:
 
 private:
   BinFile(BinFile const &);
-  bool restart();
+  void restart();
   bool produce();  // decompresses the next piece into the window
 
-  FILE * file = nullptr;
+  CardFile file;
   uint32_t length = 0, start = 0;  // uncompressed size, offset of the data in the file
   bool deflated = false;
   uint32_t compressed = 0, consumed = 0;

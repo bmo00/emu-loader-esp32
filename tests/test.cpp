@@ -15,6 +15,7 @@
 
 #include "binfile.h"
 #include "btshare.h"
+#include "cardfile.h"
 #include "catalog.h"
 #include "config.h"
 #include "emulators.h"
@@ -796,6 +797,24 @@ static void testFingerprint() {
   hostBoard = HostBoard();
   remove((dir + "/MSPX.9.0.alpha.bin").c_str());
   remove((dir + "/MSPX.9.1.alpha.bin").c_str());
+}
+
+// The card read without stdio (cardfile.h)
+static void testCardFile() {
+  std::string path = SD_ROOT "/cardfile.bin", data(10000, 0);
+  for (size_t i = 0; i < data.size(); ++i) data[i] = (char)(i * 31 + i / 256);
+  write(path, data);
+  CardFile f(path);
+  std::string got(4096, 0);
+  CHECK(f.isOpen() && f.size() == 10000);
+  CHECK(f.read(0, &got[0], 4096) && data.compare(0, 4096, got) == 0);
+  CHECK(f.read(4096, &got[0], 4096) && data.compare(4096, 4096, got) == 0);  // on from there
+  CHECK(!f.read(8192, &got[0], 4096) && f.readSome(8192, &got[0], 4096) == 1808);
+  CHECK(f.readSome(10000, &got[0], 4096) == 0);
+  CHECK(f.read(100, &got[0], 50) && data.compare(100, 50, got, 0, 50) == 0);  // back
+  CHECK(f.size() == 10000 && f.read(150, &got[0], 50) && data.compare(150, 50, got, 0, 50) == 0);
+  CHECK(!f.open(SD_ROOT "/nothing.bin") && !f.isOpen() && f.size() == -1 && f.readSome(0, &got[0], 1) == -1);
+  remove(path.c_str());
 }
 
 static void testZip() {
@@ -1902,6 +1921,7 @@ int main() {
     { "menu", testMenu },
     { "store", testStore },
     { "flashSync", testFlashSync },
+    { "card file", testCardFile },
     { "fingerprint", testFingerprint },
     { "zip", testZip },
     { "files", testFiles },

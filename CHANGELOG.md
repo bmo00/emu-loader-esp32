@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.6] - 2026-12-22
+
+### Changes
+
+- Changing emulator takes less time: the card is read in whole blocks, not sector by sector, and the image
+  flashed is no longer checked twice. The fingerprints of new images, the check of the copies and the
+  downloads from the web page use the same reading.
+- An image inside a zip is unzipped once, not twice, from the second time it is flashed.
+
 ## [1.0.5] - 2026-12-21
 
 ### Changes

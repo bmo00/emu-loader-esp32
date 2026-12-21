@@ -89,29 +89,33 @@ bool zipSupported(ZipEntry const & e) {
 }
 
 struct BinFile::Inflate {
+  static constexpr uint32_t INPUT = 4096;
   tinfl_decompressor state;
   // apart from the rest (32 KB, and 15 KB): together they are more than the largest free block of a
   // board without PSRAM, 41 KB next to the picture, and no image inside a zip could be opened there
   uint8_t * window = (uint8_t *)unzipMemory(TINFL_LZ_DICT_SIZE);
-  uint8_t input[4096];
+  uint8_t * input = cardBuffer(INPUT);  // read straight from the card (cardfile.h)
   size_t inputPos = 0, inputLength = 0;
   size_t windowPos = 0;
   bool finished = false;
-  ~Inflate() { free(window); }
+  ~Inflate() {
+    free(window);
+    free(input);
+  }
 };
 
 bool BinFile::open(std::string const & path, std::string const & entry) {
   close();
   unsupported = false;
   noMemory = false;
-  file = fopen(path.c_str(), "rb");
-  if (!file) return false;
+  if (!file.open(path)) return false;
   if (entry.empty()) {
-    if (fseek(file, 0, SEEK_END) != 0) {
+    long size = file.size();
+    if (size < 0) {
       close();
       return false;
     }
-    length = ftell(file);
+    length = size;
     start = 0;
     return true;
   }
@@ -128,7 +132,7 @@ bool BinFile::open(std::string const & path, std::string const & entry) {
     }
     // the data follows the local header, whose name and extra field lengths may differ
     uint8_t h[30];
-    if (fseek(file, e.localHeader, SEEK_SET) != 0 || fread(h, 1, 30, file) != 30 || u32(h) != 0x04034b50) break;
+    if (!file.read(e.localHeader, h, 30) || u32(h) != 0x04034b50) break;
     start = e.localHeader + 30 + u16(h + 26) + u16(h + 28);
     length = e.size;
     compressed = e.compressed;
@@ -136,12 +140,12 @@ bool BinFile::open(std::string const & path, std::string const & entry) {
     if (deflated) {
       void * memory = unzipMemory(sizeof(Inflate));
       z = memory ? new (memory) Inflate : nullptr;
-      if (!z || !z->window) {
+      if (!z || !z->window || !z->input) {
         noMemory = true;
         break;
       }
     }
-    if (deflated && !restart()) break;
+    if (deflated) restart();
     return true;
   }
   close();
@@ -149,8 +153,7 @@ bool BinFile::open(std::string const & path, std::string const & entry) {
 }
 
 void BinFile::close() {
-  if (file) fclose(file);
-  file = nullptr;
+  file.close();
   if (z) {
     z->~Inflate();
     free(z);
@@ -162,22 +165,23 @@ void BinFile::close() {
   readyLength = 0;
 }
 
-bool BinFile::restart() {
+void BinFile::restart() {
   tinfl_init(&z->state);
   z->inputPos = z->inputLength = z->windowPos = 0;
   z->finished = false;
   consumed = position = 0;
   ready = nullptr;
   readyLength = 0;
-  return fseek(file, start, SEEK_SET) == 0;
 }
 
 bool BinFile::produce() {
   if (z->finished) return false;
   for (;;) {
     if (z->inputPos == z->inputLength && consumed < compressed) {
-      uint32_t n = compressed - consumed < sizeof(z->input) ? compressed - consumed : sizeof(z->input);
-      if (fread(z->input, 1, n, file) != n) return false;
+      // the first piece ends at a sector of the card, so the next ones are whole sectors
+      uint32_t from = start + consumed, n = Inflate::INPUT - from % 512;
+      if (n > compressed - consumed) n = compressed - consumed;
+      if (!file.read(from, z->input, n)) return false;
       consumed += n;
       z->inputPos = 0;
       z->inputLength = n;
@@ -199,9 +203,9 @@ bool BinFile::produce() {
 }
 
 bool BinFile::read(uint32_t offset, void * out, uint32_t n) {
-  if (!file || offset > length || n > length - offset) return false;
-  if (!deflated) return fseek(file, start + offset, SEEK_SET) == 0 && fread(out, 1, n, file) == n;
-  if (offset < position && !restart()) return false;  // going back: from the start again
+  if (!file.isOpen() || offset > length || n > length - offset) return false;
+  if (!deflated) return file.read(start + offset, out, n);
+  if (offset < position) restart();  // going back: from the start again
   uint8_t * dst = (uint8_t *)out;
   while (n) {
     if (!readyLength) {

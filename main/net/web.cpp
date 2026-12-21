@@ -20,6 +20,7 @@
 #include "nvsread.h"
 
 #include "binfile.h"
+#include "cardfile.h"
 #include "catalog.h"
 #include "config.h"
 #include "emulators.h"
@@ -256,16 +257,17 @@ static bool cardCrc(std::string const & path, uint32_t & crc) {
   char * buffer = piece.data;
   if (!buffer) return false;
   for (int attempt = 0; attempt < 3; ++attempt) {
-    FILE * f = fopen(path.c_str(), "rb");
-    crc = 0;
-    size_t n;
-    bool ok = f != nullptr;
-    while (ok && (n = fread(buffer, 1, CHUNK, f)) > 0) crc = crc32Update(crc, buffer, n);
-    if (f) {
-      ok = ok && !ferror(f);
-      fclose(f);
-    }
-    if (ok) return true;
+    {
+      CardFile f(path);
+      crc = 0;
+      uint32_t done = 0;
+      long n;
+      while ((n = f.readSome(done, buffer, CHUNK)) > 0) {
+        crc = crc32Update(crc, buffer, n);
+        done += n;
+      }
+      if (n == 0) return true;
+    }  // closed before the card is mounted again
     remount("read back");
   }
   return false;
@@ -541,8 +543,8 @@ static esp_err_t download(httpd_req_t * r) {
     if (stat(path.c_str(), &st) != 0) return error(r, "404 Not Found", "missing");
     length = st.st_size;
   }
-  FILE * f = fopen(path.c_str(), "rb");
-  if (!f) return error(r, "404 Not Found", "missing");
+  CardFile f(path);
+  if (!f.isOpen()) return error(r, "404 Not Found", "missing");
   std::string name = baseName(entry.empty() ? rel : entry), disposition = "attachment; filename=\"";
   for (char c : name) disposition += c == '"' ? '_' : c;
   disposition += "\"";
@@ -553,17 +555,13 @@ static esp_err_t download(httpd_req_t * r) {
   esp_err_t e = ESP_OK;
   uint32_t sent = 0, shown = 0;
   int retries = 0;
-  bool positioned = false;
   while (e == ESP_OK && sent < length) {
     uint32_t n = std::min<uint32_t>(CHUNK, length - sent);
-    if (!positioned) positioned = fseek(f, start + sent, SEEK_SET) == 0;
-    if (!positioned || fread(buffer, 1, n, f) != n) {
+    if (!f.read(start + sent, buffer, n)) {
       // the card stopped answering: mounted again, and the file read again from where it was
       LOG("web: read error at %u", (unsigned)sent);
-      fclose(f);
-      f = nullptr;
-      positioned = false;
-      if (++retries > 3 || !remount("read error") || !(f = fopen(path.c_str(), "rb"))) {
+      f.close();
+      if (++retries > 3 || !remount("read error") || !f.open(path)) {
         e = ESP_FAIL;
         break;
       }
@@ -580,7 +578,7 @@ static esp_err_t download(httpd_req_t * r) {
       shown = sent;
     }
   }
-  if (f) fclose(f);
+  f.close();
   working(N_COUNT, "", 0, 0);
   if (e != ESP_OK) return ESP_FAIL;
   LOG("web: %s sent, lowest free memory %u bytes", name.c_str(),

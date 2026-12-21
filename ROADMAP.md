@@ -33,10 +33,11 @@ the web page: to move to another card, or to go back after trying things.
 The emulators start in the video mode of the menu (_Apply the video mode to the emulators_). An
 emulator could have its own: one on the VGA monitor at 60 Hz, another in a CRT mode.
 
-## 4. Quick keys, favourites and hidden versions
+## 4. Favourites and hidden versions
 
-A key that boots a version marked as a favourite without going through the cards, and a way to hide
-the versions that are kept on the card but not used, so the lists stay short.
+- **Favourites.** Mark a version as the favourite of its emulator. The number key of that emulator (1 to 9
+  in the menu) would boot it, instead of the version loaded or the last one booted.
+- **Hidden versions.** Hide the versions that are kept on the card but not used, so the lists stay short.
 
 ## 5. The notes of each version, on the screen and on the web page
 

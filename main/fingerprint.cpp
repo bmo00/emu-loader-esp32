@@ -1,5 +1,6 @@
 #include "fingerprint.h"
 
+#include "cardfile.h"
 #include "versions.h"
 #ifdef ESP_PLATFORM
 #include "esp_timer.h"
@@ -507,6 +508,24 @@ static void remember(Version const & v, const uint8_t sha[32], int features) {
   fclose(f);
 }
 
+// The FEATURE_* whose texts are in a piece of an image. One pass: only the bytes some text starts
+// with are compared
+static int marksIn(const uint8_t * data, size_t size) {
+  uint32_t starts[8] = {};
+  for (auto const & m : MARKS) starts[(uint8_t)m.text[0] >> 5] |= 1u << (m.text[0] & 31);
+  int found = 0;
+  for (size_t i = 0; i < size; ++i) {
+    uint8_t c = data[i];
+    if (!(starts[c >> 5] >> (c & 31) & 1)) continue;
+    for (auto const & m : MARKS) {
+      if ((uint8_t)m.text[0] != c) continue;
+      size_t length = strlen(m.text);
+      if (i + length <= size && memcmp(data + i, m.text, length) == 0) found |= m.feature;
+    }
+  }
+  return found;
+}
+
 // ---- worker
 bool FingerprintWorker::skips(Version const & v) const {
   for (Version const * s : skipped)
@@ -530,7 +549,7 @@ void FingerprintWorker::stop() {
   sha.reset();  // lets the SHA accelerator go
   file.close();
   current = nullptr;
-  delete[] buffer;
+  free(buffer);
   buffer = nullptr;
 }
 
@@ -549,13 +568,13 @@ Version const * FingerprintWorker::step(std::vector<Emulator> const & list, Vers
     offset = 0;
     found = 0;
     tailLength = 0;
-    buffer = new (std::nothrow) uint8_t[TAIL + PIECE];
+    buffer = cardBuffer(TAIL + PIECE);
     if (!buffer) {
       current = nullptr;
       return nullptr;
     }  // no memory now: tried again in a later step
     if (!file.open(current->path, current->entry)) {
-      delete[] buffer;
+      free(buffer);
       buffer = nullptr;
       if (file.noMemory)
         // not read: what it needs is not known, which is not the same as needing nothing
@@ -582,15 +601,7 @@ Version const * FingerprintWorker::step(std::vector<Emulator> const & list, Vers
     // the texts, also when one is split between two pieces
     uint8_t * joined = buffer;
     size_t total = tailLength + n;
-    for (auto const & m : MARKS) {
-      size_t len = strlen(m.text);
-      if (found & m.feature) continue;
-      for (size_t i = 0; i + len <= total; ++i)
-        if (joined[i] == (uint8_t)m.text[0] && memcmp(joined + i, m.text, len) == 0) {
-          found |= m.feature;
-          break;
-        }
-    }
+    found |= marksIn(joined, total);
     tailLength = total < TAIL ? total : TAIL;
     memmove(buffer, joined + total - tailLength, tailLength);
     offset += n;
