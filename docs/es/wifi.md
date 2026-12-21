@@ -2,17 +2,17 @@
 
 [README](../../README.es.md) · [Instalación](installation.md) · [Tarjeta SD](sd-card.md) · [Menú](menu.md) · [Mandos](controllers.md) · [Placas](boards.md) · [Teclados](keyboards.md) · **WiFi y página web** · [Ajustes](loader-ini.md) · [English](../en/wifi.md)
 
-Con W el loader se reinicia en su modo WiFi y sirve una página web para gestionar la tarjeta desde un
-móvil o un ordenador: imágenes de los emuladores, juegos, actualizaciones y ajustes, sin sacar la
-tarjeta.
+En el modo WiFi la placa ofrece una página web para gestionar la tarjeta desde un móvil o un ordenador,
+sin sacarla: imágenes de los emuladores, juegos, actualizaciones y ajustes.
 
 <img src="../images/wifi.png" width="480" alt="Pantalla del modo WiFi">
 
 1. Pulsa **W** en el menú. La primera vez, elige tu red y escribe su contraseña ([Red](#red)).
-2. Abre **`http://esp32loader.local`** en un navegador de la misma red, o la dirección que muestra
-   la pantalla (algunos móviles Android y algunas redes no encuentran el nombre: usa la dirección). O
-   escanea con el móvil el código QR de la pantalla: abre la página; con la red propia de la placa,
-   se conecta a esa red.
+2. Abre la página en un navegador de la misma red, de una de estas formas:
+   - escanea con el móvil el código QR de la pantalla;
+   - escribe **`http://esp32loader.local`**;
+   - si ese nombre no funciona (pasa en algunos móviles Android y algunas redes), escribe la dirección que
+     muestra la pantalla.
 3. **ESC** en la placa vuelve al menú (también F12 y Ctrl+Alt+Supr).
 
 Teclas en la placa: **N** redes, **U** versiones en GitHub, **X** panel de diagnóstico, **Impr Pant** captura de pantalla.
@@ -86,18 +86,19 @@ imágenes se gestionan en *Emuladores*.
 ### Novedades
 <img src="../images/web-versions.png" width="640" alt="Versiones en GitHub">
 
-*Buscar versiones* pregunta a GitHub por las releases del loader y de los emuladores, y a los
-instaladores web de los emuladores por la versión que graban (ESPectrum desde la 1.5 y CPCESP desde
-la 1.0 se publican así). Cada una dice si es *nueva*, si está *en la tarjeta*, si está *instalada* o
-si es *anterior*, con un enlace a sus notas cuando las tiene. *Descargar* la guarda en la carpeta de su emulador; *Descargar las N nuevas* se las trae
-todas. La pestaña muestra cuántas hay nuevas.
+*Buscar versiones* mira si hay versiones nuevas del loader y de los emuladores, en GitHub y en los
+instaladores web de los emuladores (ESPectrum desde la 1.5 y CPCESP desde la 1.0 se publican en ellos).
+La pestaña muestra cuántas hay nuevas.
 
-- **Si sirve para esta placa**, según la lista de versiones conocidas ([Huellas](technical.md#huellas)):
-  en ámbar, *sin probar*, una versión que no está en la lista (normalmente una nueva: algo puede no
-  funcionar); en rojo, *no compatible*, una que necesita PSRAM en una placa que no tiene, que no lee
-  el teclado de la ESPectrum+ en esa placa, o que tiene las particiones antiguas que este loader no
-  puede arrancar. Las dos se pueden descargar igualmente: la página y la placa dicen por qué y
-  preguntan antes. *Descargar las N nuevas* las deja fuera.
+Cada versión sale como *nueva*, *en la tarjeta*, *instalada* o *anterior*, con un enlace a sus notas si
+las tiene. *Descargar* la guarda en la carpeta de su emulador, y *Descargar las N nuevas* las baja todas.
+
+- **Versiones sin probar o no compatibles.** Se pueden descargar igualmente, pero la página y la placa
+  explican el motivo y preguntan antes. *Descargar las N nuevas* no las incluye.
+  - *Sin probar*, en ámbar: el loader todavía no conoce esa versión, normalmente porque es muy nueva.
+    Algo puede no funcionar.
+  - *No compatible*, en rojo: necesita PSRAM y la placa no tiene, no lee el teclado de la ESPectrum+, o usa
+    unas [particiones antiguas](sd-card.md#qué-puede-arrancar).
 - Necesita una red con Internet (no la red propia de la placa). Las descargas van a unos 100 KB/s y
   se comprueban con el SHA-256 que da GitHub.
 - Solo se encuentran las releases de GitHub y la versión de cada instalador web. Las versiones de
@@ -113,29 +114,48 @@ En la placa, **U** muestra la misma lista: Enter descarga una versión y R vuelv
 ### Loader
 <img src="../images/web-loader.png" width="640" alt="Pestaña Loader">
 
-Cuatro partes:
-- **Ajustes**: los [ajustes](loader-ini.md) marcados *web*, que se aplican al volver a arrancar el
-  menú.
-- **Diagnóstico**: si un fallo reinició el loader, una línea arriba de la página y un recuadro al principio: dónde estaba, listo para copiar en un informe, un enlace para abrir uno en GitHub con él, los ficheros de depuración de esa versión (su ELF, para leer las direcciones) y *Borrar*. Después, el panel de diagnóstico de la pantalla (X), en vivo (cada segundo), y el log en una caja de la página (*Actualizar*, descargarlo o borrarlo; se escribe
-  con *Escribir el fichero de log* activado), y las capturas hechas con Impr Pant (un clic
-  abre una ampliada encima de la página; ↓ la descarga, ✕ la borra).
-- **Explorador NVS**: lo que cada emulador guarda en su partición NVS, la de la versión cargada en
-  la placa o la copia guardada de cada versión (y su copia anterior). *Ver* la muestra; *Comparar*
-  enseña solo lo que cambia entre dos. Los valores de los blobs, como los emparejamientos Bluetooth,
-  no se muestran: solo su tamaño y el principio de su SHA-256.
-  También es un editor: los valores se cambian en su sitio (una lista para `true`/`false`, los números
-  comprobados según el rango de su tipo), ✕ borra una clave (otra vez para conservarla) y la última
-  fila añade una (espacio, clave, tipo de `u8` a `i32` o `str`, valor). *Guardar* escribe todos los
-  cambios a la vez; *Revertir* los descarta. En la configuración del emulador cargado se escriben al
-  momento, tras una copia de toda la partición (*Deshacer el último cambio* la vuelve a poner). En una
-  copia guardada quedan pendientes, en ámbar, y se escriben al cargar esa versión, antes de lo que
-  escribe el propio loader (↶ quita uno). Los blobs y las copias anteriores no se cambian.
-- **Actualizar**: *Instalar* la versión nueva encontrada en GitHub, o elegir el fichero
-  `loader-<versión>.bin` de una release. La placa se reinicia dos veces y vuelve en un minuto más o
-  menos; la pantalla y la página muestran los pasos (*paso 1 de 2*, *paso 2 de 2*). No la apagues
-  mientras tanto (si se va la corriente, se recupera en el siguiente arranque). El emulador que
-  estaba cargado deja su sitio a la actualización: al final se vuelve a grabar, con su
-  configuración, y sigue cargado.
+#### Ajustes
+Los [ajustes](loader-ini.md) que tienen *web* en la columna *Se cambia desde*. Se aplican al volver al
+menú.
+
+#### Diagnóstico
+- **El último fallo**, si uno reinició el loader: dónde ocurrió, un botón para copiarlo, un enlace para
+  abrir un informe en GitHub, los ficheros de depuración de esa versión y *Borrar*.
+- **El [panel de diagnóstico](menu.md#panel-de-diagnóstico)**, actualizado cada segundo.
+- **El log**, que se puede actualizar, descargar o borrar. Solo se escribe con la opción *Escribir el
+  fichero de log* activada.
+- **Las capturas** hechas con Impr Pant. Un clic amplía una, ↓ la descarga y ✕ la borra.
+
+#### Explorador NVS
+Enseña la configuración que guarda cada emulador (en una zona de la flash llamada NVS): la del emulador
+cargado en la placa y la copia de cada versión que hay en la tarjeta. *Ver* la muestra y *Comparar* enseña
+solo lo que cambia entre dos.
+
+También permite cambiarla:
+
+- Edita un valor en su sitio. Los números se comprueban según su tipo.
+- ✕ borra una clave; pulsado otra vez, la conserva.
+- La última fila añade una clave: espacio, clave, tipo (de `u8` a `i32`, o `str`) y valor.
+- *Guardar* escribe todos los cambios a la vez y *Revertir* los descarta.
+
+Cuándo se aplican los cambios:
+
+| Configuración | Cuándo |
+|---|---|
+| la del emulador cargado | al momento. Antes se hace una copia, y *Deshacer el último cambio* la recupera |
+| la copia de otra versión | al arrancar esa versión. Mientras tanto salen en ámbar, y ↶ quita uno |
+
+Los datos binarios (blobs), como los emparejamientos Bluetooth, no se muestran ni se cambian: solo se ve
+su tamaño y el principio de su SHA-256. Las copias anteriores tampoco se pueden cambiar.
+
+#### Actualizar
+Pulsa *Instalar* si se ha encontrado una versión nueva en GitHub, o elige el fichero
+`loader-<versión>.bin` de una release.
+
+La placa se reinicia dos veces y vuelve en un minuto más o menos. La pantalla y la página muestran los
+pasos. **No la apagues mientras tanto**; si se va la corriente, se recupera en el siguiente arranque.
+
+El emulador que estaba cargado se vuelve a grabar al final, con su configuración.
 
 <img src="../images/web-nvs.png" width="640" alt="Dos copias de la configuración de ESPectrum comparadas">
 
@@ -144,12 +164,19 @@ Cuatro partes:
 ## Red
 La primera vez, y con **N**, la placa muestra las redes que hay alrededor:
 
-- **Una red**: Enter, y luego su contraseña (Tab la muestra u oculta, F2 cambia la distribución del
-  teclado).
-  Sin teclado se escribe con un joystick o un mando en el teclado de la pantalla: la cruceta se mueve
-  por él, A escribe el carácter (o hace la tecla: `ABC` mayúsculas, `#+=` símbolos, el espacio, `<-`
-  borrar, `***` mostrar u ocultar, `OK`), B borra el último (sin nada escrito, vuelve atrás), START
-  acepta y MODE muestra u oculta la contraseña. Las flechas de un teclado también se mueven por él.
+- **Una red**: pulsa Enter y escribe su contraseña. Tab la muestra u oculta, y F2 cambia la distribución
+  del teclado. Sin teclado, se escribe con un joystick o un mando en el teclado de la pantalla:
+
+  | Botón | Acción |
+  |---|---|
+  | cruceta | moverse por el teclado |
+  | A | escribir el carácter, o usar la tecla elegida |
+  | B | borrar el último carácter; si no hay nada escrito, volver |
+  | START | aceptar |
+  | MODE | mostrar u ocultar la contraseña |
+
+  Las teclas especiales son `ABC` (mayúsculas), `#+=` (símbolos), `<-` (borrar), `***` (mostrar u ocultar)
+  y `OK`.
 
   <img src="../images/osk.png" width="480" alt="Teclado en pantalla">
 - **Otra red (oculta)**: para redes ocultas; también se escribe el nombre.

@@ -154,7 +154,7 @@ sequenceDiagram
 2. La imagen se lee una vez, de principio a fin (descomprimiéndola por el camino si está en un zip,
    con el código de inflado de la ROM del ESP32), y solo se escriben los sectores de la flash que
    cambian.
-3. Se restaura el NVS de la nueva versión, se añaden los
+3. Se restaura el NVS de la nueva versión, se añaden las
    [opciones que escribe el loader](emulator-settings.md), y el emulador se arranca con un reinicio
    de la CPU, después de parar el coprocesador del PS/2 del loader y soltar sus pines (el emulador
    encuentra el teclado como recién encendido). No con un reinicio de todo el chip, que vuelve a leer
@@ -297,7 +297,7 @@ El loader los guarda en su propia partición, `ldrnvs`, aparte de la configuraci
 BTstack sus claves (espacio `BTstack`), Bluepad32 sus propiedades (`bp32`) y el loader su lista de
 dispositivos (`loader`).
 
-ESPectrum 1.5 usa el mismo Bluepad32 (4.2.0) y BTstack (1.6.2), y MSPX 0.1 el mismo código con los
+ESPectrum 1.5 usa el mismo Bluepad32 (4.2.0) y BTstack (1.6.2), y MSPX 0.1 el mismo código con las
 mismas posiciones, así que sus registros son iguales (claves de enlace de 32 bytes, entradas LE de 60
 bytes), y la placa tiene una sola dirección Bluetooth, así que la clave de un dispositivo sirve en
 los dos lados. Eso es lo que usa el compartir (`main/btshare.cpp`), con cada imagen que tiene

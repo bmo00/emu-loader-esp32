@@ -4,30 +4,41 @@
 
 | Qué | Dónde funciona | Necesita |
 |---|---|---|
-| Teclado PS/2 | menú y modo WiFi | el primer puerto PS/2. En las placas ESPectrum, el conector USB-A: lleva PS/2, no USB, así que admite un teclado PS/2 con adaptador o un teclado USB que también hable PS/2. Los teclados solo USB necesitan un adaptador de USB a PS/2 como el [USB2PS2](#teclados-usb) |
+| Teclado PS/2 | menú y modo WiFi | el primer puerto PS/2 (en las ESPectrum, el [conector USB-A](#teclados-usb)) |
 | Teclado ZX Spectrum | menú y modo WiFi | una placa ESPectrum o ESPectrum+ |
 | Joysticks DB9 | menú y modo WiFi | un [adaptador DB9](#joysticks-db9) (de DB9 a PS/2): ESPjoy, PowaJoy |
-| Mandos y teclado Bluetooth | menú, y los emuladores que tienen Bluetooth (ESPectrum 1.5, MSPX 0.1) | nada: cualquier placa, con o sin PSRAM |
+| Mandos y teclado Bluetooth | menú, y los emuladores que tienen Bluetooth (ESPectrum 1.5, MSPX 0.1) | en el menú, nada; en los emuladores, una placa con PSRAM |
 
-El pie del menú muestra una marca por cada teclado, ratón y joystick encontrado, y la marca de
-Bluetooth. Cada tipo de teclado tiene la suya: PS/2 (marco gris), la membrana del ZX Spectrum (gris,
-con el arco iris) y Bluetooth (marco azul, mientras hay uno conectado). Un ratón PS/2 es un ratón
-gris. Un joystick en un adaptador DB9 sale como una palanca (tipo Atari) hasta que llega un botón
-que solo tiene un mando de Mega Drive (A, START, MODE, X, Y, Z), y entonces como un mando de Mega
-Drive; un mando Bluetooth, como un mando azul. En la pantalla de Bluetooth, un ratón Bluetooth es un
-ratón azul.
+### Marcas en la pantalla
+El pie del menú muestra una marca por cada dispositivo encontrado:
 
-Los dispositivos se pueden conectar y desconectar con el menú o el modo WiFi en marcha: un ratón
-aparece al conectarlo y se va a los pocos segundos de quitarlo (el loader le pregunta cada segundo o
-dos), igual que un teclado que estaba al encender; un teclado conectado después aparece con su primera
-tecla y se queda; un mando Bluetooth se va al desconectarse. A un
-adaptador DB9 no se le pregunta nada (no puede contestar, y mientras tanto no podría enviar sus
-botones): su joystick aparece con su primer botón, sigue al quitarlo, y se va cuando un teclado o un
-ratón ocupa su puerto.
+| Marca | Dispositivo |
+|---|---|
+| teclado con marco gris | teclado PS/2 |
+| teclado gris con el arco iris | teclado del ZX Spectrum |
+| teclado con marco azul | teclado Bluetooth conectado |
+| ratón gris | ratón PS/2 |
+| palanca | joystick con adaptador DB9 |
+| mando de Mega Drive | mando de Mega Drive con adaptador DB9 |
+| mando azul | mando Bluetooth |
+
+Un mando de Mega Drive sale al principio como una palanca. Cambia cuando pulsas un botón que solo tiene
+ese mando: A, START, MODE, X, Y o Z.
+
+### Conectar y desconectar
+Puedes conectar y quitar dispositivos con la placa encendida:
+
+| Dispositivo | Cuándo aparece | Cuándo desaparece |
+|---|---|---|
+| Ratón PS/2 | al conectarlo | a los pocos segundos de quitarlo |
+| Teclado PS/2 conectado al encender | al encender | a los pocos segundos de quitarlo |
+| Teclado PS/2 conectado después | al pulsar una tecla | se queda |
+| Joystick con adaptador DB9 | al pulsar un botón | cuando un teclado o un ratón ocupa su puerto |
+| Mando Bluetooth | al conectarse | al desconectarse |
 
 ## Botones de joysticks y mandos
-Lo que hace un botón depende de la pantalla: el menú y la pantalla del modo WiFi tienen el suyo, y en
-todas las demás (opciones, preguntas, listas, el teclado en pantalla) A es sí y B es volver.
+En el menú y en el modo WiFi cada botón tiene su función. En las demás pantallas (opciones, preguntas,
+listas, teclado en pantalla), A es sí y B es volver.
 
 | Joystick DB9 (Mega Drive) | Mando Bluetooth | Menú | Modo WiFi | Otras pantallas |
 |---|---|---|---|---|
@@ -40,13 +51,12 @@ todas las demás (opciones, preguntas, listas, el teclado en pantalla) A es sí 
 | Z | X | filtro | | (mando Bluetooth: Enter) |
 | C | CAPTURE | captura | captura | captura |
 
-X de un joystick DB9 no hace nada: en un mando de 6 botones está encima de A, y arrancaba emuladores
-sin querer. Algunos mandos repiten un botón en otro (la L de un 8BitDo M30 es su Z).
+- La X de un mando de Mega Drive no hace nada a propósito: está encima de la A y era fácil arrancar un
+  emulador sin querer.
+- En algunos mandos, dos botones mandan lo mismo. Por ejemplo, la L de un 8BitDo M30 es su Z.
 
-Un joystick tipo Atari tiene como mucho dos disparos (el adaptador los envía como B y C), así que tiene
-sus propios botones, llamados 1 y 2: el disparo 2 mantenido hace de mayúsculas. Un joystick DB9 se toma
-por uno hasta que llega un botón que solo tiene un mando de Mega Drive (A, START, MODE, X, Y, Z: el
-adaptador no dice de qué tipo es).
+**Joysticks tipo Atari.** Tienen uno o dos botones de disparo, que el loader llama 1 y 2. Para las demás
+funciones, mantén pulsado el 2 y mueve la palanca o pulsa el 1:
 
 | Joystick Atari | Menú | Modo WiFi | Otras pantallas |
 |---|---|---|---|
@@ -58,10 +68,11 @@ adaptador no dice de qué tipo es).
 | disparo 2 + derecha | Bluetooth | | |
 | disparo 2 + disparo 1 | captura de pantalla | captura de pantalla | captura de pantalla |
 
-Mientras lo último usado sea un joystick o un mando, los textos de las pantallas nombran sus
-botones (A, B, START, MODE; SELECT y X en un mando Bluetooth) en vez de las teclas, el pie del menú
-muestra los del menú, y la ayuda (F1) tiene una sección con los botones de cada tipo de mando. En el modo WiFi,
-el nombre y la contraseña de una red se escriben con ellos en un teclado en pantalla ([WiFi](wifi.md#red)).
+Las pantallas nombran los botones o las teclas de lo último que hayas usado: el joystick, el mando o el
+teclado. La ayuda del menú tiene una sección con los botones de cada mando.
+
+Con un joystick o un mando también se puede escribir la contraseña del WiFi, en un teclado en pantalla:
+ver [Red](wifi.md#red).
 
 ## Teclado ZX Spectrum
 El teclado integrado de las placas ESPectrum y ESPectrum+. Funciona a la vez que un teclado PS/2 en
@@ -78,20 +89,27 @@ su conector USB-A, y las pantallas nombran sus teclas (BREAK, EDIT, EXT):
 | letras y números, CAPS SHIFT para mayúsculas | lo mismo |
 | SYMBOL SHIFT + tecla | el símbolo rojo del 48K (`! @ # $ % & ' ( ) _ < > ; " = + - ^ : ? / * , .`) |
 
-MSPX no lee el teclado ZX Spectrum, ni en las placas ESPectrum ni en las ESPectrum+: usa un teclado
-PS/2 o uno Bluetooth compartido con él (el menú avisa si no hay ninguno).
+**MSPX no lee el teclado ZX Spectrum** en ninguna placa. Usa un teclado PS/2, o uno Bluetooth compartido
+con él. El menú avisa si no hay ninguno.
 
 Qué hace cada tecla del PC en cada emulador: [Teclados de los emuladores](keyboards.md).
 
 ## Teclados USB
-La placa solo entiende PS/2. Un teclado USB que no hable también PS/2 funciona con un adaptador de
-USB a PS/2 como el [USB2PS2](https://github.com/destroyer-dcf/usb2ps2) de Destroyer, hecho para
-ESPectrum: teclado y ratón USB (la revisión 1.2, también botonera de cassette).
+Las placas solo entienden PS/2. El conector USB-A de las ESPectrum también lleva PS/2, no USB.
+
+| Teclado | Qué necesita |
+|---|---|
+| PS/2 | nada; en las ESPectrum, un adaptador para el conector USB-A |
+| USB que también habla PS/2 | nada en las ESPectrum; en las demás, un adaptador para el conector PS/2 |
+| solo USB | un conversor de USB a PS/2, como el [USB2PS2](https://github.com/destroyer-dcf/usb2ps2) de Destroyer |
+
+El USB2PS2 está hecho para ESPectrum y admite teclado y ratón USB. Su revisión 1.2 añade una botonera de
+cassette.
 
 ## Joysticks DB9
-Los joysticks DB9 (Atari, Mega Drive de 3 o 6 botones) se conectan con un adaptador DB9, que los
-convierte en códigos PS/2: dos joysticks a la vez. Sirve cualquier adaptador que mande los códigos
-de joystick de ESPectrum (en los emuladores, *Teclado / Adapt. DB9*):
+Los joysticks DB9 (Atari, Mega Drive de 3 o 6 botones) se conectan con un adaptador que los convierte en
+códigos PS/2. Admite dos joysticks a la vez. Sirve cualquier adaptador que mande los códigos de joystick
+de ESPectrum (en los emuladores, la opción *Teclado / Adapt. DB9*):
 
 | Adaptador | De | |
 |---|---|---|
@@ -103,32 +121,47 @@ de joystick de ESPectrum (en los emuladores, *Teclado / Adapt. DB9*):
 | Lilygo TTGO VGA32 y otras placas con dos puertos PS/2 | el segundo puerto (el del ratón); el teclado sigue en el primero. O el primer puerto solo |
 | ESPectrum, ESPectrum+ | el puerto PS/2 (conector USB-A); el teclado es el del ZX Spectrum |
 
-El adaptador se detecta al pulsar su primer botón (no responde como un teclado).
+El loader detecta el adaptador al pulsar el primer botón.
 
-Con *Activar adaptador DB9 o ratón en emuladores*, si el loader ha encontrado el adaptador, al
-arrancar un emulador también se selecciona allí (su *Segundo disp. PS/2*), si no tenía nada elegido
-o tenía el ratón: ESPectrum, CPCESP desde la 1.0.rc2 y MSPX desde la 0.1, que tienen esa opción (el
-loader la encuentra en la imagen).
+**En los emuladores.** Con la opción *Activar adaptador DB9 o ratón en emuladores*, el loader deja el
+adaptador ya seleccionado en el emulador que arranca (su opción *Segundo disp. PS/2*). Tiene que haberlo
+detectado antes, y no cambia nada si allí habías elegido otra cosa que no fuera el ratón. Funciona en
+ESPectrum, en CPCESP desde la 1.0.rc2 y en MSPX desde la 0.1.
 
 ## Ratón PS/2
-Un ratón PS/2 va donde los emuladores leen su segundo dispositivo PS/2: el segundo puerto en la TTGO
-VGA32 y placas parecidas, el puerto PS/2 (USB-A) en ESPectrum y ESPectrum+, donde entonces el
-teclado es el ZX. El loader lo distingue de un teclado al arrancar y, con la misma opción, lo
-selecciona en el emulador que arranca (*Segundo disp. PS/2*: ratón) y activa su ratón: ESPectrum
-desde la 1.4 prerelease 2 (ratón Kempston) y CPCESP desde la 1.0.rc2 (ratón AMX; el SYMBiFACE II se
-elige en sus opciones). MSPX no tiene ratón. En un puerto cabe un dispositivo: el adaptador DB9 o el
-ratón. Ratón y joysticks a la vez: un ratón Bluetooth con ESPectrum 1.5, o mandos Bluetooth.
+| Placa | Dónde va el ratón |
+|---|---|
+| Lilygo TTGO VGA32 y otras placas con dos puertos PS/2 | el segundo puerto |
+| ESPectrum, ESPectrum+ | el puerto PS/2 (conector USB-A); el teclado es el del ZX Spectrum |
+
+El loader reconoce el ratón al arrancar. Con la misma opción que el adaptador DB9, también lo selecciona
+y lo activa en el emulador:
+
+| Emulador | Ratón |
+|---|---|
+| ESPectrum desde la 1.4 prerelease 2 | Kempston |
+| CPCESP desde la 1.0.rc2 | AMX (el SYMBiFACE II se elige en sus opciones) |
+| MSPX | no tiene |
+
+En un puerto cabe un solo dispositivo: el adaptador DB9 o el ratón. Para usar ratón y joysticks a la vez,
+uno de los dos tiene que ser Bluetooth: un ratón Bluetooth con ESPectrum 1.5, o mandos Bluetooth.
 
 ## Bluetooth
-Dos mandos (Xbox, DualShock, DualSense, Switch, Wii y Wii U, 8BitDo y los demás que admite
-[Bluepad32](https://github.com/ricardoquesada/bluepad32), Bluetooth clásico y BLE) y un teclado.
-**B** en el menú, o *Dispositivos Bluetooth* en las opciones, abre su pantalla:
+Se pueden usar dos mandos y un teclado. Valen los mandos de Xbox, DualShock, DualSense, Switch, Wii, Wii
+U, 8BitDo y los demás que admite [Bluepad32](https://github.com/ricardoquesada/bluepad32), sean Bluetooth
+clásico o BLE.
+
+Su pantalla se abre con **B** en el menú, o con *Dispositivos Bluetooth* en las opciones:
 
 <img src="../images/bluetooth.png" width="480" alt="Pantalla de Bluetooth">
 
-**Para emparejar un dispositivo**: elige *Emparejar un dispositivo nuevo* y pon el mando o el teclado en
-modo de emparejamiento. Durante 60 segundos se acepta y se recuerda el primero que aparezca; mientras
-tanto puedes volver al menú. El mando muestra su número en las luces y vibra un momento.
+**Para emparejar un dispositivo:**
+
+1. Elige *Emparejar un dispositivo nuevo*.
+2. Pon el mando o el teclado en modo de emparejamiento. Tienes 60 segundos, y mientras tanto puedes volver
+   al menú.
+3. El loader acepta y recuerda el primero que encuentra. Un mando vibra un momento y muestra su número en
+   las luces.
 
 | Fila | Enter |
 |---|---|
@@ -137,28 +170,40 @@ tanto puedes volver al menú. El mando muestra su número en las luces y vibra u
 | Emparejar un dispositivo nuevo | empieza o para el emparejamiento |
 | cada dispositivo emparejado (hasta 4), con su estado y batería | olvidarlo (pregunta antes) |
 
-- Un dispositivo emparejado se conecta solo al encenderlo. Cualquier otro se ignora fuera del
-  emparejamiento.
-- Los mandos se numeran por orden de emparejamiento, se enciendan en el orden que se enciendan: el
-  primero emparejado es el mando 1 y el segundo el mando 2 (un tercero toma el número que esté libre).
-- La marca del pie del menú: gris, Bluetooth encendido; cian con un número, dispositivos
-  conectados; ámbar, emparejando.
-- Al arrancar un emulador se desconectan los dispositivos, para que el emulador pueda usarlos.
-- Un ratón se empareja aquí solo para los emuladores (lo lee ESPectrum 1.5): sale como *para los
-  emuladores* y nunca se queda conectado al loader.
+- **Conexión.** Un dispositivo emparejado se conecta solo al encenderlo. Los que no están emparejados se
+  ignoran.
+- **Número de mando.** El primero que emparejas es el mando 1 y el segundo el 2, sin importar cuál
+  enciendas antes. Un tercero toma el número que esté libre.
+- **Marca en el pie del menú.** Gris: Bluetooth encendido. Cian con un número: dispositivos conectados.
+  Ámbar: emparejando.
+- **Al arrancar un emulador**, el loader suelta los dispositivos para que los use el emulador.
+- **Ratones.** Se emparejan aquí, pero solo los usan los emuladores (ESPectrum 1.5). Salen como *para los
+  emuladores* y no se quedan conectados al loader.
 
-**Compartidos con los emuladores.** ESPectrum 1.5, MSPX 0.1 y cualquier otro emulador con el mismo
-software de Bluetooth reciben los dispositivos emparejados en el loader al arrancarlos, y el loader
-recoge los emparejados en ellos al volver: se empareja una vez y vale en los dos lados. Un
-dispositivo olvidado en un lado se olvida en el otro. Los mandos van a las posiciones de joystick del
-emulador por orden de emparejamiento (mando 1 Joystick 1, mando 2 Joystick 2), un ratón a su posición
-de ratón (ESPectrum 1.5, con su ratón activado), y su Bluetooth se enciende si hay algo emparejado, con su *Escanear en inicio* donde lo tiene (ESPectrum 1.5 pr4 a
-rc5, MSPX), cuando recibe un mando. Cómo se hace: [Emparejamientos Bluetooth](technical.md#emparejamientos-bluetooth).
+### Compartidos con los emuladores
+Con *Compartir emparejamientos con emuladores* basta con emparejar una vez. El emulador recibe los
+dispositivos del loader al arrancar, y el loader recoge los que hayas emparejado en el emulador al volver.
+Si olvidas uno en un lado, se olvida en el otro. Funciona con ESPectrum 1.5, MSPX 0.1 y otros emuladores
+que usen el mismo software de Bluetooth.
 
-**Sin PSRAM** (algunas placas ESPectrum) el Bluetooth funciona igual en el menú, con menos memoria
-de sobra: una imagen que está dentro de un `.zip` se flashea tras un reinicio corto del menú, sin
-Bluetooth, porque descomprimir necesita la memoria que este ocupó. Que el mando funcione después en
-el emulador depende del emulador. Si un arranque con Bluetooth acaba alguna vez en un fallo, el
-siguiente lo deja apagado, y lo dice.
+En ESPectrum 1.5 y MSPX 0.1, además, el loader lo deja configurado:
+
+- el mando 1 es el Joystick 1 y el mando 2 el Joystick 2;
+- el Bluetooth del emulador se enciende si hay algo emparejado;
+- *Escanear en inicio* se activa si hay un mando y el emulador tiene esa opción (ESPectrum de la 1.5 pr4 a
+  la rc5, y MSPX);
+- en ESPectrum 1.5, el ratón queda asignado y activado.
+
+Cómo lo hace: [Emparejamientos Bluetooth](technical.md#emparejamientos-bluetooth).
+
+### En placas sin PSRAM
+En el menú el Bluetooth funciona igual, pero queda poca memoria. Por eso, para flashear una imagen que
+está dentro de un `.zip`, el menú se reinicia un momento sin Bluetooth.
+
+En los emuladores no se puede usar: todos los que tienen Bluetooth necesitan PSRAM para él, y el loader se
+lo deja apagado.
+
+### Si algo falla
+Si el loader se cuelga al arrancar con Bluetooth, la vez siguiente lo deja apagado y avisa.
 
 Las placas que reconoce el loader y sus pines: [Placas y GPIO](boards.md).

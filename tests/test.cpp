@@ -444,6 +444,26 @@ static void testMenu() {
   rememberVersion(zx.versions[7].id);
   CHECK(rememberedVersion(zx) == 7 && rememberedVersion(msx) == -1);
 
+  // number keys: default= of the emulator, then the loaded one, the last booted, the default
+  std::string other = msx.versions[0].id;
+  CHECK(quickVersion(zx, FILTER_ALL, zx.versions[3].id, zx.versions[5].id) == 5);
+  CHECK(quickVersion(zx, FILTER_ALL, zx.versions[3].id, other) == 3);
+  CHECK(quickVersion(zx, FILTER_ALL, other, "") == 7);
+  CHECK(quickVersion(msx, FILTER_ALL, "", "") == defaultVersion(msx));
+  int shown = quickVersion(zx, FILTER_RELEASE, "", "");
+  CHECK(std::find(stable.begin(), stable.end(), shown) != stable.end());
+
+  NumberKeys numbers;
+  CHECK(!numbers.key(5, true) && numbers.key(5, false) == 5 && !numbers.key(5, false));          // when let go, once
+  CHECK(!numbers.key(5, true) && !numbers.idle(5) && numbers.idle(0) == 5 && !numbers.idle(0));  // release lost
+  numbers.key(1, true), numbers.key(0, true);  // a letter with it: the boot keys
+  CHECK(!numbers.key(0, false) && !numbers.key(1, false));
+  numbers.ignore(2);  // held since power on, repeated by the keyboard
+  CHECK(!numbers.key(2, true) && !numbers.idle(2) && !numbers.key(2, false));
+  CHECK(!numbers.key(2, true) && numbers.key(2, false) == 2);
+  numbers.ignore(2);  // let go unseen
+  CHECK(!numbers.idle(0) && !numbers.key(2, true) && numbers.key(2, false) == 2);
+
   isCompatible(msx.versions.front());
   isCompatible(msx.versions.back());
   saveCompatCache(list);

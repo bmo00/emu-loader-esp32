@@ -9,9 +9,8 @@ is inserted.
 <img src="../images/sd.png" width="480" alt="Insert the SD card">
 
 ## What you put on it
-An empty card (FAT32) is enough: on its first start the loader writes `loader.ini` with every setting
-and makes the folders. The images go in their folder, copied by hand or downloaded in the WiFi mode
-(on a card without any, it offers the latest version of each emulator):
+An empty FAT32 card is enough: on its first start the loader makes `loader.ini` and the folders. Then
+copy the emulator images into their folder or download them in the [WiFi mode](wifi.md).
 
     /
     |-- loader.ini                  settings, created on the first start
@@ -27,22 +26,25 @@ Everything can also be done without taking the card out, from the
 [web page](wifi.md) of the board.
 
 ## Emulator images
-Copy them into the folder of their emulator, as they are downloaded. Subfolders are fine (for
-example `Releases/` and `Prereleases/`, up to three levels), and any other folder inside
-`firmwares` becomes another entry of the menu (see [Extra emulators](loader-ini.md#extra-emulators)).
+Copy them into the folder of their emulator, as they are downloaded. You can sort them in subfolders,
+such as `Releases/` and `Prereleases/`, up to three levels.
+
+Any other folder you make inside `firmwares` appears in the menu as one more emulator: see
+[Extra emulators](loader-ini.md#extra-emulators).
 
 | File | What it is |
 |---|---|
 | `.bin` | the image of an emulator, as its author publishes it |
-| `.zip` | one or several images compressed. Each `.bin` or `.upg` inside is a version; it is decompressed while it is flashed, nothing is written to the card |
-| `.upg` | the update file of ESPectrum (its private test versions, and `firmware.upg` of its releases on GitHub; CPCESP and MSPX publish none). It holds the same program as the `.bin` of that version, so the loader installs it directly, whatever version was there before |
+| `.zip` | one or several compressed images. Each `.bin` or `.upg` inside appears as a version. There is no need to unzip it |
+| `.upg` | an update file of ESPectrum. It holds the same program as the `.bin` of that version and is installed the same way, whatever version was there before. CPCESP and MSPX publish none |
 
-**Names.** The version is read from the name, `<emulator><separator><version>`, with `-`, `_`, `.` or
-a space as separator and any capitals. The official names work as they are:
+**Names.** The loader reads the version in the file name: `<emulator><separator><version>`. The
+separator can be `-`, `_`, `.` or a space, and capitals do not matter. The official names work as they
+are:
 
     ESPectrum.1.5.rc2.1.bin    CPCESP 0.84.1 alpha.bin    CPCESP-1.0.bin    MSPX.0.27.683.alpha.bin
 
-Update files are often named after the jump they make, or not at all:
+For update files it takes the final version in the name or, if there is none, the one of the folder:
 
 | Name | Version shown |
 |---|---|
@@ -50,25 +52,34 @@ Update files are often named after the jump they make, or not at all:
 | `ESPectrum.1.4.15.upg` | 1.4.15 |
 | `Patreon/1.5.pr3/firmware.upg` | 1.5.pr3, from its folder |
 
-When the loader knows the file (see [Fingerprints](menu.md#fingerprints-and-origin)) it shows its
-real version whatever the name says. An update file it does not know asks before it is flashed.
-On a computer, `tools/check_firmware.py <files>` tells what each file is.
+If the loader knows the file by its [fingerprint](menu.md#fingerprints-and-origin), it shows its real
+version, whatever the name says. It asks before flashing an update file it does not know. To find out
+what each file is on a computer: `tools/check_firmware.py <files>`.
 
-**Order.** Versions are sorted in the order they were published, newest first, by the date the
-fingerprint list knows; one without a date keeps its place by version. By version, with the same
-number: release, release candidate (`rc`),
-prerelease (`pr`, `pre`), beta, alpha. A prerelease of a release candidate (`1.0rc2.pr3`) is a
-prerelease, and goes before that release candidate; a number after it is a fix of it (`1.0rc2.pr3.1`).
-The newest release that can run is the one selected, unless you booted another one last.
+**Order.** Versions go from newest to oldest, by the date they were published. If the loader does not
+know the date of one, it places it by its number. With the same number, the order is: release, release
+candidate (`rc`), prerelease (`pr`, `pre`), beta and alpha.
+
+- `1.0rc2.pr3` is a prerelease of 1.0rc2, earlier than it.
+- `1.0rc2.pr3.1` is a fix of `1.0rc2.pr3`.
+
+**Selection.** The menu selects the last version you booted of each emulator. If you have not booted any
+yet, the newest release that works on the board.
 
 ## What can run
-| Limit | What happens |
+When a version cannot run, or not fully, the menu says so next to its name:
+
+| Warning | What it means |
 |---|---|
-| The program of an emulator can take **1920 KB** | a bigger one is not flashed: *Firmware too big for the slot*, with both sizes. The file can be bigger than that: official images also carry a bootloader that is not flashed (ESPectrum 1.5.pr4: a file of 2042 KB, a program of 1786 KB) |
-| `old partitions` (red, next to the version) | ESPectrum 1.0 rc1 and earlier keep their files in a SPIFFS partition the loader cannot give them ([layouts](technical.md#layouts-of-the-official-images)): not flashed. 1.0 rc2, rc3 and 1.0 can run |
-| `needs PSRAM` (red) | the image stops without PSRAM, or it is CPCESP (every version needs it), and the board has none: not flashed |
-| `no ZX keyboard` (amber) | on an ESPectrum+, the image does not read its keyboard: it boots, with a PS/2 keyboard only |
-| `not compatible` (red) | inside a zip: an encrypted entry, a compression other than deflate, or a ZIP64 file |
+| `old partitions` (red) | it is not flashed. It is ESPectrum 1.0 rc1 or earlier, which keeps its files in a partition of the flash that does not exist here ([details](technical.md#layouts-of-the-official-images)). 1.0 rc2, rc3 and 1.0 can run |
+| `needs PSRAM` (red) | it is not flashed: the board has no PSRAM and that version needs it. Every version of CPCESP does |
+| `not compatible` (red) | it cannot be used: it is an image inside a zip the loader cannot read (encrypted, ZIP64, or with a compression other than deflate) |
+| `no ZX keyboard` (amber) | it starts, but does not read the keyboard of the ESPectrum+: a PS/2 one is needed |
+
+**Size.** The program of an emulator can take **1920 KB** at most. If it is bigger, the loader shows
+*Firmware too big for the slot* with both sizes and does not flash it. The file itself can be bigger,
+because official images also carry a bootloader that is not flashed: the one of ESPectrum 1.5.pr4 takes
+2042 KB, and its program 1786 KB.
 
 ## Games and programs
 They go anywhere on the card; each emulator has its own file browser. What each one reads, taken
@@ -77,15 +88,23 @@ from the emulators themselves:
 | Emulator | Snapshots | Tapes | Disks | Other |
 |---|---|---|---|---|
 | ESPectrum 1.4 | `.sna` `.z80` `.sp`, `.p` (ZX81) | `.tap` `.tzx` | `.trd` `.scl` | `.rom`, `.esp` (its own state) |
-| ESPectrum 1.5 | the same | the same | also `.dsk` | also `.hdf` `.img` (DivIDE, DivMMC; their ROMs in `/.espectrum/rom`), `.zip`, AY music `.pt3` `.psg` `.vgm` `.vgz` (its own player, which also records `.vgm`) and cheats `.pok`. In its test versions: `.dsk` and `.zip` from 1.5.rc4, hard disks from 1.5.rc5, music and cheats from 1.5.rc6 |
+| ESPectrum 1.5 | the same | the same | also `.dsk` | also `.zip`, hard disks `.hdf` `.img`, music `.pt3` `.psg` `.vgm` `.vgz` and cheats `.pok` |
 | CPCESP up to 0.90 | `.sna` | | `.dsk` | |
 | CPCESP 1.0 | `.sna` | `.cdt` `.tzx` `.csw` | `.dsk` | `.zip` |
 | MSPX | | | | cartridges `.rom` (MegaROM, SCC); its MSX BIOS in `/.mspx/rom/` ([which file](emulator-settings.md#notes-per-emulator)) |
 
+In ESPectrum 1.5:
+
+- Hard disks are for DivIDE and DivMMC, with their ROMs in `/.espectrum/rom`.
+- Music plays in its own player, which also records `.vgm`.
+- In its test versions, `.dsk` and `.zip` work from 1.5.rc4, hard disks from rc5, and music and cheats
+  from rc6.
+
 The [explorer](wifi.md#sd-card) of the web page shows, next to each file, which emulators read it.
 
 ## What the loader writes
-Inside `/.loader`, by itself. Do not edit it; deleting it only loses what it says:
+The loader writes these files by itself, inside `/.loader`. Do not edit them. If you delete them, you
+only lose what the table says:
 
 | Path | What |
 |---|---|

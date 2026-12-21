@@ -83,3 +83,33 @@ int rememberedVersion(Emulator const & e) {
     if (e.versions[j].id == std::string(id, n)) return j;
   return -1;
 }
+
+int quickVersion(Emulator const & e, Filter filter, std::string const & loaded, std::string const & pinned) {
+  for (auto const & id : { pinned, loaded })
+    for (int j = 0; j < (int)e.versions.size(); ++j)
+      if (e.versions[j].id == id) return j;
+  int last = rememberedVersion(e);
+  return snapVersion(visibleVersions(e, filter, loaded, pinned), last >= 0 ? last : defaultVersion(e));
+}
+
+int NumberKeys::key(int digit, bool down) {
+  if (down) {
+    pending = digit == ignored ? 0 : digit;
+    return 0;
+  }
+  if (!digit) return 0;
+  if (digit == ignored) ignored = 0;
+  if (digit != pending) return 0;
+  pending = 0;
+  return digit;
+}
+
+int NumberKeys::idle(int held) {
+  if (held != ignored) ignored = 0;
+  return pending && held != pending ? key(pending, false) : 0;
+}
+
+void NumberKeys::ignore(int held) {
+  pending = 0;
+  ignored = held;
+}
