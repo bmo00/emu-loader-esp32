@@ -733,6 +733,7 @@ function help(s, section = 0) {
       'PgUp PgDn',
       'Home End',
       'ENTER',
+      '1-9',
       'DEL',
       'F',
       'Ctrl+Alt+Del',
@@ -751,6 +752,7 @@ function help(s, section = 0) {
       'JUMP',
       'ENDS',
       'BOOT',
+      'NUMBER',
       'RESET',
       'FILTER',
       'RESTART',
@@ -764,7 +766,7 @@ function help(s, section = 0) {
       'CAPTURE',
     ];
     keys.forEach((k, i) => {
-      const y = TOP + 2 + i * 11;
+      const y = TOP + i * 11;
       if (i < 2) ARROWS(RX, y, i === 0 ? 0 : 2, i === 0 ? 1 : 3);
       else s.text(RX, y, k, CYAN, true);
       s.text(RX + 78, y, s.tr(`S_H_${names[i]}`), i % 2 ? GREY : WHITE, true);

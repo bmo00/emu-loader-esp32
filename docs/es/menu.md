@@ -60,6 +60,7 @@ flechas recorren sus secciones).
 | ← → | emulador |
 | ↑ ↓ | versión (Re Pág / Av Pág: saltar 10 versiones; Inicio / Fin: la más nueva o la más antigua) |
 | Enter | arrancar la versión |
+| 1-9 | arrancar directamente el emulador de esa tarjeta, contando desde la izquierda (ver abajo) |
 | número pulsado + letra | arrancar la versión con las [teclas de arranque del emulador](#teclas-de-arranque-de-los-emuladores) |
 | Supr | borrar la configuración guardada de la versión (pregunta antes) |
 | F | filtrar versiones: mostrar solo un tipo (release, release candidate, prerelease, beta, alpha) |
@@ -72,6 +73,13 @@ flechas recorren sus secciones).
 | F1 | ayuda, con estas teclas |
 | Impr Pant | captura de pantalla en `/.loader/screenshots/` (en cualquier pantalla; parpadea la esquina superior izquierda) |
 | Ctrl+Alt+Supr, F12 | reiniciar el loader |
+
+**Teclas numéricas.** El 1 arranca el emulador de la primera tarjeta, el 2 el de la segunda, etc.,
+incluidos los emuladores extra, y lo flashea antes si no es el que está en la placa. La versión es la
+de `default=` en [loader.ini](loader-ini.md) si es de ese emulador; si no, la cargada en la placa; y
+si no, la última que se arrancó. La tecla actúa al soltarla, porque pulsada con una letra es una de
+las teclas de arranque. Los números pulsados al encender siguen eligiendo el [modo de
+vídeo](#modos-de-vídeo).
 
 Los joysticks, los mandos y el teclado ZX Spectrum tienen sus propias teclas: ver
 [Mandos](controllers.md).

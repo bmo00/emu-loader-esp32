@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.5] - 2026-12-21
+
+### Changes
+
+- Number keys in the menu: 1 to 9 boot at once the emulator of that card, in the order of the cards,
+  flashing it if it is not the one on the board. The version is the one of `default=` if it is of that
+  emulator, else the one loaded, else the last one booted. A digit held with a letter is still one of
+  the boot keys of the emulator, and the digits held at power on still choose the video mode.
+
 ## [1.0.4] - 2026-12-16
 
 ### Changes

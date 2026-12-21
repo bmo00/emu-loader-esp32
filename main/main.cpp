@@ -681,6 +681,32 @@ static BootKeys bootKeysOf(fabgl::VirtualKey k) {
   return keys && (isDigit || isLetter) ? keys : BootKeys{};
 }
 
+// 1-9 for a digit of the top row or the keypad, 0 for any other key.
+static int digitOf(fabgl::VirtualKey k) {
+  if (k >= fabgl::VK_1 && k <= fabgl::VK_9) return k - fabgl::VK_1 + 1;
+  if (k >= fabgl::VK_KP_1 && k <= fabgl::VK_KP_9) return k - fabgl::VK_KP_1 + 1;
+  return 0;
+}
+
+// The digit down now, 0 if none.
+static int digitHeld() {
+  auto kb = PS2.keyboard();
+  for (int i = 0; i < 9; ++i)
+    if (kb->isVKDown((fabgl::VirtualKey)(fabgl::VK_1 + i)) || kb->isVKDown((fabgl::VirtualKey)(fabgl::VK_KP_1 + i)))
+      return i + 1;
+  return 0;
+}
+
+// A number key: selects the emulator of that card, with the version it boots. False without such a card.
+static bool selectCard(MenuState & m, int digit) {
+  if (digit > (int)m.list.size()) return false;
+  m.sel = digit - 1;
+  m.ver[m.sel] = quickVersion(m.list[m.sel], ui.filter, m.loaded, ui.pinned);
+  m.keys = BootKeys{};
+  LOG("number key %d: %s", digit, m.selected().id.c_str());
+  return true;
+}
+
 // nothing: the key does nothing here (the screen stays as it is).
 static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fingerprints, bool & partial,
                       bool & nothing) {
@@ -790,8 +816,10 @@ static void runMenu(MenuState & m) {
   int64_t deadline = nowMs() + m.countdown * 1000;
   FingerprintWorker fingerprints;
   Watch watch;
-  int64_t arrowUntil = 0;     // an arrow of the version box is lit until then
-  int64_t lastKey = nowMs();  // for the screen saver
+  NumberKeys numbers;
+  numbers.ignore(digitHeld());  // held since power on: it chose the video mode
+  int64_t arrowUntil = 0;       // an arrow of the version box is lit until then
+  int64_t lastKey = nowMs();    // for the screen saver
   int64_t scrollAt = nowMs();
   int64_t statsAt = 0;  // the diagnosis panel is updated then
   for (;;) {
@@ -826,6 +854,7 @@ static void runMenu(MenuState & m) {
       LOG("screen saver");
       ui.screensaver();
       lastKey = nowMs();
+      numbers.ignore(digitHeld());  // the key that ended it
       m.draw();
       continue;
     }
@@ -846,7 +875,11 @@ static void runMenu(MenuState & m) {
     }
 
     bool boot = false;
-    if (k != fabgl::VK_NONE && down) {
+    int number = k == fabgl::VK_NONE ? numbers.idle(digitHeld()) : numbers.key(digitOf(k), down);
+    if (number && selectCard(m, number)) {
+      m.draw();
+      boot = true;
+    } else if (k != fabgl::VK_NONE && down) {
       bool counting = m.countdown > 0;  // any key stops the auto boot: its line goes
       m.countdown = 0;
       bool partial = false, nothing = false;
@@ -858,6 +891,7 @@ static void runMenu(MenuState & m) {
         // a key that does nothing: nothing is drawn again (the screen blinked)
       } else if (!boot) {
         PS2.keyboard()->emptyVirtualKeyQueue();
+        if (!partial) numbers.ignore(digitHeld());  // the key that closed a screen
         m.draw(!partial);
         ui.statsFramed = false;  // the panel goes over what was drawn, at once
         statsAt = 0;
@@ -880,9 +914,13 @@ static void runMenu(MenuState & m) {
     }
     if (boot && !readyToBoot(m, fingerprints)) {
       boot = false;
+      numbers.ignore(digitHeld());
       m.draw();
     }
-    if (boot) bootSelected(m, fingerprints);
+    if (boot) {
+      bootSelected(m, fingerprints);
+      numbers.ignore(digitHeld());  // it failed: the key that closed the message
+    }
   }
 }
 

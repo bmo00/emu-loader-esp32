@@ -59,6 +59,7 @@ through its sections).
 | Left / Right | emulator |
 | Up / Down | version (Page Up / Page Down: 10 at a time; Home / End: newest / oldest) |
 | Enter | boot the version |
+| 1-9 | boot at once the emulator of that card, counting from the left (see below) |
 | digit held + letter | boot the version with the [boot keys of the emulator](#boot-keys-of-the-emulators) |
 | Delete | *Reset settings*: delete the saved settings of the version (asks first) |
 | F | show only one kind of version: release, release candidate, prerelease, beta, alpha |
@@ -71,6 +72,12 @@ through its sections).
 | F1 | help, with these keys |
 | Print Screen | screenshot to `/.loader/screenshots/` (any screen; the top left corner flashes) |
 | Ctrl+Alt+Delete, F12 | restart the loader |
+
+**Number keys.** 1 boots the emulator of the first card, 2 the second and so on, extra emulators
+included, flashing it first if it is not the one on the board. The version is the one of `default=` in
+[loader.ini](loader-ini.md) if it is of that emulator, else the one loaded on the board, else the last
+one booted. The key acts when it is let go, since held with a letter it is one of the boot keys. The
+digits held at power on still choose the [video mode](#video-modes).
 
 Joysticks, pads and the ZX Spectrum keyboard have their own keys: see
 [Controllers](controllers.md).
