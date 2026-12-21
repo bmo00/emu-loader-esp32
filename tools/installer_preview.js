@@ -1,6 +1,7 @@
-// Serves the web installer (web/) with a simulated versions.json and checks it in a browser: no
+// Serves the site of GitHub Pages (web/) with a simulated versions.json and checks it in a browser.
+// The home page: its texts, links, screenshots and width in each language. The installer: no
 // script errors, the versions listed (test versions behind their checkbox), the MD5 the page gives
-// esptool-js, in each language. Saves out/preview/installer-<lang>.png. The board itself (Web Serial)
+// esptool-js, in each language. Saves out/preview/installer-<lang>.png and home-<lang>-<width>.png. The board itself (Web Serial)
 // is not simulated: that is checked on a real board.
 //   node tools/installer_preview.js
 const fs = require('fs');
@@ -32,7 +33,13 @@ const VERSIONS = [
     sha256: crypto.createHash('sha256').update(image).digest('hex'),
   },
 ];
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
+const TYPES = {
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.json': 'application/json',
+};
 
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
@@ -41,8 +48,9 @@ const server = http.createServer((req, res) => {
     return res.end(JSON.stringify(VERSIONS));
   }
   if (url.startsWith('/firmware/')) return res.end(image);
-  const file = path.join(WEB, url === '/' ? 'index.html' : url);
-  if (!file.startsWith(WEB) || !fs.existsSync(file)) {
+  const root = url.startsWith('/images/') ? path.join(__dirname, '..', 'docs') : WEB;
+  const file = path.join(root, url.endsWith('/') ? url + 'index.html' : url);
+  if (!file.startsWith(root) || !fs.existsSync(file)) {
     res.statusCode = 404;
     return res.end();
   }
@@ -50,24 +58,68 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 
+const LANGS = ['en', 'es', 'pt', 'it', 'fr'];
 let failed = 0;
 const check = (ok, what) => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
   if (!ok) failed++;
 };
 
+async function home(browser, base) {
+  const english = {};
+  for (const lang of LANGS) {
+    for (const width of [360, 1280]) {
+      const page = await browser.newPage({ viewport: { width, height: 800 }, locale: lang });
+      const errors = [];
+      page.on('pageerror', e => errors.push(e.message));
+      page.on('console', m => {
+        if (m.type() === 'error') errors.push(m.text());
+      });
+      await page.goto(base);
+      const name = `home, ${lang}, ${width}`;
+      check((await page.inputValue('#lang')) === lang, `${name}: the language of the browser`);
+      const texts = await page.$$eval('[data-t]', all => all.map(e => [e.dataset.t, e.textContent]));
+      if (lang === 'en') Object.assign(english, Object.fromEntries(texts));
+      const missing = texts.filter(([, text]) => !text || text === 'undefined').map(([key]) => key);
+      const same = texts.filter(([key, text]) => key.endsWith('-text') && text === english[key]);
+      check(!missing.length && (lang === 'en' || !same.length), `${name}: every text ${missing.join(' ')}`);
+      const broken = await page.$$eval('img', async all => {
+        for (const i of all) i.loading = 'eager';
+        await Promise.all(all.map(i => i.decode().catch(() => {})));
+        return all.filter(i => !i.naturalWidth).map(i => i.src);
+      });
+      check(!broken.length, `${name}: the images ${broken.join(' ')}`);
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      check(wide <= 0, `${name}: nothing wider than the screen`);
+      await page.screenshot({ path: path.join(OUT, `home-${lang}-${width}.png`), fullPage: true });
+      if (width === 1280) {
+        const other = lang === 'fr' ? 'it' : 'fr';
+        await page.selectOption('#lang', other);
+        await page.click('#install');
+        await page.waitForURL(base + 'install/');
+        check((await page.inputValue('#lang')) === other, `${name}: the installer opens in the language chosen`);
+        await page.goto(`${base}?lang=es`);
+        check((await page.inputValue('#lang')) === 'es', `${name}: the language of the address`);
+      }
+      check(errors.length === 0, `${name}: no script errors ${errors.join(' | ')}`);
+      await page.close();
+    }
+  }
+}
+
 server.listen(0, async () => {
   const base = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch();
   fs.mkdirSync(OUT, { recursive: true });
-  for (const lang of ['en', 'es', 'pt', 'it', 'fr']) {
+  await home(browser, base);
+  for (const lang of LANGS) {
     const page = await browser.newPage({ viewport: { width: 900, height: 1000 }, locale: lang });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => {
       if (m.type() === 'error') errors.push(m.text());
     });
-    await page.goto(base);
+    await page.goto(base + 'install/');
     await page.waitForFunction(() =>
       [...document.querySelectorAll('#version option')].some(o => o.value.startsWith('v')),
     );

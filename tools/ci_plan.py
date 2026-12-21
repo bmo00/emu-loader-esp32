@@ -64,6 +64,7 @@ PARTS = {
     "web": [
         "main/net/page.html",
         "web/**",
+        "docs/images/**",
         "tools/web_preview.js",
         "tools/installer_preview.js",
         "tools/package.json",

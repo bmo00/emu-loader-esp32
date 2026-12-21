@@ -1,6 +1,6 @@
 // Web installer of Emu Loader ESP32: backs up the board, flashes loader-full-<version>.bin and
-// restores a backup, from the browser over Web Serial (esptool-js). The images are published next
-// to this page by .github/workflows/pages.yml, listed in versions.json.
+// restores a backup, from the browser over Web Serial (esptool-js). The images are published at the
+// root of the site by .github/workflows/pages.yml, listed in versions.json.
 import { ESPLoader, Transport } from './esptool-js/bundle.js';
 
 const T = {
@@ -589,7 +589,7 @@ async function install() {
   if (!v || !(await ask(tr('sureinstall', v.version)))) return;
   await job(async () => {
     state(tr('downloading', v.file.split('/').pop()));
-    const r = await fetch(v.file, { cache: 'no-store' });
+    const r = await fetch(`../${v.file}`, { cache: 'no-store' });
     if (!r.ok) throw new Error(`${v.file}: HTTP ${r.status}`);
     const data = new Uint8Array(await r.arrayBuffer());
     if (data.length !== v.size || (await sha256hex(data)) !== v.sha256) throw new Error(tr('badsum'));
@@ -711,7 +711,7 @@ if ('serial' in navigator)
 window.md5hex = md5hex; // checked by tools/installer_preview.js
 
 texts();
-fetch('versions.json', { cache: 'no-store' })
+fetch('../versions.json', { cache: 'no-store' })
   .then(r => (r.ok ? r.json() : []))
   .catch(() => [])
   .then(list => {

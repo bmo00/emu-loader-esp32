@@ -12,7 +12,7 @@ Hace falta la placa, un cable USB y una tarjeta SD en FAT32.
 > tensión de la flash al arrancar, y la flash puede recibir 1,8 V en lugar de 3,3 V.
 
 ## Instalador web
-Es el método más sencillo: el **[instalador web](https://bmo00.github.io/emu-loader-esp32/)** funciona
+Es el método más sencillo: el **[instalador web](https://bmo00.github.io/emu-loader-esp32/install/)** funciona
 con Chrome, Edge u Opera en un ordenador (Firefox, Safari y los navegadores móviles no admiten Web Serial).
 
 <img src="../images/installer.png" width="640" alt="Instalador web">
@@ -61,7 +61,7 @@ La versión en uso está en el pie del menú, a la derecha.
 | Cómo | |
 |---|---|
 | Sin cable | desde la página web de la placa o desde GitHub: ver [Actualizaciones del loader](wifi.md#loader). La configuración guardada y la tarjeta no cambian |
-| Por USB | el [instalador web](https://bmo00.github.io/emu-loader-esp32/) (borra toda la flash, también los emparejamientos Bluetooth; saca antes la tarjeta de la placa), o `esptool.py --chip esp32 --baud 460800 write_flash 0x220000 loader-<versión>.bin` |
+| Por USB | el [instalador web](https://bmo00.github.io/emu-loader-esp32/install/) (borra toda la flash, también los emparejamientos Bluetooth; saca antes la tarjeta de la placa), o `esptool.py --chip esp32 --baud 460800 write_flash 0x220000 loader-<versión>.bin` |
 
 ## Ficheros de una release
 | Fichero | Dirección | Uso |
