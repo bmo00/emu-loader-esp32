@@ -2,7 +2,7 @@
 
 <p align="center"><img src="docs/images/logo.png" width="640" alt="Emu Loader ESP32"></p>
 
-**English** · [Español](README.es.md)
+**English** · [Español](README.es.md) · [Home page](https://bmo00.github.io/emu-loader-esp32/)
 
 Boot menu for ESP32 boards with VGA and an SD card slot (Lilygo TTGO VGA32, ESPectrum, ESPectrum+,
 Olimex ESP32-SBC-FabGL, RobGo-RG+; see [Boards](docs/en/boards.md)) that runs the emulators
@@ -25,7 +25,7 @@ board on, returns to the menu.
 The menu has four views and six themes: see [Appearance](docs/en/menu.md#appearance).
 
 ## Quick start
-1. **Install** from the [web installer](https://bmo00.github.io/emu-loader-esp32/) (Chrome, Edge or Opera on a computer, with a USB
+1. **Install** from the [web installer](https://bmo00.github.io/emu-loader-esp32/install/) (Chrome, Edge or Opera on a computer, with a USB
    cable), after a backup of the board, or with esptool: see [Installation](docs/en/installation.md).
 2. **Put an SD card** (FAT32), even an empty one: the loader makes `loader.ini` and its folders. Copy the
    emulator images into `/.loader/firmwares/espectrum`, `cpcesp` or `mspx`, or get them over WiFi (W).

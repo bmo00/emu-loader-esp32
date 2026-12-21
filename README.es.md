@@ -2,7 +2,7 @@
 
 <p align="center"><img src="docs/images/logo.png" width="640" alt="Emu Loader ESP32"></p>
 
-[English](README.md) · **Español**
+[English](README.md) · **Español** · [Página de inicio](https://bmo00.github.io/emu-loader-esp32/?lang=es)
 
 Menú de arranque para placas ESP32 con VGA y ranura de tarjeta SD (Lilygo TTGO VGA32, ESPectrum,
 ESPectrum+, Olimex ESP32-SBC-FabGL, RobGo-RG+; ver [Placas](docs/es/boards.md)) que
@@ -25,7 +25,7 @@ encender la placa, vuelves al menú.
 El menú tiene cuatro vistas y seis temas: ver [Apariencia](docs/es/menu.md#apariencia).
 
 ## Empezar
-1. **Instala el loader** con el [instalador web](https://bmo00.github.io/emu-loader-esp32/) (Chrome,
+1. **Instala el loader** con el [instalador web](https://bmo00.github.io/emu-loader-esp32/install/) (Chrome,
    Edge u Opera en un ordenador, con un cable USB), después de hacer una copia de la placa; o con
    esptool: ver [Instalación](docs/es/installation.md).
 2. **Pon una tarjeta SD** (FAT32), aunque esté vacía: el loader crea `loader.ini` y sus carpetas. Copia
