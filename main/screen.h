@@ -6,6 +6,7 @@
 
 #include "fabgl.h"
 
+#include "charset.h"
 #include "i18n.h"
 #include "pad.h"
 #include "themes.h"
@@ -49,8 +50,6 @@ RGB888 ink(RGB888 c);  // a colour as the theme draws it (grey themes: a grey)
 static const RGB888 INK(0, 0, 0), RED(255, 0, 0), YELLOW(255, 255, 0), GREEN(0, 255, 0), PURE_WHITE(255, 255, 255),
     PURE_CYAN(0, 255, 255), PURE_AMBER(255, 170, 0), PURE_GREY(170, 170, 170);
 
-std::string latin1(std::string const & utf8);  // the fonts are codepage 1252
-std::string utf8(std::string const & latin1);  // back, for text cut in that codepage
 std::string format(const char * fmt, const char * a);
 std::string format(const char * fmt, int a);
 Image loadImage(std::string const & name);  // artwork built in by tools/make_assets.js

@@ -6,6 +6,8 @@
 
 #include "miniz.h"  // the copy of ESP-IDF, also compiled into the firmware (main/CMakeLists.txt)
 
+#include "charset.h"
+
 // Memory for unzipping: PSRAM where there is one (16 KB and more go there by themselves, the 15 KB of
 // the state would stay in the internal RAM)
 #ifdef ESP_PLATFORM
@@ -70,7 +72,7 @@ bool zipEntries(std::string const & path, std::vector<ZipEntry> & entries) {
           z.compressed = u32(dir + p + 20);
           z.size = u32(dir + p + 24);
           z.localHeader = u32(dir + p + 42);
-          z.name.assign((const char *)dir + p + 46, nameLength);
+          z.name = zipName(std::string((const char *)dir + p + 46, nameLength), z.flags & 0x800);
           entries.push_back(z);
           p += 46 + nameLength + extra + comment;
         }

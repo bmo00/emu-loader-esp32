@@ -38,6 +38,10 @@ Any other folder created inside `firmwares` appears in the menu as one more emul
 | `.zip` | one or several compressed images. Each `.bin` or `.upg` inside appears as a version. There is no need to unzip it |
 | `.upg` | an update file of ESPectrum. It holds the same program as the `.bin` of that version and is installed the same way, regardless of the previous version. CPCESP and MSPX publish none |
 
+**Long names and other letters.** A name can take up to 248 bytes: a plain letter is one, an accented one two
+and a Japanese one three. The screen shows the letters of Western Europe; other signs appear as the nearest
+one (`–` as `-`, `ł` as `l`) and other alphabets as `?`. The files work the same.
+
 **Names.** The loader reads the version in the file name: `<emulator><separator><version>`. The
 separator can be `-`, `_`, `.` or a space, and capitals do not matter. The official names work as they
 are:

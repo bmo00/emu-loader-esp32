@@ -6,6 +6,8 @@
 #include <vector>
 
 #define UPLOAD_SUFFIX ".upload"  // file being received; renamed when complete and checked
+// Bytes of a name: what FatFs takes (255), with room for that suffix
+constexpr size_t MAX_NAME = 255 - (sizeof(UPLOAD_SUFFIX) - 1);
 
 struct FileInfo {
   std::string path;

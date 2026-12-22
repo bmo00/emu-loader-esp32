@@ -275,9 +275,19 @@ const NVS = {
 };
 let nvsUndo = null;
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(function answer(req, res) {
   const u = new URL(req.url, 'http://x'),
     q = k => u.searchParams.get(k) || '';
+  // the new name of a file comes in the body
+  if ((u.pathname === '/api/rename' || q('op') === 'rename') && req.to === undefined) {
+    const parts = [];
+    req.on('data', d => parts.push(d));
+    req.on('end', () => {
+      req.to = Buffer.concat(parts).toString();
+      answer(req, res);
+    });
+    return;
+  }
   if (Date.now() < down) return req.socket.destroy();
   if (u.pathname === '/') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -411,7 +421,7 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Disposition': `attachment; filename="${at.split('/').pop()}"` });
       return res.end(card.get(at));
     }
-    if (cardRo(at) || (op === 'rename' && cardRo(q('to')))) return json(res, 400, { error: 'readonly' });
+    if (cardRo(at) || (op === 'rename' && cardRo(req.to))) return json(res, 400, { error: 'readonly' });
     if (op === 'upload') {
       const parts = [];
       req.on('data', d => parts.push(d));
@@ -436,7 +446,7 @@ const server = http.createServer((req, res) => {
       return json(res, 200, {});
     }
     if (op === 'rename') {
-      const to = q('to');
+      const to = req.to;
       if (!card.has(at)) return json(res, 404, { error: 'missing' });
       if (card.has(to)) return json(res, 409, { error: 'exists' });
       for (const k of [...card.keys()])
@@ -513,8 +523,8 @@ const server = http.createServer((req, res) => {
       i = list ? list.findIndex(e => e[0] === entry) : -1;
     if (i < 0) return json(res, 404, { error: 'missing' });
     if (u.pathname === '/api/delete') list.splice(i, 1);
-    else if (list.some(e => e[0] === q('to'))) return json(res, 422, { error: 'zipedit' });
-    else list[i][0] = q('to');
+    else if (list.some(e => e[0] === req.to)) return json(res, 422, { error: 'zipedit' });
+    else list[i][0] = req.to;
     if (!list.length) {
       zips.delete(q('path'));
       files.delete(q('path'));
@@ -627,7 +637,7 @@ const server = http.createServer((req, res) => {
     return files.delete(q('path')) ? json(res, 200, {}) : json(res, 404, { error: 'missing' });
   if (u.pathname === '/api/rename') {
     const from = q('path'),
-      to = q('to');
+      to = req.to;
     if (!valid(to)) return json(res, 400, { error: 'path' });
     if (files.has(to)) return json(res, 409, { error: 'exists' });
     files.set(to, files.get(from));
@@ -912,6 +922,23 @@ const server = http.createServer((req, res) => {
   await answer(true, 'readme.txt');
   await p.waitForSelector('#sdlist .item:has-text("readme.txt")');
   check(card.has('Games/Spectrum/readme.txt'), 'renamed in its folder');
+  // a name as long as the card takes, with an accent apart from its letter as macOS gives it
+  const long = 'Compilacio\u0301n_de_juegos_'.repeat(9);
+  await p.click('#sdlist .item:has-text("mine.bin") .menu > button');
+  await p.click('#sdlist .item:has-text("mine.bin") .pop .act-ren');
+  await answer(true, long);
+  const joined = long.normalize('NFC');
+  await p.waitForSelector(`#sdlist .item:has-text("${joined}")`);
+  check(card.has('Games/Spectrum/' + joined), 'a long name, its accents with their letters');
+  const wide = p.viewportSize();
+  await p.setViewportSize({ width: 390, height: 844 });
+  check(await p.evaluate(() => document.documentElement.scrollWidth <= 392), 'a long name fits on a phone');
+  await p.screenshot({ path: path.join(ROOT, `out/preview/web-long-${lang}.png`) });
+  await p.setViewportSize(wide);
+  await p.click(`#sdlist .item:has-text("${joined}") .menu > button`);
+  await p.click(`#sdlist .item:has-text("${joined}") .pop .act-ren`);
+  await answer(true, 'mine.bin');
+  await p.waitForSelector('#sdlist .item:has-text("mine.bin")');
   await p.click('#sdlist .item:has-text("readme.txt") .menu > button');
   await p.click('#sdlist .item:has-text("readme.txt") .pop .act-ren');
   await answer(true, 'Docs/readme.txt');

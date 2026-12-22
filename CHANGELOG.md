@@ -11,6 +11,10 @@
 ### Changes
 
 - Names of files with accents and other letters outside English are right when they are sent from the web page.
+- Images with long names are in the menu: those over some 53 letters were left out without a word. The web page
+  and the FTP server take names of up to 248 bytes, twice as long as before.
+- Curly quotes, dashes, accents written by macOS and letters of Central Europe are shown on the screen as the
+  nearest letter instead of `?`, and the names inside old zips have their accents right.
 - The explorer of the web page opens folders with many files much faster.
 - The loader takes 62 KB less of the flash, and the WiFi mode a little less memory: parts that were never used
   are out (IPv6 among them), and its texts and tables are packed better.

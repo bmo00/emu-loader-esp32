@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "binfile.h"
+#include "charset.h"
 
 static uint16_t u16(const uint8_t * p) { return p[0] | p[1] << 8; }
 static uint32_t u32(const uint8_t * p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -21,7 +22,7 @@ static void put32(uint8_t * p, uint32_t v) {
 }
 
 bool zipEntryName(std::string const & name) {
-  if (name.empty() || name.size() > 200 || name[0] == '/' || name.back() == '/') return false;
+  if (name.empty() || name.size() > 255 || name[0] == '/' || name.back() == '/') return false;
   size_t from = 0;
   for (;;) {
     size_t slash = name.find('/', from);
@@ -37,7 +38,8 @@ bool zipEntryName(std::string const & name) {
 
 struct Record {
   std::vector<uint8_t> raw;
-  std::string name;
+  std::string name;  // as zipEntries gives it
+  std::string stored;
 };  // central directory record
 
 static bool readAt(FILE * f, uint32_t at, void * p, size_t n) {
@@ -88,7 +90,8 @@ bool zipRewrite(std::string const & zip, std::string const & entry, std::string 
     }
     Record r;
     r.raw.assign(cd.begin() + p, cd.begin() + p + len);
-    r.name.assign((const char *)&cd[p + 46], u16(&cd[p + 28]));
+    r.stored.assign((const char *)&cd[p + 46], u16(&cd[p + 28]));
+    r.name = zipName(r.stored, u16(&cd[p + 8]) & 0x800);
     if (r.name == entry) found = true;
     if (!newName.empty() && r.name == newName && newName != entry) {
       fclose(in);
@@ -122,7 +125,10 @@ bool zipRewrite(std::string const & zip, std::string const & entry, std::string 
   }
   for (auto & r : records) {
     if (r.name == entry && newName.empty()) continue;
-    const std::string & name = r.name == entry ? newName : r.name;
+    bool renamed = r.name == entry;
+    const std::string & name = renamed ? newName : r.stored;
+    // the new name is UTF-8, and says so; the others stay as they were written
+    uint16_t utf8Mark = renamed ? 0x800 : 0;
     uint8_t * c = r.raw.data();
     uint32_t local = u32(c + 42), compressed = u32(c + 20);
     uint8_t h[30];
@@ -137,7 +143,7 @@ bool zipRewrite(std::string const & zip, std::string const & entry, std::string 
     }
     uint32_t data = local + 30 + u16(h + 26) + u16(h + 28);
     // sizes and CRC from the central directory, so no data descriptor is needed after the data
-    put16(h + 6, u16(h + 6) & ~8);
+    put16(h + 6, (u16(h + 6) & ~8) | utf8Mark);
     memcpy(h + 14, c + 16, 12);
     put16(h + 26, name.size());
     uint32_t at = written;
@@ -156,11 +162,11 @@ bool zipRewrite(std::string const & zip, std::string const & entry, std::string 
     if (!ok) break;
     // central record: new name, offset, no data descriptor
     std::vector<uint8_t> rec(c, c + 46);
-    put16(&rec[8], u16(&rec[8]) & ~8);
+    put16(&rec[8], (u16(&rec[8]) & ~8) | utf8Mark);
     put16(&rec[28], name.size());
     put32(&rec[42], at);
     rec.insert(rec.end(), name.begin(), name.end());
-    rec.insert(rec.end(), r.raw.begin() + 46 + r.name.size(), r.raw.end());  // extra and comment
+    rec.insert(rec.end(), r.raw.begin() + 46 + r.stored.size(), r.raw.end());  // extra and comment
     central.insert(central.end(), rec.begin(), rec.end());
     ++kept;
   }

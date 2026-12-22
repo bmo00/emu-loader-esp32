@@ -1,0 +1,17 @@
+// The letters of names and texts: UTF-8 on the card, on the network and in the texts of the loader, one
+// byte a letter in the fonts of the screen (Latin-1). Plain C++, tested on the PC (tests/).
+#pragma once
+#include <string>
+
+// For the screen, a byte for each letter: what the fonts lack goes as the plain letter or sign nearest to
+// it (dashes, curly quotes, letters of Central Europe), an accent apart joins its letter (as macOS
+// writes them), and '?' stands for the rest.
+std::string latin1(std::string const & utf8);
+std::string utf8(std::string const & latin1);  // back, for text cut in that codepage
+
+// The first `bytes` bytes of the text at most, without cutting a letter in two.
+std::string utf8Cut(std::string const & s, size_t bytes);
+
+// A name inside a zip as UTF-8: old zips have it in codepage 437. marked: the zip says it is UTF-8
+// (bit 11 of its flags); some tools write UTF-8 without saying it, so a name that reads as such stays.
+std::string zipName(std::string const & raw, bool marked);
