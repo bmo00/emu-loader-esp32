@@ -6,13 +6,13 @@
     <title>Emu Loader ESP32</title>
     <meta
       name="description"
-      content="Boot menu for ESP32 boards with VGA and an SD card slot: keep the versions of ESPectrum (ZX Spectrum), CPCESP (Amstrad CPC) and MSPX (MSX) on the card and choose one when the board is turned on."
+      content="Boot menu for ESP32 boards with VGA output and an SD card slot. It keeps several versions of the ESPectrum (ZX Spectrum), CPCESP (Amstrad CPC) and MSPX (MSX) emulators on the card and starts the one selected."
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Emu Loader ESP32" />
     <meta
       property="og:description"
-      content="Boot menu for ESP32 boards with VGA and an SD card slot: keep the versions of ESPectrum (ZX Spectrum), CPCESP (Amstrad CPC) and MSPX (MSX) on the card and choose one when the board is turned on."
+      content="Boot menu for ESP32 boards with VGA output and an SD card slot. It keeps several versions of the ESPectrum (ZX Spectrum), CPCESP (Amstrad CPC) and MSPX (MSX) emulators on the card and starts the one selected."
     />
     <meta property="og:url" content="https://bmo00.github.io/emu-loader-esp32/" />
     <meta property="og:image" content="https://bmo00.github.io/emu-loader-esp32/images/menu-cards.png" />
@@ -27,7 +27,7 @@
         font:
           15px system-ui,
           sans-serif;
-        background: #111;
+        background: #000;
         color: #ddd;
       }
       a {
@@ -40,18 +40,10 @@
       header {
         background: #000;
         padding: 8px 14px 6px;
-        border-bottom: 4px solid;
-        border-image: linear-gradient(90deg, #f00 25%, #ff0 25% 50%, #0f0 50% 75%, #0ff 75%) 1;
-      }
-      header b {
-        color: #fa0;
-        font-size: 18px;
+        border-bottom: 2px solid #555;
       }
       header .home {
         display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        text-decoration: none;
       }
       header .sub {
         color: #9a9a9a;
@@ -77,9 +69,9 @@
         height: 26px;
         padding: 1px 6px;
         font: 14px monospace;
-        background: #111;
+        background: #000;
         color: #eee;
-        border: 1px solid #333;
+        border: 1px solid #555;
         cursor: pointer;
       }
       main,
@@ -96,7 +88,7 @@
         margin: 0 0 12px;
       }
       h2 {
-        color: #fa0;
+        color: #0ff;
         font-size: 18px;
         font-weight: normal;
         margin: 36px 0 12px;
@@ -132,15 +124,22 @@
         align-items: center;
         min-height: 38px;
         padding: 4px 14px;
-        background: #222;
-        border: 1px solid #0ff;
+        background: #000;
+        border: 2px solid #555;
         text-decoration: none;
+        color: #ddd;
       }
       .btn.main {
-        background: #033;
+        background: #05a;
+        color: #fff;
+        border-color: #0ff;
+      }
+      .btn.main:hover {
+        background: #06c;
       }
       .btn:hover {
-        background: #044;
+        background: #000;
+        border-color: #0ff;
       }
       img {
         display: block;
@@ -150,7 +149,7 @@
       .hero > img,
       .shot img {
         width: 100%;
-        border: 1px solid #333;
+        border: 2px solid #555;
       }
       ol {
         list-style: none;
@@ -167,7 +166,7 @@
       }
       li,
       .card {
-        border: 1px solid #333;
+        border: 2px solid #555;
         padding: 12px;
         line-height: 1.5;
       }
@@ -176,6 +175,24 @@
         content: counter(n);
         color: #0ff;
         margin-right: 8px;
+      }
+      .card {
+        position: relative;
+      }
+      .card a {
+        color: #fff;
+        text-decoration: none;
+      }
+      /* the whole card is the link */
+      .card a::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+      }
+      .card:hover,
+      .card:focus-within {
+        background: #05a;
+        border-color: #0ff;
       }
       .card p {
         margin: 0;
@@ -234,13 +251,17 @@
         header .sub {
           visibility: hidden;
         }
+        header .logo {
+          width: 166px;
+          height: 21px;
+        }
       }
     </style>
   </head>
   <body>
     <header>
       <div class="top">
-        <a class="home" href="./"><img src="icon.svg" width="26" height="26" alt="" /><b>Emu Loader ESP32</b></a>
+        <a class="home" href="./"><img class="logo" src="logo.svg" width="221" height="28" alt="Emu Loader ESP32" /></a>
         <span class="sub"></span>
         <select id="lang" aria-label="Language">
           <option value="en">English</option>
@@ -264,30 +285,32 @@
     <main>
       <section class="hero">
         <div>
-          <h1 data-t="title">All your emulators on the SD card, and a menu to choose one</h1>
+          <h1 data-t="title">Boot menu for the ESPectrum, CPCESP and MSPX emulators</h1>
           <p data-t="intro">
-            Boot menu for ESP32 boards with VGA and an SD card slot. It runs ESPectrum (ZX Spectrum), CPCESP (Amstrad
-            CPC) and MSPX (MSX), in the version you want, each with its own settings.
+            For ESP32 boards with VGA output and an SD card slot. The card holds several versions of each emulator (ZX
+            Spectrum, Amstrad CPC and MSX), and the menu starts the one selected when the board is switched on. Each
+            version keeps its own settings.
           </p>
           <div class="row">
-            <a class="btn main" id="install" href="install/" data-t="install">Install from the browser</a>
+            <a class="btn main" id="install" href="install/" data-t="install">Web installer</a>
             <a class="btn" href="#features" data-t="features">Features</a>
             <a class="btn" data-doc="README" href="https://github.com/bmo00/emu-loader-esp32#readme" data-t="docs"
               >Documentation</a
             >
           </div>
           <p class="hint" data-t="browsers">
-            The installer needs Chrome, Edge or Opera on a computer, and a USB cable. It can back up the board first.
+            The installer requires Chrome, Edge or Opera on a computer and a USB cable. It includes a backup of the
+            board before the installation.
           </p>
         </div>
         <img src="images/menu-cards.png" width="960" height="720" alt="Emu Loader ESP32" />
       </section>
 
-      <h2 data-t="how">How it works</h2>
+      <h2 data-t="how">Getting started</h2>
       <ol>
-        <li data-t="how1">Install the loader over USB, once.</li>
-        <li data-t="how2">Copy the images of the emulators to the card, or download them over WiFi.</li>
-        <li data-t="how3">Turn the board on and choose one. The reset button brings you back to the menu.</li>
+        <li data-t="how1">Install the loader from the browser, over USB.</li>
+        <li data-t="how2">Copy the emulator images to the SD card, or download them over WiFi.</li>
+        <li data-t="how3">Switch the board on and select an emulator. The reset button returns to the menu.</li>
       </ol>
 
       <h2 id="features" data-t="features">Features</h2>
@@ -302,8 +325,8 @@
             >
           </h3>
           <p data-t="menu-text">
-            Four views and six themes, in five languages. A card for each emulator, number keys to boot it at once, auto
-            boot and help on the screen.
+            Four views and six themes, in five languages. Direct start of each emulator with the number keys, automatic
+            start and on-screen help.
           </p>
         </div>
         <div class="card">
@@ -316,8 +339,8 @@
             >
           </h3>
           <p data-t="versions-text">
-            ESPectrum, CPCESP and MSPX, with as many versions of each as fit on the card, as .bin, .upg or .zip files.
-            Up to 16 more emulators with a line in a text file.
+            Several versions of ESPectrum, CPCESP and MSPX on the same card, as .bin, .upg or .zip files. Up to 16
+            additional emulators can be configured.
           </p>
         </div>
         <div class="card">
@@ -326,11 +349,11 @@
               data-doc="technical.md"
               href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/technical.md"
               data-t="flash"
-              >Only what changes</a
+              >Optimised flashing</a
             >
           </h3>
           <p data-t="flash-text">
-            Only the flash sectors that differ are written, and the result is verified. The version already on the board
+            Only the flash sectors that differ are written, and the result is verified. The version already loaded
             starts without flashing.
           </p>
         </div>
@@ -340,12 +363,12 @@
               data-doc="emulator-settings.md"
               href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/emulator-settings.md"
               data-t="settings"
-              >Settings of each version</a
+              >Settings per version</a
             >
           </h3>
           <p data-t="settings-text">
-            Each version keeps its own: saved to the card when you change, restored when you come back. A new version
-            can start with those of the one before it.
+            The settings of each version are saved to the card when another is loaded and restored when it is used
+            again. A new version can inherit those of the previous one.
           </p>
         </div>
         <div class="card">
@@ -354,12 +377,12 @@
               data-doc="menu.md"
               href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/menu.md"
               data-t="images"
-              >Recognised images</a
+              >Image identification</a
             >
           </h3>
           <p data-t="images-text">
-            Each file is known by its contents: real version, date, origin and whether it is official. What cannot run
-            on your board is marked and not flashed.
+            Each image is identified by its contents: version, date, origin and whether it is official. Those not
+            compatible with the board are marked and are not flashed.
           </p>
         </div>
         <div class="card">
@@ -368,11 +391,11 @@
               data-doc="boards.md"
               href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/boards.md"
               data-t="boards"
-              >Boards</a
+              >Board detection</a
             >
           </h3>
           <p data-t="boards-text">
-            It recognises the board by itself, with or without PSRAM, and leaves the emulators set for it.
+            Automatic detection of the model and its PSRAM. The emulators start already configured for the board.
           </p>
         </div>
         <div class="card">
@@ -385,8 +408,8 @@
             >
           </h3>
           <p data-t="video-text">
-            VGA at 60 and 50 Hz and CRT at 15 kHz for TV sets. The first start tries the modes until you see the
-            picture.
+            VGA modes at 60 and 50 Hz, and 15 kHz CRT modes for television sets. The first start searches for a
+            compatible mode.
           </p>
         </div>
         <div class="card">
@@ -399,8 +422,8 @@
             >
           </h3>
           <p data-t="controllers-text">
-            PS/2 and ZX Spectrum keyboards, DB9 joysticks for Atari and Mega Drive, and PS/2 mouse. The whole menu works
-            with a joystick alone.
+            PS/2 and ZX Spectrum keyboards, DB9 joysticks (Atari and Mega Drive) and PS/2 mouse. The menu can be
+            operated entirely with a joystick.
           </p>
         </div>
         <div class="card">
@@ -413,8 +436,8 @@
             >
           </h3>
           <p data-t="bluetooth-text">
-            Pads for Xbox, PlayStation, Switch, Wii, 8BitDo and others, with their battery. Paired once for the loader
-            and the emulators that have Bluetooth.
+            Xbox, PlayStation, Switch, Wii, 8BitDo and other pads, with battery level. A single pairing serves the
+            loader and the emulators with Bluetooth support.
           </p>
         </div>
         <div class="card">
@@ -423,12 +446,12 @@
               data-doc="wifi.md"
               href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/wifi.md"
               data-t="wifi"
-              >WiFi</a
+              >WiFi management</a
             >
           </h3>
           <p data-t="wifi-text">
-            A web page for the phone and the computer: upload images, organise them, start one, change the logos and the
-            settings. A QR code opens it.
+            Web page of the board, for phones and computers: upload and organise images, start a version and change
+            logos and settings.
           </p>
         </div>
         <div class="card">
@@ -441,8 +464,8 @@
             >
           </h3>
           <p data-t="online-text">
-            It looks for new versions of the emulators and downloads them straight to the card, checked, from the page
-            or from the board.
+            Search for new versions of the emulators and direct download to the card, with integrity checks, from the
+            web page or from the board.
           </p>
         </div>
         <div class="card">
@@ -452,8 +475,8 @@
             >
           </h3>
           <p data-t="sd-text">
-            The whole card from the browser: upload, download, rename, move and delete. Next to each game, the emulators
-            that read it.
+            Full management of the card from the browser: upload, download, rename, move and delete files. It shows the
+            emulators compatible with each file.
           </p>
         </div>
         <div class="card">
@@ -466,7 +489,7 @@
             >
           </h3>
           <p data-t="nvs-text">
-            The settings each emulator keeps in the flash: see them, change them and compare two versions.
+            Viewing, editing and comparison of the settings that the emulators keep in the flash memory.
           </p>
         </div>
         <div class="card">
@@ -479,8 +502,7 @@
             >
           </h3>
           <p data-t="diag-text">
-            Live memory and processor load, screenshots of any screen, a log on the card and a report ready if something
-            fails.
+            Memory and processor load in real time, screenshots, log on the card and fault reports.
           </p>
         </div>
         <div class="card">
@@ -489,12 +511,12 @@
               data-doc="installation.md"
               href="https://github.com/bmo00/emu-loader-esp32/blob/main/docs/en/installation.md"
               data-t="update"
-              >Updates</a
+              >Updates of the loader</a
             >
           </h3>
           <p data-t="update-text">
-            Over WiFi, from a file or from the card. A power cut during an update does not leave the board without a
-            loader.
+            Over WiFi, from a file or from the card. A power failure during the update does not leave the board without
+            a loader.
           </p>
         </div>
       </div>
@@ -503,7 +525,7 @@
           data-doc="features"
           href="https://github.com/bmo00/emu-loader-esp32/blob/main/README.md#features"
           data-t="all"
-          >The full list of features</a
+          >Complete list of features</a
         >
       </p>
 
@@ -529,7 +551,7 @@
           ></a
         ><a class="shot" href="images/help.png"
           ><img src="images/help.png" width="960" height="720" alt="" loading="lazy" /><span data-t="shot-help"
-            >Help on the board</span
+            >On-screen help</span
           ></a
         ><a class="shot" href="images/video-modes.png"
           ><img src="images/video-modes.png" width="960" height="720" alt="" loading="lazy" /><span
@@ -574,13 +596,13 @@
 
       <h2 data-t="supported">Supported boards</h2>
       <p>Lilygo TTGO VGA32 · ESPectrum · ESPectrum+ · Olimex ESP32-SBC-FabGL · RobGo-RG+</p>
-      <a class="btn main" href="install/" data-t="install">Install from the browser</a>
+      <a class="btn main" href="install/" data-t="install">Web installer</a>
     </main>
     <footer>
       <nav>
         <a href="https://github.com/bmo00/emu-loader-esp32" data-t="code">Source code</a>
         <a href="https://github.com/bmo00/emu-loader-esp32/releases" data-t="releases">Releases</a>
-        <a href="https://github.com/bmo00/emu-loader-esp32/blob/main/CHANGELOG.md" data-t="changes">Changes</a>
+        <a href="https://github.com/bmo00/emu-loader-esp32/blob/main/CHANGELOG.md" data-t="changes">Changelog</a>
         <a href="https://github.com/bmo00/emu-loader-esp32/blob/main/ROADMAP.md" data-t="roadmap">Roadmap</a>
         <a href="https://github.com/bmo00/emu-loader-esp32/issues" data-t="issues">Report a problem</a>
       </nav>

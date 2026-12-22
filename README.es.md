@@ -4,164 +4,167 @@
 
 [English](README.md) · **Español** · [Página de inicio](https://bmo00.github.io/emu-loader-esp32/?lang=es)
 
-Menú de arranque para placas ESP32 con VGA y ranura de tarjeta SD (Lilygo TTGO VGA32, ESPectrum,
-ESPectrum+, Olimex ESP32-SBC-FabGL, RobGo-RG+; ver [Placas](docs/es/boards.md)) que
-ejecuta los emuladores ESPectrum (ZX Spectrum), CPCESP (Amstrad CPC) y MSPX (MSX).
+Menú de arranque para placas ESP32 con salida VGA y ranura de tarjeta SD: Lilygo TTGO VGA32, ESPectrum,
+ESPectrum+, Olimex ESP32-SBC-FabGL y RobGo-RG+ (ver [Placas](docs/es/boards.md)). Ejecuta los emuladores
+ESPectrum (ZX Spectrum), CPCESP (Amstrad CPC) y MSPX (MSX).
 
 > **Proyecto independiente.** Emu Loader ESP32 no es un producto oficial: el autor de ESPectrum,
-> CPCESP y MSPX no lo hace ni le da soporte. Los problemas con el loader, por favor, en las
-> [issues de este repositorio](https://github.com/bmo00/emu-loader-esp32/issues), no a los
+> CPCESP y MSPX no lo desarrolla ni le da soporte. Los problemas con el loader se notifican en las
+> [issues de este repositorio](https://github.com/bmo00/emu-loader-esp32/issues), no en los
 > emuladores.
 
-Guardas las imágenes de los emuladores en la tarjeta SD y eliges una en el menú. El loader la flashea en la
-placa, le devuelve la configuración que tenía la última vez y la arranca. Con el botón de reset, o al
-encender la placa, vuelves al menú.
+Las imágenes de los emuladores se guardan en la tarjeta SD y se seleccionan en el menú. El loader flashea la
+imagen elegida en la placa, restaura su última configuración y la inicia. El botón de reset, o encender de
+nuevo la placa, vuelve al menú.
 
-- **Sin sacar la tarjeta:** envía imágenes nuevas por WiFi desde un navegador, o descárgalas de GitHub.
-- **Se maneja con** teclado (PS/2, el del ZX Spectrum o Bluetooth), joysticks DB9 y mandos Bluetooth.
+- **Gestión sin extraer la tarjeta:** las imágenes se envían por WiFi desde un navegador o se descargan de GitHub.
+- **Dispositivos de entrada:** teclado (PS/2, ZX Spectrum o Bluetooth), joysticks DB9 y mandos Bluetooth.
 
 <img src="docs/images/menu-cards.png" width="480" alt="Menú principal">
 
-El menú tiene cuatro vistas y seis temas: ver [Apariencia](docs/es/menu.md#apariencia).
+El menú dispone de cuatro vistas y seis temas: ver [Apariencia](docs/es/menu.md#apariencia).
 
-## Empezar
-1. **Instala el loader** con el [instalador web](https://bmo00.github.io/emu-loader-esp32/install/) (Chrome,
-   Edge u Opera en un ordenador, con un cable USB), después de hacer una copia de la placa; o con
-   esptool: ver [Instalación](docs/es/installation.md).
-2. **Pon una tarjeta SD** (FAT32), aunque esté vacía: el loader crea `loader.ini` y sus carpetas. Copia
-   las imágenes de los emuladores en `/.loader/firmwares/espectrum`, `cpcesp` o `mspx`, o descárgalas por
-   WiFi (W).
-3. **Enciende la placa.** Prueba los modos de vídeo uno a uno: pulsa Enter cuando veas bien la
-   imagen. Luego elige el idioma por su bandera, y un emulador, y pulsa Enter.
+## Puesta en marcha
+1. **Instalar el loader** con el [instalador web](https://bmo00.github.io/emu-loader-esp32/install/) (Chrome,
+   Edge u Opera en un ordenador, con un cable USB) o con esptool. Se recomienda hacer antes una copia de
+   seguridad de la placa: ver [Instalación](docs/es/installation.md).
+2. **Insertar una tarjeta SD** (FAT32), que puede estar vacía: el loader crea `loader.ini` y sus carpetas. Las
+   imágenes de los emuladores se copian en `/.loader/firmwares/espectrum`, `cpcesp` o `mspx`, o se descargan
+   por WiFi (tecla W).
+3. **Encender la placa.** El loader prueba los modos de vídeo uno a uno; el modo se confirma con Enter cuando la
+   imagen se ve correctamente. A continuación se seleccionan el idioma y el emulador.
 
 ## Características
-Todo lo que hace el loader, por temas. Cada título lleva a la página con los detalles.
+Relación completa de las funciones del loader, por temas. Cada título enlaza con la página que las detalla.
 
 ### [Menú](docs/es/menu.md)
-- Cuatro vistas (tarjetas, minimalista, lista, carrusel) y seis temas (Grafito, Noche, Grises, Spectrum, Amstrad,
-  MSX).
-- Cinco idiomas: español, inglés, portugués, italiano y francés, que se eligen por su bandera en el primer
+- Cuatro vistas (tarjetas, minimalista, lista y carrusel) y seis temas (Grafito, Noche, Grises, Spectrum,
+  Amstrad y MSX).
+- Cinco idiomas: español, inglés, portugués, italiano y francés. Se seleccionan por su bandera en el primer
   arranque.
-- Una tarjeta por emulador, con su logo, cuántas versiones hay y los ordenadores que emula.
-- Teclas numéricas: del 1 al 9 arrancan al momento el emulador de esa tarjeta.
-- Autoarranque del emulador cargado, o de una versión fija, tras los segundos que elijas.
-- Recuerda la última versión arrancada de cada emulador.
+- Una tarjeta por emulador, con su logo, el número de versiones y los ordenadores que emula.
+- Teclas numéricas: del 1 al 9 inician directamente el emulador de la tarjeta correspondiente.
+- Arranque automático del emulador cargado, o de una versión fija, tras un tiempo configurable.
+- Se recuerda la última versión iniciada de cada emulador.
 - Filtro por tipo: release, release candidate, prerelease, beta o alpha.
-- Ayuda en la propia placa: teclas, botones de cada tipo de mando y qué significa cada marca.
-- Cada pantalla nombra las teclas o los botones de lo último que has usado.
-- Opciones por secciones, cada una con su explicación, y salvapantallas.
+- Ayuda en pantalla: teclas, botones de cada tipo de mando y significado de las marcas.
+- Las indicaciones de cada pantalla corresponden al último dispositivo utilizado (teclado, joystick o mando).
+- Opciones agrupadas por secciones, con una descripción de cada una, y salvapantallas.
 
 ### [Emuladores y versiones](docs/es/sd-card.md#imágenes-de-los-emuladores)
-- ESPectrum, CPCESP y MSPX, con tantas versiones de cada uno como quepan en la tarjeta.
-- Hasta 16 emuladores más con una [línea en `loader.ini`](docs/es/extra-emulators.md): nombre, sistema, modelos,
-  repositorio y logo. Hay nueve listos para copiar, como ESPeccy, C64, Apple II o PC/XT.
-- Imágenes `.bin`, ficheros de actualización `.upg` y `.zip` con una o varias imágenes, sin descomprimirlos.
-- Subcarpetas de hasta tres niveles, y las versiones en el orden en que se publicaron.
-- Solo se escriben los sectores de la flash que cambian, y se comprueba el resultado. La versión que ya está
-  en la placa arranca sin flashear.
-- Si un emulador cambió su propio programa (con una ROM propia, por ejemplo), conserva ese cambio.
+- ESPectrum, CPCESP y MSPX. El número de versiones solo depende de la capacidad de la tarjeta.
+- Hasta 16 emuladores adicionales, configurados con una [línea en `loader.ini`](docs/es/extra-emulators.md):
+  nombre, sistema, modelos, repositorio y logo. Se incluyen nueve ejemplos listos para copiar, como ESPeccy,
+  C64, Apple II o PC/XT.
+- Imágenes `.bin`, ficheros de actualización `.upg` y ficheros `.zip` con una o varias imágenes, sin necesidad de
+  descomprimirlos.
+- Subcarpetas de hasta tres niveles y versiones ordenadas por fecha de publicación.
+- Solo se escriben los sectores de la flash que difieren, y se verifica el resultado. La versión ya cargada en la
+  placa se inicia sin flashear.
+- Las modificaciones que un emulador hace en su propio programa (por ejemplo, una ROM personalizada) se conservan.
 
-### [Reconocimiento de imágenes](docs/es/menu.md#huellas-y-origen)
-- Cada imagen se conoce por su contenido (SHA-256), se llame como se llame, con una lista de más de 150.
-- Muestra la versión real, su fecha, su tipo, dónde se publica (GitHub, Patreon, web) y si es el fichero
-  oficial.
-- Averigua qué necesita cada imagen: PSRAM, el teclado del ESPectrum+, Bluetooth, particiones antiguas.
-- Lo que no puede arrancar en tu placa se marca y no se flashea.
-- La lista de imágenes conocidas se actualiza sola por WiFi.
+### [Identificación de imágenes](docs/es/menu.md#huellas-y-origen)
+- Cada imagen se identifica por su contenido (SHA-256), con independencia del nombre del fichero, mediante una
+  lista de más de 150 versiones.
+- Se muestran la versión real, la fecha, el tipo, el origen (GitHub, Patreon o web) y si el fichero es el oficial.
+- Se detectan los requisitos de cada imagen: PSRAM, teclado del ESPectrum+, Bluetooth y particiones antiguas.
+- Las imágenes no compatibles con la placa se señalan y no se flashean.
+- La lista de imágenes conocidas se actualiza por WiFi.
 
 ### [Configuración de los emuladores](docs/es/emulator-settings.md)
-- Cada versión conserva su propia configuración: se guarda en la tarjeta al cambiar y se recupera al volver.
-- Las copias se comprueban, y se guarda la anterior por si una se daña.
-- Una versión nueva puede empezar con la configuración de la anterior.
-- La configuración de una versión se borra con una tecla.
+- Cada versión conserva su propia configuración, que se guarda en la tarjeta al cargar otra y se restaura al
+  volver a utilizarla.
+- Las copias se verifican, y se mantiene la anterior por si alguna resultara dañada.
+- Una versión nueva puede heredar la configuración de la anterior.
+- La configuración de una versión se puede borrar desde el menú.
 
-Lo que el loader puede dejar puesto en ESPectrum, CPCESP y MSPX antes de arrancarlos, en las versiones que
-tienen cada opción:
+Ajustes que el loader puede establecer en ESPectrum, CPCESP y MSPX antes de iniciarlos, en las versiones que
+disponen de cada opción:
 
-- el modo de vídeo del menú, y la sincronización compuesta para SCART;
-- la placa y su PSRAM, para que no tengan que preguntar;
-- el adaptador DB9 o el ratón PS/2 que ha encontrado;
-- los dispositivos Bluetooth, ya asignados (ESPectrum 1.5 y MSPX 0.1);
-- sin mensaje de inicio;
-- el botón de reset apagado, para placas que se reinician una y otra vez.
+- modo de vídeo del menú y sincronización compuesta para SCART;
+- modelo de placa y PSRAM;
+- adaptador DB9 o ratón PS/2 detectado;
+- dispositivos Bluetooth, ya asignados (ESPectrum 1.5 y MSPX 0.1);
+- supresión del mensaje de inicio;
+- desactivación del botón de reset, para placas que se reinician de forma continua.
 
 ### [Placas](docs/es/boards.md)
-- Reconoce por sí solo la Lilygo TTGO VGA32, ESPectrum, ESPectrum+, Olimex ESP32-SBC-FabGL y RobGo-RG+.
-- Un solo programa para placas con y sin PSRAM.
-- Corrige el voltaje de la flash y la PSRAM cuando la tarjeta hace que la placa arranque a 1,8 V, lo que la
-  dejaba sin PSRAM.
-- Las salidas de audio se mantienen en silencio en el menú.
+- Detección automática de Lilygo TTGO VGA32, ESPectrum, ESPectrum+, Olimex ESP32-SBC-FabGL y RobGo-RG+.
+- Un único programa para placas con y sin PSRAM.
+- Corrección de la tensión de la flash y la PSRAM cuando la tarjeta provoca un arranque a 1,8 V, que impedía
+  utilizar la PSRAM.
+- Salidas de audio silenciadas en el menú.
 
 ### [Vídeo](docs/es/menu.md#modos-de-vídeo)
 - Diez modos: VGA a 60 y 50 Hz, y CRT a 15 kHz para televisores.
-- Búsqueda automática en el primer arranque: pulsa Enter cuando veas bien la imagen.
-- Un modo elegido en el menú vuelve atrás solo si no lo confirmas.
-- Teclas al encender para elegir el modo a ciegas, y las teclas de arranque de cada emulador, en el menú.
-- Posición de la imagen y sincronización compuesta para CRT.
+- Búsqueda automática en el primer arranque, con confirmación del modo mediante Enter.
+- Si un modo seleccionado en el menú no se confirma, se restablece el anterior.
+- Selección del modo con teclas al encender la placa, sin necesidad de ver la imagen, y teclas de arranque de cada
+  emulador disponibles en el menú.
+- Ajuste de la posición de la imagen y sincronización compuesta para CRT.
 
 ### [Teclados, joysticks y ratones](docs/es/controllers.md)
-- Teclado PS/2 y el del ZX Spectrum de las placas ESPectrum, los dos a la vez.
-- Joysticks DB9 con un adaptador (ESPjoy, PowaJoy): Atari y Mega Drive de 3 o 6 botones, dos a la vez.
-- Ratón PS/2, que se deja activado en el emulador.
-- Teclados y ratones se pueden conectar y quitar con la placa encendida. Una marca muestra cada dispositivo
-  encontrado.
-- Todo el menú se maneja solo con un joystick o un mando, y hay un teclado en pantalla para la contraseña
-  del WiFi.
+- Teclado PS/2 y teclado ZX Spectrum de las placas ESPectrum, utilizables a la vez.
+- Joysticks DB9 mediante adaptador (ESPjoy, PowaJoy): Atari y Mega Drive de 3 o 6 botones, hasta dos simultáneos.
+- Ratón PS/2, que se activa en el emulador.
+- Conexión y desconexión de teclados y ratones con la placa encendida, con una marca por cada dispositivo detectado.
+- Manejo completo del menú con un joystick o un mando, incluido un teclado en pantalla para la contraseña del WiFi.
 
 ### [Bluetooth](docs/es/controllers.md#bluetooth)
-- Mandos de Xbox, DualShock, DualSense, Switch, Wii, Wii U, 8BitDo y otros, clásicos y BLE, más un teclado.
-- Hasta 4 dispositivos emparejados, con su estado y su batería. El mando vibra y muestra su número.
-- El mando 1 es siempre el mismo, enciendas el que enciendas primero.
-- Se emparejan una vez para el loader y los emuladores que tienen Bluetooth, en los dos sentidos (placas con
-  PSRAM).
-- Se pueden emparejar ratones para ESPectrum 1.5.
-- En el menú funciona también sin PSRAM.
+- Mandos de Xbox, DualShock, DualSense, Switch, Wii, Wii U, 8BitDo y otros, clásicos y BLE, además de un teclado.
+- Hasta 4 dispositivos emparejados, con indicación de estado y batería. Al conectarse, el mando vibra y muestra
+  su número.
+- La numeración de los mandos es fija, con independencia del orden en que se enciendan.
+- Un único emparejamiento para el loader y los emuladores con Bluetooth, en ambos sentidos (placas con PSRAM).
+- Emparejamiento de ratones para ESPectrum 1.5.
+- En el menú, el Bluetooth también está disponible en placas sin PSRAM.
 
 ### [WiFi](docs/es/wifi.md)
-- Se conecta a tu red, también a las ocultas, o crea la suya donde no hay ninguna.
-- Página web para el móvil y el ordenador en `http://esp32loader.local`, con un código QR para abrirla.
-- **Imágenes:** subir (también arrastrándolas), descargar, renombrar, mover y borrar, también dentro de un zip.
-- Las imágenes se reconocen antes de enviarlas y se comprueban en la tarjeta al llegar.
-- **Arrancar desde la página:** iniciar una versión, o flashearla y seguir en el modo WiFi.
-- **Logos:** cualquier imagen como logo de un emulador; la página la convierte.
-- **Ajustes:** los del loader, por secciones.
+- Conexión a la red local, incluidas las redes ocultas, o creación de una red propia si no hay ninguna disponible.
+- Página web para móvil y ordenador en `http://esp32loader.local`, con un código QR de acceso.
+- **Imágenes:** subir (también arrastrando los ficheros), descargar, renombrar, mover y borrar, incluso dentro de
+  un zip.
+- Identificación de las imágenes antes del envío y verificación en la tarjeta al recibirlas.
+- **Inicio desde la página:** iniciar una versión, o flashearla sin salir del modo WiFi.
+- **Logos:** cualquier imagen puede utilizarse como logo de un emulador; la página realiza la conversión.
+- **Ajustes:** los del loader, agrupados por secciones.
 
 ### [Descargas en línea](docs/es/wifi.md#novedades)
-- Busca versiones nuevas de los emuladores y del loader en GitHub y en los instaladores web oficiales.
-- Se descargan directamente a la tarjeta, desde la página o desde la placa, una a una o todas las nuevas.
-- Las descargas de GitHub se comprueban con su SHA-256.
-- Cada versión dice si es nueva, si está en la tarjeta o instalada, y si sirve para tu placa.
-- Versiones de prueba, solo si las pides.
-- Con la tarjeta vacía, ofrece los últimos ESPectrum y CPCESP.
+- Búsqueda de versiones nuevas de los emuladores y del loader en GitHub y en los instaladores web oficiales.
+- Descarga directa a la tarjeta, desde la página o desde la placa, de una versión o de todas las nuevas.
+- Verificación de las descargas de GitHub mediante SHA-256.
+- Indicación del estado de cada versión (nueva, en la tarjeta o instalada) y de su compatibilidad con la placa.
+- Versiones de prueba, de forma opcional.
+- Con la tarjeta vacía, se ofrecen las últimas versiones de ESPectrum y CPCESP.
 
 ### [Tarjeta SD](docs/es/sd-card.md)
-- Basta una tarjeta FAT32 vacía: el loader crea sus carpetas y `loader.ini`.
-- [Explorador de toda la tarjeta](docs/es/wifi.md#tarjeta-sd) en la página web: subir, descargar, carpeta nueva,
+- Solo se necesita una tarjeta FAT32 vacía: el loader crea sus carpetas y `loader.ini`.
+- [Explorador de toda la tarjeta](docs/es/wifi.md#tarjeta-sd) en la página web: subir, descargar, crear carpetas,
   renombrar, mover y borrar.
-- Junto a cada juego o programa, los emuladores que lo leen.
-- Todos los ajustes están en [`loader.ini`](docs/es/loader-ini.md), un fichero de texto con comentarios que se
+- Indicación de los emuladores compatibles con cada juego o programa.
+- Todos los ajustes se encuentran en [`loader.ini`](docs/es/loader-ini.md), un fichero de texto comentado que se
   puede editar en un ordenador.
-- Se puede cambiar la velocidad de la tarjeta.
+- Velocidad de la tarjeta configurable.
 
 ### [Explorador NVS](docs/es/wifi.md#explorador-nvs)
-- Muestra la configuración que cada emulador guarda en la flash, y la copia de cada versión.
-- Compara dos versiones y muestra solo lo que cambia.
-- Los valores se pueden cambiar, añadir y borrar, y deshacer en el emulador cargado.
+- Consulta de la configuración que cada emulador guarda en la flash y de la copia de cada versión.
+- Comparación de dos versiones, limitada a las diferencias.
+- Edición de valores: modificar, añadir y borrar, con opción de deshacer en el emulador cargado.
 
 ### [Diagnóstico](docs/es/wifi.md#diagnóstico)
-- Panel en vivo con la memoria, la PSRAM, la carga de cada núcleo y la pila de las tareas, en el menú, en el
-  modo WiFi y en la página web.
-- Capturas de cualquier pantalla con Impr Pant o un botón del mando, para verlas y descargarlas en la página.
-- Registro en la tarjeta, que se lee, se descarga o se borra desde la página.
-- Si el loader falla, se reinicia y guarda dónde estaba, listo para un informe en GitHub.
-- Ficheros de depuración en cada release, y `SHA256SUMS` para comprobar las descargas.
+- Panel en tiempo real con la memoria, la PSRAM, la carga de cada núcleo y la pila de las tareas, en el menú, en
+  el modo WiFi y en la página web.
+- Capturas de cualquier pantalla con Impr Pant o un botón del mando, que se consultan y descargan en la página.
+- Registro en la tarjeta, que se puede consultar, descargar o borrar desde la página.
+- En caso de fallo, el loader se reinicia y guarda la información necesaria para un informe en GitHub.
+- Ficheros de depuración en cada release y `SHA256SUMS` para verificar las descargas.
 
-### [Instalar y actualizar](docs/es/installation.md)
-- Instalador web por USB, en cinco idiomas, con copia y restauración de toda la placa.
-- Actualizaciones por WiFi, desde GitHub o con un fichero, o con `update.bin` en la tarjeta.
-- Un corte de luz durante la actualización no deja la placa sin loader, y una versión nueva que no arranca
-  se descarta.
-- Al terminar, el emulador que estaba cargado vuelve a su sitio con su configuración.
+### [Instalación y actualización](docs/es/installation.md)
+- Instalador web por USB, en cinco idiomas, con copia de seguridad y restauración de toda la placa.
+- Actualización por WiFi, desde GitHub o con un fichero, o mediante `update.bin` en la tarjeta.
+- Una interrupción de la alimentación durante la actualización no deja la placa sin loader, y una versión nueva que
+  no arranca se descarta.
+- Al finalizar, se restaura el emulador que estaba cargado, con su configuración.
 
 ## Documentación
 **Para usarlo**
