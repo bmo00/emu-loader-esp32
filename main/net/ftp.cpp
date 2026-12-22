@@ -60,8 +60,9 @@ static std::string stamp(int64_t t) {  // YYYYMMDDHHMMSS
   time_t s = (time_t)t;
   struct tm g;
   gmtime_r(&s, &g);
-  char b[24];
-  strftime(b, sizeof(b), "%Y%m%d%H%M%S", &g);
+  char b[72];  // room for any int, as the compiler asks
+  snprintf(b, sizeof(b), "%04d%02d%02d%02d%02d%02d", g.tm_year + 1900, g.tm_mon + 1, g.tm_mday, g.tm_hour, g.tm_min,
+           g.tm_sec);
   return b;
 }
 
@@ -421,8 +422,9 @@ void FtpSession::list(std::string const & arg, char kind) {
           time_t t = (time_t)e.time;
           struct tm g;
           gmtime_r(&t, &g);
-          char date[16];
-          strftime(date, sizeof(date), "%b %d  %Y", &g);
+          char date[32];
+          snprintf(date, sizeof(date), "%.3s %02d  %d", &"JanFebMarAprMayJunJulAugSepOctNovDec"[g.tm_mon * 3],
+                   g.tm_mday, g.tm_year + 1900);
           text += std::string(e.dir ? "drwxr-xr-x" : "-rw-r--r--") + " 1 ftp ftp " + decimal(e.size) + " " + date +
                   " " + e.name;
         }

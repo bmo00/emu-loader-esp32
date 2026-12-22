@@ -1,0 +1,13 @@
+Virtual keys in 2 bytes instead of 4: the tables of the keyboard layouts take half (10 KB of the program).
+
+--- a/src/fabutils.h
++++ b/src/fabutils.h
+@@ -1216,7 +1216,7 @@
+ /** \ingroup Enumerations
+  * @brief Represents each possible real or derived (SHIFT + real) key.
+  */
+-enum VirtualKey {
++enum VirtualKey : uint16_t {
+   VK_NONE,            /**< No character (marks the first virtual key) */
+ 
+   VK_SPACE,           /**< Space */

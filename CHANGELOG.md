@@ -12,6 +12,8 @@
 
 - Names of files with accents and other letters outside English are right when they are sent from the web page.
 - The explorer of the web page opens folders with many files much faster.
+- The loader takes 62 KB less of the flash, and the WiFi mode a little less memory: parts that were never used
+  are out (IPv6 among them), and its texts and tables are packed better.
 
 ## [1.0.8] - 2026-12-22
 
