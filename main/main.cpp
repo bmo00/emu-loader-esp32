@@ -152,6 +152,7 @@ static int64_t startBoard(BoardInfo & board, size_t & netFreed) {
 // loader.ini, and what the board found, given to the screens and to the rest of the loader.
 static void applySettings(BoardInfo & board, size_t netFreed) {
   config.load();
+  config.movePasswords();
   ui.lang = config.lang;
   setTheme(config.theme);
   ui.layout = config.menu;

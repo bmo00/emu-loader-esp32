@@ -13,8 +13,8 @@
 ;  - The loader itself writes: video (V key, keys at power on, mode search),
 ;    filter (F key) and the options of the O screen (language, verify,
 ;    video_sync, log), which are applied as soon as the screen is left. The
-;    WiFi screen (W key) writes wifi_ssid, wifi_password, wifi_mode, ap_password
-;    and keyboard.
+;    WiFi screen (W key) writes wifi_ssid, wifi_mode and keyboard, and also
+;    wifi_password and ap_password if they are in this file.
 ; =============================================================================
 
 [loader]
@@ -208,11 +208,16 @@ ps2_port2=auto
 ; your own network. Networks can also be chosen on the screen (N key), with the
 ; PS/2 keyboard; hidden networks too.
 
-; Network to join and its password (empty for open networks). Names with
-; characters other than plain ASCII can only be written here.
+; Network to join. Names with characters other than plain ASCII can only be
+; written here.
 ; Default: empty (the list of networks is shown)
 wifi_ssid=
-wifi_password=
+
+; Password of that network. The one typed on the screen is not written here: it is
+; kept in the flash of the board. To keep it in this file instead, where anyone
+; with the card or the web page can read it, remove the ';' and write it after '='.
+; Default: the one in the flash
+;wifi_password=
 
 ; How to connect:
 ;   station = join the network of wifi_ssid
@@ -221,10 +226,11 @@ wifi_password=
 ; Default: station
 wifi_mode=station
 
-; Password of the own network (wifi_mode=ap), 8 to 63 characters. If empty, one
-; is generated, saved here and shown on the screen.
-; Default: empty
-ap_password=
+; Password of the own network (wifi_mode=ap), 8 to 63 characters. Without one here,
+; the loader generates it, keeps it in the flash of the board too and shows it on
+; the screen.
+; Default: the one in the flash
+;ap_password=
 
 ; Name of the board on the network: http://<hostname>.local
 ; Default: esp32loader

@@ -47,9 +47,14 @@ struct Config {
   int centerX = 0, centerY = 0;  // picture position in CRT mode, -16 to 16
   int sdKHz = 19000;             // SD card clock; 19000 is what ESPectrum uses on this board
   // WiFi transfer (WiFi mode)
+  // The passwords are kept in the flash (secret.h), unless loader.ini has them: then they stay there
   std::string wifiSsid, wifiPassword;
+  bool wifiPasswordInIni = false;
   bool wifiAccessPoint = false;  // own network instead of joining one
   std::string apPassword;        // of the own network; generated the first time it is used
+  bool apPasswordInIni = false;
+  bool passwordNote = false;  // loader.ini says where the passwords are: the loader wrote it, or read it
+  bool passwordLine = false;  // it has a line for one of them, even empty
   std::string hostname = "esp32loader";
   std::string keyboard;  // layout for typing: us, uk, es, it, fr, de; empty: from the language
   std::string updateRepo = "bmo00/emu-loader-esp32";  // GitHub "owner/repo" of the loader releases
@@ -65,4 +70,8 @@ struct Config {
 
   void load();        // creates the file if it does not exist, and puts the official web installers in it
   bool save() const;  // keeps the comments written by the user
+  // Once after load(): the passwords of a loader.ini from before the flash kept them (without the note) go there
+  void movePasswords();
+  void readPasswords();  // from the flash, those loader.ini does not have
+  void keepPasswords();  // to the flash, those loader.ini does not have; to loader.ini if that fails. Then save()
 };

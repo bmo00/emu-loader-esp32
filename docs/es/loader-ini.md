@@ -59,9 +59,10 @@ la 1.0.
 ## WiFi
 | Ajuste | En `loader.ini` | Valores | Por defecto | Se cambia desde |
 |---|---|---|---|---|
-| Red | `wifi_ssid`, `wifi_password` | la red a la que conectarse; el valor es todo lo que hay después de `=` | vacío | N en el modo WiFi |
+| Red | `wifi_ssid` | la red a la que conectarse; el valor es todo lo que hay después de `=` | vacío | N en el modo WiFi |
+| Contraseña de la red | `wifi_password` | comentada: se [guarda en la flash](wifi.md#dónde-se-guarda-la-contraseña). Si se escribe aquí, se usa esta | la de la flash | N en el modo WiFi |
 | Tipo de red | `wifi_mode` | `station` se conecta a `wifi_ssid`; `ap` crea la red propia de la placa | `station` | N en el modo WiFi |
-| Contraseña de la red propia | `ap_password` | de 8 a 63 caracteres; si está vacía se genera una | vacío | |
+| Contraseña de la red propia | `ap_password` | de 8 a 63 caracteres. Comentada: se genera una y se [guarda en la flash](wifi.md#dónde-se-guarda-la-contraseña) | la de la flash | |
 | Nombre en la red | `hostname` | la página está en `http://<hostname>.local` | `esp32loader` | |
 | Distribución del teclado al escribir | `keyboard` | `us`, `uk`, `es`, `it`, `fr`, `de`, `be`, `no`; vacío: según el idioma | vacío | F2 al escribir |
 
