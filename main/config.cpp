@@ -10,6 +10,7 @@
 #include <sys/stat.h>
 
 #include "catalog.h"
+#include "secret.h"
 #include "text.h"
 #include "themes.h"
 
@@ -30,6 +31,14 @@ static const char * const TEMPLATE =
 static bool rawKey(std::string const & key) {
   return key == "wifi_ssid" || key == "wifi_password" || key == "ap_password";
 }
+
+// Written over the line of a password that is in the flash. NOTE_MARK tells load() that the user knows, so
+// a password without the ';' was put there on purpose
+static const char NOTE_MARK[] = "kept in the flash of the board";
+static const char NOTE[] = "; This password is kept in the flash of the board, not on the card. To keep it in\n"
+                           "; this file instead, remove the ';' and write it after the '=':\n";
+
+static bool passwordKey(std::string const & key) { return key == "wifi_password" || key == "ap_password"; }
 
 // Splits "key = value ; comment"; false for comments, sections and empty lines
 static bool parse(std::string const & line, std::string & key, std::string & value) {
@@ -86,12 +95,15 @@ void Config::load() {
     }
   }
   extraEmulators.clear();
+  wifiPasswordInIni = apPasswordInIni = passwordNote = passwordLine = false;
   bool otherWeb = false;  // an address that is not the official one: the file is written again
   std::string text = readAll(INI), key, value;
+  passwordNote = text.find(NOTE_MARK) != std::string::npos;
   for (size_t p = 0; p < text.size();) {
     size_t e = text.find('\n', p);
     if (e == std::string::npos) e = text.size();
     if (parse(text.substr(p, e - p), key, value)) {
+      passwordLine = passwordLine || passwordKey(key);
       if (key == "autoboot") {
         int n = atoi(value.c_str());
         autoboot = n < 0 ? 0 : (n > 600 ? 600 : n);
@@ -153,10 +165,12 @@ void Config::load() {
         wifiSsid = value;
       } else if (key == "wifi_password") {
         wifiPassword = value;
+        wifiPasswordInIni = !value.empty();
       } else if (key == "wifi_mode") {
         wifiAccessPoint = strcasecmp(value.c_str(), "ap") == 0;
       } else if (key == "ap_password") {
         apPassword = value;
+        apPasswordInIni = !value.empty();
       } else if (key == "hostname") {
         // letters, digits and '-' only, as mDNS names
         std::string h;
@@ -206,6 +220,35 @@ void Config::load() {
     std::string().swap(text);  // its room, for the save
     save();
   }
+}
+
+void Config::keepPasswords() {
+  wifiPasswordInIni = wifiPasswordInIni && !wifiPassword.empty();
+  apPasswordInIni = apPasswordInIni && !apPassword.empty();
+  if (!wifiPasswordInIni && !wifiSsid.empty())
+    wifiPasswordInIni = !secretWrite(SECRET_WIFI, wifiSsid + "\n" + wifiPassword);
+  if (!apPasswordInIni && !apPassword.empty()) apPasswordInIni = !secretWrite(SECRET_AP, apPassword);
+}
+
+void Config::movePasswords() {
+  if (passwordNote || !passwordLine) return;
+  bool any = wifiPasswordInIni || apPasswordInIni;
+  if (wifiPasswordInIni) wifiPasswordInIni = !secretWrite(SECRET_WIFI, wifiSsid + "\n" + wifiPassword);
+  if (apPasswordInIni) apPasswordInIni = !secretWrite(SECRET_AP, apPassword);
+  // not written: loader.ini is left as it is, and the next start tries again
+  if (any && (wifiPasswordInIni || apPasswordInIni)) return;
+  save();
+}
+
+void Config::readPasswords() {
+  if (!wifiPasswordInIni) {
+    // of another network: another card, or its name changed by hand
+    std::string s = secretRead(SECRET_WIFI);
+    size_t end = s.rfind('\n');
+    bool same = end != std::string::npos && s.compare(0, end, wifiSsid) == 0;
+    wifiPassword = same ? s.substr(end + 1) : "";
+  }
+  if (!apPasswordInIni) apPassword = secretRead(SECRET_AP);
 }
 
 bool Config::save() const {
@@ -259,9 +302,9 @@ bool Config::save() const {
                                 videoSync ? "1" : "0",
                                 verify ? "1" : "0",
                                 wifiSsid.c_str(),
-                                wifiPassword.c_str(),
+                                wifiPasswordInIni ? wifiPassword.c_str() : nullptr,
                                 wifiAccessPoint ? "ap" : "station",
-                                apPassword.c_str(),
+                                apPasswordInIni ? apPassword.c_str() : nullptr,
                                 keyboard.c_str(),
                                 scan,
                                 cx,
@@ -303,7 +346,10 @@ bool Config::save() const {
       put(line + "\n");
     else if (!done[found]) {
       done[found] = true;
-      if (values[found]) put(std::string(keys[found]) + "=" + values[found] + "\n");
+      if (values[found])
+        put(std::string(keys[found]) + "=" + values[found] + "\n");
+      else if (passwordKey(key))
+        put((passwordNote ? "" : NOTE) + (";" + key) + "=\n");
     }
     line.clear();
   };

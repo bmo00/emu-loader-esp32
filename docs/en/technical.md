@@ -68,7 +68,7 @@ menu back.
     0x3F0000  +----------------+---------+
               | ldrstate       |   16 KB | what is loaded in esp0
     0x3F4000  +----------------+---------+
-              | ldrnvs         |   48 KB | what the loader keeps in the flash: Bluetooth pairings
+              | ldrnvs         |   48 KB | what the loader keeps in the flash: Bluetooth pairings, WiFi passwords
     0x400000  +----------------+---------+
 
 `nvs`, `otadata` and `esp0` are where the official emulator images expect them, so their programs

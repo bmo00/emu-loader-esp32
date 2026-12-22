@@ -1,5 +1,6 @@
 // PC tests of the parts that do not depend on the ESP32: catalogue, loader.ini and card storage.
 #include <algorithm>
+#include <map>
 #include <sstream>
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,6 +34,7 @@
 #include "osk.h"
 #include "pad.h"
 #include "releases.h"
+#include "secret.h"
 #include "sha256.h"
 #include "store.h"
 #include "versions.h"
@@ -184,6 +186,91 @@ static void testCatalog() {
   gone.path += ".gone";
   gone.compat = -1;
   CHECK(isCompatible(gone) && gone.compat == -1);
+}
+
+// The flash of the board, for config.cpp
+static std::map<std::string, std::string> secrets;
+static bool secretsFail = false;
+std::string secretRead(const char * key) { return secrets.count(key) ? secrets[key] : ""; }
+bool secretWrite(const char * key, std::string const & value) {
+  if (!secretsFail) secrets[key] = value;
+  return !secretsFail;
+}
+
+// The passwords of the WiFi: in the flash, or in loader.ini if the user puts them there
+static void testPasswords() {
+  const std::string ini = SD_ROOT "/loader.ini";
+  auto has = [&](const char * text) { return read(ini).find(text) != std::string::npos; };
+  auto start = [](Config & c) {
+    c.load();
+    c.movePasswords();
+    c.readPasswords();
+  };
+  // a file of an earlier version, and a flash that cannot be written: nothing is lost
+  write(ini, "; mine\nwifi_ssid=Home\nwifi_password=old;pass\nap_password=ownpass12\nlog=1\n");
+  secretsFail = true;
+  {
+    Config c;
+    start(c);
+    CHECK(c.wifiPassword == "old;pass" && has("\nwifi_password=old;pass\n") && c.save() &&
+          has("\nwifi_password=old;pass\n"));
+  }
+  // moved, with the note, and the rest of the file as it was
+  secretsFail = false;
+  {
+    Config c;
+    start(c);
+    CHECK(c.wifiPassword == "old;pass" && c.apPassword == "ownpass12" && !has("old;pass") && !has("ownpass12"));
+    CHECK(has("; mine\n") && has("\n;wifi_password=\n") && has("\n;ap_password=\n") &&
+          has("kept in the flash of the board") && has("\nlog=1\n") && secrets["wifi"] == "Home\nold;pass");
+    // another network, typed on the screen
+    c.wifiSsid = "Office";
+    c.wifiPassword = "typed123";
+    c.keepPasswords();
+    CHECK(c.save() && !has("typed123") && has("wifi_ssid=Office\n"));
+  }
+  {
+    Config c;
+    start(c);
+    CHECK(c.wifiPassword == "typed123" && c.apPassword == "ownpass12");
+    std::string before = read(ini);
+    CHECK(c.save() && read(ini) == before);  // no more notes
+  }
+  // written by hand in the file: it is the one used, and it stays there, also when it changes
+  std::string text = read(ini);
+  text.replace(text.find(";wifi_password="), 15, "wifi_password=byhand12");
+  write(ini, text);
+  {
+    Config c;
+    start(c);
+    CHECK(c.wifiPassword == "byhand12" && has("\nwifi_password=byhand12\n") && secrets["wifi"] == "Office\ntyped123");
+    c.wifiPassword = "byhand34";
+    c.keepPasswords();
+    CHECK(c.save() && has("\nwifi_password=byhand34\n") && secrets["wifi"] == "Office\ntyped123");
+  }
+  // the password in the flash is of another network: not used
+  write(ini, "wifi_ssid=Cafe\n");
+  {
+    Config c;
+    start(c);
+    CHECK(c.wifiPassword.empty() && read(ini) == "wifi_ssid=Cafe\n");
+  }
+  // the file the loader creates: a password goes to the flash; if it cannot, to the file
+  remove(ini.c_str());
+  {
+    Config c;
+    start(c);
+    CHECK(c.passwordNote && !c.passwordLine);
+    c.wifiSsid = "Home";
+    c.wifiPassword = "typed123";
+    c.keepPasswords();
+    CHECK(c.save() && !has("typed123"));
+    secretsFail = true;
+    c.keepPasswords();
+    CHECK(c.save() && has("\nwifi_password=typed123\n"));
+    secretsFail = false;
+  }
+  secrets.clear();
 }
 
 static void testConfig() {
@@ -369,8 +456,9 @@ static void testConfig() {
     CHECK(o2.autoboot == 10 && o2.scanSeconds == 7 && o2.centerX == -5 && o2.centerY == 12 && o2.updatePrereleases);
   }
 
-  // network names and passwords keep ; and #
-  write(SD_ROOT "/loader.ini", "wifi_ssid=Casa;Wifi \nwifi_password=p#a;s=s\nwifi_mode=AP\nhostname=zx\nkeyboard=es\n");
+  // network names and passwords keep ; and #; with the note, the ones in the file stay there
+  write(SD_ROOT "/loader.ini", "; kept in the flash of the board\nwifi_ssid=Casa;Wifi "
+                               "\nwifi_password=p#a;s=s\nwifi_mode=AP\nhostname=zx\nkeyboard=es\n");
   Config w;
   w.load();
   CHECK(w.wifiSsid == "Casa;Wifi " && w.wifiPassword == "p#a;s=s" && w.wifiAccessPoint && w.hostname == "zx" &&
@@ -381,6 +469,7 @@ static void testConfig() {
   Config w2;
   w2.load();
   CHECK(w2.wifiPassword == "new;pass#1" && !w2.wifiAccessPoint && w2.wifiSsid == "Casa;Wifi ");
+  testPasswords();
 
   // the reference file is larger than 4 KB: keys at its end must survive a save
   {

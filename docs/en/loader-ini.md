@@ -58,9 +58,10 @@ If `video_sync` is on too, the loader sets the same in ESPectrum from 1.5 and in
 ## WiFi
 | Setting | In `loader.ini` | Values | Default | Changed from |
 |---|---|---|---|---|
-| Network | `wifi_ssid`, `wifi_password` | the network to join; the value is everything after `=` | empty | N in the WiFi mode |
+| Network | `wifi_ssid` | the network to join; the value is everything after `=` | empty | N in the WiFi mode |
+| Password of the network | `wifi_password` | commented out: it is [kept in the flash](wifi.md#where-the-password-is-kept). Written here, this one is used | the one in the flash | N in the WiFi mode |
 | Kind of network | `wifi_mode` | `station` joins `wifi_ssid`; `ap` creates the own network of the board | `station` | N in the WiFi mode |
-| Password of the own network | `ap_password` | 8 to 63 characters; made up if empty | empty | |
+| Password of the own network | `ap_password` | 8 to 63 characters. Commented out: generated and [kept in the flash](wifi.md#where-the-password-is-kept) | the one in the flash | |
 | Name on the network | `hostname` | the page is at `http://<hostname>.local` | `esp32loader` | |
 | Keyboard layout for typing | `keyboard` | `us`, `uk`, `es`, `it`, `fr`, `de`, `be`, `no`; empty: from the language | empty | F2 while typing |
 

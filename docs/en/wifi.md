@@ -19,8 +19,8 @@ it out: emulator images, games, updates and settings.
 Keys on the board: **N** networks, **U** versions on GitHub, **X** diagnosis panel, **Print Screen** screenshot.
 
 > **Safety.** The page has no password: anyone on the same network can change the card. Use it on
-> your own network, or on the own network of the board. The WiFi password is kept as plain text in
-> `loader.ini`.
+> your own network, or on the own network of the board. The WiFi password is not on
+> the card: see [Where the password is kept](#where-the-password-is-kept).
 
 ## The page
 It is in the language of the loader. At the top, the state of the board: network, board, the
@@ -183,7 +183,19 @@ The first time, and with **N**, the board lists the networks around:
 
 <img src="../images/networks.png" width="480" alt="List of networks">
 
-The choice is saved in `loader.ini`. Only 2.4 GHz networks are seen: the ESP32 has no 5 GHz radio.
+The network chosen is saved in `loader.ini`, without its password. Only 2.4 GHz networks are seen: the ESP32 has no 5 GHz radio.
+
+### Where the password is kept
+In the flash of the board, in the partition of the loader, and not in `loader.ini`. The same goes for the
+password of the own network.
+
+- **To keep it in `loader.ini`**, remove the `;` of `;wifi_password=` (or `;ap_password=`) and write it after
+  the `=`. That one is used, and it stays in the file.
+- **It has to be typed again** if the card goes to another board, or after an installation that erases the
+  whole flash.
+- **It is not encrypted.** Whoever has the board and a USB cable can read the flash, and a full backup of the
+  board includes the password: it should not be shared.
+- **When updating from 1.0.7 or earlier**, the first start moves the passwords from `loader.ini` to the flash.
 
 ## Technical notes
 - The name `esp32loader.local` is announced with mDNS; Windows 10 and later, macOS, iOS and Linux

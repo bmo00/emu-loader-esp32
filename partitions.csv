@@ -1,6 +1,6 @@
 # nvs, otadata and esp0 are the same as in the original emulators. The loader (menu and WiFi mode
 # in one app) takes the rest; a new version of it is staged in esp0 (main/selfupdate.h).
-# ldrnvs: settings of the loader that are not on the card (the Bluetooth pairings).
+# ldrnvs: settings of the loader that are not on the card (the Bluetooth pairings, the WiFi passwords).
 # Name,    Type, SubType, Offset,   Size
 nvs,       data, nvs,     0x9000,   0x35000
 otadata,   data, ota,     0x3e000,  0x2000

@@ -18,8 +18,8 @@ sin extraerla: imágenes de los emuladores, juegos, actualizaciones y ajustes.
 Teclas en la placa: **N** redes, **U** versiones en GitHub, **X** panel de diagnóstico, **Impr Pant** captura de pantalla.
 
 > **Seguridad.** La página no tiene contraseña: cualquier usuario de la misma red puede modificar la
-> tarjeta. Debe usarse en una red de confianza, o en la red propia de la placa. La contraseña del WiFi se guarda en texto
-> plano en `loader.ini`.
+> tarjeta. Debe usarse en una red de confianza, o en la red propia de la placa. La contraseña del WiFi no
+> está en la tarjeta: ver [Dónde se guarda la contraseña](#dónde-se-guarda-la-contraseña).
 
 ## La página
 Está en el idioma del loader. Arriba, el estado de la placa: red, placa, emulador cargado y espacio
@@ -186,8 +186,21 @@ La primera vez, y con **N**, la placa muestra las redes disponibles:
 
 <img src="../images/networks.png" width="480" alt="Lista de redes">
 
-La elección se guarda en `loader.ini`. Solo se ven las redes de 2,4 GHz: el ESP32 no tiene radio de
+La red elegida se guarda en `loader.ini`, sin su contraseña. Solo se ven las redes de 2,4 GHz: el ESP32 no tiene radio de
 5 GHz.
+
+### Dónde se guarda la contraseña
+En la flash de la placa, en la partición del loader, y no en `loader.ini`. Lo mismo ocurre con la contraseña
+de la red propia.
+
+- **Para guardarla en `loader.ini`**, se quita el `;` de `;wifi_password=` (o de `;ap_password=`) y se escribe
+  después del `=`. Se usa esa, y permanece en el fichero.
+- **Hay que volver a escribirla** si la tarjeta se usa en otra placa, o tras una instalación que borre toda la
+  flash.
+- **No está cifrada.** Quien tenga la placa y un cable USB puede leer la flash, y una copia completa de la
+  placa incluye la contraseña: no debe compartirse.
+- **Al actualizar desde la 1.0.7 o anterior**, el primer arranque pasa las contraseñas de `loader.ini` a la
+  flash.
 
 ## Notas técnicas
 - El nombre `esp32loader.local` se anuncia con mDNS; lo encuentran Windows 10 y posteriores, macOS,
