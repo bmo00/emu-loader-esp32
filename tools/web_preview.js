@@ -162,6 +162,10 @@ let settings = {
   prereleases: 0,
   update_check: 0,
   scan_seconds: 3,
+  db_update: 1,
+  ftp: 0,
+  ftp_user: '',
+  ftp_password: 0,
 };
 let shots = ['screen-0001.bmp', 'screen-0002.bmp'];
 const bmp = () => {
@@ -471,7 +475,9 @@ const server = http.createServer((req, res) => {
   }
   if (u.pathname === '/api/settings') {
     if (req.method === 'POST')
-      for (const [k, v] of u.searchParams) if (k in settings) settings[k] = k === 'language' ? v : Number(v);
+      for (const [k, v] of u.searchParams)
+        if (k in settings)
+          settings[k] = k === 'ftp_password' ? (v ? 1 : 0) : /^(language|theme|menu|ftp_user)$/.test(k) ? v : Number(v);
     return json(res, 200, settings);
   }
   if (u.pathname === '/api/shots') {

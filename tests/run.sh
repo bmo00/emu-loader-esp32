@@ -28,4 +28,9 @@ $CXX -std=gnu++11 -Wall -Werror $flags -Imain -Imain/net -I"$miniz/include" -DSD
   tests/test.cpp main/catalog.cpp main/emulators.cpp main/logos.cpp main/text.cpp main/nvsread.cpp main/nvsedit.cpp main/versions.cpp main/config.cpp main/store.cpp main/menu.cpp main/flashsync.cpp \
   main/video.cpp main/pad.cpp main/hid.cpp main/btshare.cpp main/layout.cpp main/fingerprint.cpp main/sha256.cpp main/binfile.cpp main/net/files.cpp main/net/zipedit.cpp main/net/releases.cpp main/net/offers.cpp main/net/manifest.cpp main/net/osk.cpp main/faultlog.cpp main/themes.cpp main/i18n.cpp main/net/net_i18n.cpp "$work/miniz.o" -o "$work/test"
 "$work/test"
+# The FTP server of the WiFi mode with a real client
+# shellcheck disable=SC2086
+$CXX -std=gnu++11 -Wall -Werror ${TEST_FLAGS:-} -Imain -Imain/net -I"$miniz/include" -DSD_ROOT="\"$work/ftp\"" tests/ftp_server.cpp \
+  main/net/ftp.cpp main/net/files.cpp main/net/zipedit.cpp main/emulators.cpp main/text.cpp main/binfile.cpp main/sha256.cpp main/store.cpp "$work/miniz.o" -o "$work/ftp_server"
+python3 tests/test_ftp.py "$work/ftp_server" "$work/ftp"
 python3 -m unittest -q tests/test_tools.py

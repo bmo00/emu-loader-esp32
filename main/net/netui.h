@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "ftpserver.h"
 #include "net_i18n.h"
 #include "osk.h"
 #include "screen.h"
@@ -25,6 +26,7 @@ public:
   // Main screen; full draws everything, otherwise only the lines that change
   void status(WifiStatus const & w, std::string const & apPassword, std::string const & hostname, Activity const & a,
               bool full, std::string const & versions = "");
+  FtpState ftp = FTP_OFF;  // its address, and whether a client is connected
   void message(NStr s, RGB888 color = WHITE);
   void message(std::string const & text, RGB888 color = WHITE);
   // A step of a longer task, with what it works on under it (the progress goes under both)

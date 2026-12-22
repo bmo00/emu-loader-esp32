@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.9] - Unreleased
+
+### Features
+
+- FTP server in the WiFi mode, next to the web page: the files of the card from a program such as FileZilla or
+  WinSCP. Off by default; it is turned on in the options of the menu, on the web page or with `ftp=1` in
+  `loader.ini`, with a user and a password if wanted. One connection at a time, in passive mode.
+
+### Changes
+
+- Names of files with accents and other letters outside English are right when they are sent from the web page.
+- The explorer of the web page opens folders with many files much faster.
+
 ## [1.0.8] - 2026-12-22
 
 ### Changes

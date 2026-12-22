@@ -27,6 +27,7 @@
 #include "faultlog.h"
 #include "files.h"
 #include "fingerprint.h"
+#include "ftpserver.h"
 #include "github.h"
 #include "logger.h"
 #include "logos.h"
@@ -78,6 +79,7 @@ static int remounts = 0;
 // mounted again. Called with the card locked.
 static bool remount(const char * why) {
   ++remounts;
+  ftpCardGone();
   sdUnmount();
   vTaskDelay(pdMS_TO_TICKS(100));
   bool ok = sdMount(cardKHz);
@@ -148,6 +150,17 @@ static void space(uint64_t & freeBytes, uint64_t & total) {
   uint64_t cluster = (uint64_t)fs->csize * 512;
   freeBytes = clusters * cluster;
   total = (uint64_t)(fs->n_fatent - 2) * cluster;
+}
+
+void webCardCheck() { cardCheck(); }
+uint64_t webCardFree() {
+  uint64_t freeBytes, total;
+  space(freeBytes, total);
+  return freeBytes;
+}
+void webEvent(NStr what, std::string const & name) { event(what, name); }
+void webWorking(NStr doing, std::string const & name, uint32_t done, uint32_t total) {
+  working(doing, name, done, total);
 }
 
 static esp_err_t page(httpd_req_t * r) {
@@ -789,7 +802,9 @@ static esp_err_t versionsScan(httpd_req_t * r) {
   // peek=1: what was found already (and the steps of a search running), without searching
   if (query(r, "peek") == "1") return sendOffers(r);
   // a search of the loader alone does not count as one of everything
-  if (query(r, "cached") != "1" || updatesState() == SCAN_NONE || updatesPartial()) updatesScan();
+  if (query(r, "cached") != "1" || updatesState() == SCAN_NONE || updatesPartial()) {
+    if (!updatesScan()) return error(r, "409 Conflict", "ftp");
+  }
   // start=1: answers at once; the page follows the search with peek=1
   if (query(r, "start") == "1") return sendOffers(r);
   while (updatesState() == SCAN_RUNNING) vTaskDelay(pdMS_TO_TICKS(200));
@@ -823,6 +838,7 @@ static esp_err_t versionsGet(httpd_req_t * r) {
     event(N_REJECTED, name);
     return error(r, "500 Internal Server Error",
                  err == "sha256"    ? "sha256"
+                 : err == "ftp"     ? "ftp"
                  : err == "content" ? "content"
                                     : "download");
   }
@@ -1264,7 +1280,20 @@ static std::string settingsJson(Config const & c) {
          ",\"bluetooth\":" + (c.bluetooth ? "1" : "0") + ",\"bluetooth_share\":" + (c.bluetoothShare ? "1" : "0") +
          ",\"log\":" + (c.log ? "1" : "0") + ",\"prereleases\":" + (c.updatePrereleases ? "1" : "0") +
          ",\"update_check\":" + (c.updateCheck ? "1" : "0") + ",\"db_update\":" + (c.dbUpdate ? "1" : "0") +
-         ",\"scan_seconds\":" + decimal(c.scanSeconds) + "}";
+         ",\"scan_seconds\":" + decimal(c.scanSeconds) + ",\"ftp\":" + (c.ftp ? "1" : "0") +
+         ",\"ftp_user\":" + jsonString(c.ftpUser) + ",\"ftp_password\":" + (c.ftpPassword.empty() ? "0" : "1") + "}";
+}
+
+// A name or password that can be kept in loader.ini: a parameter that is there, even empty
+static bool given(httpd_req_t * r, const char * key, std::string & value) {
+  size_t n = httpd_req_get_url_query_len(r);
+  std::string q(n + 1, 0);
+  char one[4];
+  if (!n || httpd_req_get_url_query_str(r, &q[0], n + 1) != ESP_OK) return false;
+  esp_err_t e = httpd_query_key_value(q.c_str(), key, one, sizeof(one));
+  if (e != ESP_OK && e != ESP_ERR_HTTPD_RESULT_TRUNC) return false;
+  value = query(r, key);
+  return ftpTextOk(value);
 }
 
 static esp_err_t settingsApi(httpd_req_t * r) {
@@ -1310,7 +1339,16 @@ static esp_err_t settingsApi(httpd_req_t * r) {
     flag("bluetooth_share", c.bluetoothShare);
     flag("log", c.log);
     flag("prereleases", c.updatePrereleases);
+    flag("ftp", c.ftp);
+    // these two can be left empty: the parameter counts when it is there
+    std::string user, password;
+    if (given(r, "ftp_user", user)) c.ftpUser = user;
+    if (given(r, "ftp_password", password)) {
+      c.ftpPassword = password;
+      c.keepFtpPassword();
+    }
     if (!c.save()) return error(r, "500 Internal Server Error", "write");
+    ftpConfigure({ c.ftp, c.ftpUser, c.ftpPassword });
     logToCard(c.log);
     LOG("web: settings saved");
   }
