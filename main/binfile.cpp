@@ -104,6 +104,17 @@ struct BinFile::Inflate {
   }
 };
 
+bool inflateText(const uint8_t * data, size_t n, size_t size, std::string & text) {
+  tinfl_decompressor * state = (tinfl_decompressor *)unzipMemory(sizeof(tinfl_decompressor));
+  if (!state) return false;
+  text.resize(size);
+  tinfl_init(state);
+  uint8_t * out = (uint8_t *)&text[0];
+  tinfl_status s = tinfl_decompress(state, data, &n, out, out, &size, TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
+  free(state);
+  return s == TINFL_STATUS_DONE && size == text.size();
+}
+
 bool BinFile::open(std::string const & path, std::string const & entry) {
   close();
   unsupported = false;

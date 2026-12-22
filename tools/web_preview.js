@@ -5,6 +5,7 @@
 // and web-phone-<lang>.png. It checks the page, not the board: the API of the board is tested on
 // the hardware.
 // Usage: node tools/web_preview.js [en|es|pt|it|fr]
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const http = require('http');
 const os = require('os');
@@ -13,7 +14,8 @@ const zlib = require('zlib');
 const crypto = require('crypto');
 const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..');
-const page = fs.readFileSync(path.join(ROOT, 'main/net/page.html'));
+// as the loader has it: without indentation and comments (tools/make_page.py)
+const page = execFileSync('python3', [path.join(__dirname, 'make_page.py'), path.join(ROOT, 'main/net/page.html')]);
 let lang = process.argv[2] || 'en';
 // the simulated fault and the notices of the checks, out of the screenshots of the documentation
 const CLEAN = '#faultnote, #toasts { display: none !important; }';

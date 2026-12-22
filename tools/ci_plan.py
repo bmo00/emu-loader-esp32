@@ -50,6 +50,7 @@ PARTS = {
         "tools/build_nopsram.sh",
         "tools/test_nopsram.c",
         "tools/loader.ini.example",
+        "tools/make_page.py",
     ],
     "tests": [
         "main/**",
@@ -66,6 +67,7 @@ PARTS = {
         "web/**",
         "docs/images/**",
         "tools/web_preview.js",
+        "tools/make_page.py",
         "tools/installer_preview.js",
         "tools/package.json",
         "version.txt",
