@@ -16,6 +16,9 @@
 #include "net_i18n.h"
 
 struct FtpSettings {
+  FtpSettings() = default;
+  FtpSettings(bool on, std::string const & user, std::string const & password)
+      : on(on), user(user), password(password) {}
   bool on = false;
   std::string user, password;  // empty: any
 };

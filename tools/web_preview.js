@@ -986,8 +986,8 @@ const server = http.createServer((req, res) => {
   check(await p.isHidden('#l_update'), 'the loader tab opens on its settings');
   if (lang !== 'en')
     check(
-      !(await p.textContent('#set_autoboot')).includes('off') && (await p.$$('#settings .setsec')).length === 6,
-      'settings in six sections, values in the language of the page',
+      !(await p.textContent('#set_autoboot')).includes('off') && (await p.$$('#settings .setsec')).length === 7,
+      'settings in seven sections, values in the language of the page',
     );
   await p.evaluate(() => {
     document.getElementById('toasts').textContent = '';
@@ -998,6 +998,20 @@ const server = http.createServer((req, res) => {
   await p.evaluate(() => {
     document.getElementById('set_easter_eggs').closest('.set').hidden = false;
   });
+  // the user and the password of FTP: typed, kept, and the password never comes back
+  for (const [id, value] of [
+    ['ftp_user', 'nano'],
+    ['ftp_password', 'a b&c'],
+  ]) {
+    await p.fill('#set_' + id, value);
+    await p.press('#set_' + id, 'Tab');
+    await p.waitForFunction(() => document.querySelector('.toast'));
+    await p.evaluate(() => (document.getElementById('toasts').textContent = ''));
+  }
+  check(settings.ftp_user === 'nano' && settings.ftp_password === 1, 'user and password of FTP saved');
+  await tab(3);
+  await tab(4);
+  await p.waitForFunction(() => document.getElementById('set_ftp_password')?.value === '********');
   await part(3);
 
   // settings of the emulators: one source, then the differences with another

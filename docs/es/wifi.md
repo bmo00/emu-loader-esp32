@@ -162,6 +162,33 @@ El emulador que estaba cargado se vuelve a grabar al final, con su configuració
 
 <img src="../images/web-phone.png" width="300" alt="La página en un móvil">
 
+## FTP
+La tarjeta también se puede usar desde un programa de FTP, como FileZilla o WinSCP, sin que la página web deje de
+funcionar. Está **desactivado por defecto**: se activa en *Opciones* del menú, en los [ajustes](#ajustes) de la
+página (empieza al momento, sin reiniciar) o con [`ftp=1`](loader-ini.md#ftp). La pantalla del modo WiFi muestra
+su dirección.
+
+| En el programa | Valor |
+|---|---|
+| Protocolo, cifrado | FTP, sin cifrar (sin TLS) |
+| Servidor, puerto | `esp32loader.local` o la dirección de la pantalla, 21 |
+| Usuario, contraseña | cualquiera, salvo que se indiquen en los ajustes |
+| Modo | pasivo (el habitual) |
+| Conexiones simultáneas | **1** (FileZilla: *Gestor de sitios*, *Opciones de transferencia*, *Limitar el número de conexiones simultáneas*) |
+
+- **Qué se puede modificar:** toda la tarjeta, salvo los ficheros del loader (`/.loader`), que son de solo
+  lectura. En la carpeta de cada emulador (`/.loader/firmwares/<emulador>`) solo se admiten sus imágenes: `.bin`,
+  `.upg` y `.zip`.
+- **Las subidas** se comprueban en la tarjeta antes de sustituir el fichero anterior. Si una se corta, el anterior
+  queda como estaba y hay que empezarla de nuevo; las descargas sí pueden continuar donde se quedaron.
+- **En placas sin PSRAM** la memoria no permite el FTP y la búsqueda en GitHub a la vez. Una búsqueda desconecta al
+  cliente que no esté transfiriendo nada, y espera si hay un fichero en camino.
+- Un cliente que no hace nada durante dos minutos se desconecta. La mayoría de los programas vuelven a conectarse
+  solos.
+
+> **Seguridad.** El FTP no va cifrado: otros usuarios de la red pueden leer el usuario, la contraseña y los
+> ficheros. Debe usarse solo en una red propia, con una contraseña que no se use en ningún otro sitio.
+
 ## Red
 La primera vez, y con **N**, la placa muestra las redes disponibles:
 

@@ -124,6 +124,7 @@ have each option:
 - **Start from the page:** start a version, or flash it without leaving the WiFi mode.
 - **Logos:** any picture can be used as the logo of an emulator; the page converts it.
 - **Settings:** those of the loader, grouped by section.
+- [FTP server](docs/en/wifi.md#ftp), optional, for the files of the card from programs such as FileZilla (from 1.0.9).
 
 ### [Online downloads](docs/en/wifi.md#news)
 - Search for new versions of the emulators and of the loader on GitHub and in the official web installers.

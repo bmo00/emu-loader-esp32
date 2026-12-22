@@ -13,6 +13,7 @@ in the other pages.
 - [Fingerprints](#fingerprints)
 - [Bluetooth pairings](#bluetooth-pairings)
 - [Memory](#memory)
+- [FTP server](#ftp-server)
 - [Web API](#web-api)
 
 ## Overview
@@ -68,7 +69,7 @@ menu back.
     0x3F0000  +----------------+---------+
               | ldrstate       |   16 KB | what is loaded in esp0
     0x3F4000  +----------------+---------+
-              | ldrnvs         |   48 KB | what the loader keeps in the flash: Bluetooth pairings, WiFi passwords
+              | ldrnvs         |   48 KB | what the loader keeps in the flash: Bluetooth pairings, WiFi and FTP passwords
     0x400000  +----------------+---------+
 
 `nvs`, `otadata` and `esp0` are where the official emulator images expect them, so their programs
@@ -355,6 +356,24 @@ found, to measure on a board that has it):
 | Lowest while looking for versions (HTTPS) | 78 to 84 KB | 6 to 13 KB |
 | Menu, Bluetooth off | | 121 KB |
 | Menu, Bluetooth on | | 47 KB (the controller keeps 56 KB of its own and takes 45 KB more when it starts) |
+
+## FTP server
+`main/net/ftp.cpp` holds the conversation with the client, in plain C++ with sockets, so `tests/test_ftp.py`
+runs it on the PC with a real client; `main/net/ftpserver.cpp`, the task and the memory of the board.
+
+- **One client**, in a task that exists only while it is connected: 6 KB of stack and a buffer of 4 KB while a
+  file is transferred, besides the buffers of its two connections. Waiting, only the listening socket.
+- **The card is locked for each piece** of 4 KB and not for a whole transfer: the web page and the screen go on.
+- **Uploads** go to `<name>.upload`. The CRC32 of what arrived is compared with the file read back, the end of the
+  data is told from a cancelled transfer, and only then it takes the place of the old file.
+- **Lists are sent while they are read**, whatever the number of files, with the size and date that come with each
+  entry of the folder: asking for them file by file goes through the whole folder each time.
+- **Without PSRAM**, FTP and the TLS of GitHub take turns (`ftpHold()`).
+- **Commands**: USER, PASS, QUIT, SYST, FEAT, OPTS, NOOP, ABOR, TYPE, MODE, STRU, ALLO, PWD, CWD, CDUP, PASV, EPSV,
+  LIST, NLST, MLSD, MLST, SIZE, MDTM, MFMT, REST (downloads), RETR, STOR, DELE, RMD, MKD, RNFR, RNTO. No active
+  mode (PORT), append (APPE) nor TLS.
+- With `log=1` each transfer writes its size, time and speed in the log, and each client the lowest internal
+  memory while it was connected.
 
 ## Web API
 What the page asks the board. Errors answer with JSON, `{"error": "<code>"}`.

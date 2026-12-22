@@ -284,7 +284,7 @@ void networkMain() {
       us.listUrl = "https://" + repo.substr(0, slash) + ".github.io/" + repo.substr(slash + 1) + "/";
   }
   updatesConfigure(us);
-  ftpConfigure({ net->config.ftp, net->config.ftpUser, net->config.ftpPassword });
+  ftpConfigure(FtpSettings(net->config.ftp, net->config.ftpUser, net->config.ftpPassword));
   net->ui.lang = net->config.lang;
   setTheme(net->config.theme);
   net->ui.membrane = board.zxKeyboard || board.mcpKeyboard;

@@ -1348,7 +1348,7 @@ static esp_err_t settingsApi(httpd_req_t * r) {
       c.keepFtpPassword();
     }
     if (!c.save()) return error(r, "500 Internal Server Error", "write");
-    ftpConfigure({ c.ftp, c.ftpUser, c.ftpPassword });
+    ftpConfigure(FtpSettings(c.ftp, c.ftpUser, c.ftpPassword));
     logToCard(c.log);
     LOG("web: settings saved");
   }
