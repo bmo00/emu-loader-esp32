@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Changes
+
+- The WiFi password, and the one of the own network of the board, are kept in the flash of the board and no
+  longer in `loader.ini`, where anyone with the card or the web page could read them. The first start moves
+  the ones already there. They can still be written in `loader.ini`, and then they stay in it.
+
 ## [1.0.7] - 2026-12-22
 
 ### Changes

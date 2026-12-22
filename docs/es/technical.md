@@ -68,7 +68,7 @@ al menú.
     0x3F0000  +----------------+---------+
               | ldrstate       |   16 KB | qué hay cargado en esp0
     0x3F4000  +----------------+---------+
-              | ldrnvs         |   48 KB | lo que el loader guarda en la flash: emparejamientos Bluetooth
+              | ldrnvs         |   48 KB | lo que el loader guarda en la flash: emparejamientos Bluetooth, contraseñas WiFi
     0x400000  +----------------+---------+
 
 `nvs`, `otadata` y `esp0` están donde los esperan las imágenes oficiales de los emuladores, así que

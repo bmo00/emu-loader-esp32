@@ -75,6 +75,7 @@ static void waitKey() {
 
 static bool save() {
   cardLock();
+  net->config.keepPasswords();
   bool ok = net->config.save();
   cardUnlock();
   if (!ok) {
@@ -237,6 +238,8 @@ void networkMain() {
     zxStart(PS2.keyboard(), board.zxKeyboard ? ZX_SHIFT_REGISTER : ZX_MCP23017);
   if (!sdMount(CARD_KHZ)) restartToMenu();  // the loader asks for the card
   net->config.load();
+  net->config.movePasswords();
+  net->config.readPasswords();
   logToCard(net->config.log);
   if (net->config.ps2Port2) inputStartPort1();         // second PS/2 port, unless ps2_port2=off
   if (inputCheckMouse()) LOG("PS/2 mouse on port 0");  // no boot keys here: at once
