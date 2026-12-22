@@ -13,7 +13,7 @@
         font:
           15px system-ui,
           sans-serif;
-        background: #111;
+        background: #000;
         color: #ddd;
       }
       a {
@@ -31,17 +31,19 @@
       header {
         background: #000;
         padding: 8px 14px 6px;
-        border-bottom: 4px solid;
-        border-image: linear-gradient(90deg, #f00 25%, #ff0 25% 50%, #0f0 50% 75%, #0ff 75%) 1;
+        border-bottom: 2px solid #555;
       }
       header .top {
         display: flex;
         align-items: baseline;
         gap: 8px;
       }
+      header b svg {
+        display: block;
+        height: 28px;
+        width: auto;
+      }
       header b {
-        color: #fa0;
-        font-size: 18px;
         flex: 1;
       }
       #ver {
@@ -101,17 +103,17 @@
       nav.tabs button {
         flex: 1;
         max-width: 200px;
-        background: #1b1b1b;
+        background: #000;
         color: #aaa;
-        border: 1px solid #333;
+        border: 2px solid #555;
         border-bottom: 0;
         padding: 10px;
         cursor: pointer;
         min-height: 44px;
       }
       nav.tabs button.on {
-        background: #002;
-        color: #0ff;
+        background: #05a;
+        color: #fff;
         border-color: #0ff;
       }
       .badge {
@@ -127,18 +129,18 @@
         max-width: 900px;
         margin: auto;
         padding: 12px;
-        border-top: 1px solid #0ff;
+        border-top: 1px solid #555;
       }
       section[hidden] {
         display: none;
       }
       h3 {
-        color: #fa0;
+        color: #0ff;
         font-weight: normal;
         margin: 18px 0 8px;
       }
       h4 {
-        color: #0ff;
+        color: #fff;
         font-weight: normal;
         margin: 14px 0 4px;
       }
@@ -160,16 +162,18 @@
         padding: 0 10px;
         font-size: 14px;
         white-space: nowrap; /* one line: its height is fixed */
-        background: #222;
-        color: #0ff;
-        border: 1px solid #0ff;
+        background: #000;
+        color: #ddd;
+        border: 1px solid #888;
         cursor: pointer;
         text-decoration: none;
         display: inline-flex;
         align-items: center;
       }
       .btn.main {
-        background: #033;
+        background: #05a;
+        color: #fff;
+        border-color: #0ff;
       }
       .btn.danger {
         color: #f66;
@@ -200,9 +204,9 @@
         height: 26px;
         padding: 1px 6px;
         font: 14px monospace;
-        background: #111;
+        background: #000;
         color: #eee;
-        border: 1px solid #333;
+        border: 1px solid #555;
       }
       select:focus,
       input[type='text']:focus,
@@ -218,16 +222,16 @@
         margin-bottom: 10px;
       }
       #emus button {
-        background: #1b1b1b;
+        background: #000;
         color: #aaa;
-        border: 1px solid #444;
+        border: 2px solid #555;
         padding: 8px 12px;
         cursor: pointer;
         min-height: 40px;
       }
       #emus button.on {
-        background: #002;
-        color: #0ff;
+        background: #05a;
+        color: #fff;
         border-color: #0ff;
       }
       [hidden] {
@@ -264,7 +268,7 @@
       #drop.over,
       body.over #drop {
         border-color: #0ff;
-        background: #012;
+        background: #023;
       }
       #drop .row {
         justify-content: center;
@@ -356,7 +360,7 @@
         text-align: left;
       }
       .queue .q {
-        border: 1px solid #333;
+        border: 1px solid #555;
         padding: 8px;
         margin: 6px 0;
       }
@@ -366,6 +370,7 @@
       progress {
         width: 100%;
         height: 10px;
+        accent-color: #0ff;
       }
       table.steps td {
         padding: 2px 12px 2px 0;
@@ -412,7 +417,7 @@
         margin: 3px 0;
       }
       .box {
-        border: 1px solid #333;
+        border: 1px solid #555;
         padding: 10px;
         margin: 8px 0;
       }
@@ -522,7 +527,7 @@
         width: min(92%, 480px);
       }
       .toast {
-        background: #033;
+        background: #024;
         border: 1px solid #0ff;
         padding: 8px 12px;
       }
@@ -567,7 +572,7 @@
       }
       .fmt b {
         font-weight: normal;
-        color: #fa0;
+        color: #0ff;
       }
       nav.subtabs {
         display: flex;
@@ -576,16 +581,16 @@
         margin-bottom: 12px;
       }
       nav.subtabs button {
-        background: #1b1b1b;
+        background: #000;
         color: #aaa;
-        border: 1px solid #444;
+        border: 2px solid #555;
         padding: 8px 12px;
         cursor: pointer;
         min-height: 40px;
       }
       nav.subtabs button.on {
-        background: #002;
-        color: #0ff;
+        background: #05a;
+        color: #fff;
         border-color: #0ff;
       }
       #logbox {
@@ -625,9 +630,9 @@
         color: #f55;
       }
       .setsec {
-        color: #fa0;
+        color: #0ff;
         margin: 18px 0 4px;
-        border-bottom: 1px solid #333;
+        border-bottom: 1px solid #555;
         padding-bottom: 2px;
       }
       #loadernotice {
@@ -648,7 +653,7 @@
       #stats {
         font: 13px/1.4 monospace;
         background: #000;
-        border: 1px solid #fa0;
+        border: 1px solid #555;
         padding: 4px 8px;
         margin: 0 0 10px;
         display: inline-block;
@@ -701,7 +706,7 @@
         line-height: 18px;
         background: none;
         color: #999;
-        border: 1px solid #444;
+        border: 1px solid #555;
         border-radius: 3px;
         cursor: pointer;
       }
@@ -715,7 +720,7 @@
       #nvsout .nvsbar {
         position: sticky;
         top: 0;
-        background: #111;
+        background: #000;
         padding: 4px 0;
         z-index: 1;
       }
@@ -769,6 +774,10 @@
         nav.tabs {
           padding: 0 6px;
         }
+        nav.tabs button {
+          padding-left: 4px;
+          padding-right: 4px;
+        }
         main {
           padding: 10px 8px;
         }
@@ -780,7 +789,23 @@
   </head>
   <body>
     <header>
-      <div class="top"><b>Emu Loader ESP32</b><span id="ver"></span></div>
+      <div class="top">
+        <b role="img" aria-label="Emu Loader ESP32"
+          ><svg viewBox="0 0 664 84" shape-rendering="crispEdges" aria-hidden="true">
+            <path
+              fill="#0ff"
+              d="M0 0h78v12h-78zM0 12h12v27h-12zM0 39h78v21h-78zM12 60h54v9h-54zM12 69h6v12h-6zM24 69h6v12h-6zM36 69h6v12h-6zM48 69h6v12h-6zM60 69h6v12h-6zM66 12h12v27h-12zM102 15h36v6h-36zM102 21h6v18h-6zM102 39h24v6h-24zM102 45h6v18h-6zM102 63h36v6h-36zM144 15h6v12h-6zM144 27h12v6h-12zM144 33h6v36h-6zM156 33h6v6h-6zM162 39h6v12h-6zM168 33h6v6h-6zM174 27h12v6h-12zM180 15h6v12h-6zM180 33h6v36h-6zM198 15h6v48h-6zM204 63h24v6h-24zM228 15h6v48h-6z"
+            />
+            <path
+              fill="#fff"
+              d="M276 15h6v48h-6zM276 63h36v6h-36zM324 21h6v42h-6zM330 15h24v6h-24zM330 63h24v6h-24zM354 21h6v42h-6zM372 27h6v18h-6zM372 45h36v6h-36zM372 51h6v18h-6zM378 21h6v6h-6zM384 15h12v6h-12zM396 21h6v6h-6zM402 27h6v18h-6zM402 51h6v18h-6zM420 15h24v6h-24zM420 21h6v42h-6zM420 63h24v6h-24zM444 21h6v6h-6zM444 57h6v6h-6zM450 27h6v30h-6zM468 15h36v6h-36zM468 21h6v18h-6zM468 39h24v6h-24zM468 45h6v18h-6zM468 63h36v6h-36zM516 15h30v6h-30zM516 21h6v18h-6zM516 39h30v6h-30zM516 45h6v24h-6zM528 45h6v6h-6zM534 51h6v6h-6zM540 57h6v6h-6zM546 21h6v18h-6zM546 63h6v6h-6z"
+            />
+            <path
+              fill="#aaa"
+              d="M576 48h15v3h-15zM576 51h3v6h-3zM576 57h12v3h-12zM576 60h3v6h-3zM576 66h15v3h-15zM594 51h3v6h-3zM594 63h3v3h-3zM597 48h9v3h-9zM597 57h9v3h-9zM597 66h9v3h-9zM606 51h3v3h-3zM606 60h3v6h-3zM612 48h12v3h-12zM612 51h3v6h-3zM612 57h12v3h-12zM612 60h3v9h-3zM624 51h3v6h-3zM630 48h15v3h-15zM630 63h3v3h-3zM633 66h9v3h-9zM636 57h6v3h-6zM639 54h3v3h-3zM642 51h3v3h-3zM642 60h3v6h-3zM648 51h3v3h-3zM648 63h3v3h-3zM648 66h15v3h-15zM651 48h9v3h-9zM651 60h3v3h-3zM654 57h6v3h-6zM660 51h3v6h-3z"
+            /></svg></b
+        ><span id="ver"></span>
+      </div>
       <div id="status"></div>
     </header>
     <div id="banner"></div>
@@ -927,7 +952,7 @@
           'pas de logo : le menu affiche le nom',
         ],
         logosaved: ['Logo saved', 'Logo guardado', 'Logótipo guardado', 'Logo salvato', 'Logo enregistré'],
-        logoremoved: ['Logo removed', 'Logo quitado', 'Logótipo removido', 'Logo rimosso', 'Logo retiré'],
+        logoremoved: ['Logo removed', 'Logo eliminado', 'Logótipo removido', 'Logo rimosso', 'Logo retiré'],
         logobad: [
           'That image could not be read',
           'No se pudo leer esa imagen',
@@ -939,9 +964,9 @@
         loader: ['Loader', 'Loader', 'Loader', 'Loader', 'Loader'],
         drop: [
           'Drop .bin, .upg or .zip files on the page',
-          'Suelta ficheros .bin, .upg o .zip en la página',
-          'Largue ficheiros .bin, .upg ou .zip na página',
-          'Trascina file .bin, .upg o .zip nella pagina',
+          'Arrastre a la página ficheros .bin, .upg o .zip',
+          'Arraste ficheiros .bin, .upg ou .zip para a página',
+          'Trascinare nella pagina file .bin, .upg o .zip',
           'Déposez des fichiers .bin, .upg ou .zip sur la page',
         ],
         choose: ['Upload files', 'Subir ficheros', 'Enviar ficheiros', 'Carica file', 'Envoyer des fichiers'],
@@ -965,11 +990,11 @@
           'Installer la dernière version',
         ],
         empty: [
-          'No files yet: upload some, or get them in News',
-          'Aún no hay ficheros: sube alguno o descárgalos en Novedades',
-          'Ainda não há ficheiros: envie alguns ou descarregue-os em Novidades',
-          'Ancora nessun file: caricane o scaricali in Novità',
-          'Aucun fichier : envoyez-en ou récupérez-les dans Nouveautés',
+          'No files yet. They can be uploaded here or downloaded in News.',
+          'Todavía no hay ficheros. Se pueden subir aquí o descargar en Novedades.',
+          'Ainda não há ficheiros. Podem ser enviados aqui ou descarregados em Novidades.',
+          'Nessun file. Si possono caricare qui o scaricare in Novità.',
+          'Aucun fichier. Ils peuvent être envoyés ici ou téléchargés dans Nouveautés.',
         ],
         nomatch: ['Nothing matches', 'Nada coincide', 'Nada coincide', 'Nessun risultato', 'Aucun résultat'],
         inzip: [
@@ -1071,11 +1096,11 @@
         checking: ['recognising...', 'reconociendo...', 'a reconhecer...', 'riconoscimento...', 'identification...'],
         waiting: ['waiting', 'en espera', 'em espera', 'in attesa', 'en attente'],
         unknownimg: [
-          'not in the database: a version nobody checked',
-          'no está en la base de datos: una versión que nadie ha comprobado',
-          'não está na base de dados: uma versão que ninguém verificou',
-          'non è nel database: una versione che nessuno ha verificato',
-          "absent de la base : une version que personne n'a vérifiée",
+          'not in the database: unverified version',
+          'no está en la base de datos: versión sin verificar',
+          'não está na base de dados: versão não verificada',
+          'non è nel database: versione non verificata',
+          'absent de la base : version non vérifiée',
         ],
         otheremu: [
           'this is %1, not %2',
@@ -1085,8 +1110,14 @@
           "c'est %1, pas %2",
         ],
         sendto: ['Upload to %1', 'Subir a %1', 'Enviar para %1', 'Carica in %1', 'Envoyer dans %1'],
-        anyway: ['Upload anyway', 'Subir igualmente', 'Enviar assim', 'Carica comunque', 'Envoyer quand même'],
-        skip: ['Skip', 'Saltar', 'Saltar', 'Salta', 'Ignorer'],
+        anyway: [
+          'Upload anyway',
+          'Subir de todos modos',
+          'Enviar mesmo assim',
+          'Carica comunque',
+          'Envoyer quand même',
+        ],
+        skip: ['Skip', 'Omitir', 'Ignorar', 'Ignora', 'Ignorer'],
         speed: ['%1 of %2 · %3/s', '%1 de %2 · %3/s', '%1 de %2 · %3/s', '%1 di %2 · %3/s', '%1 sur %2 · %3/s'],
         verified: [
           'saved and checked (CRC32)',
@@ -1128,11 +1159,11 @@
           'Récupérer les %1 nouvelles',
         ],
         vnever: [
-          'Not searched yet',
-          'Aún no se ha buscado',
-          'Ainda não procurado',
-          'Non ancora cercato',
-          'Pas encore cherché',
+          'No search done yet',
+          'Sin búsquedas todavía',
+          'Ainda sem pesquisas',
+          'Nessuna ricerca effettuata',
+          'Aucune recherche effectuée',
         ],
         vlast: ['%1 new of %2', '%1 nuevas de %2', '%1 novas de %2', '%1 nuove su %2', '%1 nouvelles sur %2'],
         vsearching: ['Looking...', 'Buscando...', 'A procurar...', 'Ricerca...', 'Recherche...'],
@@ -1180,11 +1211,11 @@
         fit1: ['untested', 'sin probar', 'não testada', 'non provata', 'non testée'],
         fitno: ['not compatible', 'no compatible', 'incompatível', 'non compatibile', 'incompatible'],
         fitwhy1: [
-          'It is not in the list of known versions: not tested on this board, something may not work (keyboard, pads...).',
-          'No está en la lista de versiones conocidas: sin probar en esta placa, alguna función puede no ir (teclado, mandos...).',
-          'Não está na lista de versões conhecidas: não testada nesta placa, algo pode não funcionar (teclado, comandos...).',
-          'Non è nell’elenco delle versioni note: non provata su questa scheda, qualcosa può non funzionare (tastiera, pad...).',
-          'Absente de la liste des versions connues : non testée sur cette carte, une fonction peut manquer (clavier, manettes...).',
+          'It is not in the list of known versions and has not been tested on this board: some functions may not work (keyboard, pads...).',
+          'No está en la lista de versiones conocidas ni se ha probado en esta placa: es posible que alguna función no esté disponible (teclado, mandos...).',
+          'Não está na lista de versões conhecidas nem foi testada nesta placa: algumas funções podem não estar disponíveis (teclado, comandos...).',
+          'Non è nell’elenco delle versioni note e non è stata provata su questa scheda: alcune funzioni potrebbero non essere disponibili (tastiera, pad...).',
+          'Absente de la liste des versions connues et non testée sur cette carte : certaines fonctions peuvent être indisponibles (clavier, manettes...).',
         ],
         fitwhy2: [
           'It needs PSRAM and this board has none: it will not start.',
@@ -1194,11 +1225,11 @@
           'Requiert la PSRAM, absente de cette carte : elle ne démarrera pas.',
         ],
         fitwhy3: [
-          'It does not read the ZX keyboard of this board: use a PS/2 or Bluetooth keyboard.',
-          'No lee el teclado ZX de esta placa: usa un teclado PS/2 o Bluetooth.',
-          'Não lê o teclado ZX desta placa: use um teclado PS/2 ou Bluetooth.',
-          'Non legge la tastiera ZX di questa scheda: usa una tastiera PS/2 o Bluetooth.',
-          'Ne lit pas le clavier ZX de cette carte : utilisez un clavier PS/2 ou Bluetooth.',
+          'It does not read the ZX keyboard of this board: a PS/2 or Bluetooth keyboard is needed.',
+          'No lee el teclado ZX de esta placa: se necesita un teclado PS/2 o Bluetooth.',
+          'Não lê o teclado ZX desta placa: é necessário um teclado PS/2 ou Bluetooth.',
+          'Non legge la tastiera ZX di questa scheda: serve una tastiera PS/2 o Bluetooth.',
+          'Ne lit pas le clavier ZX de cette carte : un clavier PS/2 ou Bluetooth est nécessaire.',
         ],
         fitwhy4: [
           'Old partitions: the loader cannot start it. It can be kept on the card, not run.',
@@ -1253,11 +1284,11 @@
         ],
         fault: ['Last fault', 'Último fallo', 'Última falha', 'Ultimo errore', 'Dernière panne'],
         faultsay: [
-          'Loader %1 stopped in the %2 and started again (%3). Faults since this was deleted: %4.',
-          'El loader %1 se paró en %2 y volvió a arrancar (%3). Fallos desde que se borró: %4.',
-          'O loader %1 parou em %2 e voltou a arrancar (%3). Falhas desde que se apagou: %4.',
-          'Il loader %1 si è fermato in %2 ed è ripartito (%3). Errori da quando è stato cancellato: %4.',
-          'Le loader %1 s’est arrêté dans %2 et a redémarré (%3). Pannes depuis l’effacement : %4.',
+          'Loader %1 stopped in the %2 and restarted (%3). Faults since the record was last deleted: %4.',
+          'El loader %1 se detuvo en %2 y se reinició (%3). Fallos desde que se borró el registro: %4.',
+          'O loader %1 parou em %2 e reiniciou (%3). Falhas desde que o registo foi apagado: %4.',
+          'Il loader %1 si è arrestato in %2 e si è riavviato (%3). Errori dall’ultima cancellazione del registro: %4.',
+          'Le loader %1 s’est arrêté dans %2 et a redémarré (%3). Pannes depuis l’effacement du registre : %4.',
         ],
         // reset reasons of the ESP32 (esp_reset_reason): 4 a fault of the program, 5-7 the watchdogs, 9 low power
         faultwhy4: [
@@ -1278,20 +1309,20 @@
         faultmenu: ['menu', 'el menú', 'o menu', 'il menu', 'le menu'],
         faultwifi: ['WiFi mode', 'el modo WiFi', 'o modo WiFi', 'la modalità WiFi', 'le mode WiFi'],
         faulthint: [
-          'Copy it into the report, with what you were doing. The addresses are read with debug-<version>.zip of that version (the ELF): xtensa-esp32-elf-addr2line -pfiaC -e emu-loader-esp32.elf <addresses>.',
-          'Cópialo en el informe, con lo que estabas haciendo. Las direcciones se leen con debug-<versión>.zip de esa versión (el ELF): xtensa-esp32-elf-addr2line -pfiaC -e emu-loader-esp32.elf <direcciones>.',
-          'Copia-o para o relatório, com o que estavas a fazer. Os endereços leem-se com debug-<versão>.zip dessa versão (o ELF): xtensa-esp32-elf-addr2line -pfiaC -e emu-loader-esp32.elf <endereços>.',
-          'Copialo nella segnalazione, con ciò che stavi facendo. Gli indirizzi si leggono con debug-<versione>.zip di quella versione (l’ELF): xtensa-esp32-elf-addr2line -pfiaC -e emu-loader-esp32.elf <indirizzi>.',
-          'Copie-le dans le rapport, avec ce que tu faisais. Les adresses se lisent avec debug-<version>.zip de cette version (l’ELF) : xtensa-esp32-elf-addr2line -pfiaC -e emu-loader-esp32.elf <adresses>.',
+          'Include this text in the report, with a description of what was being done. The addresses are decoded with debug-<version>.zip of that version (the ELF): xtensa-esp32-elf-addr2line -pfiaC -e emu-loader-esp32.elf <addresses>.',
+          'Incluya este texto en el informe, junto con una descripción de lo que se estaba haciendo. Las direcciones se interpretan con debug-<versión>.zip de esa versión (el ELF): xtensa-esp32-elf-addr2line -pfiaC -e emu-loader-esp32.elf <direcciones>.',
+          'Inclua este texto no relatório, com uma descrição do que estava a ser feito. Os endereços interpretam-se com debug-<versão>.zip dessa versão (o ELF): xtensa-esp32-elf-addr2line -pfiaC -e emu-loader-esp32.elf <endereços>.',
+          'Includere questo testo nella segnalazione, con una descrizione di ciò che si stava facendo. Gli indirizzi si interpretano con debug-<versione>.zip di quella versione (l’ELF): xtensa-esp32-elf-addr2line -pfiaC -e emu-loader-esp32.elf <indirizzi>.',
+          'Joignez ce texte au rapport, avec une description de l’opération en cours. Les adresses se décodent avec debug-<version>.zip de cette version (l’ELF) : xtensa-esp32-elf-addr2line -pfiaC -e emu-loader-esp32.elf <adresses>.',
         ],
         faultcopy: ['Copy', 'Copiar', 'Copiar', 'Copia', 'Copier'],
         faultcopied: ['Copied', 'Copiado', 'Copiado', 'Copiato', 'Copié'],
         faultselect: [
-          'Selected: copy it with the keyboard or the menu',
-          'Seleccionado: cópialo con el teclado o el menú',
-          'Selecionado: copia-o com o teclado ou o menu',
-          'Selezionato: copialo con la tastiera o il menu',
-          'Sélectionné : copie-le avec le clavier ou le menu',
+          'Text selected: it can be copied with the keyboard or the menu',
+          'Texto seleccionado: se puede copiar con el teclado o el menú',
+          'Texto selecionado: pode ser copiado com o teclado ou o menu',
+          'Testo selezionato: si può copiare con la tastiera o il menu',
+          'Texte sélectionné : il peut être copié avec le clavier ou le menu',
         ],
         faultissue: [
           'Report on GitHub',
@@ -1309,11 +1340,11 @@
         ],
         faultclear: ['Delete', 'Borrar', 'Apagar', 'Cancella', 'Effacer'],
         faultnote: [
-          'The loader stopped after a fault and started again: see Loader → Diagnosis.',
-          'El loader se paró por un fallo y volvió a arrancar: mira Loader → Diagnóstico.',
-          'O loader parou por uma falha e voltou a arrancar: vê Loader → Diagnóstico.',
-          'Il loader si è fermato per un errore ed è ripartito: vedi Loader → Diagnostica.',
-          'Le loader s’est arrêté sur une panne et a redémarré : voir Loader → Diagnostic.',
+          'The loader stopped after a fault and restarted. Details in Loader → Diagnosis.',
+          'El loader se detuvo por un fallo y se reinició. Detalles en Loader → Diagnóstico.',
+          'O loader parou devido a uma falha e reiniciou. Detalhes em Loader → Diagnóstico.',
+          'Il loader si è arrestato per un errore e si è riavviato. Dettagli in Loader → Diagnostica.',
+          'Le loader s’est arrêté à cause d’une panne et a redémarré. Détails dans Loader → Diagnostic.',
         ],
         known: [
           'List of known versions (fingerprints)',
@@ -1332,10 +1363,10 @@
         knowncard: ['from the card', 'de la tarjeta', 'do cartão', 'dalla scheda SD', 'de la carte'],
         knownbuilt: [
           'built into the loader',
-          'la que lleva el loader',
-          'a que traz o loader',
-          'quella del loader',
-          'celle du loader',
+          'incluida en el loader',
+          'incluída no loader',
+          'inclusa nel loader',
+          'incluse dans le loader',
         ],
         knownuse: [
           'Use the list of the loader',
@@ -1389,11 +1420,11 @@
           'Mettre à jour le loader de %1 à %2 ?',
         ],
         q_loader2: [
-          'The board restarts twice and comes back in about a minute. Do not switch it off.',
-          'La placa se reinicia dos veces y vuelve en un minuto más o menos. No la apagues.',
-          'A placa reinicia duas vezes e volta em cerca de um minuto. Não a desligue.',
-          'La scheda si riavvia due volte e torna in circa un minuto. Non spegnerla.',
-          "La carte redémarre deux fois et revient en une minute environ. Ne l'éteignez pas.",
+          'The board restarts twice and is available again in about a minute. It must not be switched off meanwhile.',
+          'La placa se reinicia dos veces y vuelve a estar disponible en aproximadamente un minuto. No debe apagarse durante el proceso.',
+          'A placa reinicia duas vezes e volta a estar disponível em cerca de um minuto. Não deve ser desligada durante o processo.',
+          'La scheda si riavvia due volte e torna disponibile in circa un minuto. Non deve essere spenta durante il processo.',
+          'La carte redémarre deux fois et redevient disponible en une minute environ. Elle ne doit pas être éteinte pendant l’opération.',
         ],
         s1: [
           'Sent and checked',
@@ -1403,11 +1434,11 @@
           'Envoyé et vérifié',
         ],
         s2: [
-          'Installing: the board restarts (about a minute, do not switch it off)',
-          'Instalando: la placa se reinicia (un minuto más o menos, no la apagues)',
-          'A instalar: a placa reinicia (cerca de um minuto, não a desligue)',
-          'Installazione: la scheda si riavvia (circa un minuto, non spegnerla)',
-          "Installation : la carte redémarre (une minute environ, ne l'éteignez pas)",
+          'Installing: the board restarts (about a minute; do not switch it off)',
+          'Instalando: la placa se reinicia (aproximadamente un minuto; no debe apagarse)',
+          'A instalar: a placa reinicia (cerca de um minuto; não deve ser desligada)',
+          'Installazione: la scheda si riavvia (circa un minuto; non deve essere spenta)',
+          'Installation : la carte redémarre (une minute environ ; ne pas l’éteindre)',
         ],
         s3: [
           'Loader %1 installed',
@@ -1417,11 +1448,11 @@
           'Loader %1 installé',
         ],
         s4: [
-          'The board did not come back: look at its screen',
-          'La placa no ha vuelto: mira su pantalla',
-          'A placa não voltou: veja o ecrã dela',
-          'La scheda non è tornata: guarda il suo schermo',
-          "La carte n'est pas revenue : regardez son écran",
+          'The board does not answer after the installation: check its screen',
+          'La placa no responde después de la instalación: compruebe su pantalla',
+          'A placa não responde após a instalação: verifique o ecrã',
+          'La scheda non risponde dopo l’installazione: controllare lo schermo',
+          'La carte ne répond pas après l’installation : vérifiez son écran',
         ],
         e_project: [
           'not a loader of this project',
@@ -1619,11 +1650,11 @@
           'Démarrer %1 sur la carte ?',
         ],
         q_boot2: [
-          'The board leaves the WiFi mode, flashes it if it is not loaded and starts it; this page stops answering. The settings of the last version of the emulator are copied if this one has none. To come back: reset and W.',
-          'La placa sale del modo WiFi, la flashea si no está cargada y la arranca; esta página deja de responder. Si no tiene ajustes, se copian los de la última versión del emulador. Para volver: reset y W.',
-          'A placa sai do modo WiFi, grava-a se não estiver carregada e arranca-a; esta página deixa de responder. Se não tiver configurações, copiam-se as da última versão do emulador. Para voltar: reset e W.',
-          'La scheda esce dalla modalità WiFi, la scrive se non è caricata e la avvia; questa pagina smette di rispondere. Se non ha impostazioni, si copiano quelle dell\u2019ultima versione dell\u2019emulatore. Per tornare: reset e W.',
-          "La carte quitte le mode WiFi, la flashe si elle n'est pas chargée et la démarre ; cette page ne répond plus. Sans réglages, ceux de la dernière version de l'émulateur sont copiés. Pour revenir : reset puis W.",
+          'The board leaves the WiFi mode, flashes the version if it is not the one loaded and starts it; this page stops answering. If the version has no settings, those of the last version of the emulator are copied. To return to the WiFi mode: reset button, then W.',
+          'La placa sale del modo WiFi, flashea la versión si no es la cargada y la arranca; esta página deja de responder. Si la versión no tiene ajustes, se copian los de la última versión del emulador. Para volver al modo WiFi: botón de reset y tecla W.',
+          'A placa sai do modo WiFi, grava a versão se não for a carregada e arranca-a; esta página deixa de responder. Se a versão não tiver configurações, copiam-se as da última versão do emulador. Para voltar ao modo WiFi: botão de reset e tecla W.',
+          'La scheda esce dalla modalità WiFi, scrive la versione se non è quella caricata e la avvia; questa pagina smette di rispondere. Se la versione non ha impostazioni, si copiano quelle dell’ultima versione dell’emulatore. Per tornare alla modalità WiFi: pulsante di reset e tasto W.',
+          'La carte quitte le mode WiFi, flashe la version si elle n’est pas déjà chargée et la démarre ; cette page ne répond plus. Si la version n’a pas de réglages, ceux de la dernière version de l’émulateur sont copiés. Pour revenir au mode WiFi : bouton reset, puis touche W.',
         ],
         q_flash: [
           'Flash %1 and come back?',
@@ -1633,39 +1664,39 @@
           'Flasher %1 et revenir ?',
         ],
         q_flash2: [
-          'The board goes to its menu, flashes it and comes back to the WiFi mode, in about a minute. It is started next time the menu boots it.',
-          'La placa va a su menú, la flashea y vuelve al modo WiFi, en un minuto más o menos. Arrancará la próxima vez que el menú la arranque.',
-          'A placa vai ao menu, grava-a e volta ao modo WiFi, em cerca de um minuto. Arranca da próxima vez que o menu a arrancar.',
-          'La scheda va al suo menu, la scrive e torna in modalità WiFi, in circa un minuto. Si avvierà la prossima volta che il menu la avvia.',
-          'La carte va à son menu, la flashe et revient au mode WiFi, en une minute environ. Elle démarrera la prochaine fois que le menu la lancera.',
+          'The board goes to its menu, flashes the version and returns to the WiFi mode in about a minute. The version starts when it is chosen in the menu.',
+          'La placa pasa al menú, flashea la versión y vuelve al modo WiFi en aproximadamente un minuto. La versión se inicia al seleccionarla en el menú.',
+          'A placa passa ao menu, grava a versão e volta ao modo WiFi em cerca de um minuto. A versão inicia-se ao selecioná-la no menu.',
+          'La scheda passa al menu, scrive la versione e torna alla modalità WiFi in circa un minuto. La versione si avvia selezionandola nel menu.',
+          'La carte passe au menu, flashe la version et revient au mode WiFi en une minute environ. La version démarre lorsqu’elle est choisie dans le menu.',
         ],
         booting: [
-          '%1 is starting on the board: this page is no longer served. To come back: reset the board and press W.',
-          '%1 está arrancando en la placa: esta página ya no se sirve. Para volver: reinicia la placa y pulsa W.',
-          '%1 está a arrancar na placa: esta página já não é servida. Para voltar: reinicie a placa e prima W.',
-          '%1 si sta avviando sulla scheda: questa pagina non è più servita. Per tornare: riavvia la scheda e premi W.',
-          "%1 démarre sur la carte : cette page n'est plus servie. Pour revenir : redémarrez la carte et appuyez sur W.",
+          '%1 is starting on the board and this page is no longer available. To return to the WiFi mode: reset button, then W.',
+          '%1 se está iniciando en la placa y esta página deja de estar disponible. Para volver al modo WiFi: botón de reset y tecla W.',
+          '%1 está a iniciar na placa e esta página deixa de estar disponível. Para voltar ao modo WiFi: botão de reset e tecla W.',
+          '%1 si sta avviando sulla scheda e questa pagina non è più disponibile. Per tornare alla modalità WiFi: pulsante di reset e tasto W.',
+          '%1 démarre sur la carte et cette page n’est plus disponible. Pour revenir au mode WiFi : bouton reset, puis touche W.',
         ],
         flashing: [
           'Flashing %1 on the board (about a minute)...',
-          'Flasheando %1 en la placa (un minuto más o menos)...',
+          'Flasheando %1 en la placa (aproximadamente un minuto)...',
           'A gravar %1 na placa (cerca de um minuto)...',
           'Scrittura di %1 sulla scheda (circa un minuto)...',
           'Flashage de %1 sur la carte (une minute environ)...',
         ],
         flashed: [
-          '%1 flashed: it is the loaded one',
-          '%1 flasheada: es la cargada',
-          '%1 gravada: é a carregada',
-          '%1 scritta: è quella caricata',
-          '%1 flashée : c\u2019est la version chargée',
+          '%1 flashed: it is now the version loaded',
+          '%1 flasheada: es ahora la versión cargada',
+          '%1 gravada: é agora a versão carregada',
+          '%1 scritta: è ora la versione caricata',
+          '%1 flashée : c’est maintenant la version chargée',
         ],
         flashfail: [
-          '%1 was not flashed: see the log',
-          '%1 no se flasheó: mira el log',
-          '%1 não foi gravada: veja o log',
-          '%1 non è stata scritta: guarda il log',
-          "%1 n'a pas été flashée : voyez le journal",
+          '%1 could not be flashed. Details in the log.',
+          'No se pudo flashear %1. Detalles en el log.',
+          'Não foi possível gravar %1. Detalhes no log.',
+          'Impossibile scrivere %1. Dettagli nel log.',
+          'Impossible de flasher %1. Détails dans le journal.',
         ],
         logclear: ['Clear the log', 'Borrar el log', 'Apagar o log', 'Cancella il log', 'Effacer le journal'],
         q_logclear: [
@@ -1776,7 +1807,7 @@
         ],
         nvshint: [
           'What each emulator keeps in its NVS partition: the one loaded on the board, or the copy saved for each version. Compare two to see what differs, or change a value. The values of blobs (Bluetooth pairings) are not shown nor changed.',
-          'Lo que cada emulador guarda en su partición NVS: la del cargado en la placa, o la copia guardada de cada versión. Compara dos para ver qué cambia, o cambia un valor. Los valores de los blobs (emparejamientos Bluetooth) ni se muestran ni se cambian.',
+          'Lo que cada emulador guarda en su partición NVS: la del cargado en la placa, o la copia guardada de cada versión. Permite comparar dos para ver las diferencias y cambiar valores. Los valores de los blobs (emparejamientos Bluetooth) ni se muestran ni se cambian.',
           'O que cada emulador guarda na sua partição NVS: a do carregado na placa, ou a cópia guardada de cada versão. Compare duas para ver o que muda, ou altere um valor. Os valores dos blobs (emparelhamentos Bluetooth) não são mostrados nem alterados.',
           'Ciò che ogni emulatore conserva nella sua partizione NVS: quella del caricato sulla scheda, o la copia salvata di ogni versione. Confrontane due per vedere cosa cambia, o modifica un valore. I valori dei blob (associazioni Bluetooth) non vengono mostrati né modificati.',
           'Ce que chaque émulateur garde dans sa partition NVS : celle du chargé sur la carte, ou la copie enregistrée de chaque version. Comparez-en deux pour voir ce qui change, ou modifiez une valeur. Les valeurs des blobs (associations Bluetooth) ne sont ni affichées ni modifiées.',
@@ -1895,7 +1926,7 @@
           'Schermate (Stamp nel menu)',
           'Captures (Impr écran dans le menu)',
         ],
-        noshots: ['None yet', 'Ninguna todavía', 'Nenhuma ainda', 'Ancora nessuna', "Aucune pour l'instant"],
+        noshots: ['No screenshots', 'No hay capturas', 'Não há capturas', 'Nessuna schermata', 'Aucune capture'],
         e_path: [
           'name not allowed (.bin, .upg or .zip, up to 3 folders)',
           'nombre no válido (.bin, .upg o .zip, hasta 3 carpetas)',
@@ -1942,10 +1973,10 @@
         ],
         e_space: [
           'not enough space on the card',
-          'no hay sitio en la tarjeta',
-          'sem espaço no cartão',
-          'spazio insufficiente sulla scheda',
-          'pas assez de place sur la carte',
+          'no hay espacio suficiente en la tarjeta',
+          'não há espaço suficiente no cartão',
+          'spazio insufficiente sulla scheda SD',
+          'espace insuffisant sur la carte SD',
         ],
         e_content: [
           'not a firmware image',
@@ -1978,18 +2009,18 @@
         ],
         e_net: ['connection lost', 'conexión perdida', 'ligação perdida', 'connessione persa', 'connexion perdue'],
         e_crc_net: [
-          'the file arrived damaged (CRC32), send it again',
-          'el fichero llegó dañado (CRC32), vuelve a enviarlo',
-          'o ficheiro chegou danificado (CRC32), envie de novo',
-          'il file è arrivato danneggiato (CRC32), invialo di nuovo',
-          'le fichier est arrivé abîmé (CRC32), renvoyez-le',
+          'the file arrived damaged (CRC32) and must be sent again',
+          'el fichero llegó dañado (CRC32) y debe enviarse de nuevo',
+          'o ficheiro chegou danificado (CRC32) e deve ser enviado de novo',
+          'il file è arrivato danneggiato (CRC32) e deve essere inviato di nuovo',
+          'le fichier est arrivé endommagé (CRC32) et doit être renvoyé',
         ],
         e_crc_card: [
-          'the copy on the card does not match (CRC32): card error, try again',
-          'la copia en la tarjeta no coincide (CRC32): error de la tarjeta, inténtalo otra vez',
-          'a cópia no cartão não confere (CRC32): erro do cartão, tente de novo',
-          'la copia sulla scheda non coincide (CRC32): errore della scheda, riprova',
-          'la copie sur la carte ne correspond pas (CRC32) : erreur de carte, réessayez',
+          'the copy on the card does not match (CRC32): card error, please try again',
+          'la copia en la tarjeta no coincide (CRC32): error de la tarjeta, inténtelo de nuevo',
+          'a cópia no cartão não coincide (CRC32): erro do cartão, tente novamente',
+          'la copia sulla scheda SD non coincide (CRC32): errore della scheda SD, riprovare',
+          'la copie sur la carte SD ne correspond pas (CRC32) : erreur de la carte SD, veuillez réessayer',
         ],
         e_crc_zip: [
           'the file inside the zip is damaged (CRC32)',

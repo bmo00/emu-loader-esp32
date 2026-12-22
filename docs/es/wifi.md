@@ -45,7 +45,7 @@ carpeta elegida. Antes de enviar un fichero la página lo reconoce:
 |---|---|
 | una imagen conocida | se envía enseguida, con su versión como nombre |
 | una imagen de otro emulador | la página ofrece enviarla a su pestaña |
-| desconocido | espera a *Subir igualmente* o *Saltar* |
+| desconocido | espera a *Subir de todos modos* u *Omitir* |
 
 La placa comprueba cada fichero recibido: que es una imagen y que lo escrito en la tarjeta es
 exactamente lo que se envió. Si ya hay un fichero con ese nombre, pregunta antes de reemplazarlo.
