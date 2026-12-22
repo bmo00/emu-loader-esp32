@@ -3,10 +3,10 @@
 [README](../../README.es.md) · [Ajustes](loader-ini.md#emuladores-extra) · [WiFi y página web](wifi.md#emuladores) · **Emuladores extra** · [English](../en/extra-emulators.md)
 
 Se pueden añadir al menú otros emuladores para las mismas placas con una línea en `loader.ini`
-([cómo](loader-ini.md#emuladores-extra)). Estos publican sus imágenes en GitHub, y su línea de abajo
+([cómo](loader-ini.md#emuladores-extra)). Los siguientes publican sus imágenes en GitHub, y su línea
 permite al [modo WiFi](wifi.md#novedades) encontrar y descargar sus versiones. ESPeccy tiene logo
-propio; los de los demás, que no tienen, se han dibujado para esta página. Súbelos desde la
-[página web](wifi.md#emuladores).
+propio; los de los demás, que no tienen, se han dibujado para esta página. Se suben desde
+la [página web](wifi.md#emuladores).
 
 <img src="../images/extras-1.png" width="300" alt="Menú con emuladores extra"> <img src="../images/extras-2.png" width="300" alt="Menú con emuladores extra"> <img src="../images/extras-3.png" width="300" alt="Menú con emuladores extra"> <img src="../images/extras-4.png" width="300" alt="Menú con emuladores extra">
 
@@ -16,17 +16,17 @@ propio; los de los demás, que no tienen, se han dibujado para esta página. Sú
 > Solo se ejecutan: el loader guarda y restaura su configuración, pero no escribe nada en ella.
 
 ## Añadir uno
-1. **La línea**: cópiala en `loader.ini`, como `extra_emulator1` a `extra_emulator16` (cada número
+1. **La línea**: se copia en `loader.ini`, como `extra_emulator1` a `extra_emulator16` (cada número
    una vez). El siguiente arranque crea su carpeta en `/.loader/firmwares`.
-2. **Las imágenes**: en el modo WiFi, *Novedades* → *Buscar versiones*, y descárgalas (se guardan
-   como `<nombre>.<versión>.bin`). O descarga tú el fichero de la release y cópialo en la carpeta
-   con ese nombre, por ejemplo `/.loader/firmwares/coco/CoCo.0.24.0.bin`.
-3. **El logo**: en el modo WiFi, *Emuladores* → el emulador → *Cambiar logo*, y la imagen de esta
-   página. O `tools/make_logo.py <logo.png> <carpeta> <tarjeta>`.
+2. **Las imágenes**: en el modo WiFi, *Novedades* → *Buscar versiones*, y descargarlas (se
+   guardan como `<nombre>.<versión>.bin`). También se puede descargar el fichero de la release y copiarlo
+   en la carpeta con ese nombre, por ejemplo `/.loader/firmwares/coco/CoCo.0.24.0.bin`.
+3. **El logo**: en el modo WiFi, *Emuladores* → el emulador → *Cambiar logo*, con la imagen de
+   esta página. También con `tools/make_logo.py <logo.png> <carpeta> <tarjeta>`.
 
 Necesitan un teclado PS/2, y todos menos ESPeccy una placa con PSRAM (ESP32-WROVER, como la TTGO
-VGA32 v1.4): ESPeccy publica también una versión sin PSRAM (`.nopsram`). Los ficheros que leen van
-en la misma tarjeta.
+VGA32 v1.4): ESPeccy publica también una versión sin PSRAM (`.nopsram`). Los ficheros que leen se
+guardan en la misma tarjeta.
 
 Todas las líneas juntas:
 
@@ -152,7 +152,7 @@ extra_emulator6=mc1000 | MC-1000 | CCE MC-1000 | | ESP-WORKS/TTGO-VGA32-MC-1000 
 | Licencia | GPL-3.0 |
 | Qué lee | programas `.prg`, cintas `.t64`, discos `.d64` y `.d81`, cartuchos `.crt`, en `/c64`; ratón PS/2; teclado, ratón y mando Bluetooth (BLE), emparejados en su propio menú (F12) |
 | Logo | [`esp32-c64-fabgl2.png`](../extra-emulators/logos/esp32-c64-fabgl2.png) |
-| Ficheros | `esp32-c64-fabgl2-v<versión>-app.bin` y `-merged.bin`, el mismo emulador: vale cualquiera. Su nombre cambia con cada versión, por eso la carpeta tiene que llamarse `esp32-c64-fabgl2` |
+| Ficheros | `esp32-c64-fabgl2-v<versión>-app.bin` y `-merged.bin`, el mismo emulador: es válido cualquiera. Su nombre cambia con cada versión, por lo que la carpeta debe llamarse `esp32-c64-fabgl2` |
 
 ```
 extra_emulator7=esp32-c64-fabgl2 | C64 | Commodore 64 | | Cx64/esp32-c64-fabgl2 |
@@ -193,4 +193,4 @@ extra_emulator9=amiga | Amiga 500 | Amiga | | Thaolia/VGA32-amiga | VGA32-amiga-
 ```
 
 ## Otros
-Cualquier otro emulador cuya imagen quepa (`tools/check_firmware.py` dice OK) se añade igual. Sin repositorio, deja ese campo vacío y copia sus imágenes en su carpeta.
+Cualquier otro emulador cuya imagen quepa en la partición (`tools/check_firmware.py` indica OK) se añade del mismo modo. Sin repositorio, ese campo se deja vacío y las imágenes se copian en su carpeta.

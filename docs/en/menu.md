@@ -8,7 +8,7 @@
 2. Choose a version with Up and Down.
 3. Press Enter.
 
-The loader saves the settings of the previous emulator, flashes the one chosen, gives it back the
+The loader saves the settings of the previous emulator, flashes the one chosen, restores the
 settings it had and starts it. To return to the menu, press the reset button or switch the board off
 and on.
 
@@ -21,7 +21,7 @@ open the [WiFi mode](wifi.md).
 
 <img src="../images/menu-empty.png" width="320" alt="Menu without emulator images">
 
-**Auto boot.** If the board already has an emulator loaded, it starts by itself after a few seconds.
+**Auto boot.** If the board already has an emulator loaded, it starts automatically after a few seconds.
 The countdown shows at the top right; any key stops it.
 
 ## Appearance
@@ -71,7 +71,7 @@ arrows change the section.
 | Enter | boot the version |
 | 1-9 | boot the emulator of that card, without pressing Enter ([below](#number-keys)) |
 | digit + letter together | boot the version with the [boot keys of the emulator](#boot-keys-of-the-emulators) |
-| Delete | *Reset settings*: delete the saved settings of the version (asks first) |
+| Delete | *Reset settings*: delete the saved settings of the version (asks for confirmation) |
 | F | show only one kind of version: release, release candidate, prerelease, beta, alpha |
 | V | [video modes](#video-modes) |
 | O | [options](#options) |
@@ -94,7 +94,7 @@ It boots the first of these versions that exists:
 
 1. The one of `default` in [loader.ini](loader-ini.md#start-up), if it is of that emulator.
 2. The one loaded on the board.
-3. The last one you booted of that emulator or, if you have booted none, its newest release.
+3. The last one booted of that emulator or, if none has been booted, its newest release.
 
 To boot another version, select it with the arrows and press Enter.
 
@@ -112,7 +112,7 @@ X opens and closes it, in the WiFi mode too, and the web page has the same one. 
 
 Values that are running short are in amber or red.
 
-## What the screen says
+## On-screen information
 **Each version** shows:
 
 - its name, in green if it is the one loaded on the board;
@@ -127,7 +127,7 @@ fingerprint](#fingerprints-and-origin)) and some of these texts:
 | `11/31` | it is number 11 of the 31 versions |
 | `4/9 (31)` | the same with a filter on: number 4 of the 9 shown, out of 31 |
 | `(upg)` | it is an [update file](sd-card.md#emulator-images) |
-| `loaded` | it is already on the board: it boots at once, without flashing |
+| `loaded` | it is already on the board: it boots immediately, without flashing |
 | `needs PSRAM`, `old partitions`, `no ZX keyboard` | it cannot run, or will not work fully: see [What can run](sd-card.md#what-can-run) |
 
 In the list view these are under the table; in the cards and minimal views, in the version box.
@@ -153,7 +153,7 @@ With the option *Verify firmwares* a second mark says how sure the loader is:
 |---|---|
 | green ✓ | verified: the same file as the official one |
 | amber ✓ | known, not confirmed yet |
-| red ✗ | not in the list, or different from the version its name says (asks before booting) |
+| red ✗ | not in the list, or different from the version its name says (asks for confirmation before booting) |
 | grey ··· | not looked at yet |
 
 What the list holds and how to add to it: [Fingerprints](technical.md#fingerprints).
@@ -185,11 +185,11 @@ The full list of options and their values is in [Settings](loader-ini.md).
 There are three ways to choose the mode:
 
 1. **Automatically, the first time** (and whenever `video=auto`). The loader shows the modes one after
-   another, a few seconds each, the most compatible ones first. Press Enter when you see the picture
-   well.
-2. **With V, in the menu.** Choose a mode from the list and the loader tries it. If you see it well,
-   press Enter within 10 seconds. If not, the previous mode comes back by itself.
-3. **While switching the board on, if nothing can be seen.** Hold a digit and a letter of the table
+   another, a few seconds each, the most compatible ones first. Press Enter when the picture is
+   displayed correctly.
+2. **With V, in the menu.** Choose a mode from the list and the loader tries it. If the picture is correct,
+   press Enter within 10 seconds. If not, the previous mode is restored automatically.
+3. **While switching the board on, if there is no picture.** Hold a digit and a letter of the table
    while you switch it on. V alone starts the automatic search of point 1.
 
 <img src="../images/video-modes.png" width="480" alt="List of video modes">
@@ -216,8 +216,8 @@ They are the modes of CPCESP 1.0, with the same numbers, keys and timing.
 
 ### Boot keys of the emulators
 Each emulator has its own keys to choose the video mode at power on. When it is started from the loader
-it does not get to see them, so they are pressed in the menu: **hold the digit and press the letter**.
-The selected version starts at once in that video mode.
+it cannot detect them, so they are pressed in the menu: **hold the digit and press the letter**.
+The selected version starts immediately in that video mode.
 
 | Emulator | Keys |
 |---|---|

@@ -221,14 +221,14 @@ back to the `loader` partition after three starts of `esp0` that did not get to 
 ## Fingerprints
 The SHA-256 of each image is computed, with the SHA accelerator of the ESP32, while the menu waits
 for keys (the selected version first), kept in `/.loader/cache/fingerprints.cache` and looked up in a list built into the loader,
-[`tools/firmware.db`](../../tools/firmware.db). An image received over WiFi is done at once.
+[`tools/firmware.db`](../../tools/firmware.db). An image received over WiFi is checked immediately.
 
 | Column | Meaning |
 |---|---|
 | `sha256`, `emulator`, `version` | the file and what it is. A `.bin` and its `.upg` have a line each |
 | `source` | `official`: a confirmed copy (green ✓). `known`: added, not confirmed (amber ✓) |
 | `origin` | where it is published: `github`, `patreon`, `web` (the web pages of the emulators) or `private` |
-| `stage` | how the loader classes it: `alpha`, `beta`, `prerelease`, `rc` or `release` (empty: read from the name). The menu shows it and the filter F uses it, whatever the file name says |
+| `stage` | how the loader classes it: `alpha`, `beta`, `prerelease`, `rc` or `release` (empty: read from the name). The menu shows it and the filter F uses it, regardless of the file name |
 | `date` | when it was published, `yyyymmdd` (empty if not known): the menu shows it after the version, `(dd-mm-yyyy)` |
 | `needs` | what the image needs or has: `psram`, `zxplus` (it reads the ESPectrum+ keyboard), `bluetooth`, `btslots`, `btscanboot`, `spiffs`, `db9`, `rstbutton`, joined by `+`, or `none`. Empty: not read |
 | `layout` | `ok`, or `spiffs` when its partition table has a SPIFFS partition. Empty: not read |

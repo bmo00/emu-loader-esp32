@@ -3,7 +3,7 @@
 [README](../../README.md) · [Installation](installation.md) · [SD card](sd-card.md) · [Menu](menu.md) · [Controllers](controllers.md) · [Boards](boards.md) · [Keyboards](keyboards.md) · [WiFi and web page](wifi.md) · **Settings** · [Español](../es/loader-ini.md)
 
 The settings of the loader are kept in `/loader.ini`, at the root of the card. The loader creates the file
-on the first start and writes in it what you change from the screens. You can also edit it on a computer:
+on the first start and writes in it the changes made from the screens. It can also be edited on a computer:
 comments are kept.
 
 The column *Changed from* says where each setting can be changed, besides the file:
@@ -48,10 +48,10 @@ If `video_sync` is on too, the loader sets the same in ESPectrum from 1.5 and in
 | Setting | In `loader.ini` | Values | Default | Changed from |
 |---|---|---|---|---|
 | Turn on DB9 adapter or mouse in emulators | `joystick_sync` | 1 leaves the [DB9 adapter](controllers.md#db9-joysticks) or the [PS/2 mouse](controllers.md#ps2-mouse) the loader found selected in the emulator | 1 | O, web |
-| Turn off the reset button (once) | `reset_button_off` | 1 turns off the [reset button](emulator-settings.md#reset-button) of the next emulator you boot. Then it goes back to 0 by itself | 0 | O, web |
+| Turn off the reset button (once) | `reset_button_off` | 1 turns off the [reset button](emulator-settings.md#reset-button) of the next emulator booted. Then it returns to 0 automatically | 0 | O, web |
 | Tell the emulators the board | `board_sync` | 1 tells the emulators [which board they run on](emulator-settings.md#board) and how much PSRAM it has | 1 | O, web |
 | Emulators without their start message | `start_msg_off` | 1 removes the [start message](emulator-settings.md#start-message) of the emulators; 0 leaves it as it is. It needs `board_sync=1` | 0 | O, web |
-| Second PS/2 port | `ps2_port2` | `auto` listens on it where the board has it free; `off` leaves it alone | `auto` | |
+| Second PS/2 port | `ps2_port2` | `auto` listens on it where the board has it free; `off` does not use it | `auto` | |
 | Bluetooth | `bluetooth` | 1 starts it in the menu | 1 | B, web |
 | Share the pairings with the emulators | `bluetooth_share` | 1 [shares the paired devices](controllers.md#shared-with-the-emulators) with the emulators that have Bluetooth. It does not apply on boards without PSRAM | 1 | B, web |
 
@@ -67,8 +67,8 @@ If `video_sync` is on too, the loader sets the same in ESPectrum from 1.5 and in
 ## New versions
 | Setting | In `loader.ini` | Values | Default | Changed from |
 |---|---|---|---|---|
-| Look for a new version of the loader when the WiFi mode starts | `loader_offer` | 1 only checks for a new loader, which is quick. If there is one, the board and the page offer it: ENTER installs it, ESC leaves it | 1 | O, web |
-| Look for new versions of the emulators too when the WiFi mode starts | `update_check` | 1 looks for everything at the start; 0 only when you ask (U, or *Look for versions* on the web page) | 0 | O, web |
+| Look for a new version of the loader when the WiFi mode starts | `loader_offer` | 1 only checks for a new loader, which is quick. If there is one, the board and the page offer it: ENTER installs it, ESC postpones it | 1 | O, web |
+| Look for new versions of the emulators too when the WiFi mode starts | `update_check` | 1 looks for everything at the start; 0 only on request (U, or *Look for versions* on the web page) | 0 | O, web |
 | Update the list of known versions (fingerprints) with each search | `db_update` | 1 downloads the [list of known images](technical.md#the-list-on-the-card) if there is a newer one; 0 only uses the one built into the loader | 1 | O, web |
 | Include test versions | `update_channel` | `release`: only final versions; `prerelease`: test versions too, of the loader and of the emulators | `release` | O, web |
 | Repository of the loader | `update_repo` | `owner/repo` on GitHub | `bmo00/emu-loader-esp32` | |
