@@ -68,9 +68,9 @@ ZX.
 
 ### Solo entrada y pines de arranque
 - **Solo entrada**: los GPIO 34, 35, 36 y 39 del ESP32 no pueden ser salidas ni tienen resistencias
-  internas de pull-up o pull-down. Los demás pines de estas tablas pueden ser las dos cosas.
+  internas de pull-up o pull-down. Los demás pines de estas tablas pueden ser entrada o salida.
 - **Pines de arranque**: el ESP32 lee los GPIO 0, 2, 5, 12 y 15 al encender para decidir cómo arranca.
-  Algo conectado a ellos que fuerce su nivel puede impedir que la placa arranque o se pueda flashear.
+  Un circuito conectado a ellos que fuerce su nivel puede impedir que la placa arranque o se pueda flashear.
 
 ### Lilygo TTGO VGA32
 Según su [esquema](https://github.com/LilyGO/FabGL/blob/master/Schematic/vga32_v1.4.pdf):
@@ -118,8 +118,8 @@ circuito entre el jack y un GPIO de entrada:
 - Las dos resistencias dejan el GPIO a la mitad de 3,3 V y el diodo Zener limita los picos: su banda va
   hacia el GPIO.
 - Los condensadores son cerámicos de 100 nF (marcados 104).
-- La alimentación sale del pin de 3,3 V, nunca del de 5 V (pin 1 del Access Bus).
-- En el menú del emulador hay que elegir el mismo GPIO.
+- La alimentación se toma del pin de 3,3 V, nunca del de 5 V (pin 1 del Access Bus).
+- En el menú del emulador se debe seleccionar el mismo GPIO.
 
 ### Diferencias en MSPX
 - No conoce la RobGo-RG ni la RobGo-RG+.

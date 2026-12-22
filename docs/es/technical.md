@@ -2,8 +2,8 @@
 
 [README](../../README.es.md) · [Configuración de los emuladores](emulator-settings.md) · [Compilar](building.md) · [English](../en/technical.md)
 
-Lo que hay detrás de las pantallas, para quien quiera saberlo o cambiar el loader. Cómo se usa está
-explicado en las otras páginas.
+Funcionamiento interno del loader, para quien desee conocerlo o modificarlo. Su uso se explica en las
+demás páginas.
 
 - [Visión general](#visión-general)
 - [Mapa de la flash](#mapa-de-la-flash)
@@ -93,7 +93,7 @@ flowchart TD
 ```
 
 El loader mantiene su marca mientras el menú o el modo WiFi están en marcha, así que un fallo ahí
-(un cuelgue, un watchdog) vuelve a arrancar el loader, que escribe en su log por qué arrancó y dónde
+(un bloqueo, un watchdog) vuelve a arrancar el loader, que escribe en su log por qué arrancó y dónde
 fue el fallo (`main/fault.c`); la borra antes de arrancar un emulador.
 
 ### Tablas de particiones de las imágenes oficiales
@@ -151,21 +151,21 @@ sequenceDiagram
    tamaño y CRC32; la copia anterior se conserva como `nvs.bin.prev`; una copia que no ha cambiado
    no se vuelve a escribir). Si el emulador cambió su propio programa, también se guarda
    (`app.bin`) y se usa en lugar del fichero de la tarjeta hasta que ese fichero cambie.
-2. La imagen se lee una vez, de principio a fin (descomprimiéndola por el camino si está en un zip,
+2. La imagen se lee una vez, de principio a fin (descomprimiéndola al mismo tiempo si está en un zip,
    con el código de inflado de miniz compilado en el loader: el de la ROM del ESP32 lee mal los datos
    de búferes en PSRAM en los chips de revisión 1), y solo se escriben los sectores de la flash que
    cambian. La tarjeta se lee en bloques de 4 KB (`main/cardfile.h`): stdio la lee sector a sector.
-   Antes de tocar la flash se busca la imagen en el fichero; en un zip eso obliga a descomprimirlo
-   casi entero, así que, una vez grabada y comprobada, su sitio se guarda en
+   Antes de modificar la flash se busca la imagen en el fichero; en un zip eso obliga a descomprimirlo
+   casi entero, así que, una vez grabada y comprobada, su posición se guarda en
    `settings/<versión>/zip.image` mientras el zip no cambie.
 3. Se restaura el NVS de la nueva versión, se añaden las
    [opciones que escribe el loader](emulator-settings.md), y el emulador se arranca con un reinicio
-   de la CPU, después de parar el coprocesador del PS/2 del loader y soltar sus pines (el emulador
+   de la CPU, después de parar el coprocesador del PS/2 del loader y liberar sus pines (el emulador
    encuentra el teclado como recién encendido). No con un reinicio de todo el chip, que vuelve a leer
-   los pines de arranque: con la tarjeta SD puesta el GPIO12 puede estar en alto, la flash y la PSRAM
+   los pines de arranque: con la tarjeta SD insertada el GPIO12 puede estar en alto, la flash y la PSRAM
    reciben 1,8 V en vez de 3,3 V y la PSRAM no se encuentra (`VDDSDIO is not 3.3V` por el puerto serie).
 
-El botón de reset reinicia todo el chip, así que ahí puede pasar lo mismo. Cuando el loader arranca sin
+El botón de reset reinicia todo el chip, por lo que puede ocurrir lo mismo. Cuando el loader arranca sin
 PSRAM y con la flash a 1,8 V, y la flash es de 3,3 V (un ESP32-PICO-D4, o un id JEDEC con 0x40 de
 segundo byte, `c84016`), pone 3,3 V en los registros del RTC y se reinicia: la PSRAM aparece, y los
 emuladores que se arrancan después siguen con los 3,3 V (un reinicio de la CPU conserva esos
@@ -179,13 +179,13 @@ Un fichero de actualización (`.upg`) es el programa solo, los mismos bytes que 
 
 Un flasheo pedido desde la página web (`/.loader/boot.request`) lo hace el menú en su siguiente
 arranque, con sus preguntas contestadas: se copia la configuración de la última versión cuando no hay;
-una configuración dañada o un programa guardado dañado lo paran, y lo dicen la pantalla y el log.
+una configuración dañada o un programa guardado dañado lo detienen, y se indica en la pantalla y en el log.
 
 ## Actualizaciones del loader
 
 ```mermaid
 sequenceDiagram
-  participant W as Modo WiFi (loader viejo)
+  participant W as Modo WiFi (loader anterior)
   participant C as Tarjeta SD
   participant B as Bootloader
   participant N as Loader nuevo en esp0
@@ -197,25 +197,25 @@ sequenceDiagram
   N->>B: reinicio al modo WiFi
   B->>W: el loader nuevo, desde su partición
   W->>C: lee update.restore
-  W->>W: vuelve a flashear el emulador apuntado, con su configuración
+  W->>W: vuelve a flashear el emulador registrado, con su configuración
 ```
-Un programa en marcha no puede escribirse encima, así que un loader nuevo (`/.loader/update.bin`,
+Un programa en ejecución no puede sobrescribirse a sí mismo, por lo que un loader nuevo (`/.loader/update.bin`,
 guardado por la página web o la descarga de GitHub, o copiado a mano) pasa por la partición del
 emulador:
 
 1. El modo WiFi (el menú, en placas sin PSRAM o con un `update.bin` copiado a mano) guarda la
-   configuración del emulador cargado, apunta cuál era (`/.loader/update.restore`), escribe el loader
+   configuración del emulador cargado, registra cuál era (`/.loader/update.restore`), escribe el loader
    nuevo en `esp0` y lo arranca desde ahí.
 2. El loader nuevo se copia a la partición `loader`, se comprueba y se reinicia. Vuelve al modo WiFi
    si la actualización vino de ahí (marca `/.loader/network.start`), que antes vuelve a grabar el
-   emulador apuntado, con su configuración (sin PSRAM lo hace el menú).
+   emulador registrado, con su configuración (sin PSRAM lo hace el menú).
 
-Si se va la corriente durante el paso 2, el bootloader ve que `loader` no tiene un programa completo
+Si se interrumpe la alimentación durante el paso 2, el bootloader ve que `loader` no tiene un programa completo
 y arranca la copia de `esp0`, que vuelve a hacer el paso 2. Solo se aceptan imágenes de este proyecto
 (`emu-loader-esp32` en su descripción).
 
-Una versión nueva que nunca llega al paso 2 (no arranca en esa placa) no deja un bucle: la versión
-anterior cuenta los intentos en `/.loader/update.tries` y, tras dos, borra `update.bin` y lo dice. Un
+Una versión nueva que nunca llega al paso 2 (no arranca en esa placa) no provoca un bucle: la versión
+anterior cuenta los intentos en `/.loader/update.tries` y, tras dos, borra `update.bin` y lo indica. Un
 bootloader instalado desde la 1.0.0 (solo lo escribe una instalación por USB) también vuelve a la
 partición `loader` tras tres arranques de `esp0` que no han llegado a instalarla.
 
@@ -223,14 +223,14 @@ partición `loader` tras tres arranques de `esp0` que no han llegado a instalarl
 El SHA-256 de cada imagen se calcula, con el acelerador SHA del ESP32, mientras el menú espera teclas
 (primero la versión seleccionada), se guarda en `/.loader/cache/fingerprints.cache` y se busca en una
 lista que lleva el loader, [`tools/firmware.db`](../../tools/firmware.db). Una imagen
-recibida por WiFi se calcula enseguida.
+recibida por WiFi se comprueba de inmediato.
 
 | Columna | Significado |
 |---|---|
 | `sha256`, `emulator`, `version` | el fichero y qué es. Un `.bin` y su `.upg` tienen una línea cada uno |
 | `source` | `official`: una copia confirmada (✓ verde). `known`: añadida, sin confirmar (✓ ámbar) |
 | `origin` | dónde se publica: `github`, `patreon`, `web` (las webs de los emuladores) o `private` |
-| `stage` | cómo la clasifica el loader: `alpha`, `beta`, `prerelease`, `rc` o `release` (vacío: se lee del nombre). El menú lo muestra y el filtro F lo usa, diga lo que diga el nombre del fichero |
+| `stage` | cómo la clasifica el loader: `alpha`, `beta`, `prerelease`, `rc` o `release` (vacío: se lee del nombre). El menú lo muestra y el filtro F lo usa, con independencia del nombre del fichero |
 | `date` | cuándo se publicó, `yyyymmdd` (vacío si no se sabe): el menú la muestra tras la versión, `(dd-mm-aaaa)` |
 | `needs` | qué necesita o tiene la imagen: `psram`, `zxplus` (lee el teclado de la ESPectrum+), `bluetooth`, `btslots`, `btscanboot`, `spiffs`, `db9`, `rstbutton`, unidos con `+`, o `none`. Vacío: sin leer |
 | `layout` | `ok`, o `spiffs` si su tabla de particiones tiene una partición SPIFFS. Vacío: sin leer |
@@ -272,7 +272,7 @@ loader lleva la de su compilación, y además:
   `firmware.json` al instalador web de `update_repo`. Si su revisión es más nueva que la que se usa,
   descarga `firmware.db`, comprueba su tamaño, su SHA-256, su formato y cada línea, y la guarda como
   `/.loader/firmware.db`; después busca las versiones con ella. El paso se llama *Huellas* en la
-  pantalla y en la página. Una lista que no sirve deja la anterior, y el log dice por qué.
+  pantalla y en la página. Si la lista no es válida, se mantiene la anterior y el log indica el motivo.
 - La página puede enviar una (*Loader → Actualizar → Lista de versiones conocidas*), comprobada igual.
   Dice la revisión en uso y si es la de la tarjeta.
 - El menú y el modo WiFi usan la lista de la tarjeta solo mientras su revisión sea más nueva que la que
@@ -284,7 +284,7 @@ La misma lectura busca en la imagen textos que dicen qué necesita o qué tiene,
 
 | Texto en la imagen | Dice |
 |---|---|
-| `Failed to init external RAM!` | se para sin PSRAM (CPCESP siempre la necesita, como dice su autor, sin el texto: se sabe por el emulador) |
+| `Failed to init external RAM!` | se detiene sin PSRAM (CPCESP siempre la necesita, como dice su autor, sin el texto: se sabe por el emulador) |
 | `MCP23017` | lee el teclado de la ESPectrum+ |
 | `Bluepad32` | tiene Bluetooth: se comparten con él los emparejamientos |
 | `btGP1MAC` | asigna los mandos a posiciones como ESPectrum 1.5 |
@@ -331,9 +331,9 @@ siguiente, para que un fallo suyo no impida arrancar el menú.
 Un solo binario funciona en todas las placas, compilado con soporte de PSRAM (usada cuando la hay,
 con el arreglo para los ESP32 anteriores a la revisión 3) y con el controlador Bluetooth.
 
-| Quién | Qué pasa con la memoria |
+| Caso | Uso de la memoria |
 |---|---|
-| Placas con PSRAM | las reservas de 4 KB o más van ahí solas (buffers de TLS, la ventana del zip, los buffers de las transferencias, de BTstack y de Bluepad32), y las de WiFi y lwIP cuando pueden |
+| Placas con PSRAM | las reservas de 4 KB o más se hacen en ella automáticamente (buffers de TLS, la ventana del zip, los buffers de las transferencias, de BTstack y de Bluepad32), y las de WiFi y lwIP cuando pueden |
 | Donde el Bluetooth no arranca (apagado, modo WiFi) | los 56 KB reservados para su controlador y la memoria estática de sus bibliotecas, BTstack y Bluepad32, vuelven al heap |
 | El menú, que nunca arranca el WiFi | la memoria estática del código de WiFi (lwIP, el driver de WiFi, mDNS, WPA, el certificado ficticio de TLS, 15 KB) va al heap (`main/linker.lf`, `main/netmem.cpp`) |
 
@@ -349,7 +349,7 @@ tiene buffers pequeños (4 buffers de envío estáticos, y sin PSRAM una cola de
 de recepción dinámicos y sin A-MPDU) y los reserva solo mientras se usan, dibuja los gráficos
 directamente desde la flash, mantiene los buffers de TLS toda la conexión (para que una descarga
 larga no fragmente la memoria; toda la memoria de TLS es PSRAM donde la hay, y sin ella el buffer de
-entrada de 17 KB se guarda de una pieza desde el arranque del modo WiFi), libera los certificados del servidor nada más comprobarlos y solo
+entrada de 17 KB se guarda de una pieza desde el arranque del modo WiFi), libera los certificados del servidor inmediatamente después de comprobarlos y solo
 compila las funciones de TLS que necesita GitHub; la página web se guarda comprimida.
 
 Medido en una ESPectrum+ en un modo CRT (RAM interna libre; `logMemory()` lo escribe en el log con
@@ -405,5 +405,5 @@ Lo que la página le pide a la placa. Los errores responden con JSON, `{"error":
 | Petición | Uso |
 |---|---|
 | `GET /api/github/scan[?start=1\|peek=1]` | busca versiones (`peek`: el último resultado, sin buscar), con sus pasos mientras busca |
-| `POST /api/github/get?id=<n>` | se trae la versión `n` de la última búsqueda: guarda una imagen de emulador, o un loader nuevo que se instala tras un reinicio |
+| `POST /api/github/get?id=<n>` | descarga la versión `n` de la última búsqueda: guarda una imagen de emulador, o un loader nuevo que se instala tras un reinicio |
 | `GET /api/github/test?repo=<propietario/repo>[&asset=<texto>][&save=1]` | prueba de HTTPS, para desarrollo: lista las releases, descarga un fichero comprobando su SHA-256 y responde con tiempos, velocidad y la memoria libre mínima |

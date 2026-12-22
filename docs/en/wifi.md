@@ -30,13 +30,13 @@ range), a banner says so and the page keeps trying.
 ### Emulators
 <img src="../images/web.png" width="640" alt="Emulators tab">
 
-The images of each emulator, newest first, each one as the [menu](menu.md#what-the-screen-says)
-shows it: version, kind, *loaded*, where it comes from and its fingerprint mark.
+The images of each emulator, newest first, each one as the [menu](menu.md#on-screen-information)
+shows it: version, kind, *loaded*, origin and fingerprint mark.
 
 **Logo**: the one on the card of the menu. *Change logo* takes any image (PNG, JPG...): the page
 removes its transparent margins, fits it in 92x28 points of the 64 colours of the menu and saves it
 as `/.loader/logos/<folder>.img`. It goes before the logo built in, so it also changes the logo of
-ESPectrum, CPCESP or MSPX; *Remove logo* brings that one back. The menu shows it the next time it
+ESPectrum, CPCESP or MSPX; *Remove logo* restores that one. The menu shows it the next time it
 starts. Without a logo, the card shows the name of the emulator.
 
 **To add images**: *Upload files*, or drop them anywhere on the page, into the folder chosen.
@@ -44,7 +44,7 @@ Before sending a file the page recognises it:
 
 | The file is | What happens |
 |---|---|
-| a known image | it is sent at once, named with its version |
+| a known image | it is sent immediately, named with its version |
 | an image of another emulator | the page offers to send it to its own tab |
 | not known | it waits for *Upload anyway* or *Skip* |
 
@@ -53,14 +53,14 @@ what was sent) before it replaces an older one, which it asks first.
 
 **On each image**: *Download*, and under **⋯**:
 
-| Action | What it does |
+| Action | Function |
 |---|---|
 | Boot it | the board leaves the WiFi mode, flashes the version if needed and starts it, as Enter in the menu. The page stops answering; reset and W bring it back |
 | Flash it, stay in WiFi | the board flashes it and comes back to the WiFi mode, in about a minute. The page waits and marks it as loaded |
 | Rename or move | a new name, or another folder |
-| Delete | asks first. The settings saved for that version stay on the card |
+| Delete | asks for confirmation. The settings saved for that version stay on the card |
 
-Nobody has to be at the board while it flashes: if the version has no settings yet, it gets those of
+It is not necessary to be next to the board while it flashes: if the version has no settings yet, it gets those of
 the last version of the same emulator.
 
 **Zip files** open as a list of the images inside, which can be downloaded, renamed, deleted or
@@ -76,7 +76,7 @@ An explorer of the whole card, for games and programs:
 - Click a folder to go in; the path at the top goes back.
 - *Upload files here* (or drop them on the page) and *New folder*.
 - On each file or folder, *Download* and under **⋯** *Rename or move* and *Delete* (a folder goes
-  with everything inside it; it asks first). To move, type a path from the root of the card, such as
+  with all its contents, after confirmation). To move, type a path from the root of the card, such as
   `Games/Spectrum/game.tap`.
 - Next to each file, the emulators that read it; *Files each emulator reads* opens
   [the whole table](sd-card.md#games-and-programs).
@@ -95,9 +95,9 @@ Each version is marked *new*, *on the card*, *installed* or *older*, with a link
 them. *Download* saves it into the folder of its emulator, and *Get the N new ones* downloads them all.
 
 - **Untested or not compatible versions.** They can still be downloaded, but the page and the board say why
-  and ask first. *Get the N new ones* leaves them out.
+  and ask for confirmation. *Get the N new ones* leaves them out.
   - *Untested*, in amber: the loader does not know that version yet, usually because it is very new.
-    Something may not work.
+    Some functions may not work.
   - *Not compatible*, in red: it needs PSRAM and the board has none, it does not read the keyboard of the
     ESPectrum+, or it uses [old partitions](sd-card.md#what-can-run).
 - It needs a network with Internet (not the own network of the board). Downloads run at about
@@ -107,7 +107,7 @@ them. *Download* saves it into the folder of its emulator, and *Get the N new on
 - Test versions are offered with *Offer test versions from GitHub*; the search can also run by
   itself when the WiFi mode starts. Both are in [Settings](loader-ini.md#new-versions), with the repositories and the web installers.
 
-On the board, **U** shows the same list: Enter gets a version, R searches again.
+On the board, **U** shows the same list: Enter downloads a version, R searches again.
 
 <img src="../images/versions.png" width="480" alt="Versions on GitHub, on the board">
 
@@ -142,7 +142,7 @@ When the changes are applied:
 
 | Settings | When |
 |---|---|
-| those of the emulator loaded | at once. A copy is made first, and *Undo the last change* brings it back |
+| those of the emulator loaded | immediately. A copy is made first, and *Undo the last change* restores it |
 | the copy of another version | when that version is booted. Until then they are in amber, and ↶ drops one |
 
 Binary data (blobs), such as the Bluetooth pairings, is neither shown nor changed: only its size and the

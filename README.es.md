@@ -167,23 +167,23 @@ disponen de cada opción:
 - Al finalizar, se restaura el emulador que estaba cargado, con su configuración.
 
 ## Documentación
-**Para usarlo**
+**Guía de uso**
 
-| Página | Qué hay |
+| Página | Contenido |
 |---|---|
-| [Instalación](docs/es/installation.md) | instalar, actualizar, volver atrás, los ficheros de una release |
-| [Tarjeta SD](docs/es/sd-card.md) | qué va en la tarjeta, los tipos de imagen (`.bin`, `.zip`, `.upg`), qué puede arrancar, los ficheros que lee cada emulador |
-| [Menú y modos de vídeo](docs/es/menu.md) | teclas, qué dice la pantalla, huellas, cómo se elige el modo de vídeo |
+| [Instalación](docs/es/installation.md) | instalar, actualizar, restaurar una copia, los ficheros de una release |
+| [Tarjeta SD](docs/es/sd-card.md) | contenido de la tarjeta, los tipos de imagen (`.bin`, `.zip`, `.upg`), qué puede arrancar, los ficheros que lee cada emulador |
+| [Menú y modos de vídeo](docs/es/menu.md) | teclas, información en pantalla, huellas, selección del modo de vídeo |
 | [Teclados y mandos](docs/es/controllers.md) | teclados PS/2 y ZX, joysticks DB9, mandos y teclados Bluetooth |
 | [Placas y GPIO](docs/es/boards.md) | las placas que reconoce, los pines que usa cada una |
-| [Teclados de los emuladores](docs/es/keyboards.md) | qué hace cada tecla del PC en ESPectrum, CPCESP y MSPX |
+| [Teclados de los emuladores](docs/es/keyboards.md) | función de cada tecla del PC en ESPectrum, CPCESP y MSPX |
 | [Modo WiFi y página web](docs/es/wifi.md) | gestionar la tarjeta desde un navegador: imágenes, juegos, flashear, actualizaciones, versiones de GitHub |
 | [Ajustes](docs/es/loader-ini.md) | todos los ajustes del loader: qué hacen, sus valores, dónde se cambian |
 | [Emuladores extra](docs/es/extra-emulators.md) | otros emuladores para las mismas placas, con su línea para `loader.ini` y un logo |
 
-**Para saber más**
+**Información adicional**
 
-| Página | Qué hay |
+| Página | Contenido |
 |---|---|
 | [Configuración de los emuladores](docs/es/emulator-settings.md) | cómo se guarda la configuración de cada versión, y qué escribe en ella el loader |
 | [Cómo funciona el loader](docs/es/technical.md) | mapa de la flash, flasheo, actualizaciones, huellas, emparejamientos Bluetooth, memoria, API web |
@@ -193,14 +193,14 @@ disponen de cada opción:
 | Historial de los emuladores: [ESPectrum](docs/changelogs/espectrum.md), [CPCESP](docs/changelogs/cpcesp.md), [MSPX](docs/changelogs/mspx.md) | las notas de cada versión que conoce el loader, de GitHub y Patreon (en inglés) |
 
 ## Limitaciones
-- El programa de un emulador puede ocupar como mucho 1920 KB, y ESPectrum 1.0 rc1 y anteriores no
+- El programa de un emulador puede ocupar como máximo 1920 KB, y ESPectrum 1.0 rc1 y anteriores no
   pueden arrancar ([Qué puede arrancar](docs/es/sd-card.md#qué-puede-arrancar)).
-- Los emuladores no pueden actualizarse desde sus propios menús: pon la imagen nueva en la tarjeta,
-  desde la página web o desde GitHub.
+- Los emuladores no pueden actualizarse desde sus propios menús: la imagen nueva se añade a la
+  tarjeta desde la página web o desde GitHub.
 - Actualizar el loader por WiFi hace que el emulador cargado se vuelva a flashear la próxima vez que
   se arranque.
 - El WiFi solo funciona en redes de 2,4 GHz.
-- El Bluetooth funciona en el menú, no en el modo WiFi (no hay memoria para los dos), y recuerda 4
+- El Bluetooth funciona en el menú, no en el modo WiFi (la memoria no permite usar ambos), y recuerda 4
   dispositivos; en los emuladores, solo en los que lo tienen (ESPectrum 1.5, MSPX 0.1) y en placas
   con PSRAM.
 
@@ -220,7 +220,7 @@ Software incluido en el firmware:
 | tinfl / miniz (la copia del esptool de ESP-IDF) | inflado de las entradas zip | MIT |
 
 BTstack solo se puede redistribuir para uso personal y sin fines comerciales (su
-[licencia](https://github.com/bluekitchen/btstack/blob/master/LICENSE)); eso vale también para los
+[licencia](https://github.com/bluekitchen/btstack/blob/master/LICENSE)); esto se aplica también a los
 binarios de este proyecto, además de la GPL.
 
 Código escrito a partir de otros proyectos:

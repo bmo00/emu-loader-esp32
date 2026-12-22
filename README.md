@@ -163,13 +163,13 @@ have each option:
 - When finished, the emulator that was loaded is restored with its settings.
 
 ## Documentation
-**Using it**
+**User guide**
 
-| Page | What is in it |
+| Page | Contents |
 |---|---|
-| [Installation](docs/en/installation.md) | installing, updating, going back, the files of a release |
-| [SD card](docs/en/sd-card.md) | what goes on the card, the kinds of image (`.bin`, `.zip`, `.upg`), what can run, the files each emulator reads |
-| [Menu and video modes](docs/en/menu.md) | keys, what the screen says, fingerprints, how the video mode is chosen |
+| [Installation](docs/en/installation.md) | installing, updating, restoring a backup, the files of a release |
+| [SD card](docs/en/sd-card.md) | contents of the card, the kinds of image (`.bin`, `.zip`, `.upg`), what can run, the files each emulator reads |
+| [Menu and video modes](docs/en/menu.md) | keys, on-screen information, fingerprints, selection of the video mode |
 | [Keyboards and controllers](docs/en/controllers.md) | PS/2 and ZX keyboards, DB9 joysticks, Bluetooth pads and keyboards |
 | [Boards and GPIO](docs/en/boards.md) | the boards recognised, the pins each one uses |
 | [Emulator keyboards](docs/en/keyboards.md) | what each PC key does in ESPectrum, CPCESP and MSPX |
@@ -177,9 +177,9 @@ have each option:
 | [Settings](docs/en/loader-ini.md) | every setting: what it does, its values, where it is changed |
 | [Extra emulators](docs/en/extra-emulators.md) | other emulators for the same boards, with their line for `loader.ini` and a logo |
 
-**Knowing more**
+**Further information**
 
-| Page | What is in it |
+| Page | Contents |
 |---|---|
 | [Emulator settings](docs/en/emulator-settings.md) | how the settings of each version are kept, and what the loader writes into them |
 | [How the loader works](docs/en/technical.md) | flash layout, flashing, updates, fingerprints, Bluetooth pairings, memory, web API |
@@ -195,7 +195,7 @@ have each option:
   the web page or from GitHub.
 - Updating the loader over WiFi flashes the emulator loaded again the next time it is booted.
 - WiFi works on 2.4 GHz networks only.
-- Bluetooth works in the menu, not in the WiFi mode (no memory for both), and remembers 4 devices; in
+- Bluetooth works in the menu, not in the WiFi mode (the memory does not allow both), and remembers 4 devices; in
   the emulators, only those that have it (ESPectrum 1.5, MSPX 0.1) and on boards with
   PSRAM.
 
