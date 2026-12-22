@@ -6,6 +6,7 @@
 #include <fcntl.h>
 #include <memory>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
@@ -47,7 +48,13 @@ static bool info(std::string const & path, struct stat & st) {
   return stat(path.c_str(), &st) == 0;
 }
 
-static void nonBlocking(int fd) { fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK); }
+// Answers and the end of a file go at once, not after the client acknowledges what came before (up to 200 ms
+// for each file)
+static void prepare(int fd) {
+  int yes = 1;
+  setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof(yes));
+  fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
+}
 
 static std::string stamp(int64_t t) {  // YYYYMMDDHHMMSS
   time_t s = (time_t)t;
@@ -90,7 +97,7 @@ std::string ftpWritable(std::string const & relative, bool file) {
 }
 
 FtpSession::FtpSession(int c, FtpSettings const & s, FtpHost & h) : control(c), settings(s), host(h) {
-  nonBlocking(control);
+  prepare(control);
 }
 
 FtpSession::~FtpSession() {
@@ -196,7 +203,7 @@ bool FtpSession::passive(bool extended) {
     closePassive();
     return false;
   }
-  nonBlocking(listener);
+  prepare(listener);
   const uint8_t * ip = (const uint8_t *)&a.sin_addr;
   int port = ntohs(a.sin_port);
   char b[80];
@@ -228,7 +235,7 @@ int FtpSession::openData() {
     reply(425, "No data connection");
     return -1;
   }
-  nonBlocking(data);
+  prepare(data);
   return data;
 }
 
