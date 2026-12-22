@@ -1,12 +1,13 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.7] - 2026-12-22
 
 ### Changes
 
 - The web page of the board has the colours of the menu: black, grey lines, cyan titles and blue for what is
   selected, with the logo of the loader.
-- Clearer texts on the web page of the board, in the five languages.
+- Clearer and more formal texts on the screens and on the web page of the board, in the five languages.
+- The documentation has the same tone, in English and Spanish.
 
 ## [1.0.6] - 2026-12-22
 

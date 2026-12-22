@@ -3,14 +3,14 @@
 [README](../../README.md) · [SD card](sd-card.md) · [Menu](menu.md) · [Settings](loader-ini.md) · [How the loader works](technical.md) · [Español](../es/emulator-settings.md)
 
 Each emulator keeps its own settings on the board: model, video, joysticks... The loader keeps those of each
-version apart and can set some options for you.
+version apart and can set some options automatically.
 
 ## Saved for each version
-- **They are saved and restored by themselves.** Before flashing another version, the loader copies the
-  settings to the card, in `/.loader/settings/<emulator>/<version>/`. When you boot that version again, it
-  brings them back.
+- **They are saved and restored automatically.** Before flashing another version, the loader copies the
+  settings to the card, in `/.loader/settings/<emulator>/<version>/`. When that version is booted again, it
+  restores them.
 - **A new version can inherit the previous ones.** The loader offers to copy the settings of the last version
-  you used of that emulator if it is older and their first two numbers match: from 1.5.rc5 to 1.5.rc6, but
+  used of that emulator if it is older and their first two numbers match: from 1.5.rc5 to 1.5.rc6, but
   not the other way round, nor from 1.4 to 1.5.
 - **To delete them**, press Delete in the menu (*Reset settings*) on that version.
 - **If a copy is damaged**, the previous one is used, which is always kept. If neither is good, the loader
@@ -38,7 +38,7 @@ does not have to ask. Without it, some versions can start with the picture out o
 
 - On an ESPectrum or ESPectrum+ the loader always writes the board. On the others, only if the emulator has
   none chosen yet.
-- The RobGo-RG+ is not written: the emulator finds it or asks.
+- The RobGo-RG+ is not written: the emulator detects it or asks for it.
 - An ESPectrum+ is written as 3 if that version does not read its keyboard.
 
 When it writes the board, it also sets what the emulator itself would set for it:
@@ -64,12 +64,12 @@ It works in ESPectrum, CPCESP from 1.0.rc2 and MSPX from 0.1.
 happens when the emulator has the button set on a pin with nothing connected: it reads it as held down all
 the time.
 
-The option leaves the next emulator you boot without a button (`rst_button` 0) and then turns itself off. It
+The option boots the next emulator without a button (`rst_button` 0) and then turns off automatically. It
 works in ESPectrum from 1.4.11, CPCESP from 1.0.rc1 and MSPX.
 
 ### Start message
 When they start, the emulators show their logo, a link to Patreon and a countdown of a few seconds, until it
-has been seen once. With *Emulators without their start message* (`start_msg_off`) they skip it.
+has been seen once. With *Emulators without their start message* (`start_msg_off`) it is skipped.
 
 The loader writes `StartMsg` as each version keeps it: the text `false` (ESPectrum 1.2 to 1.5.pr3, CPCESP) or
 the number 0 (ESPectrum from 1.5.pr4, MSPX). ESPectrum has it from 1.2. CPCESP and MSPX must have started once
@@ -123,7 +123,7 @@ The settings are in the NVS partition of the flash, in a namespace of the emulat
   several times on the PS/2 keyboard while it starts. The menu warns before booting one of these versions in
   CRT. The reason: it can detect a ZX keyboard that is not there and read 1+Q in it, which saves the VGA mode.
 - **CPCESP** ignores all its settings, the video mode included, if the CPC model (`arch`) is missing. When it
-  is, the loader writes it too: the last model you used in CPCESP, or `6128`.
+  is, the loader writes it too: the last model used in CPCESP, or `6128`.
 - **ESPectrum 1.5** starts with clean settings: those of the 1.4 versions are not offered to it.
 - **MSPX** has a free BIOS inside (C-BIOS 0.29). To use an MSX BIOS (BIOS + BASIC, 32 KB), copy it to
   `/.mspx/rom/` with the right name:

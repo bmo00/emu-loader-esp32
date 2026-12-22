@@ -93,7 +93,7 @@ The rules the tools do not cover:
 - **Comments** in English. Above a function, type or block: what it does and why, starting with a
   capital letter. At the end of a line: a short note in lower case. No history of changes, no
   commented-out code.
-- **No compatibility code** for files or settings of versions of the loader nobody runs any more.
+- **No compatibility code** for files or settings of versions of the loader no longer in use.
 - **Shared helpers** instead of copies: text in `text.h`, files of the card in `store.h`.
 - **Long functions** are split into steps with a name (see `main.cpp`: start-up, video mode,
   catalogue, booting, menu loop).
@@ -127,7 +127,7 @@ a board.
 ## Releases
 Made by `.github/workflows/release.yml`:
 
-- **By itself**, when a change of `version.txt` reaches `main`: the pull request that prepares a
+- **Automatically**, when a change of `version.txt` reaches `main`: the pull request that prepares a
   version (its number in `version.txt`, its section in [`CHANGELOG.md`](../../CHANGELOG.md) with the
   date) is the release, published when it is merged. CI says so on the pull request, and fails if
   the section or its date is missing or the version is already released.

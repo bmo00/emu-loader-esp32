@@ -3,17 +3,17 @@
 [README](../../README.es.md) · [Tarjeta SD](sd-card.md) · [Menú](menu.md) · [Ajustes](loader-ini.md) · [Cómo funciona el loader](technical.md) · [English](../en/emulator-settings.md)
 
 Cada emulador guarda en la placa su propia configuración: modelo, vídeo, joysticks... El loader conserva la
-de cada versión por separado y puede poner algunas opciones por ti.
+de cada versión por separado y puede ajustar algunas opciones automáticamente.
 
 ## Guardada para cada versión
-- **Se guarda y se restaura sola.** Antes de flashear otra versión, el loader copia la configuración a la
-  tarjeta, en `/.loader/settings/<emulador>/<versión>/`. Cuando vuelves a arrancar esa versión, la recupera.
+- **Se guarda y se restaura automáticamente.** Antes de flashear otra versión, el loader copia la configuración a la
+  tarjeta, en `/.loader/settings/<emulador>/<versión>/`. Al volver a arrancar esa versión, la recupera.
 - **Una versión nueva puede heredar la anterior.** El loader ofrece copiar la configuración de la última
-  versión que usaste de ese emulador si es más antigua y sus dos primeros números coinciden: de la 1.5.rc5 a
+  versión usada de ese emulador si es más antigua y sus dos primeros números coinciden: de la 1.5.rc5 a
   la 1.5.rc6, pero no al revés ni de la 1.4 a la 1.5.
-- **Para borrarla**, pulsa Supr en el menú (*Borrar configuración*) sobre esa versión.
-- **Si una copia se daña**, se usa la anterior, que siempre se conserva. Si ninguna sirve, el loader
-  pregunta antes de arrancar con la configuración vacía.
+- **Para borrarla**, se pulsa Supr en el menú (*Borrar configuración*) sobre esa versión.
+- **Si una copia se daña**, se usa la anterior, que siempre se conserva. Si ninguna es válida, el
+  loader solicita confirmación antes de arrancar con la configuración vacía.
 
 ## Qué escribe el loader antes de arrancar
 Cada una de estas opciones se puede desactivar en los [ajustes](loader-ini.md). Entre paréntesis, el nombre
@@ -27,8 +27,8 @@ Si el menú está en un modo CRT, ESPectrum desde la 1.5 y CPCESP desde la 1.0 r
 [sincronismo compuesto](loader-ini.md#sincronismo-compuesto) (`csync`).
 
 ### Placa
-Con *Indicar la placa a los emuladores* (`board_sync`), el emulador ya sabe en qué placa está y no tiene
-que preguntarlo. Sin esto, algunas versiones pueden arrancar con la imagen desincronizada o sin teclado.
+Con *Indicar la placa a los emuladores* (`board_sync`), el emulador recibe la placa en la que se
+ejecuta y no necesita preguntarla. Sin esta opción, algunas versiones pueden arrancar con la imagen desincronizada o sin teclado.
 
 | Dato | Qué se escribe | En qué versiones |
 |---|---|---|
@@ -37,10 +37,10 @@ que preguntarlo. Sin esto, algunas versiones pueden arrancar con la imagen desin
 
 - En una ESPectrum o ESPectrum+ el loader siempre escribe la placa. En las demás, solo si el emulador
   todavía no tiene ninguna elegida.
-- La RobGo-RG+ no se escribe: la averigua o la pregunta el emulador.
+- La RobGo-RG+ no se escribe: la detecta o la pregunta el emulador.
 - Una ESPectrum+ se escribe como 3 si esa versión no lee su teclado.
 
-Cuando escribe la placa, pone también lo que el propio emulador pondría para ella:
+Junto con la placa, escribe los mismos valores que el propio emulador asignaría para ella:
 
 | Placa | Valores |
 |---|---|
@@ -53,26 +53,26 @@ Con *Activar adaptador DB9 o ratón en emuladores*, si el loader ha encontrado u
 como *Segundo disp. PS/2* del emulador (`PS2Dev2`: 1 adaptador, 2 ratón). Solo cambia ese ajuste si estaba en
 *Ninguno* o en el otro de los dos.
 
-Con un ratón, también activa el del emulador si estaba apagado: Kempston en ESPectrum desde la 1.4.pr2
+Con un ratón, también activa el del emulador si estaba desactivado: Kempston en ESPectrum desde la 1.4.pr2
 (`Mouse` 1) y AMX en CPCESP (`mouse` 1). MSPX no tiene ratón.
 
 Funciona en ESPectrum, CPCESP desde la 1.0.rc2 y MSPX desde la 0.1.
 
 ### Botón de reset
 *Desactivar el botón de reset (una vez)* es para una placa que **se reinicia una y otra vez** dentro de un
-emulador. Pasa cuando el emulador tiene el botón asignado a un pin que no tiene nada conectado: lo lee como
-pulsado todo el tiempo.
+emulador. Ocurre cuando el emulador tiene el botón asignado a un pin sin conexión, que lee como
+pulsado de forma permanente.
 
-La opción deja el siguiente emulador que arranques sin botón (`rst_button` 0) y luego se desactiva sola.
+La opción arranca el siguiente emulador sin botón (`rst_button` 0) y después se desactiva automáticamente.
 Funciona en ESPectrum desde la 1.4.11, CPCESP desde la 1.0.rc1 y MSPX.
 
 ### Mensaje de inicio
 Los emuladores muestran al arrancar su logo, un enlace a Patreon y una cuenta atrás de unos segundos, hasta
-que se ve una vez. Con *Emuladores sin mensaje de inicio* (`start_msg_off`) se lo saltan.
+que se ha mostrado una vez. Con *Emuladores sin mensaje de inicio* (`start_msg_off`) se omite.
 
 El loader escribe `StartMsg` tal como lo guarda cada versión: el texto `false` (ESPectrum de la 1.2 a la
 1.5.pr3, CPCESP) o el número 0 (ESPectrum desde la 1.5.pr4, MSPX). ESPectrum lo tiene desde la 1.2. CPCESP y
-MSPX tienen que haber arrancado una vez antes.
+MSPX deben haber arrancado antes una vez.
 
 ### Bluetooth
 Con *Compartir emparejamientos con emuladores*, ESPectrum 1.5 y MSPX 0.1 reciben los dispositivos
@@ -116,18 +116,18 @@ La configuración está en la partición NVS de la flash, en un espacio del emul
   ESPectrum: 4:3 320x240 o 16:9 360x200).
 - **CPCESP de la 0.90.pr4 a la pr8** solo muestra 384x288 y 400x300 en VGA. Los modos anchos pasan a 384x288
   y los CRT no se cambian.
-- **CPCESP 0.84** tiene otra tabla de modos y no se toca.
+- **CPCESP 0.84** tiene otra tabla de modos y no se modifica.
 
 ### Notas por emulador
-- **ESPectrum antes de la 1.4.11** a veces arranca en VGA aunque esté elegido el modo CRT. Si ocurre, pulsa
-  3+Q varias veces en el teclado PS/2 mientras arranca. El menú lo avisa antes de arrancar una de estas
+- **ESPectrum antes de la 1.4.11** a veces arranca en VGA aunque esté seleccionado el modo CRT. En ese caso, se
+  pulsa 3+Q varias veces en el teclado PS/2 mientras arranca. El menú lo avisa antes de arrancar una de estas
   versiones en CRT. El motivo: puede detectar un teclado ZX que no existe y leer en él la combinación 1+Q,
   que guarda el modo VGA.
 - **CPCESP** ignora toda su configuración, incluido el modo de vídeo, si le falta el modelo de CPC (`arch`).
-  Cuando falta, el loader también lo escribe: el último modelo que usaste en CPCESP, o `6128`.
+  Cuando falta, el loader también lo escribe: el último modelo usado en CPCESP, o `6128`.
 - **ESPectrum 1.5** empieza con la configuración limpia: no se le ofrece la de las versiones 1.4.
-- **MSPX** lleva una BIOS libre (C-BIOS 0.29). Para usar una BIOS de MSX (BIOS + BASIC, 32 KB), cópiala en
-  `/.mspx/rom/` con el nombre que corresponda:
+- **MSPX** lleva una BIOS libre (C-BIOS 0.29). Para usar una BIOS de MSX (BIOS + BASIC, 32 KB), se copia
+  en `/.mspx/rom/` con el nombre que corresponda:
 
   | Versión de MSPX | BIOS | ROM de extensión (opcional, 16 KB) |
   |---|---|---|
@@ -136,7 +136,7 @@ La configuración está en la partición NVS de la flash, en un espacio del emul
   | 0.27.683 | `msx.rom` | |
 
 ### Teclas pulsadas al encender, en los emuladores
-Eligen el modo de vídeo del propio emulador, cuando no da imagen:
+Eligen el modo de vídeo del propio emulador, cuando no hay imagen:
 
 | Emulador | Número | Letra |
 |---|---|---|

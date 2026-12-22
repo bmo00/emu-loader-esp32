@@ -94,7 +94,7 @@ Las reglas que no cubren las herramientas:
 - **Comentarios** en inglés. Encima de una función, tipo o bloque: qué hace y por qué, empezando con
   mayúscula. Al final de una línea: una nota corta en minúsculas. Sin historia de cambios ni código
   comentado.
-- **Sin código de compatibilidad** con ficheros o ajustes de versiones del loader que ya nadie usa.
+- **Sin código de compatibilidad** con ficheros o ajustes de versiones del loader que ya no están en uso.
 - **Utilidades comunes** en vez de copias: textos en `text.h`, ficheros de la tarjeta en `store.h`.
 - **Funciones largas** divididas en pasos con nombre (ver `main.cpp`: arranque, modo de vídeo,
   catálogo, arranque de un emulador, bucle del menú).
@@ -129,14 +129,14 @@ navegador sin placa.
 ## Releases
 Las hace `.github/workflows/release.yml`:
 
-- **Sola**, cuando un cambio de `version.txt` llega a `main`: el pull request que prepara una
+- **Automáticamente**, cuando un cambio de `version.txt` llega a `main`: el pull request que prepara una
   versión (su número en `version.txt`, su sección en [`CHANGELOG.md`](../../CHANGELOG.md) con la
   fecha) es la release, que se publica al fusionarlo. CI lo dice en el pull request, y falla si
   falta la sección o su fecha, o si la versión ya está publicada.
 - **A mano** (Actions -> Release -> Run workflow), desde una rama, una etiqueta o un commit:
   versiones de prueba (`1.2.0-beta1` se publica como prerelease, con la sección de 1.2.0),
   borradores, o rehacer una release con la opción `replace` (`tools/remove_release.py`). La entrada
-  opcional `version` da nombre a la ejecución y tiene que coincidir con `version.txt`.
+  opcional `version` da nombre a la ejecución y debe coincidir con `version.txt`.
 
 La etiqueta es `v<versión>` y la descripción es la sección del changelog
 (`tools/release_notes.py`). Los tests y la compilación van a la vez, sin la caché del compilador;

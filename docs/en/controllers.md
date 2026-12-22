@@ -22,7 +22,7 @@ The foot of the menu shows a mark for each device found:
 | Mega Drive pad | Mega Drive pad on a DB9 adapter |
 | blue pad | Bluetooth pad |
 
-A Mega Drive pad shows as a stick at first. It changes when you press a button only that pad has: A,
+A Mega Drive pad appears initially as a stick. It changes when a button exclusive to that pad is pressed: A,
 START, MODE, X, Y or Z.
 
 ### Plugging in and out
@@ -68,7 +68,7 @@ functions, hold 2 and move the stick or press 1:
 | fire 2 + right | Bluetooth | | |
 | fire 2 + fire 1 | screenshot | screenshot | screenshot |
 
-The screens name the buttons or keys of whatever you used last: the joystick, the pad or the keyboard.
+The screens show the buttons or keys of the last device used: joystick, pad or keyboard.
 The help of the menu has a section with the buttons of each pad.
 
 The WiFi password can also be typed with a joystick or a pad, on an on-screen keyboard: see
@@ -97,10 +97,10 @@ What each PC key does in each emulator: [Emulator keyboards](keyboards.md).
 ## USB keyboards
 The boards only speak PS/2. The USB-A socket of the ESPectrum boards also carries PS/2, not USB.
 
-| Keyboard | What it needs |
+| Keyboard | Requirements |
 |---|---|
 | PS/2 | nothing; on ESPectrum boards, an adapter for the USB-A socket |
-| USB that also speaks PS/2 | nothing on ESPectrum boards; on the others, an adapter for the PS/2 socket |
+| USB compatible with PS/2 | nothing on ESPectrum boards; on the others, an adapter for the PS/2 socket |
 | USB only | a USB to PS/2 converter, such as [USB2PS2](https://github.com/destroyer-dcf/usb2ps2) by Destroyer |
 
 USB2PS2 is made for ESPectrum and takes a USB keyboard and mouse. Its revision 1.2 adds cassette buttons.
@@ -123,8 +123,8 @@ works (the option *Kbd / DB9 adapter* in the emulators):
 The loader finds the adapter when its first button is pressed.
 
 **In the emulators.** With the option *Turn on DB9 adapter or mouse in emulators*, the loader leaves the
-adapter already selected in the emulator it boots (its *second PS/2 device*). It must have found it
-before, and it changes nothing if you had chosen something other than the mouse there. It works in
+adapter already selected in the emulator it boots (its *second PS/2 device*). It must have detected it
+before, and it changes nothing if another device other than the mouse is selected in the emulator. It works in
 ESPectrum, in CPCESP from 1.0.rc2 and in MSPX from 0.1.
 
 ## PS/2 mouse
@@ -157,7 +157,7 @@ Their screen opens with **B** in the menu, or with *Bluetooth devices* in the op
 **To pair a device:**
 
 1. Choose *Pair a new device*.
-2. Put the pad or keyboard in pairing mode. You have 60 seconds, and can go back to the menu meanwhile.
+2. Set the pad or keyboard to pairing mode within 60 seconds. The menu can be used in the meantime.
 3. The loader accepts and remembers the first one it finds. A pad buzzes briefly and shows its number on
    its lights.
 
@@ -166,11 +166,11 @@ Their screen opens with **B** in the menu, or with *Bluetooth devices* in the op
 | Bluetooth | on or off; the menu restarts to apply it |
 | Share the pairings with the emulators | on or off (below) |
 | Pair a new device | starts or stops the pairing |
-| each device paired (up to 4), with its state and battery | forget it (asks first) |
+| each device paired (up to 4), with its state and battery | forget it (asks for confirmation) |
 
-- **Connection.** A paired device connects by itself when it is switched on. Those that are not paired are
+- **Connection.** A paired device connects automatically when it is switched on. Those that are not paired are
   ignored.
-- **Pad number.** The first one you pair is pad 1 and the second pad 2, whichever you switch on first. A
+- **Pad number.** The first one paired is pad 1 and the second pad 2, regardless of which is switched on first. A
   third one takes the number that is free.
 - **Mark at the foot of the menu.** Grey: Bluetooth on. Cyan with a number: devices connected. Amber:
   pairing.
@@ -180,14 +180,14 @@ Their screen opens with **B** in the menu, or with *Bluetooth devices* in the op
 
 ### Shared with the emulators
 With *Share the pairings with the emulators*, pairing once is enough. The emulator gets the devices of the
-loader when it is booted, and the loader takes those you paired in the emulator when it comes back. If you
-forget one on one side, it is forgotten on the other. It works with ESPectrum 1.5, MSPX 0.1 and other
+loader when it is booted, and the loader adds those paired in the emulator on return. If
+one is forgotten on one side, it is also forgotten on the other. It works with ESPectrum 1.5, MSPX 0.1 and other
 emulators that use the same Bluetooth software.
 
 In ESPectrum 1.5 and MSPX 0.1 the loader also sets it up:
 
 - pad 1 is Joystick 1 and pad 2 is Joystick 2;
-- the Bluetooth of the emulator is turned on if something is paired;
+- the Bluetooth of the emulator is turned on if any device is paired;
 - *Scan on boot* is turned on if there is a pad and the emulator has that option (ESPectrum 1.5 pr4 to rc5,
   and MSPX);
 - in ESPectrum 1.5, the mouse is assigned and turned on.
@@ -201,7 +201,7 @@ In the menu Bluetooth works the same, but little memory is left. So, to flash an
 It cannot be used in the emulators: every one that has Bluetooth needs PSRAM for it, and the loader leaves
 it off there.
 
-### If something fails
-If the loader crashes when it starts with Bluetooth, the next time it leaves it off and says so.
+### In case of failure
+If the loader crashes when it starts with Bluetooth, the next start leaves it off and shows a notice.
 
 The boards the loader recognises and their pins: [Boards and GPIO](boards.md).
