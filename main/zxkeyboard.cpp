@@ -91,6 +91,7 @@ static bool mcpWrite(uint8_t reg, uint8_t value) {
 void zxSetup(ZxKind k) {
   kind = k;
   if (k == ZX_SHIFT_REGISTER) {
+    i2cReady = false;  // its pins are taken here
     for (auto p : { SR_CLK, SR_LOAD, SR_DATA }) {
       gpio_reset_pin(p);
       gpio_set_direction(p, GPIO_MODE_OUTPUT);
@@ -117,9 +118,11 @@ bool zxMcpFound() {
 }
 
 void zxRelease() {
-  if (i2cReady)
+  if (i2cReady) {  // GPIO 26 is not of the keyboard on this board: it is audio (detectBoard)
     for (auto p : { MCP_SDA, MCP_SCL }) gpio_reset_pin(p);
-  i2cReady = false;
+    i2cReady = false;
+    return;
+  }
   for (auto p : { SR_CLK, SR_LOAD, SR_DATA }) gpio_reset_pin(p);
 }
 
