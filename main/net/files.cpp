@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <dirent.h>
 #include <functional>
+#include <memory>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "binfile.h"
@@ -15,6 +17,10 @@
 #include "emulators.h"
 #include "sha256.h"
 #include "text.h"
+
+#ifdef ESP_PLATFORM
+#include "ff.h"
+#endif
 
 static bool knownEmulator(std::string const & e) {
   const EmulatorInfo * k = findEmulator(e);
@@ -108,18 +114,80 @@ std::string sdPath(std::string const & relative, bool write) {
   return SD_ROOT "/" + relative;
 }
 
-bool sdList(std::string const & absolute, std::vector<SdEntry> & out) {
-  DIR * d = opendir(absolute.c_str());
-  if (!d) return false;
-  while (struct dirent * e = readdir(d)) {
-    std::string name = e->d_name;
-    if (name == "." || name == ".." || endsWithNoCase(name, UPLOAD_SUFFIX)) continue;
-    struct stat st;
-    if (stat((absolute + "/" + name).c_str(), &st) != 0) continue;
-    out.push_back(
-        { name, S_ISDIR(st.st_mode), (uint32_t)(S_ISDIR(st.st_mode) ? 0 : st.st_size), (int64_t)st.st_mtime });
+#ifdef ESP_PLATFORM
+bool SdDir::open(std::string const & absolute) {
+  close();
+  FF_DIR * d = new FF_DIR;
+  // the only card is drive 0; its paths go without the point where it is mounted
+  if (f_opendir(d, ("0:" + absolute.substr(sizeof(SD_ROOT) - 1)).c_str()) != FR_OK) {
+    delete d;
+    return false;
   }
-  closedir(d);
+  dir = d;
+  return true;
+}
+
+bool SdDir::next(SdEntry & e) {
+  std::unique_ptr<FILINFO> info(new FILINFO);  // 300 bytes, out of the stack
+  while (dir && f_readdir((FF_DIR *)dir, info.get()) == FR_OK && info->fname[0]) {
+    if (endsWithNoCase(info->fname, UPLOAD_SUFFIX)) continue;
+    struct tm t = {};
+    t.tm_year = (info->fdate >> 9) + 80;
+    t.tm_mon = ((info->fdate >> 5) & 15) - 1;
+    t.tm_mday = info->fdate & 31;
+    t.tm_hour = info->ftime >> 11;
+    t.tm_min = (info->ftime >> 5) & 63;
+    t.tm_sec = (info->ftime & 31) * 2;
+    t.tm_isdst = -1;
+    e.name = info->fname;
+    e.dir = info->fattrib & AM_DIR;
+    e.size = e.dir ? 0 : (uint32_t)info->fsize;
+    e.time = mktime(&t);
+    return true;
+  }
+  return false;
+}
+
+void SdDir::close() {
+  if (!dir) return;
+  f_closedir((FF_DIR *)dir);
+  delete (FF_DIR *)dir;
+  dir = nullptr;
+}
+#else
+bool SdDir::open(std::string const & absolute) {
+  close();
+  path = absolute;
+  dir = opendir(absolute.c_str());
+  return dir != nullptr;
+}
+
+bool SdDir::next(SdEntry & e) {
+  while (struct dirent * d = dir ? readdir((DIR *)dir) : nullptr) {
+    e.name = d->d_name;
+    struct stat st;
+    if (e.name == "." || e.name == ".." || endsWithNoCase(e.name, UPLOAD_SUFFIX) ||
+        stat((path + "/" + e.name).c_str(), &st) != 0)
+      continue;
+    e.dir = S_ISDIR(st.st_mode);
+    e.size = e.dir ? 0 : (uint32_t)st.st_size;
+    e.time = (int64_t)st.st_mtime;
+    return true;
+  }
+  return false;
+}
+
+void SdDir::close() {
+  if (dir) closedir((DIR *)dir);
+  dir = nullptr;
+}
+#endif
+
+bool sdList(std::string const & absolute, std::vector<SdEntry> & out) {
+  SdDir d;
+  if (!d.open(absolute)) return false;
+  SdEntry e;
+  while (d.next(e)) out.push_back(e);
   std::sort(out.begin(), out.end(), [](SdEntry const & a, SdEntry const & b) {
     if (a.dir != b.dir) return a.dir;
     return strcasecmp(a.name.c_str(), b.name.c_str()) < 0;
