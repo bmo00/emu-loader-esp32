@@ -881,7 +881,8 @@ const checkbox = (s, x, y, on) => {
 };
 
 // Ui::options: the sections on the left, the options of the one in use on the right, and what the
-// selected one does under them. sel: the line, in the order of the firmware
+// selected one does under them. sel: the line, in the order of the firmware; inside: the arrows are on
+// the options, not on the sections; moving: they move the picture
 const OPTIONS = [
   [0, 'lang', 'S_OPT_LANGUAGE'],
   [0, 'value', 'S_OPT_AUTOBOOT', s => '3 s'],
@@ -908,7 +909,7 @@ const OPTIONS = [
   [5, 'check', 'S_SHORT_PRERELEASES', false, 'S_OPT_PRERELEASES'],
 ];
 const SECTIONS = ['S_SEC_GENERAL', 'S_SEC_LOOK', 'S_SEC_VIDEO', 'S_SEC_EMULATORS', 'S_SEC_BLUETOOTH', 'S_SEC_UPDATES'];
-function options(s, sel, crt = false) {
+function options(s, sel, { inside = true, moving = false, crt = moving } = {}) {
   const NAMES = { en: 'English', es: 'Español', pt: 'Português', it: 'Italiano', fr: 'Français' };
   const TOP = 30,
     STEP = 18,
@@ -920,13 +921,13 @@ function options(s, sel, crt = false) {
   SECTIONS.forEach((name, i) => {
     const y = TOP + i * STEP,
       on = i === section;
-    if (on) s.box(4, y - 4, 94, 17, DARK, SELLINE);
-    s.text(9, y + 1, s.tr(name), on ? SELTEXT : GREY, true);
+    if (on) s.box(4, y - 4, 94, 17, inside ? BLACK : DARK, inside ? DIM : SELLINE);
+    s.text(9, y + 1, s.tr(name), !on ? GREY : inside ? WHITE : SELTEXT, true);
   });
   OPTIONS.filter(l => l[0] === section).forEach(([, kind, label, value], n) => {
     const y = TOP + n * STEP,
       i = OPTIONS.findIndex(l => l[2] === label),
-      on = i === sel,
+      on = inside && (moving ? kind === 'center' : i === sel),
       usable = crt || kind !== 'center',
       fg = on ? SELTEXT : usable ? WHITE : DIM;
     if (on) s.box(RX - 4, y - 4, 320 - RX, 17, DARK, SELLINE);
@@ -948,12 +949,12 @@ function options(s, sel, crt = false) {
       v = NAMES[s.lang];
     } else v = value(s);
     s.text(lx, y + 1, s.tr(label), fg, true);
-    v = `< ${v} >`;
+    if (moving && kind === 'center') v = `< ${v} >`;
     s.text(312 - v.length * 6, y + 1, v, on ? SELTEXT : usable ? CYAN : DIM, true);
   });
   // what the selected option does: up to four lines of 34 characters
-  s.box(RX - 4, 146, 320 - RX - 2, 62, PANEL, DIM);
-  let all = s.tr(OPTIONS[sel][4] || OPTIONS[sel][2]),
+  if (inside) s.box(RX - 4, 146, 320 - RX - 2, 62, PANEL, DIM);
+  let all = inside ? s.tr(OPTIONS[sel][4] || OPTIONS[sel][2]) : '',
     y = 151;
   while (all && y < 200) {
     let n = all.length <= 34 ? all.length : all.lastIndexOf(' ', 34);
@@ -964,7 +965,7 @@ function options(s, sel, crt = false) {
   }
   s.fill(0, 214, 320, 26, BAR);
   s.fill(0, 214, 320, 1, BARLINE);
-  s.text(4, 222, s.tr('S_OPT_HELP'), GREY, true);
+  s.text(4, 222, s.tr(moving ? 'S_OPT_MOVE_HELP' : 'S_OPT_HELP'), GREY, true);
 }
 
 // The language of the first start, after the video mode, as Ui::firstLanguage (the texts follow the
@@ -2008,6 +2009,8 @@ const shots = [
   ['readme-first-language', 'en', s => firstLanguage(s, 0, 7)],
   ['33-first-language-fr', 'fr', s => firstLanguage(s, 4, 6)],
   ['31-options-down-es', 'es', s => options(s, 16)],
+  ['31-options-sections-es', 'es', s => options(s, 8, { inside: false })],
+  ['31-options-moving-fr', 'fr', s => options(s, 11, { moving: true })],
   [
     '40-menu-carousel-es',
     'es',

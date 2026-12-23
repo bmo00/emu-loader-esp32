@@ -1603,7 +1603,7 @@ static void testTextWidths() {
     fits("bluetooth heading", l, STRINGS[S_BT_PAIRED][l], 48);
     for (Str s : { S_BT_PAIR_HINT, S_BT_FAILED }) fits("bluetooth state", l, STRINGS[s][l], 53);
     fits("question", l, STRINGS[S_BT_Q_FORGET][l], 33);
-    fits("question over two lines", l, STRINGS[S_Q_FORCE][l], 2 * 44 - 10);
+    for (Str s : { S_Q_FORCE, S_BT_Q_RESTART }) fits("question over two lines", l, STRINGS[s][l], 2 * 44 - 10);
     // start-up rows: label from x 40, a dot, value up to 18 characters ending at x 280 (8 pixels each)
     for (Str s : { S_SPLASH_CARD, S_SPLASH_BOARD, S_SPLASH_VIDEO, S_SPLASH_EMULATORS, S_SPLASH_VERSIONS })
       fits("start-up row", l, STRINGS[s][l], (240 - 8 - 16 * 8) / 8);
@@ -1613,7 +1613,8 @@ static void testTextWidths() {
       bool membrane = k & 1;
       PadKind pad = (PadKind)(k / 2);
       auto named = [&](const char * text, PadScreen screen) { return keyNames(text, membrane, pad, screen); };
-      for (Str s : { S_OPT_HELP, S_VIDEO_HELP, S_VIDEO_BOOTKEYS, S_H_CLOSE, S_BT_HELP, S_BT_HELP_FORGET })
+      for (Str s :
+           { S_OPT_HELP, S_OPT_MOVE_HELP, S_VIDEO_HELP, S_VIDEO_BOOTKEYS, S_H_CLOSE, S_BT_HELP, S_BT_HELP_FORGET })
         fits("help line", l, named(STRINGS[s][l], PADSCREEN_OTHER), 53);
       fits("menu hint", l, named(STRINGS[S_NO_BIN_HINT][l], PADSCREEN_MENU), 53);
       for (NStr s : { N_LIST_HELP, N_VERSIONS_HELP, N_INPUT_HELP, N_OSK_HELP })

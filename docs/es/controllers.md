@@ -166,7 +166,7 @@ Su pantalla se abre con **B** en el menú, o con *Dispositivos Bluetooth* en las
 
 | Fila | Enter |
 |---|---|
-| Bluetooth | encender o apagar; el menú se reinicia para aplicarlo |
+| Bluetooth | encender o apagar; el loader se reinicia para aplicarlo, y antes pide confirmación |
 | Compartir emparejamientos con emuladores | encender o apagar (más abajo) |
 | Emparejar un dispositivo nuevo | inicia o detiene el emparejamiento |
 | cada dispositivo emparejado (hasta 4), con su estado y batería | olvidarlo (solicita confirmación) |

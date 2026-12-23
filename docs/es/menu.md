@@ -176,10 +176,14 @@ Actualizaciones), a la derecha las opciones de la sección, y debajo la explicac
 
 | Tecla | Acción |
 |---|---|
-| Arriba / Abajo | cambiar de opción; al llegar al final, la sección siguiente |
-| Tab, Av Pág | la sección siguiente |
-| Izquierda / Derecha, Espacio | cambiar el valor |
+| Arriba / Abajo | otra sección, u otra opción de la sección |
+| Derecha, Izquierda | de las secciones a las opciones, y de vuelta |
+| Enter, Espacio (disparo en un joystick) | cambiar la opción; en una sección, ir a sus opciones |
+| Tab, Av Pág / Re Pág | la sección siguiente, la anterior |
 | ESC | guardar y volver |
+
+*Posición de la imagen* (modos CRT) mueve la imagen con las cuatro flechas: Enter la acepta y ESC la deja
+como estaba.
 
 La lista completa de opciones y sus valores está en [Ajustes](loader-ini.md).
 

@@ -174,10 +174,14 @@ Updates), the options of the section on the right, and the explanation of the se
 
 | Key | Action |
 |---|---|
-| Up / Down | another option; at the end, the next section |
-| Tab, Page Down | the next section |
-| Left / Right, Space | change the value |
+| Up / Down | another section, or another option of the section |
+| Right, Left | from the sections to the options, and back |
+| Enter, Space (fire on a joystick) | change the option; on a section, go to its options |
+| Tab, Page Down / Page Up | the next section, the previous one |
 | ESC | save and go back |
+
+*Picture position* (CRT modes) moves the picture with the four arrows: Enter accepts it and ESC leaves it as
+it was.
 
 The full list of options and their values is in [Settings](loader-ini.md).
 
