@@ -105,6 +105,29 @@ void Ui::scrollModels() {
   strip(x, y, width, models + " · ", shift, CYAN, DARK);
 }
 
+// A name too long for its line: still for a moment, then once round from right to left, and again
+void Ui::scrollName() {
+  if (name.text.empty()) return;
+  static constexpr int PIXELS_PER_SECOND = 40, STILL_MS = 1500;
+  std::string s = name.text + "   ·   ";
+  int period = latin1(s).size() * (name.small ? 6 : 8), round = STILL_MS + period * 1000 / PIXELS_PER_SECOND;
+  int t = (int)((esp_timer_get_time() / 1000 - nameStart) % round);
+  strip(name.x, name.y, name.chars * (name.small ? 6 : 8), s, std::max(0, t - STILL_MS) * PIXELS_PER_SECOND / 1000,
+        WHITE, BLACK, name.small);
+}
+
+// The same name drawn again (its fingerprint was found, say) goes on from where it was
+void Ui::longName(LongName const & n) {
+  if (n.text != name.text || n.x != name.x || n.chars != name.chars) nameStart = esp_timer_get_time() / 1000;
+  name = n;
+  scrollName();
+}
+
+void Ui::scroll() {
+  scrollModels();
+  scrollName();
+}
+
 void Ui::countdown(int seconds) {
   if (subtitle == seconds) return;
   subtitle = seconds;
@@ -211,8 +234,7 @@ void Ui::versionRow(int x0, int y, int w, Version const & v, bool on, bool isLoa
   box(x0, y - 3, w, 15, on ? DARK : PANEL, on ? SELLINE : PANEL, on ? 1 : 0);
   std::string name = latin1(v.shown());
   size_t room = marks ? 10 : 14;
-  if (name.size() > room) name = name.substr(0, room - 1) + "~";
-  text(x0 + 6, y, utf8(name), on ? SELTEXT : isLoaded ? GREEN : GREY, true);
+  text(x0 + 6, y, utf8(shorten(name, room)), on ? SELTEXT : isLoaded ? GREEN : GREY, true);
   if (!marks) {
     // nothing else: the kind and the date below
   } else if (v.origin > ORIGIN_NONE && v.origin < ORIGIN_COUNT)
@@ -270,8 +292,10 @@ void Ui::versionLine(int x0, int y, int chars, Emulator const & e, Version const
            (isLoaded ? 3 + (int)loadedText.size() : 0);
   };
   int room = chars - posEnd - 2;
-  if (width() > room && name.size() > 2)
-    name = name.substr(0, std::max<int>(1, name.size() - (width() - room) - 1)) + "~";
+  std::string whole = name;
+  // a long name scrolls in the place the rest leaves; "loaded" goes first, the row says it in green
+  if (width() > room && isLoaded && (int)name.size() - (width() - room) < 12) isLoaded = false;
+  if (width() > room) name.resize(std::max<int>(1, name.size() - (width() - room)));
   int c = std::max(posEnd + 2, (chars - width()) / 2);
   int markCell[2] = { -1, -1 };
   if (origin) {
@@ -282,6 +306,7 @@ void Ui::versionLine(int x0, int y, int chars, Emulator const & e, Version const
     markCell[1] = c;
     c += 2;
   }
+  int nameCell = c;
   c = put(c, utf8(name), WHITE);
   if (!extra.empty()) c = put(put(c, " · ", GREY), utf8(extra), extraColor);
   if (isLoaded) put(put(c, " · ", GREY), tr(S_LOADED), GREEN);
@@ -295,17 +320,22 @@ void Ui::versionLine(int x0, int y, int chars, Emulator const & e, Version const
   }
   if (markCell[0] >= 0) icon(x0 + markCell[0] * 6 + 2, y + 1, 10 + v.origin, WHITE);
   if (markCell[1] >= 0) icon(x0 + markCell[1] * 6 + 2, y + 1, CHECK_ICON[(int)v.check], checkColor(v.check));
+  if (name.size() < whole.size())
+    longName({ utf8(whole), x0 + nameCell * 6, y, (int)name.size(), true });
+  else
+    this->name.text.clear();
 }
 
 // Under the versions: where the selected one is among them, its whole name, and what keeps it from
 // starting (or that it is an update file, or loaded)
-std::string Ui::versionDetail(Emulator const & e, Version const & v, int at, int count, std::string const & loaded) {
+void Ui::versionDetail(int x, int y, int chars, Emulator const & e, Version const & v, int at, int count,
+                       std::string const & loaded) {
   char pos[40];
   if (count < (int)e.versions.size())
     snprintf(pos, sizeof(pos), "%d/%d (%d)", at + 1, count, (int)e.versions.size());
   else
     snprintf(pos, sizeof(pos), "%d/%d", at + 1, count);
-  std::string d = std::string(pos) + "  " + v.shown();
+  std::string before = std::string(pos) + "  ", d;
   static const Str PROBLEM_TEXT[] = { S_COUNT, S_OLD_LAYOUT, S_NEEDS_PSRAM, S_NO_ZX_KEYBOARD };
   Problem p = problem(v);
   if (p != PROBLEM_NONE)
@@ -313,7 +343,15 @@ std::string Ui::versionDetail(Emulator const & e, Version const & v, int at, int
   else if (v.app())
     d += " (upg)";
   if (v.id == loaded) d += std::string(" · ") + tr(S_LOADED);
-  return d;
+  int left = before.size(), right = latin1(d).size(), room = chars - left - right;
+  if ((int)latin1(v.shown()).size() <= room) {
+    name.text.clear();
+    line(x, y, chars, before + v.shown() + d, WHITE, true);
+    return;
+  }
+  line(x, y, left, before, WHITE, true);
+  line(x + (chars - right) * 6, y, right, d, WHITE, true);
+  longName({ v.shown(), x + left * 6, y, room, true });
 }
 
 void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, int sel, std::string const & loaded,
@@ -336,6 +374,7 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
     // no images on the card: what to do, where the cards go
     models.clear();
     modelsX = -1;
+    name.text.clear();
     if (full) {
       centered(160, 92, tr(S_NO_BIN), AMBER);
       keysOn = PADSCREEN_MENU;  // "W for WiFi": the button of the menu (MODE, SELECT)
@@ -410,6 +449,7 @@ void Ui::menuCards(std::vector<Emulator> const & list, std::vector<int> const & 
     size_t cut = s.rfind(" (");
     std::string what = s.substr(0, cut), how = cut == std::string::npos ? "" : s.substr(cut + 1);
     bool fits = (int)latin1(what).size() <= 34;
+    name.text.clear();
     line(fits ? 24 : 22, g.line1, fits ? 34 : 47, what, AMBER, !fits);
     line(22, g.line2, 47, how, GREY, true);
     positionBar(0, 0);
@@ -445,6 +485,10 @@ void Ui::menuCards(std::vector<Emulator> const & list, std::vector<int> const & 
     }
     int n = latin1(shown).size();
     line(x, g.line1, n, shown, WHITE, false);
+    if (n < (int)latin1(title).size())
+      longName({ title, x, g.line1, n, false });
+    else
+      name.text.clear();
     x += n * 8;
     if (x < L0 + CELLS * 8) line(x, g.line1, (L0 + CELLS * 8 - x) / 8, "", WHITE, false);
   }
@@ -573,6 +617,7 @@ void Ui::menuList(std::vector<Emulator> const & list, std::vector<int> const & v
       y += 12;
     }
     text(214 - (int)how.size() * 3, y + 4, utf8(how), GREY, true);
+    name.text.clear();
     line(112, 174, 34, "", GREY, true);
     return;
   }
@@ -637,6 +682,7 @@ void Ui::menuCarousel(std::vector<Emulator> const & list, std::vector<int> const
   // again after the card above, which reaches its top
   const int EMPTY = -2, NOTHING = -3;
   if (visible.empty()) {
+    name.text.clear();
     if (rowKey[0] != NOTHING) {
       for (auto & r : rowKey) r = NOTHING;
       box(28, 128, 264, 58, BLACK, BLACK, 0);
@@ -663,7 +709,7 @@ void Ui::menuCarousel(std::vector<Emulator> const & list, std::vector<int> const
     rowKey[r + 1] = key;
     versionRow(64, y, 192, v, r == 0, v.id == loaded);
   }
-  line(28, 176, 44, versionDetail(e, e.versions[ver[sel]], at, visible.size(), loaded), WHITE, true);
+  versionDetail(28, 176, 44, e, e.versions[ver[sel]], at, visible.size(), loaded);
 }
 
 // 8x8 marks for the fingerprint: 1 tick, 2 cross, 3 dots

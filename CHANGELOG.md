@@ -6,6 +6,8 @@
 
 - FTP server in the WiFi mode, for programs such as FileZilla or WinSCP. Off by default: it is turned on in the
   options of the menu, on the web page or with `ftp=1` in `loader.ini`, with a user and a password if wanted.
+- The whole name of the selected version is shown in the menu: one that does not fit scrolls, and in the rows a
+  long name loses its middle and not its end.
 
 ### Changes
 

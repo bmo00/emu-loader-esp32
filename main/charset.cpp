@@ -112,6 +112,12 @@ std::string utf8(std::string const & s) {
   return out;
 }
 
+std::string shorten(std::string const & s, size_t room) {
+  if (s.size() <= room || !room) return s.substr(0, room);
+  size_t tail = (room - 1) / 2;
+  return s.substr(0, room - 1 - tail) + "~" + s.substr(s.size() - tail);
+}
+
 std::string utf8Cut(std::string const & s, size_t bytes) {
   if (s.size() <= bytes) return s;
   while (bytes && ((unsigned char)s[bytes] & 0xC0) == 0x80) --bytes;

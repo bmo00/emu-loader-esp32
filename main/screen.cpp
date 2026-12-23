@@ -314,8 +314,10 @@ static uint8_t rawPixel(fabgl::VGAController & vga, RGB888 c) {
   return vga.createRawPixel(RGB222(c.R >> 6, c.G >> 6, c.B >> 6));
 }
 
-void Screen::strip(int x, int y, int w, std::string const & utf8, int shift, RGB888 color, RGB888 background) {
-  fabgl::FontInfo const & font = fabgl::FONT_6x10;  // one byte a row, glyphs in character order
+void Screen::strip(int x, int y, int w, std::string const & utf8, int shift, RGB888 color, RGB888 background,
+                   bool small) {
+  // one byte a row, glyphs in character order
+  fabgl::FontInfo const & font = small ? fabgl::FONT_6x10 : fabgl::FONT_8x13;
   std::string s = latin1(utf8);
   int period = s.size() * font.width;
   if (!period) return;
