@@ -21,6 +21,7 @@
   Latin letters.
 - Images with names of more than some 53 letters are in the menu: they were left out without a word. The web
   page and the FTP server take names of up to 248 bytes.
+- The notice of a new version of the loader fits on the screen.
 
 ## [1.0.8] - 2026-12-22
 

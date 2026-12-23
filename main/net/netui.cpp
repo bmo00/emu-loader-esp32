@@ -60,7 +60,10 @@ void NetUi::step(std::string const & title, std::string const & detail) {
   frame(t(N_TITLE));
   messageBar = -1;
   fitted(100, title, WHITE);
-  fitted(118, detail, GREY);
+  if (latin1(detail).size() <= 33)
+    fitted(118, detail, GREY);
+  else
+    wrapped(118, detail, GREY);  // a long file name
 }
 
 // "640 KB", "1.6 MB"
@@ -95,8 +98,9 @@ bool NetUi::askLoader(std::string const & version) {
   auto draw = [&]() {
     frame(t(N_TITLE));
     messageBar = -1;
-    fitted(100, format(t(N_LOADER_NEW), version.c_str()), GREEN);
-    fitted(124, t(N_LOADER_ASK), GREY);
+    fitted(88, t(N_LOADER_NEW), GREEN);
+    fitted(106, version, CYAN);
+    fitted(132, t(N_LOADER_ASK), GREY);
   };
   draw();
   fabgl::VirtualKeyItem item;
