@@ -103,6 +103,18 @@ class Session(Ftp):
         self.refused(550, self.get, "nothing")
         self.assertEqual(names(ROOT), [".loader"])
 
+    def test_long_names(self) -> None:
+        """Names as long as the card takes, in any alphabet; a longer one is refused."""
+        longest = "é" * 122 + ".tap"  # 248 bytes
+        for name in (longest, "ゼビウス “1983” – €.tap"):
+            self.put(name, b"x")
+            self.assertEqual(self.get(name), b"x")
+            self.assertIn(name, self.ftp.nlst())
+            self.ftp.rename(name, "b.tap")
+            self.ftp.rename("b.tap", name)
+            self.ftp.delete(name)
+        self.refused(553, self.put, "é" + longest, b"x")
+
     def test_own_files(self) -> None:
         """The files of the loader are read only."""
         state = ROOT / ".loader/state"

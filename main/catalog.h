@@ -15,6 +15,10 @@
 
 #include "versions.h"
 
+// Longest line read from the lists of the loader that have the path of an image in them: a folder and a
+// name as long as the card takes, and some more. A longer one is not found, so its image is read again.
+constexpr size_t LISTING_LINE = 1024;
+
 #ifndef SD_ROOT
 #define SD_ROOT "/sd"
 #endif

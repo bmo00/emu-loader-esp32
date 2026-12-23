@@ -405,7 +405,7 @@ What the page asks the board. Errors answer with JSON, `{"error": "<code>"}`.
 | `GET /api/db` | the fingerprint list, `[sha256, emulator, version, official, origin, stage]`, so the page recognises a file before sending it |
 | `POST /api/upload?path=<path>&mtime=<seconds>&crc=<crc32>[&replace=1]` | the body is the file; checked, and its fingerprint recorded |
 | `GET /api/download?path=<path>[&entry=<name>]` | the file, or an entry of a zip |
-| `POST /api/rename?path=<path>[&entry=<name>]&to=<path>` | rename or move a file, or rename an entry of a zip |
+| `POST /api/rename?path=<path>[&entry=<name>]` | rename or move a file, or rename an entry of a zip; the new path goes in the body |
 | `POST /api/delete?path=<path>[&entry=<name>]` | delete a file, or an entry of a zip |
 | `POST /api/boot?path=<path>[&entry=<name>]&then=boot\|flash` | flash a version at the next start of the menu, then start it (`boot`) or come back to the WiFi mode (`flash`); answers with its `id` and `version` |
 
@@ -416,7 +416,7 @@ What the page asks the board. Errors answer with JSON, `{"error": "<code>"}`.
 | `GET /api/sd?op=list&dir=<dir>` | what a folder holds (`name`, `dir`, `size`, `time`), folders first |
 | `GET /api/sd?op=get&path=<path>` | a file |
 | `POST /api/sd?op=upload&path=<path>&mtime=<seconds>&crc=<crc32>[&replace=1]` | the body is the file, of any kind |
-| `POST /api/sd?op=mkdir\|delete\|rename&path=<path>[&to=<path>]` | a new folder; deleting a file or a folder with everything inside; renaming or moving |
+| `POST /api/sd?op=mkdir\|delete\|rename&path=<path>` | a new folder; deleting a file or a folder with everything inside; renaming or moving (the new path goes in the body) |
 
 **GitHub**
 

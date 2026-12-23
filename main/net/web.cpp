@@ -124,6 +124,18 @@ static std::string query(httpd_req_t * r, const char * key) {
   return urlDecode(v.c_str());
 }
 
+// The whole body of a request, whose length was checked. False if the connection was lost.
+static bool readBody(httpd_req_t * r, std::string & body) {
+  body.assign(r->content_len, 0);
+  for (size_t got = 0, timeouts = 0; got < body.size();) {
+    int n = httpd_req_recv(r, &body[got], body.size() - got);
+    if (n == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 5) continue;
+    if (n <= 0) return false;
+    got += n;
+  }
+  return true;
+}
+
 static esp_err_t json(httpd_req_t * r, std::string const & body, const char * status = "200 OK") {
   httpd_resp_set_status(r, status);
   httpd_resp_set_type(r, "application/json");
@@ -503,9 +515,15 @@ static esp_err_t erase(httpd_req_t * r) {
   return json(r, "{}");
 }
 
+// The new name comes in the body: with both names in the address, long ones would not fit in it
+static constexpr size_t MAX_TO = 1400;  // 4 folders and a file
+
 static esp_err_t move(httpd_req_t * r) {
   std::string rel = query(r, "path"), path = firmwarePath(rel, false);
-  std::string to = query(r, "to"), target = firmwarePath(to, false), entry = query(r, "entry");
+  std::string to, entry = query(r, "entry");
+  if (r->content_len > MAX_TO) return error(r, "400 Bad Request", "path");
+  if (!readBody(r, to)) return ESP_FAIL;
+  std::string target = firmwarePath(to, false);
   if (!entry.empty()) {  // to: the new name inside the zip
     if (path.empty() || !zipEntryName(to)) return error(r, "400 Bad Request", "path");
     std::lock_guard<std::recursive_mutex> g(card);
@@ -846,7 +864,7 @@ static esp_err_t versionsGet(httpd_req_t * r) {
 
 // The whole card, for the explorer of the page (files.h, sdPath): GET op=list&dir=D, op=get&path=P;
 // POST op=upload&path=P&mtime=T&crc=C[&replace=1] (body: the file), op=mkdir&path=P,
-// op=delete&path=P (a folder with everything inside), op=rename&path=P&to=Q. Nothing inside /.loader
+// op=delete&path=P (a folder with everything inside), op=rename&path=P (the new path in the body). Nothing inside /.loader
 // is changed here.
 static esp_err_t sdFiles(httpd_req_t * r) {
   std::string op = query(r, "op");
@@ -929,7 +947,10 @@ static esp_err_t sdFiles(httpd_req_t * r) {
     return json(r, "{}");
   }
   if (op == "rename") {
-    std::string toRel = query(r, "to"), to = sdPath(toRel, true);
+    std::string toRel;
+    if (r->content_len > MAX_TO) return error(r, "400 Bad Request", "path");
+    if (!readBody(r, toRel)) return ESP_FAIL;
+    std::string to = sdPath(toRel, true);
     if (to.empty())
       return error(r, "400 Bad Request", strncasecmp(toRel.c_str(), ".loader", 7) == 0 ? "readonly" : "path");
     if (!exists(path)) return error(r, "404 Not Found", "missing");
@@ -1201,13 +1222,8 @@ static esp_err_t nvsEditApi(httpd_req_t * r) {
                : error(r, "500 Internal Server Error", "write");
   if (op != "save") return error(r, "400 Bad Request", "op");
   if (r->content_len == 0 || r->content_len > 16384) return error(r, "400 Bad Request", "nvsline");
-  std::string body(r->content_len, 0);
-  for (size_t got = 0, timeouts = 0; got < body.size();) {
-    int n = httpd_req_recv(r, &body[got], body.size() - got);
-    if (n == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 5) continue;
-    if (n <= 0) return ESP_FAIL;
-    got += n;
-  }
+  std::string body;
+  if (!readBody(r, body)) return ESP_FAIL;
   std::vector<NvsEdit> edits;
   std::string bad;
   if (!nvsEditsParse(body, edits, bad)) return error(r, "400 Bad Request", ("nvs" + bad).c_str());
@@ -1245,13 +1261,8 @@ static esp_err_t logo(httpd_req_t * r) {
     return json(r, "{}");
   }
   if (r->content_len < 10 || r->content_len > LOGO_MAX_SIZE) return error(r, "400 Bad Request", "logo");
-  std::string data(r->content_len, 0);
-  for (size_t got = 0, timeouts = 0; got < data.size();) {
-    int n = httpd_req_recv(r, &data[got], data.size() - got);
-    if (n == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 5) continue;
-    if (n <= 0) return ESP_FAIL;
-    got += n;
-  }
+  std::string data;
+  if (!readBody(r, data)) return ESP_FAIL;
   int w, h;
   if (!checkLogo((const uint8_t *)data.data(), data.size(), w, h)) return error(r, "400 Bad Request", "logo");
   mkdir(LOGOS_DIR, 0777);

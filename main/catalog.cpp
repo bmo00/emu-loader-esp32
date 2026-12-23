@@ -11,7 +11,9 @@
 #include <sys/stat.h>
 
 #include "binfile.h"
+#include "charset.h"
 #include "emulators.h"
+#include "store.h"
 #include "text.h"
 #include "versions.h"
 
@@ -159,8 +161,9 @@ static void loadCompatCache(std::vector<Emulator> & list) {
   std::vector<std::pair<Version *, std::string>> refs;
   for (auto & m : list)
     for (auto & v : m.versions) refs.push_back({ &v, v.key() });
-  char line[320];
-  while (fgets(line, sizeof(line), f)) {
+  std::string text(LISTING_LINE, 0);
+  char * line = &text[0];
+  while (fgets(line, LISTING_LINE, f)) {
     size_t length = strlen(line);
     while (length && (line[length - 1] == '\n' || line[length - 1] == '\r')) line[--length] = 0;
     if (length < 3 || line[0] < '0' || line[0] > '2') continue;
@@ -190,6 +193,20 @@ bool Version::app() const {
 
 static bool hasDigit(std::string const & s) { return s.find_first_of("0123456789") != std::string::npos; }
 
+// The id of a version, "<emulator>/<file name>": it goes in the state record of the flash and names its
+// folder of settings, so it has a limit. A longer one keeps its start and ends in the CRC32 of the whole
+// name, so two long names that start alike are told apart. Empty if the emulator leaves no room for it.
+static std::string versionId(std::string const & key, std::string const & stem) {
+  constexpr size_t MAX_ID = 63, MARK = 9;  // "~" and 8 digits
+  std::string id = key + "/" + stem;
+  if (id.size() <= MAX_ID) return id;
+  if (key.size() + 1 + MARK >= MAX_ID) return "";
+  std::string whole = toLower(stem);  // the card does not tell capitals apart either
+  char mark[MARK + 1];
+  snprintf(mark, sizeof(mark), "~%08x", (unsigned)crc32Update(0, whole.data(), whole.size()));
+  return utf8Cut(id, MAX_ID - MARK) + mark;
+}
+
 // name: file name of the .bin or .upg; entry: its name inside the zip, empty for a plain file
 static void addVersion(Emulator & m, std::string const & path, std::string const & entry, std::string const & name,
                        bool readable) {
@@ -213,8 +230,8 @@ static void addVersion(Emulator & m, std::string const & path, std::string const
       named = versionOfStem(m.key, folder);
     }
   }
-  std::string id = m.key + "/" + stem;
-  if (id.size() >= 64) return;  // must fit in the state record
+  std::string id = versionId(m.key, stem);
+  if (id.empty()) return;
   std::string version = named.empty() ? versionOfStem(m.key, stem) : named;
   // the id names the settings folder, so it must be unique
   for (auto const & v : m.versions)

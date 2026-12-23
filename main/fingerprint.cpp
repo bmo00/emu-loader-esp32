@@ -442,8 +442,9 @@ void loadFingerprints(std::vector<Emulator> & list) {
       if (there) refs.push_back({ &v, v.key(), fileSize, fileTime });
     }
   setvbuf(f, nullptr, _IOFBF, 4096);  // whole sectors of the card, not the 128 bytes of the default
-  char line[400];
-  while (fgets(line, sizeof(line), f)) {
+  std::string text(LISTING_LINE, 0);
+  char * line = &text[0];
+  while (fgets(line, LISTING_LINE, f)) {
     // "<size> <mtime> <sha256> <features> <path>", read by hand: sscanf took a millisecond a line
     char *p = line, *end;
     unsigned long size = strtoul(p, &end, 10);
@@ -476,8 +477,9 @@ bool cachedDigest(std::string const & path, uint8_t sha[32]) {
   FILE * f = stamp(path, size, mtime) ? fopen(CACHE, "rb") : nullptr;
   if (!f) return false;
   bool found = false;
-  char line[400];
-  while (fgets(line, sizeof(line), f)) {
+  std::string text(LISTING_LINE, 0);
+  char * line = &text[0];
+  while (fgets(line, LISTING_LINE, f)) {
     // "<size> <mtime> <sha256> <features> <path>": the last line of the file wins, as in loadFingerprints
     char *p = line, *end;
     if (strtoul(p, &end, 10) != size || *end != ' ') continue;

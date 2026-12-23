@@ -414,7 +414,7 @@ Lo que la página le pide a la placa. Los errores responden con JSON, `{"error":
 | `GET /api/db` | la lista de huellas, `[sha256, emulador, versión, oficial, origen, stage]`, para que la página reconozca un fichero antes de enviarlo |
 | `POST /api/upload?path=<ruta>&mtime=<segundos>&crc=<crc32>[&replace=1]` | el cuerpo es el fichero; se comprueba y se apunta su huella |
 | `GET /api/download?path=<ruta>[&entry=<nombre>]` | el fichero, o una entrada de un zip |
-| `POST /api/rename?path=<ruta>[&entry=<nombre>]&to=<ruta>` | renombrar o mover un fichero, o renombrar una entrada de un zip |
+| `POST /api/rename?path=<ruta>[&entry=<nombre>]` | renombrar o mover un fichero, o renombrar una entrada de un zip; la ruta nueva va en el cuerpo |
 | `POST /api/delete?path=<ruta>[&entry=<nombre>]` | borrar un fichero, o una entrada de un zip |
 | `POST /api/boot?path=<ruta>[&entry=<nombre>]&then=boot\|flash` | flashear una versión en el siguiente arranque del menú, y luego arrancarla (`boot`) o volver al modo WiFi (`flash`); responde con su `id` y su `version` |
 
@@ -425,7 +425,7 @@ Lo que la página le pide a la placa. Los errores responden con JSON, `{"error":
 | `GET /api/sd?op=list&dir=<carpeta>` | lo que tiene una carpeta (`name`, `dir`, `size`, `time`), primero las carpetas |
 | `GET /api/sd?op=get&path=<ruta>` | un fichero |
 | `POST /api/sd?op=upload&path=<ruta>&mtime=<segundos>&crc=<crc32>[&replace=1]` | el cuerpo es el fichero, de cualquier tipo |
-| `POST /api/sd?op=mkdir\|delete\|rename&path=<ruta>[&to=<ruta>]` | una carpeta nueva; borrar un fichero o una carpeta con todo lo que tiene; renombrar o mover |
+| `POST /api/sd?op=mkdir\|delete\|rename&path=<ruta>` | una carpeta nueva; borrar un fichero o una carpeta con todo lo que tiene; renombrar o mover (la ruta nueva va en el cuerpo) |
 
 **GitHub**
 

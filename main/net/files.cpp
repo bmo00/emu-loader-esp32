@@ -32,7 +32,7 @@ std::string firmwarePath(std::string const & relative, bool firmware) {
   if (parts.size() < 2 || parts.size() > 5 || !knownEmulator(parts[0])) return "";
   for (size_t i = 1; i < parts.size(); ++i) {
     std::string const & p = parts[i];
-    if (p.empty() || p.size() > 120 || p[0] == '.' || p.back() == ' ' || p.back() == '.') return "";
+    if (p.empty() || p.size() > MAX_NAME || p[0] == '.' || p.back() == ' ' || p.back() == '.') return "";
     for (unsigned char c : p)
       if (c < 32 || strchr("\\:*?\"<>|", c)) return "";
   }
@@ -105,7 +105,7 @@ std::string sdPath(std::string const & relative, bool write) {
   std::vector<std::string> parts = split(relative, '/');
   if (parts.size() > 10) return "";
   for (auto const & p : parts) {
-    if (p.empty() || p == "." || p == ".." || p.size() > 120 || p.back() == ' ') return "";
+    if (p.empty() || p == "." || p == ".." || p.size() > MAX_NAME || p.back() == ' ') return "";
     for (unsigned char c : p)
       if (c < 32 || strchr("\\:*?\"<>|", c)) return "";
   }

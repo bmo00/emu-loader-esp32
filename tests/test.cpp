@@ -146,6 +146,29 @@ static void testCatalog() {
         "1.5.pr3=espectrum/1.5.pr3.firmware|1.4.15=espectrum/ESPectrum.1.4.15|1.4pr3=espectrum/firmware-1.4pr2-1.4pr3|"
         "firmware=espectrum/firmware|");
   }
+  // names too long for the state record: listed, with an id of its size that tells them apart
+  {
+    std::string start = "/espectrum/ESPectrum.1.4.11 compilación de Año Nuevo con todos los parches y ñññññññññññññ ";
+    write(emu + start + "uno.bin", "x");
+    write(emu + start + "dos.bin", "x");
+    std::string exact = "ESPectrum.1.4.12." + std::string(63 - 10 - 17, 'x');  // the longest that stays as it is
+    write(emu + "/espectrum/" + exact + ".bin", "x");
+    std::vector<Emulator> more = scanCatalog();
+    std::vector<std::string> ids;
+    bool same = false;
+    for (auto const & v : more[0].versions) {
+      if (v.path.find(start) != std::string::npos) ids.push_back(v.id);
+      same = same || v.id == "espectrum/" + exact;
+    }
+    CHECK(same && ids.size() == 2 && ids[0] != ids[1]);
+    for (auto const & id : ids) {
+      CHECK(id.size() <= 63 && id[id.size() - 9] == '~' && emulatorKey(id) == "espectrum");
+      CHECK(latin1(id).find('?') == std::string::npos);  // no letter cut in two
+    }
+    remove((emu + start + "uno.bin").c_str());
+    remove((emu + start + "dos.bin").c_str());
+    remove((emu + "/espectrum/" + exact + ".bin").c_str());
+  }
   remove((emu + "/espectrum/Patreon/1.5.pr3/firmware.upg").c_str());
   rmdir((emu + "/espectrum/Patreon/1.5.pr3").c_str());
   rmdir((emu + "/espectrum/Patreon").c_str());
@@ -1051,6 +1074,10 @@ static void testFiles() {
   CHECK(firmwarePath("espectrum/a:b.bin", true).empty());
   CHECK(firmwarePath("espectrum/x.bin" UPLOAD_SUFFIX, false).empty());
   CHECK(firmwarePath("espectrum", false).empty());
+  // as long as the card takes with the suffix of an upload
+  CHECK(!firmwarePath("mspx/" + std::string(MAX_NAME - 4, 'x') + ".bin", true).empty());
+  CHECK(firmwarePath("mspx/" + std::string(MAX_NAME - 3, 'x') + ".bin", true).empty());
+  CHECK(MAX_NAME + strlen(UPLOAD_SUFFIX) == 255);
 
   std::string p = firmwarePath("cpcesp/new/deep/x.bin", true);
   CHECK(makeParents(p));

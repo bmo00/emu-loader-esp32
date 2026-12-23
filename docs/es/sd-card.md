@@ -38,6 +38,10 @@ Cualquier otra carpeta creada dentro de `firmwares` aparece en el menú como un 
 | `.zip` | una o varias imágenes comprimidas. Cada `.bin` o `.upg` que contiene aparece como una versión. No es necesario descomprimirlo |
 | `.upg` | un fichero de actualización de ESPectrum. Contiene el mismo programa que el `.bin` de esa versión y se instala igual, con independencia de la versión anterior. CPCESP y MSPX no los publican |
 
+**Nombres largos y otras letras.** Un nombre puede ocupar hasta 248 bytes: una letra sin acento ocupa uno, una
+acentuada dos y una japonesa tres. La pantalla muestra las letras de Europa occidental; otros signos aparecen
+como el más parecido (`–` como `-`, `ł` como `l`) y otros alfabetos como `?`. Los ficheros funcionan igual.
+
 **Nombres.** El loader lee la versión en el nombre del fichero: `<emulador><separador><versión>`. El
 separador puede ser `-`, `_`, `.` o un espacio, sin distinguir mayúsculas de minúsculas. Los nombres
 oficiales son válidos sin cambios:
