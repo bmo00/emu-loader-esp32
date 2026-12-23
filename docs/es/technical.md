@@ -13,6 +13,7 @@ demás páginas.
 - [Huellas](#huellas)
 - [Emparejamientos Bluetooth](#emparejamientos-bluetooth)
 - [Memoria](#memoria)
+- [Servidor FTP](#servidor-ftp)
 - [API web](#api-web)
 
 ## Visión general
@@ -68,7 +69,7 @@ al menú.
     0x3F0000  +----------------+---------+
               | ldrstate       |   16 KB | qué hay cargado en esp0
     0x3F4000  +----------------+---------+
-              | ldrnvs         |   48 KB | lo que el loader guarda en la flash: emparejamientos Bluetooth, contraseñas WiFi
+              | ldrnvs         |   48 KB | lo que el loader guarda en la flash: emparejamientos Bluetooth, contraseñas WiFi y FTP
     0x400000  +----------------+---------+
 
 `nvs`, `otadata` y `esp0` están donde los esperan las imágenes oficiales de los emuladores, así que
@@ -362,6 +363,32 @@ encontrado, para medir en una placa que la tiene):
 | Mínimo al buscar versiones (HTTPS) | 78 a 84 KB | 6 a 13 KB |
 | Menú, Bluetooth apagado | | 121 KB |
 | Menú, Bluetooth encendido | | 47 KB (el controlador tiene 56 KB propios y ocupa 45 KB más al arrancar) |
+
+## Servidor FTP
+`main/net/ftp.cpp` contiene la conversación con el cliente, en C++ estándar con sockets, de modo que
+`tests/test_ftp.py` la prueba en el PC con un cliente real; `main/net/ftpserver.cpp`, la tarea y la memoria de la
+placa.
+
+- **Cada conexión tiene una tarea** que solo existe mientras dura: 6 KB de pila y un buffer de 4 KB durante cada
+  transferencia, además de los buffers de sus sockets. En espera, solo el socket que escucha.
+- **Dos conexiones con PSRAM, una sin ella.** Programas como FileZilla ven las carpetas por una y transfieren por
+  otras. Una nueva sin sitio espera hasta 8 segundos a que haya otra inactiva desde hace un segundo, que se cierra;
+  si todas están en uso, se rechaza (421).
+- **Un fichero que se está recibiendo** no se puede escribir, renombrar ni borrar desde la otra conexión, ni tampoco
+  su carpeta: FAT no lo impide.
+- **La tarjeta se bloquea por cada trozo** de 4 KB y no durante toda la transferencia: la página web y la pantalla
+  siguen funcionando.
+- **Las subidas** van a `<nombre>.upload`. Se compara el CRC32 de lo recibido con el fichero leído de vuelta, MB a MB
+  para que el cliente no se canse de esperar al final. Se distingue el final de los datos de una transferencia
+  cancelada, y solo entonces sustituye al anterior.
+- **Los listados se envían a medida que se leen**, sea cual sea el número de ficheros, con el tamaño y la fecha que
+  acompañan a cada entrada de la carpeta: pedirlos fichero a fichero recorre la carpeta entera cada vez.
+- **Sin PSRAM**, el FTP y el TLS de GitHub se turnan (`ftpHold()`).
+- **Comandos**: USER, PASS, QUIT, SYST, FEAT, OPTS, NOOP, ABOR, TYPE, MODE, STRU, ALLO, PWD, CWD, CDUP, PASV, EPSV,
+  LIST, NLST, MLSD, MLST, SIZE, MDTM, MFMT, REST (descargas), RETR, STOR, DELE, RMD, MKD, RNFR, RNTO. Sin modo
+  activo (PORT), añadir (APPE) ni TLS.
+- Con `log=1` cada transferencia escribe en el log su tamaño, duración y velocidad, y cada cliente el mínimo de
+  memoria interna mientras estuvo conectado.
 
 ## API web
 Lo que la página le pide a la placa. Los errores responden con JSON, `{"error": "<código>"}`.

@@ -388,4 +388,11 @@ const char * const STRINGS[S_COUNT][LANG_COUNT] = {
     "O que faz cada tecla e cada botão, e o que significam as marcas dos ecrãs (também F1 no menu).",
     "Cosa fa ogni tasto e ogni pulsante, e cosa significano i segni delle schermate (anche F1 nel menu).",
     "Ce que fait chaque touche et chaque bouton, et ce que veulent dire les marques (aussi F1 au menu)." },
+  { "FTP server in the WiFi mode", "Servidor FTP en el modo WiFi", "Servidor FTP no modo WiFi",
+    "Server FTP nella modalità WiFi", "Serveur FTP en mode WiFi" },
+  { "Files of the card with an FTP program, next to the web page. FTP is not encrypted: only on your own network.",
+    "Ficheros de la tarjeta con un programa de FTP, además de la web. FTP no va cifrado: solo en una red propia.",
+    "Ficheiros do cartão com um programa de FTP, além da página. O FTP não é cifrado: só numa rede própria.",
+    "I file della scheda con un programma FTP, oltre alla pagina. FTP non è cifrato: solo sulla propria rete.",
+    "Fichiers de la carte avec un logiciel FTP, en plus de la page. FTP n'est pas chiffré : réseau privé seulement." },
 };

@@ -283,6 +283,8 @@ void NetUi::status(WifiStatus const & w, std::string const & apPassword, std::st
   right(72, reachable ? t(N_OPEN_BROWSER) : "", GREY);
   right(86, reachable ? hostname + ".local" : "", CYAN);
   right(98, reachable ? w.ip : "", WHITE);
+  right(114, reachable && ftp != FTP_OFF ? "ftp://" + w.ip : "", CYAN);
+  right(126, reachable && ftp == FTP_CONNECTED ? t(N_FTP_CLIENT) : "", GREEN);
 
   // transfer in progress and the last things done
   bool busy = a.doing != N_COUNT;

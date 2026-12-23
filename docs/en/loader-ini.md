@@ -65,6 +65,15 @@ If `video_sync` is on too, the loader sets the same in ESPectrum from 1.5 and in
 | Name on the network | `hostname` | the page is at `http://<hostname>.local` | `esp32loader` | |
 | Keyboard layout for typing | `keyboard` | `us`, `uk`, `es`, `it`, `fr`, `de`, `be`, `no`; empty: from the language | empty | F2 while typing |
 
+## FTP
+The [FTP server](wifi.md#ftp) of the WiFi mode.
+
+| Setting | In `loader.ini` | Values | Default | Changed from |
+|---|---|---|---|---|
+| FTP server in the WiFi mode | `ftp` | 1 turns it on | 0 | O, web |
+| User | `ftp_user` | up to 63 characters; empty: any | empty | web |
+| Password | `ftp_password` | commented out: the one typed on the page is kept in the flash of the board, as that [of the WiFi](wifi.md#where-the-password-is-kept). Written here, this one is used. Without one, none is asked for | the one in the flash | web |
+
 ## New versions
 | Setting | In `loader.ini` | Values | Default | Changed from |
 |---|---|---|---|---|

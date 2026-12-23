@@ -2,6 +2,11 @@
 
 ## [1.0.9] - Unreleased
 
+### Features
+
+- FTP server in the WiFi mode, for programs such as FileZilla or WinSCP. Off by default: it is turned on in the
+  options of the menu, on the web page or with `ftp=1` in `loader.ini`, with a user and a password if wanted.
+
 ### Changes
 
 - The web page opens folders with many files faster.
