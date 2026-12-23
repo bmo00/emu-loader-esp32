@@ -20,6 +20,7 @@ import check_sizes  # noqa: E402  (tools/ is not a package)
 import ci_plan  # noqa: E402
 import make_db  # noqa: E402
 import make_ini  # noqa: E402
+import make_page  # noqa: E402
 import pages_site  # noqa: E402
 import release_notes  # noqa: E402
 
@@ -263,7 +264,20 @@ class Generated(unittest.TestCase):
 
     def test_loader_ini(self) -> None:
         """main/loader_ini.inc comes from tools/loader.ini.example (tools/make_ini.py)."""
-        self.unchanged(make_ini.TARGET, make_ini.main)
+        # its text, not its bytes: another zlib may compress it in another way
+        size, text = make_ini.packed(make_ini.TARGET.read_text(encoding="utf-8"))
+        self.assertEqual(text, make_ini.source(), "loader_ini.inc is not up to date: run tools/make_ini.py")
+        self.assertEqual(size, len(text))
+
+    def test_page(self) -> None:
+        """The page loses its indentation and comments, nothing else, and texts of several lines stop it."""
+        page = "<p>\n  a // b\n</p>\n\n<script>\n  // note\n  let a = `x`; // y\n  /* z */\n</script>\n"
+        self.assertEqual(
+            make_page.smaller(page), "<p>\na // b\n</p>\n<script>\nlet a = `x`; // y\n</script>\n"
+        )
+        for text in ("let a = `x", "<pre>", "<textarea id=a>"):
+            with self.assertRaises(SystemExit):
+                make_page.smaller(text)
 
 
 if __name__ == "__main__":

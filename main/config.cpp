@@ -9,6 +9,7 @@
 #include <strings.h>
 #include <sys/stat.h>
 
+#include "binfile.h"
 #include "catalog.h"
 #include "secret.h"
 #include "text.h"
@@ -23,9 +24,7 @@ static const char * const FILTER_KEY[FILTER_COUNT] = { "all", "release", "rc", "
 static const char * const WEB_KEY[WEB_COUNT] = { "web_espectrum", "web_cpcesp", "web_mspx" };
 
 // The loader.ini written on a card without one: tools/loader.ini.example (tools/make_ini.py)
-static const char * const TEMPLATE =
 #include "loader_ini.inc"
-    ;
 
 // Keys whose value is everything after the =, comment characters included (network names and passwords)
 static bool rawKey(std::string const & key) {
@@ -95,9 +94,11 @@ void Config::load() {
     if (stat(TMP, &st) == 0)
       rename(TMP, INI);
     else {
-      FILE * f = fopen(INI, "wb");
+      // without memory for it the defaults are used, and the next start tries again
+      std::string text;
+      FILE * f = inflateText(INI_DEFLATED, sizeof(INI_DEFLATED), INI_SIZE, text) ? fopen(INI, "wb") : nullptr;
       if (f) {
-        fputs(TEMPLATE, f);
+        fwrite(text.data(), 1, text.size(), f);
         fclose(f);
       }
       created = true;
