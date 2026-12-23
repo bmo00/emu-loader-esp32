@@ -271,6 +271,10 @@ void Config::readPasswords() {
     wifiPassword = same ? s.substr(end + 1) : "";
   }
   if (!apPasswordInIni) apPassword = secretRead(SECRET_AP);
+  readFtpPassword();
+}
+
+void Config::readFtpPassword() {
   if (!ftpPasswordInIni) ftpPassword = secretRead(SECRET_FTP);
 }
 

@@ -172,10 +172,13 @@ su dirección.
 |---|---|
 | Protocolo, cifrado | FTP, sin cifrar (sin TLS) |
 | Servidor, puerto | `esp32loader.local` o la dirección de la pantalla, 21 |
-| Usuario, contraseña | cualquiera, salvo que se indiquen en los ajustes |
+| Usuario, contraseña | cualquiera (anónimo), salvo que se hayan puesto |
 | Modo | pasivo (el habitual) |
 | Conexiones simultáneas | 2 con PSRAM, 1 sin ella. No hace falta ajustarlas: cuando no caben más, una que no esté haciendo nada cede su sitio a la nueva |
 
+- **Quién puede entrar.** Es anónimo hasta que se pone un usuario, una contraseña o ambos, en la sección *FTP* de
+  las opciones (*Acceso*: *con usuario*) o en la página. Al volver a anónimo se borran. La contraseña se guarda
+  en la flash de la placa y nunca se muestra.
 - **Qué se puede modificar:** toda la tarjeta, salvo los ficheros del loader (`/.loader`), que son de solo
   lectura. En la carpeta de cada emulador (`/.loader/firmwares/<emulador>`) solo se admiten sus imágenes: `.bin`,
   `.upg` y `.zip`.

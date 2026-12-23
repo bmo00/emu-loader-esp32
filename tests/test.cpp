@@ -1588,10 +1588,29 @@ static void testTextWidths() {
     fits("title", l, STRINGS[S_FIRST_LANG_TITLE][l], 40);
     fits("first language help", l, STRINGS[S_FIRST_LANG_HELP][l], 53);
     fits("first language time", l, fill(STRINGS[S_FIRST_LANG_LEFT][l], "10"), 46);
-    for (Str s : { S_SEC_GENERAL, S_SEC_VIDEO, S_SEC_EMULATORS, S_SEC_UPDATES, S_SEC_BLUETOOTH })
+    for (Str s : { S_SEC_GENERAL, S_SEC_VIDEO, S_SEC_EMULATORS, S_SEC_UPDATES, S_SEC_BLUETOOTH, S_SEC_FTP })
       fits("section", l, STRINGS[s][l], 40);
     fits("option", l, STRINGS[S_H_BLUETOOTH][l], (288 - 26) / 6);
     fits("short option", l, STRINGS[S_SHORT_FTP][l], (318 - 122) / 6);
+    // the options of the FTP server: the label and its value, from x 106 to 312
+    for (Str s : { S_FTP_WITH_USER, S_FTP_ANONYMOUS })
+      fits("FTP access", l, std::string(STRINGS[S_FTP_ACCESS][l]) + " " + STRINGS[s][l], (312 - 106) / 6);
+    fits("FTP user", l, std::string(STRINGS[S_FTP_USER][l]) + " " + std::string(18, 'x'), (312 - 106) / 6);
+    fits("FTP user", l, std::string(STRINGS[S_FTP_USER][l]) + " " + STRINGS[S_FTP_ANY][l], (312 - 106) / 6);
+    fits("FTP password", l, std::string(STRINGS[S_FTP_PASSWORD][l]) + " " + STRINGS[S_FTP_NONE][l], (312 - 106) / 6);
+    // its explanations: up to four lines of 34, cut between words
+    for (Str s : { S_HELP_FTP_ACCESS, S_HELP_FTP_USER, S_HELP_FTP_PASSWORD }) {
+      std::string all = latin1(STRINGS[s][l]);
+      int lines = 0;
+      for (; !all.empty(); ++lines) {
+        size_t n = all.size() <= 34 ? all.size() : all.rfind(' ', 34);
+        if (n == std::string::npos || n == 0) n = 34;
+        all.erase(0, n);
+        while (!all.empty() && all[0] == ' ') all.erase(0, 1);
+      }
+      CHECK(lines <= 4);
+    }
+    for (Str s : { S_FTP_USER_PROMPT, S_FTP_PASS_PROMPT }) fits("title", l, STRINGS[s][l], 20);
     fits("state of FTP", l, NSTRINGS[N_FTP_CLIENT][l], 29);
     fits("bluetooth row", l, std::string(STRINGS[S_BT_PAIR][l]) + " 60 s", (300 - 44) / 6);
     fits("bluetooth row", l, STRINGS[S_BT_NONE][l], (300 - 44) / 6);
@@ -1603,7 +1622,8 @@ static void testTextWidths() {
     fits("bluetooth heading", l, STRINGS[S_BT_PAIRED][l], 48);
     for (Str s : { S_BT_PAIR_HINT, S_BT_FAILED }) fits("bluetooth state", l, STRINGS[s][l], 53);
     fits("question", l, STRINGS[S_BT_Q_FORGET][l], 33);
-    for (Str s : { S_Q_FORCE, S_BT_Q_RESTART }) fits("question over two lines", l, STRINGS[s][l], 2 * 44 - 10);
+    for (Str s : { S_Q_FORCE, S_BT_Q_RESTART, S_FTP_Q_ANON })
+      fits("question over two lines", l, STRINGS[s][l], 2 * 44 - 10);
     // start-up rows: label from x 40, a dot, value up to 18 characters ending at x 280 (8 pixels each)
     for (Str s : { S_SPLASH_CARD, S_SPLASH_BOARD, S_SPLASH_VIDEO, S_SPLASH_EMULATORS, S_SPLASH_VERSIONS })
       fits("start-up row", l, STRINGS[s][l], (240 - 8 - 16 * 8) / 8);
