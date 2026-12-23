@@ -1636,6 +1636,7 @@ static void testTextWidths() {
     fits("search line", l, NSTRINGS[N_SCAN_CLOCK_LONG][l], 53);
     for (Str s : { S_STEP_CARD, S_STEP_LOGOS, S_STEP_FINGERPRINTS, S_STEP_BLUETOOTH })
       fits("start-up step", l, STRINGS[s][l], 42);
+    fits("notice of a new loader", l, NSTRINGS[N_LOADER_NEW][l], 48);
     for (NStr s : { N_LOADER_ASK, N_FIRST_ASK }) fits("question keys", l, NSTRINGS[s][l], 53);
     for (NStr s : { N_FIT_UNKNOWN, N_FIT_NO }) fits("version label", l, NSTRINGS[s][l], 15);
     for (NStr s : { N_FIT_WHY_UNKNOWN, N_FIT_WHY_PSRAM, N_FIT_WHY_KEYBOARD, N_FIT_WHY_LAYOUT, N_FIT_ASK, N_FIT_KEYS })
