@@ -66,6 +66,15 @@ la 1.0.
 | Nombre en la red | `hostname` | la página está en `http://<hostname>.local` | `esp32loader` | |
 | Distribución del teclado al escribir | `keyboard` | `us`, `uk`, `es`, `it`, `fr`, `de`, `be`, `no`; vacío: según el idioma | vacío | F2 al escribir |
 
+## FTP
+El [servidor FTP](wifi.md#ftp) del modo WiFi.
+
+| Ajuste | En `loader.ini` | Valores | Por defecto | Se cambia desde |
+|---|---|---|---|---|
+| Servidor FTP en el modo WiFi | `ftp` | 1 lo activa | 0 | O, web |
+| Usuario | `ftp_user` | hasta 63 caracteres; vacío: cualquiera | vacío | web |
+| Contraseña | `ftp_password` | comentada: la que se escribe en la página se guarda en la flash de la placa, como la [del WiFi](wifi.md#dónde-se-guarda-la-contraseña). Si se escribe aquí, se usa esta. Sin ninguna, no se pide | la de la flash | web |
+
 ## Versiones nuevas
 | Ajuste | En `loader.ini` | Valores | Por defecto | Se cambia desde |
 |---|---|---|---|---|

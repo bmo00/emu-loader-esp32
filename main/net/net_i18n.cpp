@@ -143,4 +143,8 @@ const char * const NSTRINGS[N_COUNT][LANG_COUNT] = {
   { "1 new", "1 nueva", "1 nova", "1 nuova", "1 nouvelle" },
   { "ENTER See versions   ESC Back", "ENTER Ver versiones   ESC Volver", "ENTER Ver versões   ESC Voltar",
     "ENTER Vedi versioni   ESC Indietro", "ENTER Voir les versions   ESC Retour" },
+  { "FTP: client connected", "FTP: cliente conectado", "FTP: cliente ligado", "FTP: client connesso",
+    "FTP : client connecté" },
+  { "A file is being transferred over FTP", "Hay una transferencia por FTP en curso",
+    "Há uma transferência por FTP em curso", "Un trasferimento FTP è in corso", "Un transfert FTP est en cours" },
 };

@@ -86,6 +86,8 @@ enum NStr {
   N_SUM_NONE,
   N_SUM_NEW_ONE,
   N_SUM_KEYS,
+  N_FTP_CLIENT,
+  N_FTP_BUSY,
   N_COUNT
 };
 

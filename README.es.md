@@ -128,6 +128,8 @@ disponen de cada opción:
 - **Inicio desde la página:** iniciar una versión, o flashearla sin salir del modo WiFi.
 - **Logos:** cualquier imagen puede utilizarse como logo de un emulador; la página realiza la conversión.
 - **Ajustes:** los del loader, agrupados por secciones.
+- [Servidor FTP](docs/es/wifi.md#ftp), opcional, para los ficheros de la tarjeta desde programas como FileZilla
+  (desde la 1.0.9).
 
 ### [Descargas en línea](docs/es/wifi.md#novedades)
 - Búsqueda de versiones nuevas de los emuladores y del loader en GitHub y en los instaladores web oficiales.

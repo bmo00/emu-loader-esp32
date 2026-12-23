@@ -17,6 +17,7 @@
 #include "emulators.h"
 #include "files.h"
 #include "fingerprint.h"
+#include "ftpserver.h"
 #include "github.h"
 #include "logger.h"
 #include "manifest.h"
@@ -355,6 +356,7 @@ static void scan() {
 static void scanTask(void *) {
   scan();
   logMemory("versions looked for");
+  ftpRelease();
   state = SCAN_DONE;
   vTaskDelete(nullptr);
 }
@@ -379,12 +381,17 @@ std::vector<size_t> updatesFirstInstall() {
   return out;
 }
 
-void updatesScan(bool loaderOnly) {
-  if (state == SCAN_RUNNING) return;
+bool updatesScan(bool loaderOnly) {
+  if (state == SCAN_RUNNING) return true;
+  if (!ftpHold()) return false;
   loaderOnlyScan = loaderOnly;
   state = SCAN_RUNNING;
   // its own stack is the one of TLS (core 0, with WiFi: see runWithTlsStack)
-  if (xTaskCreatePinnedToCore(scanTask, "versions", TLS_STACK, nullptr, 5, nullptr, 0) != pdPASS) state = SCAN_DONE;
+  if (xTaskCreatePinnedToCore(scanTask, "versions", TLS_STACK, nullptr, 5, nullptr, 0) != pdPASS) {
+    state = SCAN_DONE;
+    ftpRelease();
+  }
+  return true;
 }
 
 GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const & progress, std::string & error,
@@ -403,6 +410,10 @@ GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const
   std::string part = emulator ? dest + UPLOAD_SUFFIX : std::string(LOADER_DIR "/update" UPLOAD_SUFFIX);
   if (emulator && firmwarePath(targetKey(o.target) + "/" + o.file, true).empty()) {
     error = "file name not allowed";
+    return GET_FAILED;
+  }
+  if (!ftpHold()) {
+    error = "ftp";
     return GET_FAILED;
   }
   GetResult res = GET_FAILED;
@@ -483,6 +494,7 @@ GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const
     cardUnlock();
   });
   if (noPsram) wifiPauseName(false);
+  ftpRelease();
   if (res == GET_SAVED) {
     // its fingerprint now, so the page and the menu know what it is
     if (stage) stage(N_CHECKING);

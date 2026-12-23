@@ -25,8 +25,9 @@ void updatesConfigure(UpdateSettings const & s);
 
 enum ScanState { SCAN_NONE, SCAN_RUNNING, SCAN_DONE };
 // Starts a search in the background, unless one is running; loaderOnly: the repository of the loader
-// alone (quick: the WiFi mode looks for a newer loader when it starts)
-void updatesScan(bool loaderOnly = false);
+// alone (quick: the WiFi mode looks for a newer loader when it starts). False if it cannot be now: a file
+// is on its way over FTP and the board has no PSRAM (ftpserver.h)
+bool updatesScan(bool loaderOnly = false);
 ScanState updatesState();
 struct ScanResult {
   std::vector<Offer> offers;        // by target, newest first
