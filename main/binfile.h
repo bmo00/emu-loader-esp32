@@ -21,6 +21,9 @@ bool zipEntries(std::string const & path, std::vector<ZipEntry> & entries);
 // Offset of the end of central directory record (searched backwards in small pieces, so it needs
 // little memory), -1 if there is none. The record is copied to eocd.
 long zipEnd(FILE * f, long size, uint8_t eocd[22]);
+// Expands deflated data (no header) of `size` bytes once expanded, held in the program. False without
+// memory for it (`size` and 11 KB for a moment)
+bool inflateText(const uint8_t * data, size_t n, size_t size, std::string & text);
 // True for the entries the loader can read: stored or deflate, not encrypted
 bool zipSupported(ZipEntry const & e);
 

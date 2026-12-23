@@ -10,6 +10,7 @@
 ### Changes
 
 - The web page opens folders with many files faster.
+- The loader takes 62 KB less of the flash, and the WiFi mode a little less memory.
 
 ### Fixes
 
