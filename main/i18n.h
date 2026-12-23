@@ -228,6 +228,8 @@ enum Str {
   S_HELP_HELP_LINK,
   S_SHORT_FTP,
   S_OPT_FTP,
+  S_OPT_MOVE_HELP,
+  S_BT_Q_RESTART,
   S_COUNT
 };
 

@@ -8,11 +8,14 @@
   options of the menu, on the web page or with `ftp=1` in `loader.ini`, with a user and a password if wanted.
 - The whole name of the selected version is shown in the menu: one that does not fit scrolls, and in the rows a
   long name loses its middle and not its end.
+- Clearer options: up and down stay in the sections or in the options of one, left and right go from one side to
+  the other, and Enter or fire changes the option. The position of the picture is set with the four arrows.
 
 ### Changes
 
 - The web page opens folders with many files, and sends and receives files, faster.
 - The loader takes 62 KB less of the flash, and the WiFi mode a little less memory.
+- Turning Bluetooth on or off asks before the loader restarts to apply it.
 
 ### Fixes
 
