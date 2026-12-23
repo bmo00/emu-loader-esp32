@@ -1559,25 +1559,25 @@ static void testTextWidths() {
     // menu without emulator images: centred where the cards go (320 pixels)
     fits("no images", l, STRINGS[S_NO_BIN][l], 38);
     fits("no images hint", l, STRINGS[S_NO_BIN_HINT][l], 52);
-    // options: checkboxes from x 44 to the right of the row (308); values: text from x 26, the longest
-    // value of the row ("< ... >") right-aligned at 300, at least 4 pixels between them
-    for (Str s : { S_OPT_VERIFY, S_OPT_SYNC, S_OPT_JOYSYNC, S_OPT_RSTOFF, S_OPT_LOG, S_OPT_PRERELEASES, S_OPT_CSYNC,
-                   S_OPT_STARTMSG, S_OPT_LOADER_OFFER, S_OPT_UPDATE_CHECK, S_SHORT_FTP })
-      fits("option", l, STRINGS[s][l], 44);
+    // options, from x 106: checkboxes, their text from x 122 to 318; values, right-aligned at 312 (the
+    // longest one of the row, "< ... >" while the picture moves), with a space before
+    for (Str s : { S_SHORT_LOG, S_SHORT_SYNC, S_SHORT_CSYNC, S_SHORT_VERIFY, S_SHORT_JOYSYNC, S_SHORT_RSTOFF,
+                   S_SHORT_BOARD_SYNC, S_SHORT_STARTMSG, S_SHORT_FTP, S_SHORT_LOADER_OFFER, S_SHORT_UPDATE_CHECK,
+                   S_SHORT_DB_UPDATE, S_SHORT_PRERELEASES })
+      fits("option", l, STRINGS[s][l], (318 - 122) / 6);
     std::string off = STRINGS[S_OFF][l];
     struct {
       Str label;
       std::string value;
-    } rows[] = { { S_OPT_LANGUAGE, "Português" },
-                 { S_OPT_AUTOBOOT, textChars(off) > 4 ? off : std::string("30 s") },
+    } rows[] = { { S_OPT_AUTOBOOT, textChars(off) > 4 ? off : std::string("30 s") },
                  { S_OPT_SAVER, fill(STRINGS[S_MINUTES][l], "60") },
-                 { S_OPT_SCAN, "10 s" },
-                 { S_OPT_CENTER_X, "-16" },
-                 { S_OPT_CENTER_Y, "-16" } };
-    for (auto const & r : rows) {
-      int value = textChars("< " + r.value + " >") * 6;
-      fits("option with value", l, STRINGS[r.label][l], (300 - value - 4 - 26) / 6);
-    }
+                 { S_SHORT_SCAN, "10 s" },
+                 { S_SHORT_CENTER_X, "< -16 >" },
+                 { S_SHORT_CENTER_Y, "< -16 >" } };
+    for (auto const & r : rows)
+      fits("option with value", l, std::string(STRINGS[r.label][l]) + " " + r.value, (312 - 106) / 6);
+    for (int m = S_MENU_LIST; m <= S_MENU_MINIMAL; ++m)
+      fits("option with value", l, std::string(STRINGS[S_OPT_MENU][l]) + " " + STRINGS[m][l], (312 - 106) / 6);
     // help (F1): from x 96; rows with a joystick button stop at its column (x 280)
     for (int r = 0; r < 13; ++r) {
       bool button = r == 0 || r == 1 || r == 4 || r == 9 || r == 11;
@@ -1591,15 +1591,19 @@ static void testTextWidths() {
     for (Str s : { S_SEC_GENERAL, S_SEC_VIDEO, S_SEC_EMULATORS, S_SEC_UPDATES, S_SEC_BLUETOOTH, S_SEC_FTP })
       fits("section", l, STRINGS[s][l], 40);
     fits("option", l, STRINGS[S_H_BLUETOOTH][l], (288 - 26) / 6);
-    fits("short option", l, STRINGS[S_SHORT_FTP][l], (318 - 122) / 6);
     // the options of the FTP server: the label and its value, from x 106 to 312
     for (Str s : { S_FTP_WITH_USER, S_FTP_ANONYMOUS })
       fits("FTP access", l, std::string(STRINGS[S_FTP_ACCESS][l]) + " " + STRINGS[s][l], (312 - 106) / 6);
     fits("FTP user", l, std::string(STRINGS[S_FTP_USER][l]) + " " + std::string(18, 'x'), (312 - 106) / 6);
     fits("FTP user", l, std::string(STRINGS[S_FTP_USER][l]) + " " + STRINGS[S_FTP_ANY][l], (312 - 106) / 6);
     fits("FTP password", l, std::string(STRINGS[S_FTP_PASSWORD][l]) + " " + STRINGS[S_FTP_NONE][l], (312 - 106) / 6);
-    // its explanations: up to four lines of 34, cut between words
-    for (Str s : { S_HELP_FTP_ACCESS, S_HELP_FTP_USER, S_HELP_FTP_PASSWORD }) {
+    // what each option does: up to four lines of 34, cut between words
+    for (Str s :
+         { S_HELP_LANGUAGE,     S_HELP_AUTOBOOT,     S_HELP_LOG,          S_HELP_HELP_LINK,  S_HELP_THEME,
+           S_HELP_MENU,         S_HELP_SAVER,        S_HELP_SCAN,         S_HELP_SYNC,       S_HELP_CSYNC,
+           S_HELP_CENTER,       S_HELP_VERIFY,       S_HELP_JOYSYNC,      S_HELP_RSTOFF,     S_HELP_BOARD_SYNC,
+           S_HELP_STARTMSG,     S_HELP_BLUETOOTH,    S_HELP_FTP,          S_HELP_FTP_ACCESS, S_HELP_FTP_USER,
+           S_HELP_FTP_PASSWORD, S_HELP_LOADER_OFFER, S_HELP_UPDATE_CHECK, S_HELP_DB_UPDATE,  S_HELP_PRERELEASES }) {
       std::string all = latin1(STRINGS[s][l]);
       int lines = 0;
       for (; !all.empty(); ++lines) {

@@ -120,4 +120,4 @@ que indica la tabla:
 | `update.bin` | un loader nuevo pendiente de instalar |
 | `update.tries` | número de intentos de instalación: se cancela tras dos |
 | `update.restore` | el emulador cargado cuando empezó la actualización, que se vuelve a grabar al finalizar |
-| `/loader.log` | mensajes, con *Escribir el fichero de log* activado (`/loader.old.log`: los anteriores) |
+| `/loader.log` | mensajes, con *Fichero de log* activado (`/loader.old.log`: los anteriores) |

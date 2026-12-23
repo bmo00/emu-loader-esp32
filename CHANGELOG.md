@@ -11,6 +11,8 @@
   long name loses its middle and not its end.
 - Clearer options: up and down stay in the sections or in the options of one, left and right go from one side to
   the other, and Enter or fire changes the option. The position of the picture is set with the four arrows.
+- The options have clearer names, and the box under them says what each one does instead of repeating its
+  name. The web page uses the same names.
 
 ### Changes
 

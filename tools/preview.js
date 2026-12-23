@@ -884,32 +884,32 @@ const checkbox = (s, x, y, on) => {
 // selected one does under them. sel: the line, in the order of the firmware; inside: the arrows are on
 // the options, not on the sections; moving: they move the picture
 const OPTIONS = [
-  [0, 'lang', 'S_OPT_LANGUAGE'],
-  [0, 'value', 'S_OPT_AUTOBOOT', s => '3 s'],
-  [0, 'check', 'S_SHORT_LOG', false, 'S_OPT_LOG'],
+  [0, 'lang', 'S_OPT_LANGUAGE', null, 'S_HELP_LANGUAGE'],
+  [0, 'value', 'S_OPT_AUTOBOOT', s => '3 s', 'S_HELP_AUTOBOOT'],
+  [0, 'check', 'S_SHORT_LOG', false, 'S_HELP_LOG'],
   [0, 'link', 'S_OPT_HELP_LINK', null, 'S_HELP_HELP_LINK'],
   [1, 'value', 'S_OPT_THEME', s => s.tr('S_THEME_GRAFITO'), 'S_HELP_THEME'],
   [1, 'value', 'S_OPT_MENU', s => s.tr('S_MENU_LIST'), 'S_HELP_MENU'],
-  [1, 'value', 'S_OPT_SAVER', s => s.tr('S_MINUTES').replace('%d', 5)],
-  [2, 'value', 'S_SHORT_SCAN', s => '3 s', 'S_OPT_SCAN'],
-  [2, 'check', 'S_SHORT_SYNC', true, 'S_OPT_SYNC'],
-  [2, 'check', 'S_SHORT_CSYNC', false, 'S_OPT_CSYNC'],
-  [2, 'center', 'S_SHORT_CENTER_X', s => '+0', 'S_OPT_CENTER_X'],
-  [2, 'center', 'S_SHORT_CENTER_Y', s => '+0', 'S_OPT_CENTER_Y'],
-  [3, 'check', 'S_SHORT_VERIFY', true, 'S_OPT_VERIFY'],
-  [3, 'check', 'S_SHORT_JOYSYNC', true, 'S_OPT_JOYSYNC'],
-  [3, 'check', 'S_SHORT_RSTOFF', false, 'S_OPT_RSTOFF'],
+  [1, 'value', 'S_OPT_SAVER', s => s.tr('S_MINUTES').replace('%d', 5), 'S_HELP_SAVER'],
+  [2, 'value', 'S_SHORT_SCAN', s => '3 s', 'S_HELP_SCAN'],
+  [2, 'check', 'S_SHORT_SYNC', true, 'S_HELP_SYNC'],
+  [2, 'check', 'S_SHORT_CSYNC', false, 'S_HELP_CSYNC'],
+  [2, 'center', 'S_SHORT_CENTER_X', s => '+0', 'S_HELP_CENTER'],
+  [2, 'center', 'S_SHORT_CENTER_Y', s => '+0', 'S_HELP_CENTER'],
+  [3, 'check', 'S_SHORT_VERIFY', true, 'S_HELP_VERIFY'],
+  [3, 'check', 'S_SHORT_JOYSYNC', true, 'S_HELP_JOYSYNC'],
+  [3, 'check', 'S_SHORT_RSTOFF', false, 'S_HELP_RSTOFF'],
   [3, 'check', 'S_SHORT_BOARD_SYNC', true, 'S_HELP_BOARD_SYNC'],
-  [3, 'check', 'S_SHORT_STARTMSG', true, 'S_OPT_STARTMSG'],
-  [4, 'link', 'S_H_BLUETOOTH'],
-  [5, 'check', 'S_SHORT_FTP', true, 'S_OPT_FTP'],
+  [3, 'check', 'S_SHORT_STARTMSG', true, 'S_HELP_STARTMSG'],
+  [4, 'link', 'S_H_BLUETOOTH', null, 'S_HELP_BLUETOOTH'],
+  [5, 'check', 'S_SHORT_FTP', true, 'S_HELP_FTP'],
   [5, 'value', 'S_FTP_ACCESS', s => s.tr('S_FTP_WITH_USER'), 'S_HELP_FTP_ACCESS'],
   [5, 'value', 'S_FTP_USER', s => 'retro', 'S_HELP_FTP_USER'],
   [5, 'value', 'S_FTP_PASSWORD', s => '******', 'S_HELP_FTP_PASSWORD'],
-  [6, 'check', 'S_SHORT_LOADER_OFFER', true, 'S_OPT_LOADER_OFFER'],
-  [6, 'check', 'S_SHORT_UPDATE_CHECK', false, 'S_OPT_UPDATE_CHECK'],
-  [6, 'check', 'S_SHORT_DB_UPDATE', true, 'S_OPT_DB_UPDATE'],
-  [6, 'check', 'S_SHORT_PRERELEASES', false, 'S_OPT_PRERELEASES'],
+  [6, 'check', 'S_SHORT_LOADER_OFFER', true, 'S_HELP_LOADER_OFFER'],
+  [6, 'check', 'S_SHORT_UPDATE_CHECK', false, 'S_HELP_UPDATE_CHECK'],
+  [6, 'check', 'S_SHORT_DB_UPDATE', true, 'S_HELP_DB_UPDATE'],
+  [6, 'check', 'S_SHORT_PRERELEASES', false, 'S_HELP_PRERELEASES'],
 ];
 const SECTIONS = [
   'S_SEC_GENERAL',
@@ -965,7 +965,7 @@ function options(s, sel, { inside = true, moving = false, crt = moving } = {}) {
   });
   // what the selected option does: up to four lines of 34 characters
   if (inside) s.box(RX - 4, 146, 320 - RX - 2, 62, PANEL, DIM);
-  let all = inside ? s.tr(OPTIONS[sel][4] || OPTIONS[sel][2]) : '',
+  let all = inside ? s.tr(OPTIONS[sel][4]) : '',
     y = 151;
   while (all && y < 200) {
     let n = all.length <= 34 ? all.length : all.lastIndexOf(' ', 34);
@@ -1988,7 +1988,7 @@ const shots = [
         btConnected: 1,
       }),
   ],
-  ['readme-options', 'en', s => options(s, 3)],
+  ['readme-options', 'en', s => options(s, 12)],
   ['readme-video', 'en', s => videoModes(s, 6, 1, true)],
   ['8-scan-es', 'es', scan],
   ['7-help-es', 'es', help],

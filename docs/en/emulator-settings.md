@@ -21,14 +21,14 @@ Each of these options can be turned off in the [settings](loader-ini.md). In bra
 has in the settings of the emulator.
 
 ### Video
-With *Apply the video mode to the emulators*, the emulator starts in the video mode of the menu
+With *Same video in the emulators*, the emulator starts in the video mode of the menu
 (`videomode`). [This table](#video-mode-written-for-each-mode-of-the-menu) shows which one each mode becomes.
 
 If the menu is in a CRT mode, ESPectrum from 1.5 and CPCESP from 1.0 also get its [composite
 sync](loader-ini.md#composite-sync) (`csync`).
 
 ### Board
-With *Tell the emulators the board* (`board_sync`), the emulator already knows which board it runs on and
+With *Tell the emulator the board* (`board_sync`), the emulator already knows which board it runs on and
 does not have to ask. Without it, some versions can start with the picture out of sync or without a keyboard.
 
 | Value | What is written | In which versions |
@@ -50,7 +50,7 @@ When it writes the board, it also sets what the emulator itself would set for it
 | the others | 0 in all of them, in ESPectrum from 1.5.rc6 and in CPCESP |
 
 ### DB9 adapter and mouse
-With *Turn on DB9 adapter or mouse in emulators*, if the loader found one of the two, it selects it as the
+With *Set up DB9 and mouse*, if the loader found one of the two, it selects it as the
 *second PS/2 device* of the emulator (`PS2Dev2`: 1 adapter, 2 mouse). It only changes that setting if it was
 *none* or the other one of the two.
 
@@ -60,7 +60,7 @@ With a mouse, it also turns on the one of the emulator if it was off: Kempston i
 It works in ESPectrum, CPCESP from 1.0.rc2 and MSPX from 0.1.
 
 ### Reset button
-*Turn off the reset button (once)* is for a board that **restarts again and again** inside an emulator. It
+*Boot without the reset button* is for a board that **restarts again and again** inside an emulator. It
 happens when the emulator has the button set on a pin with nothing connected: it reads it as held down all
 the time.
 
@@ -69,7 +69,7 @@ works in ESPectrum from 1.4.11, CPCESP from 1.0.rc1 and MSPX.
 
 ### Start message
 When they start, the emulators show their logo, a link to Patreon and a countdown of a few seconds, until it
-has been seen once. With *Emulators without their start message* (`start_msg_off`) it is skipped.
+has been seen once. With *Remove the start message* (`start_msg_off`) it is skipped.
 
 The loader writes `StartMsg` as each version keeps it: the text `false` (ESPectrum 1.2 to 1.5.pr3, CPCESP) or
 the number 0 (ESPectrum from 1.5.pr4, MSPX). ESPectrum has it from 1.2. CPCESP and MSPX must have started once

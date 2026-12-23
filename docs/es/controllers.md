@@ -124,7 +124,7 @@ de ESPectrum (en los emuladores, la opción *Teclado / Adapt. DB9*):
 
 El loader detecta el adaptador al pulsar el primer botón.
 
-**En los emuladores.** Con la opción *Activar adaptador DB9 o ratón en emuladores*, el loader deja el
+**En los emuladores.** Con la opción *Configurar DB9 y ratón*, el loader deja el
 adaptador ya seleccionado en el emulador que arranca (su opción *Segundo disp. PS/2*). Debe
 haberlo detectado antes, y no cambia nada si en el emulador hay seleccionado otro dispositivo distinto del
 ratón. Funciona en
