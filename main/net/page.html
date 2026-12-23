@@ -255,6 +255,17 @@
         flex-basis: 100%;
         margin: 0;
       }
+      #rombox .item b {
+        flex: 0 0 48px;
+        color: #0cc;
+      }
+      #rompick {
+        margin-top: 8px;
+      }
+      #rompick button:disabled {
+        color: #777;
+        cursor: default;
+      }
       .count {
         color: #9a9a9a;
         font-size: 13px;
@@ -747,7 +758,7 @@
       summary {
         cursor: pointer;
         color: #0ff;
-        min-height: 32px;
+        line-height: 32px;
       }
       .item button.name {
         background: none;
@@ -822,6 +833,13 @@
           <input type="file" id="logopick" accept="image/*" hidden />
           <p class="hint" id="logohint"></p>
         </div>
+        <details class="box" id="rombox" hidden>
+          <summary id="t_roms"></summary>
+          <p class="hint" id="t_romhint"></p>
+          <div id="roms"></div>
+          <div id="rompick" hidden></div>
+          <input type="file" id="romfile" accept=".rom" hidden />
+        </details>
         <div id="drop">
           <div id="t_drop"></div>
           <div class="row">
@@ -960,6 +978,47 @@
           'Não foi possível ler essa imagem',
           'Impossibile leggere l\u2019immagine',
           'Impossible de lire cette image',
+        ],
+        roms: [
+          'Custom ROMs',
+          'ROMs personalizadas',
+          'ROMs personalizadas',
+          'ROM personalizzate',
+          'ROMs personnalisées',
+        ],
+        romhint: [
+          'They are put into every version of ESPectrum with a place for them, the next time it starts from the menu. In ESPectrum, choose the ROM named Custom. Up to 16 KB for 48K and TK, 32 KB for 128K, or 16 KB: the loader adds the 48 BASIC.',
+          'Se incluyen en todas las versiones de ESPectrum que las admiten, la próxima vez que arranquen desde el menú. En ESPectrum, elija la ROM Custom. Hasta 16 KB en 48K y TK, 32 KB en 128K, o 16 KB: el loader añade el BASIC 48.',
+          'São incluídas em todas as versões do ESPectrum que as admitem, da próxima vez que arrancarem a partir do menu. No ESPectrum, escolha a ROM Custom. Até 16 KB em 48K e TK, 32 KB em 128K, ou 16 KB: o loader junta o BASIC 48.',
+          'Vengono inserite in tutte le versioni di ESPectrum che le ammettono, al prossimo avvio dal menu. In ESPectrum, scegliere la ROM Custom. Fino a 16 KB per 48K e TK, 32 KB per 128K, o 16 KB: il loader aggiunge il BASIC 48.',
+          'Elles sont placées dans toutes les versions d\u2019ESPectrum qui les acceptent, au prochain démarrage depuis le menu. Dans ESPectrum, choisir la ROM Custom. Jusqu\u2019à 16 Ko pour 48K et TK, 32 Ko pour 128K, ou 16 Ko : le loader ajoute le BASIC 48.',
+        ],
+        romnone: ['(none)', '(ninguna)', '(nenhuma)', '(nessuna)', '(aucune)'],
+        romup: ['Upload', 'Subir', 'Enviar', 'Carica', 'Envoyer'],
+        romcard: ['From the card', 'De la tarjeta', 'Do cartão', 'Dalla scheda', 'De la carte'],
+        romdel: ['Remove', 'Quitar', 'Tirar', 'Togli', 'Retirer'],
+        romsaved: ['ROM %1 saved', 'ROM %1 guardada', 'ROM %1 guardada', 'ROM %1 salvata', 'ROM %1 enregistrée'],
+        romgone: ['ROM %1 removed', 'ROM %1 quitada', 'ROM %1 tirada', 'ROM %1 tolta', 'ROM %1 retirée'],
+        romempty: [
+          'No folders or .rom files here',
+          'Aquí no hay carpetas ni ficheros .rom',
+          'Aqui não há pastas nem ficheiros .rom',
+          'Qui non ci sono cartelle né file .rom',
+          'Aucun dossier ni fichier .rom ici',
+        ],
+        e_romsize: [
+          'the ROM does not have the size of that place',
+          'la ROM no tiene el tamaño de ese hueco',
+          'a ROM não tem o tamanho desse espaço',
+          'la ROM non ha la dimensione di quello spazio',
+          'la ROM n\u2019a pas la taille de cet emplacement',
+        ],
+        e_rombasic: [
+          'no image of ESPectrum with the 48 BASIC on the card',
+          'ningún ESPectrum de la tarjeta tiene el BASIC 48',
+          'nenhum ESPectrum do cartão tem o BASIC 48',
+          'nessun ESPectrum della scheda ha il BASIC 48',
+          'aucun ESPectrum de la carte n\u2019a le BASIC 48',
         ],
         news: ['News', 'Novedades', 'Novidades', 'Novità', 'Nouveautés'],
         loader: ['Loader', 'Loader', 'Loader', 'Loader', 'Loader'],
@@ -2510,6 +2569,107 @@
         logoLoad();
       };
 
+      // ---- custom ROMs of ESPectrum (/api/roms): one per place, sent from here or chosen on the card
+      let romDir = '';
+      const romFits = (s, n) => (s.whole ? n === s.max || n === s.max / 2 : n > 0 && n <= s.max);
+      async function romsLoad() {
+        const on = emu === 'espectrum';
+        $('rombox').hidden = !on;
+        $('rompick').hidden = true;
+        if (!on) return;
+        const slots = await api('GET', '/api/roms').catch(() => []);
+        const used = slots.filter(s => s.name).length;
+        $('t_roms').textContent = tr('roms') + (used ? ' (' + used + ')' : '');
+        $('t_romhint').textContent = tr('romhint');
+        const box = $('roms');
+        box.textContent = '';
+        for (const s of slots) {
+          const r = el('div', null, 'item'),
+            what = el('div', null, 'what'),
+            acts = el('div', null, 'acts row'),
+            up = el('button', tr('romup'), 'link rom-up'),
+            pick = el('button', tr('romcard'), 'link rom-card');
+          what.append(el('span', s.name || tr('romnone'), s.name ? 'v' : 'count'));
+          up.onclick = () => {
+            $('romfile').onchange = () => romSend(s, $('romfile').files[0]);
+            $('romfile').value = '';
+            $('romfile').click();
+          };
+          pick.onclick = () => romPick(s, romDir);
+          acts.append(up, pick);
+          if (s.name) {
+            const del = el('button', tr('romdel'), 'link danger rom-del');
+            del.onclick = () => romDo(s, 'delete', '', 'romgone');
+            acts.append(del);
+          }
+          r.append(
+            el('b', s.title),
+            what,
+            el('div', !s.name ? '' : s.joined ? '16 KB + BASIC 48' : size(s.size), 'meta'),
+            acts,
+          );
+          box.append(r);
+        }
+      }
+      async function romDo(s, op, path, said) {
+        try {
+          await api('POST', '/api/roms?slot=' + s.slot + '&op=' + op + '&path=' + enc(path), 30000);
+          toast(tr(said, s.title));
+        } catch (e) {
+          toast(tr('error') + ': ' + e.message, true);
+        }
+        romsLoad();
+      }
+      async function romSend(s, file) {
+        if (!file) return;
+        if (!romFits(s, file.size)) return toast(tr('error') + ': ' + tr('e_romsize'), true);
+        const row = el('div', null, 'q');
+        $('roms').append(row);
+        const crc = hex8(crc32(new Uint8Array(await file.arrayBuffer()))),
+          res = await send(file, joined(file.name), false, crc, row, '/api/roms?op=upload&slot=' + s.slot + '&path=');
+        if (res.status === 200) toast(tr('romsaved', s.title));
+        else toast(tr('error') + ': ' + (T['e_' + res.error] ? tr('e_' + res.error) : res.status), true);
+        romsLoad();
+      }
+      // the folders and the .rom files of the card, one folder at a time
+      async function romPick(s, dir) {
+        let items;
+        try {
+          items = await api('GET', '/api/sd?op=list&dir=' + enc(dir), 30000);
+        } catch (e) {
+          if (dir) return romPick(s, '');
+          return toast(tr('error') + ': ' + e.message, true);
+        }
+        romDir = dir;
+        const box = $('rompick'),
+          shut = el('button', '✕', 'link', { title: tr('cancel') }),
+          head = el('div', null, 'item');
+        box.textContent = '';
+        box.hidden = false;
+        shut.setAttribute('aria-label', tr('cancel'));
+        shut.onclick = () => (box.hidden = true);
+        head.append(el('b', s.title), el('div', '/' + dir, 'what'), shut);
+        box.append(head);
+        const add = (icon, name, meta, go) => {
+          const r = el('div', null, 'item'),
+            what = el('div', null, 'what'),
+            b = el('button', name, 'name');
+          b.disabled = !go;
+          b.onclick = go;
+          what.append(b);
+          r.append(el('span', icon, 'icon'), what, el('div', meta, 'meta'));
+          box.append(r);
+        };
+        if (dir) add('↰', '..', '', () => romPick(s, dir.includes('/') ? dir.slice(0, dir.lastIndexOf('/')) : ''));
+        const shown = items.filter(x => x.name[0] !== '.' && (x.dir || /[.]rom$/i.test(x.name)));
+        for (const x of shown) {
+          const path = (dir ? dir + '/' : '') + x.name;
+          if (x.dir) add('📁', x.name, '', () => romPick(s, path));
+          else add('📄', x.name, size(x.size), romFits(s, x.size) ? () => romDo(s, 'choose', path, 'romsaved') : null);
+        }
+        if (!shown.length) box.append(el('p', tr('romempty'), 'hint'));
+      }
+
       // ---- files of an emulator
       function emuButtons() {
         const box = $('emus');
@@ -2521,6 +2681,7 @@
             emuButtons();
             list();
             logoLoad();
+            romsLoad();
           };
           box.append(b);
         }
@@ -4192,6 +4353,7 @@
         emuButtons();
         list();
         logoLoad();
+        romsLoad();
         scanVersions(true); // what the board found already, if anything
         faultCheck(); // a line at the top if the loader stopped after a fault
         watch();

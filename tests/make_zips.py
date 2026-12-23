@@ -5,7 +5,8 @@ Usage: make_zips.py FOLDER
 
 The files: two images (image.bin, other.bin), a stored zip, a deflated zip with two images, a zip
 whose end record is not in the last 1 KB, a zip with the "encrypted" flag set and a file that is not
-a zip.
+a zip. And, for the custom ROMs, something that passes for the 48 BASIC of the Spectrum 128K, that of the
++2, and both deflated (basic48.rom, plus2.rom, *.deflate).
 """
 
 from __future__ import annotations  # type hints of Python 3.10 in the Python 3.8 of ESP-IDF 4.4
@@ -13,6 +14,7 @@ from __future__ import annotations  # type hints of Python 3.10 in the Python 3.
 import random
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 
 IMAGE_SIZE = 300000  # longer than the 32 KB window of deflate
@@ -25,6 +27,29 @@ def image_data(rnd: random.Random) -> bytes:
         rnd.choice(b"ESPectrum CPCESP MSPX \x00\xff") if i % 5 else rnd.randrange(256)
         for i in range(IMAGE_SIZE)
     )
+
+
+def basic48(rnd: random.Random) -> bytes:
+    """What the loader looks for (main/customrom.h): its start, the texts the +2 changes and its CRC32."""
+    rom = bytearray(rnd.choice(b"\xcd\x21\xc9 BASIC") for _ in range(0x4000))
+    rom[:8] = bytes.fromhex("f3af11ffffc3cb11")
+    rom[0x9A2 : 0x9A2 + 22] = b"Start tape, then press"
+    rom[0x1540 : 0x1540 + 21] = b"Sinclair Research Lt\xe4"
+    # the last 4 bytes that give the CRC32, which is worked out backwards
+    table = [zlib.crc32(bytes([i])) ^ zlib.crc32(b"\0") for i in range(256)]
+    want = 0xB96A36BE ^ 0xFFFFFFFF
+    for _ in range(4):
+        i = next(i for i in range(256) if table[i] >> 24 == want >> 24)
+        want = ((want ^ table[i]) << 8 | i) & 0xFFFFFFFF
+    rom[-4:] = (want ^ zlib.crc32(rom[:-4]) ^ 0xFFFFFFFF).to_bytes(4, "little")
+    assert zlib.crc32(rom) == 0xB96A36BE
+    return bytes(rom)
+
+
+def deflated(data: bytes) -> bytes:
+    """The data deflated, without a header."""
+    z = zlib.compressobj(9, zlib.DEFLATED, -15)
+    return z.compress(data) + z.flush()
 
 
 def set_encrypted_flag(zip_bytes: bytes) -> bytes:
@@ -62,6 +87,12 @@ def main() -> None:
     other = data[::-1]
     (out / "image.bin").write_bytes(data)
     (out / "other.bin").write_bytes(other)
+    basic = basic48(rnd)
+    plus2 = basic.replace(b"Start tape, then press", b"Press REC & PLAY, then")
+    plus2 = plus2.replace(b"Sinclair Research Lt\xe4", b"Amstrad             \xa0")
+    for name, rom in (("basic48", basic), ("plus2", plus2)):
+        (out / f"{name}.rom").write_bytes(rom)
+        (out / f"{name}.deflate").write_bytes(deflated(rom))
 
     with zipfile.ZipFile(out / "stored.zip", "w", zipfile.ZIP_STORED) as z:
         z.writestr("image.bin", data)

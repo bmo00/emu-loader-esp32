@@ -20,6 +20,7 @@
 #include "catalog.h"
 #include "charset.h"
 #include "config.h"
+#include "customrom.h"
 #include "emulators.h"
 #include "faultlog.h"
 #include "files.h"
@@ -748,6 +749,222 @@ static void testFlashSync() {
             f.io(), 1000, [](uint32_t, uint8_t *, uint32_t) { return false; }, [](int) {}, st) == SYNC_SOURCE_ERROR);
   CHECK(flashSync(
             f.io(), SIZE + 1, [](uint32_t, uint8_t *, uint32_t) { return true; }, [](int) {}, st) == SYNC_FLASH_ERROR);
+}
+
+// An app image: header, segments, checksum and SHA-256
+static std::string appImage(std::vector<std::string> const & segments) {
+  std::string a(24, 0);
+  a[0] = (char)0xE9;
+  a[1] = (char)segments.size();
+  a[23] = 1;
+  uint8_t sum = 0xEF;
+  for (auto const & s : segments) {
+    uint32_t head[2] = { 0x3F400000, (uint32_t)s.size() };
+    a.append((const char *)head, 8);
+    a += s;
+    for (char c : s) sum ^= (uint8_t)c;
+  }
+  a.resize((a.size() / 16 + 1) * 16);
+  a.back() = (char)sum;
+  Sha256 sha;
+  uint8_t digest[32];
+  sha.update(a.data(), a.size());
+  sha.final(digest);
+  return a.append((const char *)digest, 32);
+}
+
+static bool goodImage(std::string const & a) {
+  std::vector<std::string> segments;
+  size_t at = 24;
+  for (int i = 0; i < a[1]; ++i) {
+    uint32_t size;
+    memcpy(&size, a.data() + at + 4, 4);
+    segments.push_back(a.substr(at + 8, size));
+    at += 8 + size;
+  }
+  std::string again = appImage(segments);
+  return again.size() == a.size() && again.compare(a.size() - 33, 33, a, a.size() - 33, 33) == 0;
+}
+
+// Reads the image through a RomPatch, as flashSync does
+static bool patched(RomPatch & patch, size_t size, std::string & out) {
+  out.assign(size, 0);
+  for (size_t o = 0; o < size; o += 4096)
+    if (!patch.read(o, (uint8_t *)&out[o], std::min<size_t>(4096, size - o))) return false;
+  return true;
+}
+
+static void testCustomRoms() {
+  auto from = [](std::string const & data) {
+    return Reader([&data](uint32_t o, uint8_t * d, uint32_t n) {
+      if (o + n > data.size()) return false;
+      memcpy(d, data.data() + o, n);
+      return true;
+    });
+  };
+  auto rom = [](size_t size, int seed) {
+    std::string s(size, 0);
+    for (size_t i = 0; i < size; ++i) s[i] = (char)(i * seed + i / 251);
+    return s;
+  };
+  std::string rom48 = rom(0x4000, 7), rom128 = rom(0x8000, 11), romTk = rom(9000, 13);
+  // the marks and the end of the image over the sectors of 4 KB: every way the first mark can be cut by the end
+  // of one (at 3150 to 3160), and some more
+  for (int shift = 0; shift < 4096; shift += shift >= 3148 && shift < 3163 ? 1 : 787) {
+    std::string one = rom(5000 + shift, 3), two = rom(300, 5), free48(0x4000, '\xFF'), free128(0x8000, '\xFF');
+    std::string data = one + "ESPR_TKX" + free48 + "ESPR_128" + free128 + two + "ESPR_48K" + free48;
+    std::string image = appImage({ data, "", rom(777 + shift, 9) }), out;
+    CHECK(goodImage(image));
+    {
+      RomPatch none(from(image), image.size());  // nothing chosen: the same image
+      CHECK(patched(none, image.size(), out) && out == image && !none.placed(ROM_48K));
+    }
+    RomPatch all(from(image), image.size());
+    all.set(ROM_48K, rom48.size(), from(rom48));
+    all.set(ROM_128K, rom128.size(), from(rom128));
+    all.set(ROM_TK, romTk.size(), from(romTk));
+    CHECK(patched(all, image.size(), out) && goodImage(out) && !all.repeated());
+    CHECK(all.placed(ROM_48K) && all.placed(ROM_128K) && all.placed(ROM_TK));
+    std::string want = one + "ESPR_TKX" + romTk + std::string(0x4000 - romTk.size(), '\xFF') + "ESPR_128" + rom128 +
+                       two + "ESPR_48K" + rom48;
+    CHECK(out == appImage({ want, "", rom(777 + shift, 9) }));
+  }
+  std::string free48(0x4000, '\xFF'), out;
+  std::string image = appImage({ rom(100, 3) + "ESPR_48K" + free48, rom(5000, 5) });
+  {
+    // a place the image does not have: the others still go in
+    RomPatch p(from(image), image.size());
+    p.set(ROM_TK, romTk.size(), from(romTk));
+    CHECK(patched(p, image.size(), out) && out == image && !p.placed(ROM_TK));
+  }
+  {
+    // an image without a SHA-256: only its checksum changes
+    std::string bare = image.substr(0, image.size() - 32), want;
+    bare[23] = 0;
+    RomPatch p(from(bare), bare.size()), q(from(image), image.size());
+    p.set(ROM_48K, rom48.size(), from(rom48));
+    q.set(ROM_48K, rom48.size(), from(rom48));
+    CHECK(patched(p, bare.size(), out) && patched(q, image.size(), want) && p.placed(ROM_48K));
+    CHECK(out.compare(24, std::string::npos, want, 24, bare.size() - 24) == 0);
+  }
+  {
+    // a damaged image does not come out as a good one
+    std::string bad = image;
+    bad[bad.size() - 2000] ^= 1;
+    RomPatch p(from(bad), bad.size());
+    p.set(ROM_48K, rom48.size(), from(rom48));
+    CHECK(patched(p, bad.size(), out) && p.placed(ROM_48K) && !goodImage(out));
+  }
+  {
+    // a ROM that cannot be read stops the flashing
+    std::string cut = rom48.substr(0, 5000);
+    RomPatch p(from(image), image.size());
+    p.set(ROM_48K, rom48.size(), from(cut));
+    CHECK(!patched(p, image.size(), out));
+  }
+  {
+    // the place does not fit in its segment, and a mark twice
+    std::string small = appImage({ rom(100, 3) + "ESPR_48K" + free48.substr(1), rom(50000, 5) });
+    RomPatch p(from(small), small.size());
+    p.set(ROM_48K, rom48.size(), from(rom48));
+    CHECK(patched(p, small.size(), out) && out == small && !p.placed(ROM_48K));
+    std::string two = appImage({ "ESPR_48K" + free48 + "ESPR_48K" + free48 });
+    RomPatch q(from(two), two.size());
+    q.set(ROM_48K, rom48.size(), from(rom48));
+    CHECK(patched(q, two.size(), out) && q.repeated());
+  }
+
+  // the ROMs chosen, on the card
+  CHECK(romSizeFits(ROM_48K, 1) && romSizeFits(ROM_48K, 0x4000) && !romSizeFits(ROM_48K, 0x4001) &&
+        !romSizeFits(ROM_TK, 0));
+  CHECK(romSizeFits(ROM_128K, 0x8000) && romSizeFits(ROM_128K, 0x4000) && !romSizeFits(ROM_128K, 0x4001));
+  CHECK(romSlotByKey("tk") == ROM_TK && romSlotByKey("48") == -1);
+  CHECK(hasCustomRoms("espectrum") && !hasCustomRoms("mspx"));
+  CustomRoms none = loadCustomRoms();
+  CHECK(!none.any() && !none.damaged && none.id == CustomRoms::NONE);
+  std::string dir = SD_ROOT "/roms";
+  mkdir(dir.c_str(), 0777);
+  mkdir((dir + "/b").c_str(), 0777);
+  write(dir + "/Gosh.ROM", rom48);
+  write(dir + "/a tk.rom", romTk);
+  write(dir + "/128.rom", rom128);
+  write(dir + "/game.tap", "x");
+  write(dir + "/._Gosh.rom", "x");
+  CHECK(romChoose(ROM_48K, dir + "/128.rom") == ROM_FAILED && romChoose(ROM_48K, dir + "/not there.rom") == ROM_FAILED);
+  CHECK(romChoose(ROM_48K, dir + "/Gosh.ROM") == ROM_OK && romChosen(ROM_48K).name == "Gosh.ROM");
+  CustomRoms first = loadCustomRoms();
+  CHECK(first.any() && first.rom[ROM_48K].size == 0x4000 && first.rom[ROM_TK].name.empty());
+  // another one takes its place; one that does not fit leaves it
+  CHECK(romChoose(ROM_48K, dir + "/a tk.rom") == ROM_OK && romChosen(ROM_48K).name == "a tk.rom");
+  CHECK(romChoose(ROM_48K, dir + "/128.rom") == ROM_FAILED && romChosen(ROM_48K).name == "a tk.rom");
+  CustomRoms second = loadCustomRoms();
+  CHECK(second.any() && second.id != first.id);
+  CHECK(romChoose(ROM_128K, dir + "/128.rom") == ROM_OK && loadCustomRoms().id != second.id);
+  CHECK(romRemove(ROM_128K) && loadCustomRoms().id == second.id);
+  // the same contents in another place are another selection
+  CHECK(romRemove(ROM_48K) && romChoose(ROM_TK, dir + "/a tk.rom") == ROM_OK && loadCustomRoms().id != second.id);
+  // a copy that was cut is left out
+  write(romPath(ROM_TK, "a tk.rom"), "");
+  CHECK(loadCustomRoms().damaged && !loadCustomRoms().any());
+  CHECK(romRemove(ROM_TK) && !loadCustomRoms().damaged);
+  // an upload that stopped is not a ROM
+  write(romIncoming(ROM_TK), "x");
+  CHECK(romChosen(ROM_TK).name.empty() && romPlace(ROM_TK, "x.rom") == ROM_OK && romChosen(ROM_TK).name == "x.rom");
+  CHECK(romRemove(ROM_TK));
+
+  // a 128K ROM of 16 KB is completed with the 48 BASIC of an ESPectrum of the card
+  std::string basic = read(ZIPS "/basic48.rom"), plus2 = read(ZIPS "/plus2.rom");
+  std::string half = rom(0x4000, 17), other = basic;
+  other[5000] ^= 1;  // another ROM that starts the same
+  write(dir + "/half.rom", half);
+  const char * image1 = FIRMWARES_DIR "/espectrum/1.4.bin";
+  write(image1, appImage({ rom(5000, 3) + other + rom(90, 5) }));
+  CHECK(romChoose(ROM_128K, dir + "/half.rom") == ROM_NO_BASIC && romChosen(ROM_128K).name.empty());
+  write(image1, appImage({ rom(5000, 3) + other + rom(90, 5) + basic + rom(3000, 7) }));
+  CHECK(romChoose(ROM_128K, dir + "/half.rom") == ROM_OK);
+  CustomRom joined = romChosen(ROM_128K);
+  CHECK(joined.name == "half.rom" && joined.size == 0x8000 && joined.joined);
+  CHECK(loadCustomRoms().rom[ROM_128K].crc == crc32Update(0, (half + basic).data(), 0x8000));
+  // a whole one takes its place, and is not marked
+  CHECK(romChoose(ROM_128K, dir + "/128.rom") == ROM_OK && !romChosen(ROM_128K).joined);
+  // without the 48 BASIC, the one there stays; so it does with one cut on the card
+  sdRemove(image1);
+  CHECK(romChoose(ROM_128K, dir + "/half.rom") == ROM_NO_BASIC && romChosen(ROM_128K).name == "128.rom");
+  write(romPath(ROM_128K, "128.rom"), half);
+  CHECK(loadCustomRoms().damaged);
+  CHECK(romRemove(ROM_128K));
+  std::vector<uint8_t> got(BASIC48_SIZE);
+  auto finds = [&](std::string const & data, uint64_t packed) {
+    std::fill(got.begin(), got.end(), 0);
+    return findBasic48(from(data), data.size(), got.data(), packed) &&
+           memcmp(got.data(), basic.data(), got.size()) == 0;
+  };
+  // that of the +2, as it is and deflated, from every place of a sector it may be cut at; and one cut by the end
+  CHECK(finds(rom(4090, 3) + plus2, BASIC48_PACKED) && !finds(rom(4090, 3) + plus2.substr(1), BASIC48_PACKED));
+  CHECK(!finds(rom(90, 3) + plus2.substr(0, 0x3FFF), BASIC48_PACKED));
+  for (const char * file : { ZIPS "/basic48.deflate", ZIPS "/plus2.deflate" }) {
+    std::string packed = read(file);
+    uint64_t start = 0;
+    for (int i = 0; i < 8; ++i) start = start << 8 | (uint8_t)packed[i];
+    for (int shift = 4080; shift < 4100; ++shift) CHECK(finds(rom(shift, 3) + packed + rom(99, 5), start));
+    CHECK(!finds(rom(50, 3) + packed.substr(0, packed.size() - 9), start));
+    // damaged: not taken, and the search goes on after it
+    std::string bad = packed;
+    bad[packed.size() / 2] ^= 4;
+    CHECK(!finds(rom(50, 3) + bad, start) && finds(rom(50, 3) + bad + rom(20000, 5) + basic, start));
+  }
+
+  std::vector<SdEntry> list;
+  CHECK(romEntries(dir, list) && list.size() == 5 && list[0].name == "b" && list[1].name == "128.rom" &&
+        list[2].name == "a tk.rom" && list[3].name == "Gosh.ROM" && list[4].name == "half.rom");
+  CHECK(!romEntries(dir + "/none", list));
+  CHECK(romFolder() == SD_ROOT);
+  rememberRomFolder(dir);
+  CHECK(romFolder() == dir);
+  rememberRomFolder(dir + "/gone");
+  CHECK(romFolder() == SD_ROOT);
+  sdRemove(dir);
+  sdRemove(LOADER_DIR "/roms");
 }
 
 static void hex(const uint8_t * d, char * out) {
@@ -1579,6 +1796,16 @@ static void testTextWidths() {
     for (int m = S_MENU_LIST; m <= S_MENU_MINIMAL; ++m)
       fits("option with value", l, std::string(STRINGS[S_OPT_MENU][l]) + " " + STRINGS[m][l], (312 - 106) / 6);
     // help (F1): from x 96; rows with a joystick button stop at its column (x 280)
+    fits("help row", l, std::string(STRINGS[S_H_ROMS][l]) + " (ESPectrum)", (318 - 118) / 6);
+    // the custom ROMs
+    fits("title", l, std::string(STRINGS[S_H_ROMS][l]) + ": 128K", 29);
+    fits("option", l, STRINGS[S_H_ROMS][l], (300 - 106) / 6);
+    fits("custom ROMs", l, STRINGS[S_ROM_NOTE][l], 5 * 46 - 40);
+    fits("question", l, STRINGS[S_ROM_Q_REMOVE][l], 33);
+    fits("title", l, STRINGS[S_ROM_JOIN][l], 33);
+    fits("no ROMs", l, STRINGS[S_ROM_EMPTY][l], 48);
+    for (Str s : { S_ROM_SIZE_16, S_ROM_SIZE_32, S_ROM_LEFT, S_ROM_NO_BASIC })
+      fits("notice", l, STRINGS[s][l], 2 * 44 - 10);
     for (int r = 0; r < 13; ++r) {
       bool button = r == 0 || r == 1 || r == 4 || r == 9 || r == 11;
       fits("help row", l, STRINGS[S_H_EMULATOR + r][l], button ? (280 - 96) / 6 : (318 - 96) / 6);
@@ -1598,12 +1825,12 @@ static void testTextWidths() {
     fits("FTP user", l, std::string(STRINGS[S_FTP_USER][l]) + " " + STRINGS[S_FTP_ANY][l], (312 - 106) / 6);
     fits("FTP password", l, std::string(STRINGS[S_FTP_PASSWORD][l]) + " " + STRINGS[S_FTP_NONE][l], (312 - 106) / 6);
     // what each option does: up to four lines of 34, cut between words
-    for (Str s :
-         { S_HELP_LANGUAGE,     S_HELP_AUTOBOOT,     S_HELP_LOG,          S_HELP_HELP_LINK,  S_HELP_THEME,
-           S_HELP_MENU,         S_HELP_SAVER,        S_HELP_SCAN,         S_HELP_SYNC,       S_HELP_CSYNC,
-           S_HELP_CENTER,       S_HELP_VERIFY,       S_HELP_JOYSYNC,      S_HELP_RSTOFF,     S_HELP_BOARD_SYNC,
-           S_HELP_STARTMSG,     S_HELP_BLUETOOTH,    S_HELP_FTP,          S_HELP_FTP_ACCESS, S_HELP_FTP_USER,
-           S_HELP_FTP_PASSWORD, S_HELP_LOADER_OFFER, S_HELP_UPDATE_CHECK, S_HELP_DB_UPDATE,  S_HELP_PRERELEASES }) {
+    for (Str s : { S_HELP_LANGUAGE,   S_HELP_AUTOBOOT,     S_HELP_LOG,          S_HELP_HELP_LINK,    S_HELP_THEME,
+                   S_HELP_MENU,       S_HELP_SAVER,        S_HELP_SCAN,         S_HELP_SYNC,         S_HELP_CSYNC,
+                   S_HELP_CENTER,     S_HELP_VERIFY,       S_HELP_JOYSYNC,      S_HELP_RSTOFF,       S_HELP_BOARD_SYNC,
+                   S_HELP_STARTMSG,   S_HELP_ROMS,         S_HELP_BLUETOOTH,    S_HELP_FTP,          S_HELP_FTP_ACCESS,
+                   S_HELP_FTP_USER,   S_HELP_FTP_PASSWORD, S_HELP_LOADER_OFFER, S_HELP_UPDATE_CHECK, S_HELP_DB_UPDATE,
+                   S_HELP_PRERELEASES }) {
       std::string all = latin1(STRINGS[s][l]);
       int lines = 0;
       for (; !all.empty(); ++lines) {
@@ -1637,8 +1864,8 @@ static void testTextWidths() {
       bool membrane = k & 1;
       PadKind pad = (PadKind)(k / 2);
       auto named = [&](const char * text, PadScreen screen) { return keyNames(text, membrane, pad, screen); };
-      for (Str s :
-           { S_OPT_HELP, S_OPT_MOVE_HELP, S_VIDEO_HELP, S_VIDEO_BOOTKEYS, S_H_CLOSE, S_BT_HELP, S_BT_HELP_FORGET })
+      for (Str s : { S_OPT_HELP, S_OPT_MOVE_HELP, S_VIDEO_HELP, S_VIDEO_BOOTKEYS, S_H_CLOSE, S_BT_HELP,
+                     S_BT_HELP_FORGET, S_ROM_HELP, S_ROM_PICK_HELP })
         fits("help line", l, named(STRINGS[s][l], PADSCREEN_OTHER), 53);
       fits("menu hint", l, named(STRINGS[S_NO_BIN_HINT][l], PADSCREEN_MENU), 53);
       for (NStr s : { N_LIST_HELP, N_VERSIONS_HELP, N_INPUT_HELP, N_OSK_HELP })
@@ -2124,6 +2351,7 @@ int main() {
     { "menu", testMenu },
     { "store", testStore },
     { "flashSync", testFlashSync },
+    { "customRoms", testCustomRoms },
     { "card file", testCardFile },
     { "fingerprint", testFingerprint },
     { "zip", testZip },

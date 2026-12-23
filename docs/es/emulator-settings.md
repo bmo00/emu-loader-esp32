@@ -83,6 +83,41 @@ Bluetooth](technical.md#emparejamientos-bluetooth).
 En una placa sin PSRAM el loader apaga siempre el Bluetooth del emulador, porque ninguno puede usarlo sin
 ella.
 
+## ROMs personalizadas
+ESPectrum puede usar una ROM del usuario en lugar de las de sus máquinas. Su propia opción de flashear una ROM
+no funciona con el loader (_Problem flashing ROM. Code = 261_), porque necesita una [segunda partición de
+programa](technical.md#mapa-de-la-flash) que aquí no existe. En su lugar, el loader incluye las ROMs al flashear
+ESPectrum.
+
+<img src="../images/custom-roms.png" width="480" alt="Pantalla de ROMs personalizadas">
+
+1. En el menú, pulse R sobre una versión de ESPectrum, o abra *ROMs personalizadas* en la sección Emuladores de
+   las opciones (la forma de hacerlo con un joystick o un mando).
+2. Elija un hueco y pulse Enter: el explorador muestra las carpetas y los ficheros `.rom` de la tarjeta. Supr, o
+   *(ninguna)* en el explorador, quita la ROM. La [página web](wifi.md#emuladores) permite lo mismo, y además
+   enviar una ROM desde el ordenador.
+3. Arranque ESPectrum desde el menú. Se vuelve a flashear, solo la parte que cambia, si las ROMs no son las que
+   ya tiene.
+4. En ESPectrum, elija la ROM *Custom*.
+
+| Hueco | Tamaño de la ROM | Versiones de ESPectrum |
+|---|---|---|
+| 48K | hasta 16 KB | desde la 1.0.4 |
+| 128K | 32 KB, o 16 KB | desde la 1.0.4 |
+| TK | hasta 16 KB | desde la 1.3 |
+
+- Las ROMs son las mismas para todas las versiones. Una que no tenga el hueco de una ROM arranca sin ella, y el
+  loader lo indica al flashear esa versión.
+- El loader guarda su propia copia: el fichero original se puede mover o borrar.
+- La imagen de ESPectrum de la tarjeta no cambia, ni su marca de huella.
+- Una ROM 128K de 16 KB es solo la primera mitad, el menú y el editor. El loader la completa con el BASIC 48 del
+  Spectrum 128K, igual que ESPectrum, y la pantalla muestra entonces *16 KB + BASIC 48*. Ese BASIC lo toma de
+  cualquier imagen de ESPectrum de la tarjeta, desde la 1.0, al elegir la ROM, y tarda unos segundos.
+- Un nombre que no cabe en su fila se muestra con `~` en lugar de la parte central. En la fila seleccionada se
+  desplaza, para mostrarlo entero.
+
+<img src="../images/custom-roms-explorer.png" width="480" alt="Explorador de la tarjeta para una ROM personalizada">
+
 ## Referencia
 ### Dónde guarda su configuración cada emulador
 La configuración está en la partición NVS de la flash, en un espacio del emulador:

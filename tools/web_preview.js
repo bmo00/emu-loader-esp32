@@ -207,6 +207,12 @@ const card = new Map([
   ['Games/Head over Heels.dsk', Buffer.alloc(194816, 1)],
   ['Games/Batman.z80', Buffer.alloc(30000, 2)],
   ['Games/notes.txt', Buffer.from('hi')],
+  ['Games/ROMs', null],
+  ['Games/ROMs/128 Spanish.rom', Buffer.alloc(32768, 4)],
+  ['Games/ROMs/Derby menu.rom', Buffer.alloc(16384, 6)],
+  ['Games/ROMs/Diagnostics.rom', Buffer.alloc(8192, 5)],
+  ['Games/ROMs/no basic.rom', Buffer.alloc(16384, 7)],
+  ['Games/ROMs/notes.txt', Buffer.from('hi')],
   ['.mspx', null],
   ['.mspx/rom', null],
 ]);
@@ -228,6 +234,11 @@ let version = `${CUR}`,
   down = 0; // down: the board is restarting until then (a new loader being installed)
 // logos (/api/logo): those of the card, and a simple one built in for the built-in emulators
 const logos = new Map();
+const roms = [
+  { slot: '48k', title: '48K', max: 16384, whole: false, name: '', size: 0 },
+  { slot: '128k', title: '128K', max: 32768, whole: true, name: '', size: 0 },
+  { slot: 'tk', title: 'TK', max: 16384, whole: false, name: '', size: 0 },
+];
 // those of out/assets when tools/make_assets.js has run (IMG1: header and a byte per pixel), else a bar
 const builtInLogo = key => {
   const f = path.join(ROOT, 'out/assets', key + '.img');
@@ -399,6 +410,33 @@ const server = http.createServer(function answer(req, res) {
       logos.set(key, b);
       json(res, 200, {});
     });
+  }
+  if (u.pathname === '/api/roms') {
+    if (req.method === 'GET') return json(res, 200, roms);
+    const s = roms.find(s => s.slot === q('slot')),
+      at = q('path'),
+      fits = n => (s.whole ? n === s.max || n === s.max / 2 : n > 0 && n <= s.max);
+    if (!s) return json(res, 400, { error: 'path' });
+    if (q('op') === 'delete') Object.assign(s, { name: '', size: 0, joined: false });
+    else if (q('op') === 'choose') {
+      if (!card.get(at)) return json(res, 404, { error: 'missing' });
+      if (!fits(card.get(at).length)) return json(res, 422, { error: 'romsize' });
+      // a half is completed with the 48 BASIC of an ESPectrum of the card
+      const joined = s.whole && card.get(at).length < s.max;
+      if (joined && at.includes('no basic')) return json(res, 422, { error: 'rombasic' });
+      Object.assign(s, { name: at.split('/').pop(), size: joined ? s.max : card.get(at).length, joined });
+    } else {
+      const parts = [];
+      req.on('data', c => parts.push(c));
+      return req.on('end', () => {
+        const b = Buffer.concat(parts);
+        if (!fits(b.length)) return json(res, 422, { error: 'romsize' });
+        if (zlib.crc32(b).toString(16).padStart(8, '0') !== q('crc')) return json(res, 422, { error: 'crc_net' });
+        Object.assign(s, { name: at, size: s.whole ? s.max : b.length, joined: s.whole && b.length < s.max });
+        json(res, 200, {});
+      });
+    }
+    return json(res, 200, {});
   }
   if (u.pathname === '/api/sd') {
     const op = q('op'),
@@ -827,6 +865,47 @@ const server = http.createServer(function answer(req, res) {
   await p.click('#logodel');
   await p.waitForSelector('#logodel', { state: 'hidden' });
   check(!logos.has('espectrum'), 'logo removed');
+
+  // custom ROMs: sent, chosen on the card (one of another size cannot be), removed; only of ESPectrum
+  await p.click('#t_roms');
+  check((await p.$$('#roms .item')).length === 3, 'a line for each place of a ROM');
+  const romFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rom-')), 'Gosh Wonderful.rom');
+  fs.writeFileSync(romFile, Buffer.alloc(16384, 3));
+  const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.click('#roms .item:nth-child(1) .rom-up')]);
+  await chooser.setFiles([romFile]);
+  await p.waitForSelector('#roms .item:nth-child(1) .rom-del');
+  fs.rmSync(path.dirname(romFile), { recursive: true });
+  check(roms[0].name === 'Gosh Wonderful.rom', 'a ROM sent');
+  await p.click('#roms .item:nth-child(2) .rom-card');
+  await p.click('#rompick button.name:has-text("Games")');
+  await p.click('#rompick button.name:has-text("ROMs")');
+  await p.waitForSelector('#rompick button.name:has-text("128")');
+  check(await p.isDisabled('#rompick button.name:has-text("Diagnostics")'), 'a ROM of another size cannot be chosen');
+  check(!(await p.textContent('#rompick')).includes('notes'), 'only folders and .rom files');
+  await p.screenshot({ path: path.join(ROOT, `out/preview/web-roms-${lang}.png`), fullPage: true, style: CLEAN });
+  await p.click('#rompick button.name:has-text("128")');
+  await p.waitForSelector('#roms .item:nth-child(2) .rom-del');
+  check(roms[1].name === '128 Spanish.rom', 'a ROM of the card chosen');
+  const pick128 = async name => {
+    await p.click('#roms .item:nth-child(2) .rom-card');
+    await p.click(`#rompick button.name:has-text("${name}")`);
+  };
+  await pick128('no basic');
+  await p.waitForSelector('#toasts .bad:has-text("BASIC")');
+  check(roms[1].name === '128 Spanish.rom', 'a ROM that cannot be completed leaves the one there');
+  await pick128('Derby');
+  await p.waitForFunction(() =>
+    document.querySelector('#roms .item:nth-child(2)').innerText.includes('16 KB + BASIC 48'),
+  );
+  check(roms[1].joined, 'a 128K ROM of 16 KB, completed with the 48 BASIC');
+  await p.click('#roms .item:nth-child(1) .rom-del');
+  await p.waitForSelector('#roms .item:nth-child(1) .rom-del', { state: 'detached' });
+  check(!roms[0].name && roms[1].name, 'a ROM removed');
+  await p.click('#emus button:nth-child(2)');
+  check(await p.isHidden('#rombox'), 'no custom ROMs in another emulator');
+  await p.click('#emus button:nth-child(1)');
+  await p.waitForSelector('#rombox:not([hidden])');
+  await p.click('#t_roms');
 
   // picture: a transfer in progress
   await p.evaluate(() => {

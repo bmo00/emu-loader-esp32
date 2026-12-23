@@ -25,7 +25,7 @@ python3 tests/make_zips.py "$work/zips"
 $CXX -x c -w -c "$miniz/miniz.c" -I"$miniz/include" -o "$work/miniz.o"
 # shellcheck disable=SC2086  # the compiler and its options are lists of words
 $CXX -std=gnu++11 -Wall -Werror $flags -Imain -Imain/net -I"$miniz/include" -DSD_ROOT="\"$work/sd\"" -DZIPS="\"$work/zips\"" -DNVS_SAMPLE="\"tests/data/nvs-sample.bin\"" \
-  tests/test.cpp main/catalog.cpp main/emulators.cpp main/logos.cpp main/text.cpp main/charset.cpp main/nvsread.cpp main/nvsedit.cpp main/versions.cpp main/config.cpp main/store.cpp main/menu.cpp main/flashsync.cpp \
+  tests/test.cpp main/catalog.cpp main/emulators.cpp main/logos.cpp main/text.cpp main/charset.cpp main/nvsread.cpp main/nvsedit.cpp main/versions.cpp main/config.cpp main/store.cpp main/menu.cpp main/flashsync.cpp main/customrom.cpp \
   main/video.cpp main/pad.cpp main/hid.cpp main/btshare.cpp main/layout.cpp main/fingerprint.cpp main/sha256.cpp main/binfile.cpp main/net/files.cpp main/net/zipedit.cpp main/net/releases.cpp main/net/offers.cpp main/net/manifest.cpp main/net/osk.cpp main/faultlog.cpp main/themes.cpp main/i18n.cpp main/net/net_i18n.cpp "$work/miniz.o" -o "$work/test"
 "$work/test"
 # The FTP server of the WiFi mode with a real client
