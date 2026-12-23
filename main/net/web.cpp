@@ -4,10 +4,14 @@
 #include <dirent.h>
 #include <errno.h>
 #include <mutex>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <utime.h>
+#undef INADDR_NONE  // Arduino has a constant with this name
 
 #include "esp_heap_caps.h"
 #include "esp_http_server.h"
@@ -65,7 +69,7 @@ static std::recursive_mutex card;
 static const int CHUNK = 4096;
 // A piece of a transfer, reserved only while a request needs it: the memory is for TLS otherwise
 struct Piece {
-  char * data = (char *)malloc(CHUNK);
+  char * data = (char *)cardBuffer(CHUNK);  // whole sectors go straight from and to the card
   ~Piece() { free(data); }
 };
 
@@ -173,6 +177,15 @@ uint64_t webCardFree() {
 void webEvent(NStr what, std::string const & name) { event(what, name); }
 void webWorking(NStr doing, std::string const & name, uint32_t done, uint32_t total) {
   working(doing, name, done, total);
+}
+
+// A file of the card as the next pieces of the answer; with the card locked
+static esp_err_t sendPieces(httpd_req_t * r, CardFile & f, char * buffer) {
+  uint32_t at = 0;
+  long n;
+  for (; (n = f.readSome(at, buffer, CHUNK)) > 0; at += n)
+    if (httpd_resp_send_chunk(r, buffer, n) != ESP_OK) return ESP_FAIL;
+  return n == 0 ? ESP_OK : ESP_FAIL;
 }
 
 static esp_err_t page(httpd_req_t * r) {
@@ -318,8 +331,8 @@ static esp_err_t receive(httpd_req_t * r, std::string const & part, std::string 
     error(r, "507 Insufficient Storage", "space");
     return ESP_ERR_INVALID_STATE;
   }
-  FILE * f = fopen(part.c_str(), "wb");
-  if (!f) {
+  int f = ::open(part.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666);
+  if (f < 0) {
     error(r, "500 Internal Server Error", "write");
     return ESP_ERR_INVALID_STATE;
   }
@@ -330,31 +343,39 @@ static esp_err_t receive(httpd_req_t * r, std::string const & part, std::string 
   bool ok = true;
   working(doing, name, 0, r->content_len);
   while (left > 0) {
-    int n = httpd_req_recv(r, buffer, std::min<size_t>(left, CHUNK));
-    if (n == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 5) continue;
-    if (n <= 0) {
+    // whole pieces: what comes from the network at a time is not a whole number of sectors, and the card would
+    // read and write each one several times
+    size_t want = std::min<size_t>(left, CHUNK), n = 0;
+    while (n < want) {
+      int got = httpd_req_recv(r, buffer + n, want - n);
+      if (got == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 5) continue;
+      if (got <= 0) break;
+      timeouts = 0;
+      n += got;
+    }
+    if (n < want) {
       ok = false;
       break;
     }
-    if (fwrite(buffer, 1, n, f) != (size_t)n) {
+    if (::write(f, buffer, n) != (ssize_t)n) {
       // the card stopped answering: mounted again, and the piece written again at its place
       long at = r->content_len - left;
-      fclose(f);
+      ::close(f);
+      f = -1;
       LOG("web: write error at %ld", at);
-      if (++writeRetries > 3 || !remount("write error") || !(f = fopen(part.c_str(), "r+b")) ||
-          fseek(f, at, SEEK_SET) != 0 || fwrite(buffer, 1, n, f) != (size_t)n) {
-        if (f) fclose(f);
-        f = nullptr;
+      if (++writeRetries > 3 || !remount("write error") || (f = ::open(part.c_str(), O_WRONLY)) < 0 ||
+          lseek(f, at, SEEK_SET) != (off_t)at || ::write(f, buffer, n) != (ssize_t)n) {
+        if (f >= 0) ::close(f);
+        f = -1;
         ok = false;
         break;
       }
     }
     received = crc32Update(received, buffer, n);
-    timeouts = 0;
     left -= n;
     working(doing, name, r->content_len - left, r->content_len);
   }
-  if (f) ok = fclose(f) == 0 && ok;
+  if (f >= 0) ok = ::close(f) == 0 && ok;
   working(ok ? N_CHECKING : N_COUNT, name, 0, 0);  // the card read back: it takes a moment
   if (ok) {
     // the CRC32 the page computed, what arrived, and what the card holds now must be the same
@@ -639,15 +660,8 @@ static esp_err_t sendLog(httpd_req_t * r) {
   httpd_resp_set_type(r, "text/plain; charset=utf-8");
   httpd_resp_set_hdr(r, "Cache-Control", "no-store");
   for (const char * name : { SD_ROOT "/loader.old.log", SD_ROOT "/loader.log" }) {
-    FILE * f = fopen(name, "rb");
-    if (!f) continue;
-    size_t n;
-    while ((n = fread(buffer, 1, CHUNK, f)) > 0)
-      if (httpd_resp_send_chunk(r, buffer, n) != ESP_OK) {
-        fclose(f);
-        return ESP_FAIL;
-      }
-    fclose(f);
+    CardFile f(name);
+    if (f.isOpen() && sendPieces(r, f, buffer) != ESP_OK) return ESP_FAIL;
   }
   return httpd_resp_send_chunk(r, nullptr, 0);
 }
@@ -893,20 +907,15 @@ static esp_err_t sdFiles(httpd_req_t * r) {
     if (!piece.data) return error(r, "500 Internal Server Error", "memory");
     std::lock_guard<std::recursive_mutex> g(card);
     cardCheck();
-    FILE * f = fopen(path.c_str(), "rb");
-    if (!f) return error(r, "404 Not Found", "missing");
+    CardFile f(path);
+    if (!f.isOpen()) return error(r, "404 Not Found", "missing");
     std::string name = baseName(rel), disposition = "attachment; filename=\"";
     for (char c : name) disposition += c == '"' ? '_' : c;
     disposition += "\"";
     httpd_resp_set_type(r, "application/octet-stream");
     httpd_resp_set_hdr(r, "Content-Disposition", disposition.c_str());
-    size_t n;
-    while ((n = fread(piece.data, 1, CHUNK, f)) > 0)
-      if (httpd_resp_send_chunk(r, piece.data, n) != ESP_OK) {
-        fclose(f);
-        return ESP_FAIL;
-      }
-    fclose(f);
+    if (sendPieces(r, f, piece.data) != ESP_OK) return ESP_FAIL;
+    f.close();
     event(N_SENT, name);
     return httpd_resp_send_chunk(r, nullptr, 0);
   }
@@ -1097,16 +1106,10 @@ static esp_err_t shots(httpd_req_t * r) {
   }
   Piece piece;
   if (!piece.data) return error(r, "500 Internal Server Error", "memory");
-  FILE * f = fopen(path.c_str(), "rb");
-  if (!f) return error(r, "404 Not Found", "missing");
+  CardFile f(path);
+  if (!f.isOpen()) return error(r, "404 Not Found", "missing");
   httpd_resp_set_type(r, "image/bmp");
-  size_t n;
-  while ((n = fread(piece.data, 1, CHUNK, f)) > 0)
-    if (httpd_resp_send_chunk(r, piece.data, n) != ESP_OK) {
-      fclose(f);
-      return ESP_FAIL;
-    }
-  fclose(f);
+  if (sendPieces(r, f, piece.data) != ESP_OK) return ESP_FAIL;
   return httpd_resp_send_chunk(r, nullptr, 0);
 }
 
@@ -1366,6 +1369,13 @@ static esp_err_t settingsApi(httpd_req_t * r) {
   return json(r, settingsJson(*settings));
 }
 
+// Each piece of an answer goes at once, not after the browser acknowledges the one before
+static esp_err_t connected(httpd_handle_t, int fd) {
+  int yes = 1;
+  setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof(yes));
+  return ESP_OK;
+}
+
 bool webStart(Lang lang, int kHz) {
   language = lang;
   cardKHz = kHz;
@@ -1375,6 +1385,7 @@ bool webStart(Lang lang, int kHz) {
   c.core_id = 0;            // with WiFi: core 1 generates the picture (see github.cpp)
   c.max_uri_handlers = 34;  // the routes of uris[] below, and room for two more
   c.lru_purge_enable = true;
+  c.open_fn = connected;
   c.recv_wait_timeout = 10;
   c.send_wait_timeout = 10;
   if (httpd_start(&server, &c) != ESP_OK) return false;
