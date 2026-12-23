@@ -164,6 +164,17 @@ void inputPadButton(int pad, PadButton b, bool down) {
 
 static fabgl::VirtualKey hidKey(uint8_t u, bool shift) {
   using namespace fabgl;
+  if (shift && u >= 0x1E && u <= 0x38) {
+    // the signs over the digits and on the keys of punctuation, as on a US keyboard
+    static const VirtualKey SIGNS[] = { VK_EXCLAIM,    VK_AT,        VK_HASH,      VK_DOLLAR,     VK_PERCENT,
+                                        VK_CARET,      VK_AMPERSAND, VK_ASTERISK,  VK_LEFTPAREN,  VK_RIGHTPAREN,
+                                        VK_NONE,       VK_NONE,      VK_NONE,      VK_NONE,       VK_NONE,
+                                        VK_UNDERSCORE, VK_PLUS,      VK_LEFTBRACE, VK_RIGHTBRACE, VK_VERTICALBAR,
+                                        VK_NONE,       VK_COLON,     VK_QUOTEDBL,  VK_TILDE,      VK_LESS,
+                                        VK_GREATER,    VK_QUESTION };
+    static_assert(sizeof(SIGNS) / sizeof(SIGNS[0]) == 0x38 - 0x1E + 1, "a sign for each key");
+    if (SIGNS[u - 0x1E] != VK_NONE) return SIGNS[u - 0x1E];
+  }
   if (u >= 0x04 && u <= 0x1D) return (VirtualKey)((shift ? VK_A : VK_a) + (u - 0x04));
   if (u >= 0x1E && u <= 0x26) return (VirtualKey)(VK_1 + (u - 0x1E));
   if (u >= 0x3A && u <= 0x45) return (VirtualKey)(VK_F1 + (u - 0x3A));
