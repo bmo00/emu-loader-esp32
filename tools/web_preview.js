@@ -162,6 +162,10 @@ let settings = {
   prereleases: 0,
   update_check: 0,
   scan_seconds: 3,
+  db_update: 1,
+  ftp: 0,
+  ftp_user: '',
+  ftp_password: 0,
 };
 let shots = ['screen-0001.bmp', 'screen-0002.bmp'];
 const bmp = () => {
@@ -471,7 +475,9 @@ const server = http.createServer((req, res) => {
   }
   if (u.pathname === '/api/settings') {
     if (req.method === 'POST')
-      for (const [k, v] of u.searchParams) if (k in settings) settings[k] = k === 'language' ? v : Number(v);
+      for (const [k, v] of u.searchParams)
+        if (k in settings)
+          settings[k] = k === 'ftp_password' ? (v ? 1 : 0) : /^(language|theme|menu|ftp_user)$/.test(k) ? v : Number(v);
     return json(res, 200, settings);
   }
   if (u.pathname === '/api/shots') {
@@ -980,8 +986,8 @@ const server = http.createServer((req, res) => {
   check(await p.isHidden('#l_update'), 'the loader tab opens on its settings');
   if (lang !== 'en')
     check(
-      !(await p.textContent('#set_autoboot')).includes('off') && (await p.$$('#settings .setsec')).length === 6,
-      'settings in six sections, values in the language of the page',
+      !(await p.textContent('#set_autoboot')).includes('off') && (await p.$$('#settings .setsec')).length === 7,
+      'settings in seven sections, values in the language of the page',
     );
   await p.evaluate(() => {
     document.getElementById('toasts').textContent = '';
@@ -992,6 +998,20 @@ const server = http.createServer((req, res) => {
   await p.evaluate(() => {
     document.getElementById('set_easter_eggs').closest('.set').hidden = false;
   });
+  // the user and the password of FTP: typed, kept, and the password never comes back
+  for (const [id, value] of [
+    ['ftp_user', 'nano'],
+    ['ftp_password', 'a b&c'],
+  ]) {
+    await p.fill('#set_' + id, value);
+    await p.press('#set_' + id, 'Tab');
+    await p.waitForFunction(() => document.querySelector('.toast'));
+    await p.evaluate(() => (document.getElementById('toasts').textContent = ''));
+  }
+  check(settings.ftp_user === 'nano' && settings.ftp_password === 1, 'user and password of FTP saved');
+  await tab(3);
+  await tab(4);
+  await p.waitForFunction(() => document.getElementById('set_ftp_password')?.value === '********');
   await part(3);
 
   // settings of the emulators: one source, then the differences with another

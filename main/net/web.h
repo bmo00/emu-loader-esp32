@@ -54,3 +54,8 @@ Activity webActivity();
 // The card is shared with the screen task (loader.ini)
 void cardLock();
 void cardUnlock();
+// For the FTP server, which shares the card and the screen with the page. The first two, with the card locked
+void webCardCheck();     // mounts it again if it stopped answering
+uint64_t webCardFree();  // bytes
+void webEvent(NStr what, std::string const & name);
+void webWorking(NStr doing, std::string const & name, uint32_t done, uint32_t total);

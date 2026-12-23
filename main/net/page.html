@@ -1259,6 +1259,13 @@
           'il file non coincide con lo SHA-256 di GitHub',
           'le fichier ne correspond pas à son SHA-256 sur GitHub',
         ],
+        e_ftp: [
+          'a file is being transferred over FTP',
+          'hay una transferencia por FTP en curso',
+          'há uma transferência por FTP em curso',
+          'un trasferimento FTP è in corso',
+          'un transfert FTP est en cours',
+        ],
         e_download: [
           'download failed',
           'la descarga falló',
@@ -1581,6 +1588,28 @@
           'Escrever o ficheiro de log (/loader.log)',
           'Scrivi il file di log (/loader.log)',
           'Écrire le journal (/loader.log)',
+        ],
+        sec_ftp: ['FTP', 'FTP', 'FTP', 'FTP', 'FTP'],
+        s_ftp: [
+          'FTP server in the WiFi mode (not encrypted: only on your own network)',
+          'Servidor FTP en el modo WiFi (sin cifrar: solo en una red propia)',
+          'Servidor FTP no modo WiFi (não cifrado: só numa rede própria)',
+          'Server FTP nella modalità WiFi (non cifrato: solo sulla propria rete)',
+          'Serveur FTP en mode WiFi (non chiffré : réseau privé seulement)',
+        ],
+        s_ftp_user: [
+          'FTP user (empty: any)',
+          'Usuario de FTP (vacío: cualquiera)',
+          'Utilizador de FTP (vazio: qualquer um)',
+          'Utente FTP (vuoto: qualsiasi)',
+          'Utilisateur FTP (vide : n’importe lequel)',
+        ],
+        s_ftp_password: [
+          'FTP password (empty: none is asked for)',
+          'Contraseña de FTP (vacía: no se pide)',
+          'Palavra-passe de FTP (vazia: não é pedida)',
+          'Password FTP (vuota: non viene chiesta)',
+          'Mot de passe FTP (vide : aucun n’est demandé)',
         ],
         s_prereleases: [
           'Include test versions (of the loader and of the emulators)',
@@ -3644,6 +3673,7 @@
         ],
         ['sec_bluetooth', [['bluetooth'], ['bluetooth_share']]],
         ['sec_updates', [['loader_offer'], ['update_check'], ['prereleases'], ['db_update']]],
+        ['sec_ftp', [['ftp'], ['ftp_user', 'text'], ['ftp_password', 'password']]],
       ];
       // ---- settings of the emulators (/api/nvs): one source, or the differences between two
       async function nvsSources() {
@@ -4029,7 +4059,13 @@
                 id = 'set_' + key,
                 label = el('label', tr('s_' + key), null, { htmlFor: id });
               let input;
-              if (options) {
+              // a password is not sent by the board: only whether there is one
+              const typed = typeof options === 'string';
+              if (typed) {
+                const value = options === 'text' ? settings[key] : settings[key] ? '********' : '';
+                input = el('input', null, null, { id, type: options, value, maxLength: 63, autocomplete: 'off' });
+                input.onfocus = () => input.select();
+              } else if (options) {
                 input = el('select', null, null, { id });
                 for (const [v, t] of options) input.append(el('option', t, null, { value: v }));
                 if (![...input.options].some(o => o.value === String(settings[key])))

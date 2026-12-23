@@ -1031,6 +1031,7 @@ void Ui::options(Config & c) {
     { 0, VALUE, S_OPT_LANGUAGE, S_COUNT, LANGUAGE, nullptr },
     { 0, VALUE, S_OPT_AUTOBOOT, S_COUNT, AUTOBOOT, nullptr },
     { 0, CHECK, S_SHORT_LOG, S_OPT_LOG, NONE, &c.log },
+    { 0, CHECK, S_SHORT_FTP, S_OPT_FTP, NONE, &c.ftp },
     { 0, LINK, S_OPT_HELP_LINK, S_HELP_HELP_LINK, HELP, nullptr },
     { 1, VALUE, S_OPT_THEME, S_HELP_THEME, THEME, nullptr },
     { 1, VALUE, S_OPT_MENU, S_HELP_MENU, MENU, nullptr },

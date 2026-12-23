@@ -29,7 +29,8 @@ static const char * const TEMPLATE =
 
 // Keys whose value is everything after the =, comment characters included (network names and passwords)
 static bool rawKey(std::string const & key) {
-  return key == "wifi_ssid" || key == "wifi_password" || key == "ap_password";
+  return key == "wifi_ssid" || key == "wifi_password" || key == "ap_password" || key == "ftp_user" ||
+         key == "ftp_password";
 }
 
 // Written over the line of a password that is in the flash. NOTE_MARK tells load() that the user knows, so
@@ -38,7 +39,15 @@ static const char NOTE_MARK[] = "kept in the flash of the board";
 static const char NOTE[] = "; This password is kept in the flash of the board, not on the card. To keep it in\n"
                            "; this file instead, remove the ';' and write it after the '=':\n";
 
-static bool passwordKey(std::string const & key) { return key == "wifi_password" || key == "ap_password"; }
+static bool passwordKey(std::string const & key) {
+  return key == "wifi_password" || key == "ap_password" || key == "ftp_password";
+}
+
+bool ftpTextOk(std::string const & s) {
+  for (unsigned char c : s)
+    if (c < 32 || c == 127) return false;
+  return s.size() <= 63;
+}
 
 // Splits "key = value ; comment"; false for comments, sections and empty lines
 static bool parse(std::string const & line, std::string & key, std::string & value) {
@@ -95,7 +104,7 @@ void Config::load() {
     }
   }
   extraEmulators.clear();
-  wifiPasswordInIni = apPasswordInIni = passwordNote = passwordLine = false;
+  wifiPasswordInIni = apPasswordInIni = ftpPasswordInIni = passwordNote = passwordLine = false;
   bool otherWeb = false;  // an address that is not the official one: the file is written again
   std::string text = readAll(INI), key, value;
   passwordNote = text.find(NOTE_MARK) != std::string::npos;
@@ -202,6 +211,13 @@ void Config::load() {
         updateCheck = atoi(value.c_str()) != 0;
       } else if (key == "db_update") {
         dbUpdate = atoi(value.c_str()) != 0;
+      } else if (key == "ftp") {
+        ftp = atoi(value.c_str()) != 0;
+      } else if (key == "ftp_user") {
+        if (ftpTextOk(value)) ftpUser = value;
+      } else if (key == "ftp_password") {
+        ftpPassword = ftpTextOk(value) ? value : "";
+        ftpPasswordInIni = !ftpPassword.empty();
       } else if (key == "keyboard") {
         keyboard = value;
       } else if (key == "sd_khz") {
@@ -230,6 +246,11 @@ void Config::keepPasswords() {
   if (!apPasswordInIni && !apPassword.empty()) apPasswordInIni = !secretWrite(SECRET_AP, apPassword);
 }
 
+void Config::keepFtpPassword() {
+  ftpPasswordInIni = ftpPasswordInIni && !ftpPassword.empty();
+  if (!ftpPasswordInIni) ftpPasswordInIni = !secretWrite(SECRET_FTP, ftpPassword) && !ftpPassword.empty();
+}
+
 void Config::movePasswords() {
   if (passwordNote || !passwordLine) return;
   bool any = wifiPasswordInIni || apPasswordInIni;
@@ -249,10 +270,11 @@ void Config::readPasswords() {
     wifiPassword = same ? s.substr(end + 1) : "";
   }
   if (!apPasswordInIni) apPassword = secretRead(SECRET_AP);
+  if (!ftpPasswordInIni) ftpPassword = secretRead(SECRET_FTP);
 }
 
 bool Config::save() const {
-  const int KEYS = 31 + WEB_COUNT;
+  const int KEYS = 34 + WEB_COUNT;
   const char * keys[KEYS] = { "autoboot",
                               "video",
                               "video_try",
@@ -284,6 +306,9 @@ bool Config::save() const {
                               "loader_offer",
                               "update_check",
                               "db_update",
+                              "ftp",
+                              "ftp_user",
+                              "ftp_password",
                               WEB_KEY[0],
                               WEB_KEY[1],
                               WEB_KEY[2] };
@@ -324,6 +349,9 @@ bool Config::save() const {
                                 loaderOffer ? "1" : "0",
                                 updateCheck ? "1" : "0",
                                 dbUpdate ? "1" : "0",
+                                ftp ? "1" : "0",
+                                ftpUser.c_str(),
+                                ftpPasswordInIni ? ftpPassword.c_str() : nullptr,
                                 emulatorWeb[0].c_str(),
                                 emulatorWeb[1].c_str(),
                                 emulatorWeb[2].c_str() };

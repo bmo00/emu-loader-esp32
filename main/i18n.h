@@ -226,6 +226,8 @@ enum Str {
   S_HV_KINDS,
   S_OPT_HELP_LINK,
   S_HELP_HELP_LINK,
+  S_SHORT_FTP,
+  S_OPT_FTP,
   S_COUNT
 };
 

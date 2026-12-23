@@ -21,6 +21,7 @@
 #include "faultlog.h"
 #include "files.h"
 #include "fingerprint.h"
+#include "ftpserver.h"
 #include "github.h"
 #include "input.h"
 #include "logger.h"
@@ -153,7 +154,10 @@ static void getOffer(int c) {
       },
       err, [&](NStr s) { net->ui.message(format(NSTRINGS[s][net->ui.lang], o.file.c_str())); });
   if (got == GET_UPDATE_SAVED) backToMenu();  // the menu installs it and comes back here
-  if (got == GET_FAILED) {
+  if (got == GET_FAILED && err == "ftp") {
+    net->ui.message(N_FTP_BUSY, AMBER);
+    vTaskDelay(pdMS_TO_TICKS(3000));
+  } else if (got == GET_FAILED) {
     net->ui.message(format(NSTRINGS[N_GET_FAILED][net->ui.lang], (o.file + " (" + err + ")").c_str()), RED);
     vTaskDelay(pdMS_TO_TICKS(3000));
   }
@@ -189,7 +193,11 @@ static void versionsScreen() {
   int sel = 0;
   for (;;) {
     if (search) {
-      updatesScan();
+      if (!updatesScan()) {
+        net->ui.message(N_FTP_BUSY, AMBER);
+        vTaskDelay(pdMS_TO_TICKS(2500));
+        return;
+      }
       bool full = true;
       while (updatesState() == SCAN_RUNNING) {
         net->ui.searching(updatesSteps(), full);
@@ -217,6 +225,7 @@ static void versionsScreen() {
 [[noreturn]] static void backToMenu() {
   net->ui.message(N_BACK);
   LOG("WiFi mode: back to the menu");
+  ftpStop();
   webStop();  // waits for a transfer in progress
   // nothing may write the log while the card is unmounted: WiFi events would, from their own task
   logToCard(false);
@@ -275,6 +284,7 @@ void networkMain() {
       us.listUrl = "https://" + repo.substr(0, slash) + ".github.io/" + repo.substr(slash + 1) + "/";
   }
   updatesConfigure(us);
+  ftpConfigure(FtpSettings(net->config.ftp, net->config.ftpUser, net->config.ftpPassword));
   net->ui.lang = net->config.lang;
   setTheme(net->config.theme);
   net->ui.membrane = board.zxKeyboard || board.mcpKeyboard;
@@ -339,6 +349,11 @@ void networkMain() {
       net->ui.padKind = inputPadKind();
       full = true;
     }  // key names of what was used
+    ftpPoll();
+    if (ftpState() != net->ui.ftp) {
+      net->ui.ftp = ftpState();
+      full = true;
+    }
     int64_t now = esp_timer_get_time() / 1000;
     bool changed = w.state != last.state || w.ip != last.ip || w.ssid != last.ssid || w.lost != last.lost;
     // once the network is joined: everything with update_check, else the loader alone with
@@ -347,8 +362,7 @@ void networkMain() {
     static int emptyCard = -1;  // no emulator images: the first search is of everything, to offer them
     if (emptyCard < 0) emptyCard = catalogEmpty();
     if (!searched && (net->config.updateCheck || net->config.loaderOffer || emptyCard) && w.state == WIFI_CONNECTED) {
-      searched = true;
-      updatesScan(!net->config.updateCheck && !emptyCard);
+      searched = updatesScan(!net->config.updateCheck && !emptyCard);  // not yet: a file goes over FTP
     }
     ScanState vs = updatesState();
     // a newer loader found: asked once, on the screen (the web page shows it too)
@@ -404,6 +418,7 @@ void networkMain() {
       if (flashWorkHere()) {
         // step 1 of the update here, without going through the menu: it restarts into the new
         // loader, or comes back on failure
+        ftpStop();
         webStop();
         NetSteps steps;
         Failure f = updateLoader(steps);

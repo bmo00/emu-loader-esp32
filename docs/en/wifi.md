@@ -160,6 +160,30 @@ The emulator that was loaded is flashed again at the end, with its settings.
 
 <img src="../images/web-phone.png" width="300" alt="The page on a phone">
 
+## FTP
+The card can also be used from an FTP program, such as FileZilla or WinSCP, while the web page keeps working. It
+is **off by default**: it is turned on in *Options* of the menu, in the [settings](#settings) of the page (it
+starts at once, without restarting) or with [`ftp=1`](loader-ini.md#ftp). The screen of the WiFi mode shows its address.
+
+| In the program | Value |
+|---|---|
+| Protocol, encryption | FTP, plain (without TLS) |
+| Server, port | `esp32loader.local` or the address on the screen, 21 |
+| User, password | any, unless they are set in the settings |
+| Mode | passive (the usual one) |
+| Connections at a time | 2 with PSRAM, 1 without it. They need no setting: when there is no more room, one that is doing nothing gives its place to the new one |
+
+- **What can be changed:** the whole card, except the files of the loader (`/.loader`), which are read only. In
+  the folder of each emulator (`/.loader/firmwares/<emulator>`) only its images are taken: `.bin`, `.upg` and `.zip`.
+- **Uploads** are checked on the card before they replace the old file. One that is cut leaves the old file as it
+  was, and starts again from the beginning; downloads can go on where they stopped.
+- **On boards without PSRAM** the memory does not allow FTP and the search on GitHub at once. A search
+  disconnects a client that is not transferring anything, and waits for a file that is on its way.
+- A client that does nothing for two minutes is disconnected. Most programs connect again by themselves.
+
+> **Safety.** FTP is not encrypted: the user, the password and the files can be read by others on the network. Use
+> it only on your own network, with a password not used anywhere else.
+
 ## Network
 The first time, and with **N**, the board lists the networks around:
 

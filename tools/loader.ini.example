@@ -6,8 +6,8 @@
 ;
 ;  - One option per line: name=value. Names are not case sensitive.
 ;  - Everything after ';' or '#' is a comment. Comments are kept when the
-;    loader saves its settings. Except in wifi_ssid, wifi_password and
-;    ap_password: their value is everything after the '=', ';' and '#' included.
+;    loader saves its settings. Except in wifi_ssid, wifi_password,
+;    ap_password, ftp_user and ftp_password: their value is everything after the '=', ';' and '#' included.
 ;  - Missing options take their default value. Invalid values are ignored
 ;    (the default is used) and numbers out of range are clamped.
 ;  - The loader itself writes: video (V key, keys at power on, mode search),
@@ -235,6 +235,20 @@ wifi_mode=station
 ; Name of the board on the network: http://<hostname>.local
 ; Default: esp32loader
 hostname=esp32loader
+
+; FTP server in the WiFi mode, next to the web page: the files of the card from a
+; program such as FileZilla or WinSCP, one connection at a time. FTP is not
+; encrypted: use it only on your own network.
+;   0 = off, 1 = on
+; Default: 0
+ftp=0
+
+; User and password FTP asks for. Without them, any are taken. The password typed
+; on the web page is not written here: it is kept in the flash of the board, unless
+; it is written after the '=' (remove the ';').
+; Default: empty (any)
+ftp_user=
+;ftp_password=
 
 ; Keyboard layout for typing network names and passwords (F2 changes it):
 ;   us, uk, es, it, fr, de, be, no

@@ -885,6 +885,7 @@ const OPTIONS = [
   [0, 'lang', 'S_OPT_LANGUAGE'],
   [0, 'value', 'S_OPT_AUTOBOOT', s => '3 s'],
   [0, 'check', 'S_SHORT_LOG', false, 'S_OPT_LOG'],
+  [0, 'check', 'S_SHORT_FTP', false, 'S_OPT_FTP'],
   [0, 'link', 'S_OPT_HELP_LINK', null, 'S_HELP_HELP_LINK'],
   [1, 'value', 'S_OPT_THEME', s => s.tr('S_THEME_GRAFITO'), 'S_HELP_THEME'],
   [1, 'value', 'S_OPT_MENU', s => s.tr('S_MENU_LIST'), 'S_HELP_MENU'],

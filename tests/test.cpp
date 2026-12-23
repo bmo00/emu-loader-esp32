@@ -271,6 +271,33 @@ static void testPasswords() {
     CHECK(c.save() && has("\nwifi_password=typed123\n"));
     secretsFail = false;
   }
+  // the one of the FTP server: the same, typed on the page
+  write(ini, "ftp=1\nftp_user=me;too\n;ftp_password=\n");
+  {
+    Config c;
+    start(c);
+    CHECK(c.ftp && c.ftpUser == "me;too" && c.ftpPassword.empty());
+    c.ftpPassword = "typed123";
+    c.keepFtpPassword();
+    CHECK(c.save() && !has("typed123") && secrets["ftp"] == "typed123");
+    Config d;
+    start(d);
+    CHECK(d.ftpPassword == "typed123" && d.ftpUser == "me;too");
+    d.ftpPassword.clear();
+    d.keepFtpPassword();
+    Config e;
+    start(e);
+    CHECK(e.ftpPassword.empty());
+  }
+  write(ini, "log=1\nftp_password=byhand;12\n");
+  {
+    Config c;
+    start(c);
+    CHECK(!c.ftp && c.ftpPassword == "byhand;12" && c.save() && has("\nftp_password=byhand;12\n"));
+    c.ftpPassword.clear();
+    c.keepFtpPassword();
+    CHECK(c.save() && !has("byhand"));
+  }
   secrets.clear();
 }
 
@@ -289,7 +316,8 @@ static void testConfig() {
         c.joystickSync == fresh.joystickSync && c.easterEggs == fresh.easterEggs &&
         c.startMsgOff == fresh.startMsgOff && c.loaderOffer == fresh.loaderOffer &&
         c.updateCheck == fresh.updateCheck && c.updatePrereleases == fresh.updatePrereleases &&
-        c.bluetooth == fresh.bluetooth && c.screensaver == fresh.screensaver && c.filter == fresh.filter);
+        c.bluetooth == fresh.bluetooth && c.screensaver == fresh.screensaver && c.ftp == fresh.ftp &&
+        c.filter == fresh.filter);
   for (int e = 0; e < 3; ++e)
     CHECK(c.emulatorWeb[e] == fresh.emulatorWeb[e] && c.emulatorRepo[e] == fresh.emulatorRepo[e]);
 
@@ -1505,7 +1533,7 @@ static void testTextWidths() {
     // options: checkboxes from x 44 to the right of the row (308); values: text from x 26, the longest
     // value of the row ("< ... >") right-aligned at 300, at least 4 pixels between them
     for (Str s : { S_OPT_VERIFY, S_OPT_SYNC, S_OPT_JOYSYNC, S_OPT_RSTOFF, S_OPT_LOG, S_OPT_PRERELEASES, S_OPT_CSYNC,
-                   S_OPT_STARTMSG, S_OPT_LOADER_OFFER, S_OPT_UPDATE_CHECK })
+                   S_OPT_STARTMSG, S_OPT_LOADER_OFFER, S_OPT_UPDATE_CHECK, S_SHORT_FTP })
       fits("option", l, STRINGS[s][l], 44);
     std::string off = STRINGS[S_OFF][l];
     struct {
@@ -1534,6 +1562,8 @@ static void testTextWidths() {
     for (Str s : { S_SEC_GENERAL, S_SEC_VIDEO, S_SEC_EMULATORS, S_SEC_UPDATES, S_SEC_BLUETOOTH })
       fits("section", l, STRINGS[s][l], 40);
     fits("option", l, STRINGS[S_H_BLUETOOTH][l], (288 - 26) / 6);
+    fits("short option", l, STRINGS[S_SHORT_FTP][l], (318 - 122) / 6);
+    fits("state of FTP", l, NSTRINGS[N_FTP_CLIENT][l], 29);
     fits("bluetooth row", l, std::string(STRINGS[S_BT_PAIR][l]) + " 60 s", (300 - 44) / 6);
     fits("bluetooth row", l, STRINGS[S_BT_NONE][l], (300 - 44) / 6);
     fits("bluetooth row", l, std::string("Bluetooth ") + STRINGS[S_BT_STARTING][l], (300 - 44) / 6);

@@ -16,6 +16,9 @@ static const char * const OFFICIAL_WEB[WEB_COUNT] = { "https://retroespmachine.c
                                                       "https://retroespmachine.com/firmware/cpcesp/manifest.json",
                                                       "https://retroespmachine.com/firmware/mspx/manifest.json" };
 
+// What the user and the password of the FTP server can be: up to 63 characters, no control ones
+bool ftpTextOk(std::string const & s);
+
 struct Config {
   int autoboot = 3;  // seconds before booting the loaded firmware, 0 disables it
   VideoMode video = VIDEO_VGA;
@@ -67,11 +70,17 @@ struct Config {
   bool updatePrereleases = false;  // update_channel=prerelease: also offer prereleases
   bool updateCheck = false;        // look for new versions of everything when the WiFi mode starts (else when asked)
   bool dbUpdate = true;            // the list of known images with each search of versions (fingerprint.h)
+  // FTP server of the WiFi mode (net/ftpserver.h). Without a user or a password any is taken; the password
+  // is kept as those of the WiFi
+  bool ftp = false;
+  std::string ftpUser, ftpPassword;
+  bool ftpPasswordInIni = false;
 
   void load();        // creates the file if it does not exist, and puts the official web installers in it
   bool save() const;  // keeps the comments written by the user
   // Once after load(): the passwords of a loader.ini from before the flash kept them (without the note) go there
   void movePasswords();
-  void readPasswords();  // from the flash, those loader.ini does not have
-  void keepPasswords();  // to the flash, those loader.ini does not have; to loader.ini if that fails. Then save()
+  void readPasswords();    // from the flash, those loader.ini does not have
+  void keepPasswords();    // to the flash, those loader.ini does not have; to loader.ini if that fails. Then save()
+  void keepFtpPassword();  // the same, of the FTP server
 };
