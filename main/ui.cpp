@@ -1070,7 +1070,7 @@ void Ui::options(Config & c) {
   struct Line {
     int section;
     Kind kind;
-    Str label, help;  // short, in the list; long, in the box below (S_COUNT: the label)
+    Str label, help;  // short, in the list; what it does, in the box below
     Id id;
     bool * flag;  // CHECK: the setting it turns on and off
   };
@@ -1078,32 +1078,32 @@ void Ui::options(Config & c) {
                                   S_SEC_BLUETOOTH, S_SEC_FTP,  S_SEC_UPDATES };
   const int SECTION_COUNT = sizeof(SECTIONS) / sizeof(SECTIONS[0]);
   const Line LINES[] = {
-    { 0, VALUE, S_OPT_LANGUAGE, S_COUNT, LANGUAGE, nullptr },
-    { 0, VALUE, S_OPT_AUTOBOOT, S_COUNT, AUTOBOOT, nullptr },
-    { 0, CHECK, S_SHORT_LOG, S_OPT_LOG, NONE, &c.log },
+    { 0, VALUE, S_OPT_LANGUAGE, S_HELP_LANGUAGE, LANGUAGE, nullptr },
+    { 0, VALUE, S_OPT_AUTOBOOT, S_HELP_AUTOBOOT, AUTOBOOT, nullptr },
+    { 0, CHECK, S_SHORT_LOG, S_HELP_LOG, NONE, &c.log },
     { 0, LINK, S_OPT_HELP_LINK, S_HELP_HELP_LINK, HELP, nullptr },
     { 1, VALUE, S_OPT_THEME, S_HELP_THEME, THEME, nullptr },
     { 1, VALUE, S_OPT_MENU, S_HELP_MENU, MENU, nullptr },
-    { 1, VALUE, S_OPT_SAVER, S_COUNT, SAVER, nullptr },
-    { 2, VALUE, S_SHORT_SCAN, S_OPT_SCAN, SCAN, nullptr },
-    { 2, CHECK, S_SHORT_SYNC, S_OPT_SYNC, NONE, &c.videoSync },
-    { 2, CHECK, S_SHORT_CSYNC, S_OPT_CSYNC, CSYNC, &c.compositeSync },
-    { 2, VALUE, S_SHORT_CENTER_X, S_OPT_CENTER_X, CENTER_X, nullptr },
-    { 2, VALUE, S_SHORT_CENTER_Y, S_OPT_CENTER_Y, CENTER_Y, nullptr },
-    { 3, CHECK, S_SHORT_VERIFY, S_OPT_VERIFY, NONE, &c.verify },
-    { 3, CHECK, S_SHORT_JOYSYNC, S_OPT_JOYSYNC, NONE, &c.joystickSync },
-    { 3, CHECK, S_SHORT_RSTOFF, S_OPT_RSTOFF, NONE, &c.resetButtonOff },
+    { 1, VALUE, S_OPT_SAVER, S_HELP_SAVER, SAVER, nullptr },
+    { 2, VALUE, S_SHORT_SCAN, S_HELP_SCAN, SCAN, nullptr },
+    { 2, CHECK, S_SHORT_SYNC, S_HELP_SYNC, NONE, &c.videoSync },
+    { 2, CHECK, S_SHORT_CSYNC, S_HELP_CSYNC, CSYNC, &c.compositeSync },
+    { 2, VALUE, S_SHORT_CENTER_X, S_HELP_CENTER, CENTER_X, nullptr },
+    { 2, VALUE, S_SHORT_CENTER_Y, S_HELP_CENTER, CENTER_Y, nullptr },
+    { 3, CHECK, S_SHORT_VERIFY, S_HELP_VERIFY, NONE, &c.verify },
+    { 3, CHECK, S_SHORT_JOYSYNC, S_HELP_JOYSYNC, NONE, &c.joystickSync },
+    { 3, CHECK, S_SHORT_RSTOFF, S_HELP_RSTOFF, NONE, &c.resetButtonOff },
     { 3, CHECK, S_SHORT_BOARD_SYNC, S_HELP_BOARD_SYNC, BOARD_SYNC, &c.boardSync },
-    { 3, CHECK, S_SHORT_STARTMSG, S_OPT_STARTMSG, STARTMSG, &c.startMsgOff },
-    { 4, LINK, S_H_BLUETOOTH, S_COUNT, BLUETOOTH, nullptr },
-    { 5, CHECK, S_SHORT_FTP, S_OPT_FTP, NONE, &c.ftp },
+    { 3, CHECK, S_SHORT_STARTMSG, S_HELP_STARTMSG, STARTMSG, &c.startMsgOff },
+    { 4, LINK, S_H_BLUETOOTH, S_HELP_BLUETOOTH, BLUETOOTH, nullptr },
+    { 5, CHECK, S_SHORT_FTP, S_HELP_FTP, NONE, &c.ftp },
     { 5, VALUE, S_FTP_ACCESS, S_HELP_FTP_ACCESS, FTP_ACCESS, nullptr },
     { 5, VALUE, S_FTP_USER, S_HELP_FTP_USER, FTP_USER, nullptr },
     { 5, VALUE, S_FTP_PASSWORD, S_HELP_FTP_PASSWORD, FTP_PASSWORD, nullptr },
-    { 6, CHECK, S_SHORT_LOADER_OFFER, S_OPT_LOADER_OFFER, NONE, &c.loaderOffer },
-    { 6, CHECK, S_SHORT_UPDATE_CHECK, S_OPT_UPDATE_CHECK, NONE, &c.updateCheck },
-    { 6, CHECK, S_SHORT_DB_UPDATE, S_OPT_DB_UPDATE, NONE, &c.dbUpdate },
-    { 6, CHECK, S_SHORT_PRERELEASES, S_OPT_PRERELEASES, NONE, &c.updatePrereleases },
+    { 6, CHECK, S_SHORT_LOADER_OFFER, S_HELP_LOADER_OFFER, NONE, &c.loaderOffer },
+    { 6, CHECK, S_SHORT_UPDATE_CHECK, S_HELP_UPDATE_CHECK, NONE, &c.updateCheck },
+    { 6, CHECK, S_SHORT_DB_UPDATE, S_HELP_DB_UPDATE, NONE, &c.dbUpdate },
+    { 6, CHECK, S_SHORT_PRERELEASES, S_HELP_PRERELEASES, NONE, &c.updatePrereleases },
   };
   const int COUNT = sizeof(LINES) / sizeof(LINES[0]), TOP = 30, STEP = 18, RX = 106;
   static const int AUTOBOOT_STEPS[] = { 0, 1, 2, 3, 5, 10, 15, 30 };
@@ -1222,8 +1222,7 @@ void Ui::options(Config & c) {
     }
     Line const & l = LINES[sel];
     box(RX - 4, 146, 320 - RX - 2, 62, PANEL, DIM);
-    std::string h = tr(l.help == S_COUNT ? l.label : l.help);
-    if (l.id == STARTMSG && !c.boardSync) h += std::string(" ") + tr(S_HELP_STARTMSG_OFF);
+    std::string h = tr(l.help);
     // up to four lines of 34 small characters, cut between words
     std::string all = latin1(h), cut;
     int y = 151;

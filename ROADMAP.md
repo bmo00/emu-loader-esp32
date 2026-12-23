@@ -30,7 +30,7 @@ the web page: to move to another card, or to go back after trying things.
 
 ## 3. A video mode for each emulator
 
-The emulators start in the video mode of the menu (_Apply the video mode to the emulators_). An
+The emulators start in the video mode of the menu (_Same video in the emulators_). An
 emulator could have its own: one on the VGA monitor at 60 Hz, another in a CRT mode.
 
 ## 4. Favourites and hidden versions

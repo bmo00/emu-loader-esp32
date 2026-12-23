@@ -149,7 +149,7 @@ muestra la versión real, aunque el fichero se llame de otra forma, y una marca 
 | monitor cian con una R | las webs de los emuladores |
 | sobre verde | privada |
 
-Con la opción *Verificar firmwares*, una segunda marca indica si la imagen es la oficial:
+Con la opción *Comprobar si son oficiales*, una segunda marca indica si la imagen es la oficial:
 
 | Marca | Significado |
 |---|---|
@@ -182,8 +182,8 @@ FTP y Actualizaciones), a la derecha las opciones de la sección, y debajo la ex
 | Tab, Av Pág / Re Pág | la sección siguiente, la anterior |
 | ESC | guardar y volver |
 
-*Posición de la imagen* (modos CRT) mueve la imagen con las cuatro flechas: Enter la acepta y ESC la deja
-como estaba.
+*Imagen, horizontal* y *vertical* (modos CRT) mueven la imagen con las cuatro flechas: Enter la acepta
+y ESC la deja como estaba.
 
 La lista completa de opciones y sus valores está en [Ajustes](loader-ini.md).
 
@@ -217,8 +217,8 @@ El modo se puede seleccionar de tres formas:
 Son los modos de CPCESP 1.0, con los mismos números, teclas y tiempos.
 
 - **CRT** son los modos para televisores de 15 kHz. Si la imagen no queda centrada, se ajusta con
-  *Imagen, posición horizontal (CRT)* y *vertical* en las opciones.
-- Con la opción *Aplicar el modo de vídeo a los emuladores*, los emuladores arrancan en el mismo modo:
+  *Imagen, horizontal (CRT)* y *vertical* en las opciones.
+- Con la opción *Mismo vídeo en los emuladores*, los emuladores arrancan en el mismo modo:
   ver [Configuración de los emuladores](emulator-settings.md#qué-escribe-el-loader-antes-de-arrancar).
 
 ### Teclas de arranque de los emuladores
@@ -232,6 +232,6 @@ letra**. La versión seleccionada arranca de inmediato en ese modo de vídeo.
 | CPCESP | las mismas que el loader (tabla de arriba) |
 
 - El número se pulsa siempre primero: la W sola abre el modo WiFi.
-- Solo se aplican a ese arranque. Si está activada *Aplicar el modo de vídeo a los emuladores*, el
+- Solo se aplican a ese arranque. Si está activada *Mismo vídeo en los emuladores*, el
   siguiente vuelve a usar el modo del menú.
 - El 0+Z de ESPectrum (borrar su configuración) no funciona aquí; en su lugar se usa Supr en el menú.

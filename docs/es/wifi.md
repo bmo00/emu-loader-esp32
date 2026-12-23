@@ -103,7 +103,7 @@ las tiene. *Descargar* la guarda en la carpeta de su emulador, y *Descargar las 
   100 KB/s y se comprueban con el SHA-256 que da GitHub.
 - Solo se encuentran las releases de GitHub y la versión de cada instalador web. Las versiones de
   prueba privadas o de Patreon se suben en *Emuladores*.
-- Las versiones de prueba se ofrecen con *Ofrecer versiones de prueba de GitHub*; la búsqueda también
+- Las versiones de prueba se ofrecen con *Incluir versiones de prueba*; la búsqueda también
   puede ser automática al arrancar el modo WiFi. Las dos cosas están en [Ajustes](loader-ini.md#versiones-nuevas),
   con los repositorios y los instaladores web.
 
@@ -177,7 +177,7 @@ su dirección.
 | Conexiones simultáneas | 2 con PSRAM, 1 sin ella. No hace falta ajustarlas: cuando no caben más, una que no esté haciendo nada cede su sitio a la nueva |
 
 - **Quién puede entrar.** Es anónimo hasta que se pone un usuario, una contraseña o ambos, en la sección *FTP* de
-  las opciones (*Acceso*: *con usuario*) o en la página. Al volver a anónimo se borran. La contraseña se guarda
+  las opciones (*Acceso al FTP*: *con usuario*) o en la página. Al volver a anónimo se borran. La contraseña se guarda
   en la flash de la placa y nunca se muestra.
 - **Qué se puede modificar:** toda la tarjeta, salvo los ficheros del loader (`/.loader`), que son de solo
   lectura. En la carpeta de cada emulador (`/.loader/firmwares/<emulador>`) solo se admiten sus imágenes: `.bin`,

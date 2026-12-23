@@ -24,17 +24,17 @@ En los ajustes que solo admiten 0 o 1, 1 es activado y 0 desactivado.
 | Tema | `theme` | los colores de las pantallas: `grafito` (negro y cian), `noche` (azul oscuro y magenta), `grises` (solo grises), `spectrum`, `amstrad`, `msx` | `grafito` | O, web |
 | Salvapantallas | `screensaver` | minutos sin actividad antes de que el logo se mueva sobre fondo negro; 0 nunca | 5 | O, web |
 | Versiones mostradas | `filter` | `all`, `release`, `rc`, `prerelease`, `beta`, `alpha` | `all` | F |
-| Verificar firmwares | `verify` | 1 muestra la [marca de huella](menu.md#huellas-y-origen) de cada imagen | 1 | O, web |
-| Escribir el fichero de log | `log` | 1 escribe `/loader.log` (también el modo WiFi) | 0 | O, web |
+| Comprobar si son oficiales | `verify` | 1 muestra la [marca de huella](menu.md#huellas-y-origen) de cada imagen | 1 | O, web |
+| Fichero de log | `log` | 1 escribe `/loader.log` (también el modo WiFi) | 0 | O, web |
 | Velocidad de la tarjeta | `sd_khz` | reloj de la tarjeta en kHz, de 400 a 40000 (ESPectrum usa 19000) | 19000 | |
 
 ## Vídeo
 | Ajuste | En `loader.ini` | Valores | Por defecto | Se cambia desde |
 |---|---|---|---|---|
 | [Modo de vídeo](menu.md#modos-de-vídeo) | `video` | `auto`, `vga384_60`, `vga400_60`, `vga720_60`, `vga384_50`, `vga400_50`, `vga720_50`, `crt384`, `crt384_2e`, `crt768`, `vga720x576_50`, o su número | `auto` | V |
-| Segundos por modo (búsqueda de vídeo) | `scan_seconds` | de 2 a 10 | 3 | O, web |
-| Imagen, posición horizontal / vertical (CRT) | `center_x`, `center_y` | de -16 a 16 | 0 | O |
-| Aplicar el modo de vídeo a los emuladores | `video_sync` | 1 arranca el emulador en el modo del menú | 1 | O, web |
+| Segundos por modo (búsqueda) | `scan_seconds` | de 2 a 10 | 3 | O, web |
+| Imagen, horizontal / vertical (CRT) | `center_x`, `center_y` | de -16 a 16 | 0 | O |
+| Mismo vídeo en los emuladores | `video_sync` | 1 arranca el emulador en el modo del menú | 1 | O, web |
 | Sincronismo compuesto en los modos CRT | `csync` | 1 para los [cables de euroconector](#sincronismo-compuesto) que lo necesitan | 0 | O, web |
 
 ### Sincronismo compuesto
@@ -48,10 +48,10 @@ la 1.0.
 ## Mandos
 | Ajuste | En `loader.ini` | Valores | Por defecto | Se cambia desde |
 |---|---|---|---|---|
-| Activar adaptador DB9 o ratón en emuladores | `joystick_sync` | 1 selecciona en el emulador el [adaptador DB9](controllers.md#joysticks-db9) o el [ratón PS/2](controllers.md#ratón-ps2) que haya encontrado el loader | 1 | O, web |
-| Desactivar el botón de reset (una vez) | `reset_button_off` | 1 desactiva el [botón de reset](emulator-settings.md#botón-de-reset) del siguiente emulador que se arranque. Después vuelve automáticamente a 0 | 0 | O, web |
-| Indicar la placa a los emuladores | `board_sync` | 1 indica a los emuladores [en qué placa se ejecutan](emulator-settings.md#placa) y cuánta PSRAM tiene | 1 | O, web |
-| Emuladores sin mensaje de inicio | `start_msg_off` | 1 quita el [mensaje de inicio](emulator-settings.md#mensaje-de-inicio) de los emuladores; 0 no lo modifica. Necesita `board_sync=1` | 0 | O, web |
+| Configurar DB9 y ratón | `joystick_sync` | 1 selecciona en el emulador el [adaptador DB9](controllers.md#joysticks-db9) o el [ratón PS/2](controllers.md#ratón-ps2) que haya encontrado el loader | 1 | O, web |
+| Arrancar sin botón de reset | `reset_button_off` | 1 desactiva el [botón de reset](emulator-settings.md#botón-de-reset) del siguiente emulador que se arranque. Después vuelve automáticamente a 0 | 0 | O, web |
+| Indicar la placa al emulador | `board_sync` | 1 indica a los emuladores [en qué placa se ejecutan](emulator-settings.md#placa) y cuánta PSRAM tiene | 1 | O, web |
+| Quitar el mensaje de inicio | `start_msg_off` | 1 quita el [mensaje de inicio](emulator-settings.md#mensaje-de-inicio) de los emuladores; 0 no lo modifica. Necesita `board_sync=1` | 0 | O, web |
 | Segundo puerto PS/2 | `ps2_port2` | `auto` lo escucha donde la placa lo tiene libre; `off` no lo usa | `auto` | |
 | Bluetooth | `bluetooth` | 1 lo activa en el menú | 1 | B, web |
 | Compartir emparejamientos con emuladores | `bluetooth_share` | 1 [comparte los dispositivos emparejados](controllers.md#compartidos-con-los-emuladores) con los emuladores que tienen Bluetooth. En placas sin PSRAM no se aplica | 1 | B, web |
@@ -78,9 +78,9 @@ El [servidor FTP](wifi.md#ftp) del modo WiFi.
 ## Versiones nuevas
 | Ajuste | En `loader.ini` | Valores | Por defecto | Se cambia desde |
 |---|---|---|---|---|
-| Buscar una versión nueva del loader al entrar en el modo WiFi | `loader_offer` | 1 comprueba solo si hay un loader nuevo, una búsqueda rápida. Si lo hay, la placa y la página lo ofrecen: ENTER lo instala, ESC lo pospone | 1 | O, web |
-| Buscar también versiones nuevas de los emuladores al entrar en el modo WiFi | `update_check` | 1 los busca todos al entrar; 0 solo cuando se solicita (U, o *Buscar versiones* en la web) | 0 | O, web |
-| Actualizar la lista de versiones conocidas (huellas) con cada búsqueda | `db_update` | 1 descarga la [lista de imágenes conocidas](technical.md#la-lista-en-la-tarjeta) si hay una más reciente; 0 usa solo la incluida en el loader | 1 | O, web |
+| Buscar loader nuevo | `loader_offer` | 1 comprueba solo si hay un loader nuevo, una búsqueda rápida. Si lo hay, la placa y la página lo ofrecen: ENTER lo instala, ESC lo pospone | 1 | O, web |
+| Buscar emuladores nuevos | `update_check` | 1 los busca todos al entrar; 0 solo cuando se solicita (U, o *Buscar versiones* en la web) | 0 | O, web |
+| Actualizar lista de versiones | `db_update` | 1 descarga la [lista de imágenes conocidas](technical.md#la-lista-en-la-tarjeta) si hay una más reciente; 0 usa solo la incluida en el loader | 1 | O, web |
 | Incluir versiones de prueba | `update_channel` | `release`: solo versiones finales; `prerelease`: también las de prueba, del loader y de los emuladores | `release` | O, web |
 | Repositorio del loader | `update_repo` | `propietario/repo` en GitHub | `bmo00/emu-loader-esp32` | |
 | Repositorios de los emuladores | `repo_espectrum`, `repo_cpcesp`, `repo_mspx` | `propietario/repo`; vacío: ninguno | `EremusOne/ESPectrum`, `EremusOne/CPCESP_alpha`, vacío | |

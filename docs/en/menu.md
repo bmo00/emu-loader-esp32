@@ -147,7 +147,7 @@ real version, even if the file has another name, and a mark of where it is publi
 | cyan monitor with an R | the web pages of the emulators |
 | green envelope | private |
 
-With the option *Verify firmwares* a second mark says how sure the loader is:
+With the option *Check if they are official* a second mark says how sure the loader is:
 
 | Mark | Meaning |
 |---|---|
@@ -180,8 +180,8 @@ and Updates), the options of the section on the right, and the explanation of th
 | Tab, Page Down / Page Up | the next section, the previous one |
 | ESC | save and go back |
 
-*Picture position* (CRT modes) moves the picture with the four arrows: Enter accepts it and ESC leaves it as
-it was.
+*Picture, horizontal* and *vertical* (CRT modes) move the picture with the four arrows: Enter accepts it
+and ESC leaves it as it was.
 
 The full list of options and their values is in [Settings](loader-ini.md).
 
@@ -213,9 +213,9 @@ There are three ways to choose the mode:
 
 They are the modes of CPCESP 1.0, with the same numbers, keys and timing.
 
-- **CRT** modes are for TV sets at 15 kHz. If the picture is not centred, move it with *Picture position,
+- **CRT** modes are for TV sets at 15 kHz. If the picture is not centred, move it with *Picture,
   horizontal (CRT)* and *vertical* in the options.
-- With the option *Apply the video mode to the emulators*, the emulators start in the same mode: see
+- With the option *Same video in the emulators*, the emulators start in the same mode: see
   [Emulator settings](emulator-settings.md#what-the-loader-writes-before-booting).
 
 ### Boot keys of the emulators
@@ -229,6 +229,6 @@ The selected version starts immediately in that video mode.
 | CPCESP | the same as the loader (table above) |
 
 - Always press the digit first: W alone opens the WiFi mode.
-- They only apply to that boot. If *Apply the video mode to the emulators* is on, the next one uses the
+- They only apply to that boot. If *Same video in the emulators* is on, the next one uses the
   mode of the menu again.
 - 0+Z of ESPectrum (erase its settings) does not work here: use Delete in the menu.

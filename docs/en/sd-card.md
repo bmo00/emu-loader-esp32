@@ -118,4 +118,4 @@ the table indicates is lost:
 | `update.bin` | a new loader waiting to be installed |
 | `update.tries` | how many times it was tried: given up after two |
 | `update.restore` | the emulator loaded when the update started, flashed again after it |
-| `/loader.log` | messages, with *Write the log file* on (`/loader.old.log`: the previous ones) |
+| `/loader.log` | messages, with *Log file* on (`/loader.old.log`: the previous ones) |

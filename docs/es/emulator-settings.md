@@ -20,14 +20,14 @@ Cada una de estas opciones se puede desactivar en los [ajustes](loader-ini.md). 
 que tiene cada dato en la configuración del emulador.
 
 ### Vídeo
-Con *Aplicar el modo de vídeo a los emuladores*, el emulador arranca en el modo de vídeo del menú
+Con *Mismo vídeo en los emuladores*, el emulador arranca en el modo de vídeo del menú
 (`videomode`). La equivalencia está en [esta tabla](#modo-de-vídeo-escrito-para-cada-modo-del-menú).
 
 Si el menú está en un modo CRT, ESPectrum desde la 1.5 y CPCESP desde la 1.0 reciben también su
 [sincronismo compuesto](loader-ini.md#sincronismo-compuesto) (`csync`).
 
 ### Placa
-Con *Indicar la placa a los emuladores* (`board_sync`), el emulador recibe la placa en la que se
+Con *Indicar la placa al emulador* (`board_sync`), el emulador recibe la placa en la que se
 ejecuta y no necesita preguntarla. Sin esta opción, algunas versiones pueden arrancar con la imagen desincronizada o sin teclado.
 
 | Dato | Qué se escribe | En qué versiones |
@@ -49,7 +49,7 @@ Junto con la placa, escribe los mismos valores que el propio emulador asignaría
 | las demás | 0 en todos, en ESPectrum desde la 1.5.rc6 y en CPCESP |
 
 ### Adaptador DB9 y ratón
-Con *Activar adaptador DB9 o ratón en emuladores*, si el loader ha encontrado uno de los dos, lo selecciona
+Con *Configurar DB9 y ratón*, si el loader ha encontrado uno de los dos, lo selecciona
 como *Segundo disp. PS/2* del emulador (`PS2Dev2`: 1 adaptador, 2 ratón). Solo cambia ese ajuste si estaba en
 *Ninguno* o en el otro de los dos.
 
@@ -59,7 +59,7 @@ Con un ratón, también activa el del emulador si estaba desactivado: Kempston e
 Funciona en ESPectrum, CPCESP desde la 1.0.rc2 y MSPX desde la 0.1.
 
 ### Botón de reset
-*Desactivar el botón de reset (una vez)* es para una placa que **se reinicia una y otra vez** dentro de un
+*Arrancar sin botón de reset* es para una placa que **se reinicia una y otra vez** dentro de un
 emulador. Ocurre cuando el emulador tiene el botón asignado a un pin sin conexión, que lee como
 pulsado de forma permanente.
 
@@ -68,7 +68,7 @@ Funciona en ESPectrum desde la 1.4.11, CPCESP desde la 1.0.rc1 y MSPX.
 
 ### Mensaje de inicio
 Los emuladores muestran al arrancar su logo, un enlace a Patreon y una cuenta atrás de unos segundos, hasta
-que se ha mostrado una vez. Con *Emuladores sin mensaje de inicio* (`start_msg_off`) se omite.
+que se ha mostrado una vez. Con *Quitar el mensaje de inicio* (`start_msg_off`) se omite.
 
 El loader escribe `StartMsg` tal como lo guarda cada versión: el texto `false` (ESPectrum de la 1.2 a la
 1.5.pr3, CPCESP) o el número 0 (ESPectrum desde la 1.5.pr4, MSPX). ESPectrum lo tiene desde la 1.2. CPCESP y
