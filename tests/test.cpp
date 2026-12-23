@@ -18,6 +18,7 @@
 #include "btshare.h"
 #include "cardfile.h"
 #include "catalog.h"
+#include "charset.h"
 #include "config.h"
 #include "emulators.h"
 #include "faultlog.h"
@@ -1116,6 +1117,16 @@ static void testFiles() {
           read(a).substr(read(a).size() - 3000) ==
               read(ZIPS "/comment.zip").substr(read(ZIPS "/comment.zip").size() - 3000));
     CHECK(zipRewrite(ZIPS "/stored.zip", "image.bin", "", a, nullptr) && zipEntries(a, z) && z.empty());
+    // names of old zips (codepage 437): read as UTF-8, found by that name, renamed in UTF-8
+    std::string name = "Año/Nº1 ESPectrum.1.4.bin";
+    CHECK(zipEntries(ZIPS "/utf8.zip", z) && z.size() == 1 && z[0].name == name);
+    CHECK(zipEntries(ZIPS "/cp437.zip", z) && z.size() == 1 && z[0].name == name);
+    CHECK(f.open(ZIPS "/cp437.zip", name) && f.read(0, &got[0], got.size()) && got == data);
+    f.close();
+    CHECK(zipRewrite(ZIPS "/cp437.zip", name, "España.bin", a, nullptr) && zipEntries(a, z) && z.size() == 1 &&
+          z[0].name == "España.bin" && (z[0].flags & 0x800));
+    CHECK(f.open(a, "España.bin") && f.read(0, &got[0], got.size()) && got == data);
+    f.close();
     remove(a.c_str());
     remove(b.c_str());
     CHECK(zipEntryName("a/b.bin") && !zipEntryName("../b.bin") && !zipEntryName("/b.bin") &&
@@ -1444,6 +1455,24 @@ static void testPads() {
 
 // Every text fits its place on the screen, in every language and with every keyboard: what was
 // checked by eye on the previews. Widths in characters of the small font (6 pixels) unless said.
+static void testCharset() {
+  CHECK(latin1("Año: café") == "A\xF1o: caf\xE9" && utf8(latin1("Año: café ¿Ü?")) == "Año: café ¿Ü?");
+  CHECK(latin1("“Jet” ‘Set’ – Willy… €") == "\"Jet\" 'Set' - Willy. E");
+  CHECK(latin1("Łódź Dvořák ŒÿĀſ") == "L\xF3"
+                                      "dz Dvor\xE1k O\xFF"
+                                      "As");
+  CHECK(latin1("cafe\u0301 n\u0303 A\u030A x\u0301") == "caf\xE9 \xF1 \xC5 x");  // accents apart
+  CHECK(latin1("\u0301x") == "x");
+  CHECK(latin1("Очень длинное имя, Щука и ЁЖ") == "Ochen dlinnoe imya, Shchuka i YoZh");  // Cyrillic
+  CHECK(latin1("ПРОБА Їжак, ґ Ђ") == "PROBA Yizhak, g ?");
+  CHECK(latin1("ゼビ 😀!") == "?? ?!");  // one mark a letter
+  CHECK(latin1("a\xFF"
+               "b\xC3") == "a?b?" &&
+        latin1("\xE3\x82") == "??");  // not UTF-8
+  CHECK(utf8Cut("año", 2) == "a" && utf8Cut("año", 3) == "añ" && utf8Cut("año", 9) == "año" && utf8Cut("ñ", 0).empty());
+  CHECK(zipName("A\xA4o", false) == "Año" && zipName("Año", false) == "Año" && zipName("a.bin", false) == "a.bin");
+}
+
 static void testTextWidths() {
   int bad = 0;  // the texts that do not fit, all of them listed
   auto fits = [&](const char * what, Lang l, std::string const & text, int chars) {
@@ -2025,6 +2054,7 @@ int main() {
     { "btShare", testBtShare },
     { "sdExplorer", testSdExplorer },
     { "hid", testHid },
+    { "charset", testCharset },
     { "textWidths", testTextWidths },
     { "fileFit", testFileFit },
     { "osk", testOsk },
