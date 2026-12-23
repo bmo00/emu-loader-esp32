@@ -49,6 +49,23 @@ static void force_vddsdio_3v3(void)
 }
 static int selected_boot_partition(const bootloader_state_t *bs);
 
+// "An emulator was started": the last words of the RTC slow memory, which keep their value through a
+// reset of the whole chip and lose it without power. Away from the program of the PS/2 coprocessor
+// (its first 4 KB) and from the variables that programs keep there (right after it)
+#define EMULATOR_MARK ((volatile uint32_t *)0x50001FF0)
+#define EMULATOR_MAGIC 0x454D5531u
+
+static bool emulator_was_started(void)
+{
+    return EMULATOR_MARK[0] == EMULATOR_MAGIC && EMULATOR_MARK[1] == ~EMULATOR_MAGIC;
+}
+
+static void note_start(bool emulator)
+{
+    EMULATOR_MARK[0] = emulator ? EMULATOR_MAGIC : 0;
+    EMULATOR_MARK[1] = emulator ? ~EMULATOR_MAGIC : 0;
+}
+
 /*
  * We arrive here after the ROM bootloader finished loading this second stage bootloader from flash.
  * The hardware is mostly uninitialized, flash cache is down and the app CPU is in reset.
@@ -106,7 +123,9 @@ static int select_partition_number(bootloader_state_t *bs)
     }
 
     // 2. Select the number of boot partition
-    return selected_boot_partition(bs);
+    int boot_index = selected_boot_partition(bs);
+    note_start(boot_index >= 0);
+    return boot_index;
 }
 
 /*
@@ -134,8 +153,14 @@ static int selected_boot_partition(const bootloader_state_t *bs)
         REG_WRITE(RTC_CNTL_STORE0_REG, (mark & 0xFFFFFF00u) | starts);
     }
     // Loader: power on or reset button (EN) always opens the menu (factory partition).
-    // A software restart (issued by the emulator itself) follows otadata.
-    if (bootloader_common_get_reset_reason(0) == POWERON_RESET && bs->factory.offset != 0) {
+    // So does a power on that the chip reports as something else: a brownout (the supply dips while the
+    // board is switched on), or RTCWDT_RTC_RESET (the ROM could not read the flash at its first try, and
+    // its watchdog reset the chip). The last one is also how ESPectrum restarts itself (F12, a change of
+    // machine): with the mark of an emulator started since the power on, it follows otadata
+    RESET_REASON reason = bootloader_common_get_reset_reason(0);
+    bool power_on = reason == POWERON_RESET || reason == RTCWDT_BROWN_OUT_RESET ||
+                    (reason == RTCWDT_RTC_RESET && !emulator_was_started());
+    if (power_on && bs->factory.offset != 0) {
         return FACTORY_INDEX;
     }
     int boot_index = bootloader_utility_get_selected_boot_partition(bs);

@@ -88,7 +88,7 @@ flowchart TD
   m -- "instalando un loader nuevo" --> c{"¿Más de 3 arranques?"}
   c -- sí --> L
   c -- no --> E["esp0: el loader nuevo, paso 2"]
-  m -- ninguna --> p{"¿Encendido o botón de reset?"}
+  m -- ninguna --> p{"¿Encendido (también uno oculto) o botón de reset?"}
   p -- sí --> L
   p -- "no: reinicio del emulador" --> O["otadata: el emulador de esp0"]
 ```
@@ -96,6 +96,14 @@ flowchart TD
 El loader mantiene su marca mientras el menú o el modo WiFi están en marcha, así que un fallo ahí
 (un bloqueo, un watchdog) vuelve a arrancar el loader, que escribe en su log por qué arrancó y dónde
 fue el fallo (`main/fault.c`); la borra antes de arrancar un emulador.
+
+Una bajada de tensión (`rst:0xf` en el puerto serie) cuenta como un encendido: si la alimentación cae
+al encender la placa, de otro modo arrancaría el emulador. Un reset del watchdog del RTC (`rst:0x10`)
+puede ser dos cosas: un encendido en el que falló el primer intento de leer la flash, o ESPectrum
+reiniciándose (F12, un cambio de máquina). El bootloader deja una marca en las últimas palabras de la
+memoria lenta del RTC al arrancar un emulador; la marca se pierde sin corriente, así que sin ella se
+abre el menú y con ella vuelve a arrancar el emulador. Ambos casos necesitan el bootloader de la
+1.0.9, que solo se escribe al instalar por USB.
 
 ### Tablas de particiones de las imágenes oficiales
 Cada imagen oficial lleva su propia tabla de particiones en 0x8000; el loader solo flashea su

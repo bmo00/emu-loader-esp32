@@ -88,7 +88,7 @@ flowchart TD
   m -- "new loader being installed" --> c{"More than 3 starts?"}
   c -- yes --> L
   c -- no --> E["esp0: the new loader, step 2"]
-  m -- none --> p{"Power on or reset button?"}
+  m -- none --> p{"Power on (also a hidden one) or reset button?"}
   p -- yes --> L
   p -- "no: a restart of the emulator" --> O["otadata: the emulator in esp0"]
 ```
@@ -96,6 +96,13 @@ flowchart TD
 The loader keeps its mark while the menu or the WiFi mode run, so a fault there (a crash, a watchdog)
 starts the loader again, which writes in its log why it started and where the fault was
 (`main/fault.c`); it clears the mark before it starts an emulator.
+
+A brownout (`rst:0xf` on the serial port) counts as a power on: a supply that dips while the board is
+switched on would otherwise start the emulator. A reset by the RTC watchdog (`rst:0x10`) can be two things:
+a power on whose first try to read the flash failed, or ESPectrum restarting itself (F12, a change of
+machine). The bootloader leaves a mark in the last words of the RTC slow memory when it starts an
+emulator; the mark is lost without power, so without it the menu opens, and with it the emulator starts
+again. Both cases need the bootloader of 1.0.9, which is only written by a USB install.
 
 ### Layouts of the official images
 Each official image carries its own partition table at 0x8000; the loader only flashes its program
