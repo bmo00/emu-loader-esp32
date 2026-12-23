@@ -9,21 +9,6 @@
 #include "input.h"
 #include "qrcodegen.h"
 
-const KeyboardChoice KEYBOARDS[] = {
-  { "us", "US", &fabgl::USLayout },           { "uk", "UK", &fabgl::UKLayout },
-  { "es", "Español", &fabgl::SpanishLayout }, { "it", "Italiano", &fabgl::ItalianLayout },
-  { "fr", "Français", &fabgl::FrenchLayout }, { "de", "Deutsch", &fabgl::GermanLayout },
-  { "be", "Belge", &fabgl::BelgianLayout },   { "no", "Norsk", &fabgl::NorwegianLayout },
-};
-const int KEYBOARD_COUNT = sizeof(KEYBOARDS) / sizeof(KEYBOARDS[0]);
-
-int keyboardFor(std::string const & code, Lang lang) {
-  for (int i = 0; i < KEYBOARD_COUNT; ++i)
-    if (code == KEYBOARDS[i].code) return i;
-  static const int BY_LANG[LANG_COUNT] = { 0, 2, 0, 3, 4 };  // there is no Portuguese layout
-  return BY_LANG[lang];
-}
-
 // Next key down; false if the app must restart (a new version of it arrived over the web)
 bool NetUi::nextKey(fabgl::VirtualKeyItem & item) {
   for (;;) {
@@ -35,6 +20,8 @@ bool NetUi::nextKey(fabgl::VirtualKeyItem & item) {
     }
   }
 }
+
+bool NetUi::inputEnds() { return webActivity().restart; }
 
 const char * NetUi::t(NStr s) { return keyed(NSTRINGS[s][lang]); }
 
@@ -614,126 +601,5 @@ int NetUi::chooseNetwork(std::vector<Network> const & list, std::string const & 
       return -1;
     else if (k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER)
       return sel < (int)list.size() ? sel : sel == (int)list.size() ? CHOOSE_HIDDEN : CHOOSE_OWN;
-  }
-}
-
-// The keyboard of the screen under the line of text: 4 rows of 10 characters (28 x 20 pixels each) and
-// its keys, the place of the cursor framed
-static constexpr int OSK_X = 20, OSK_Y = 56, OSK_W = 28, OSK_H = 20;
-
-// One place of the keyboard of the screen: a character, or a key of the row under them
-void NetUi::drawOskPlace(Osk const & k, int row, int col, bool shown) {
-  bool on = k.row == row && k.col == col;
-  if (row < OSK_ROWS) {
-    int x = OSK_X + col * OSK_W, y = OSK_Y + row * OSK_H;
-    box(x, y, OSK_W - 2, OSK_H - 2, on ? DARK : BLACK, on ? SELLINE : DIM);
-    text(x + (OSK_W - 2 - 8) / 2, y + 3, std::string(1, oskChar(k.page, row, col)), on ? WHITE : GREY);
-    return;
-  }
-  // the keys: shift, symbols and the space take two places, delete, show, ESC (out, nothing written) and
-  // OK one
-  static const int FIRST[OSK_KEYS + 1] = { 0, 2, 4, 6, 7, 8, 9, 10 };
-  std::string label = col == OSK_SHIFT     ? (k.page == OSK_UPPER ? "abc" : "ABC")
-                      : col == OSK_SYMBOLS ? (k.page == OSK_SYMBOL ? "abc" : "#+=")
-                      : col == OSK_SPACE   ? std::string(t(N_OSK_SPACE))
-                      : col == OSK_DELETE  ? "<-"
-                      : col == OSK_SHOW    ? (shown ? "***" : "abc")
-                      : col == OSK_EXIT    ? "ESC"
-                                           : "OK";
-  int x = OSK_X + FIRST[col] * OSK_W, w = (FIRST[col + 1] - FIRST[col]) * OSK_W - 2, y = OSK_Y + OSK_ROWS * OSK_H;
-  RGB888 own = col == OSK_OK ? GREEN : col == OSK_EXIT ? RED : CYAN;  // OK and ESC stand out
-  box(x, y, w, OSK_H - 2, on ? DARK : BLACK, on ? SELLINE : own == CYAN ? DIM : own);
-  centered(x + w / 2, y + 5, label, on ? WHITE : own, true);
-}
-
-void NetUi::drawOsk(Osk const & k, bool shown) {
-  for (int r = 0; r <= OSK_KEY_ROW; ++r)
-    for (int c = 0; c < (r == OSK_KEY_ROW ? OSK_KEYS : OSK_COLS); ++c) drawOskPlace(k, r, c, shown);
-}
-
-bool NetUi::input(std::string const & title, std::string & value, size_t maxLength, bool secret, int & keyboard) {
-  std::string s = value;
-  bool shown = !secret;
-  Osk k;
-  ps2->keyboard()->setLayout(KEYBOARDS[keyboard].layout);
-  clear();
-  header(title, WHITE);
-  ps2->keyboard()->emptyVirtualKeyQueue();
-  // only what changed is drawn again: drawing the whole keyboard at each key made it flicker
-  std::string drawnText = "\x01";
-  Osk drawn = k;
-  bool drawnShown = shown, whole = true;
-  int drawnHelp = -1;
-  foot();
-  for (;;) {
-    std::string v = shown ? s : std::string(s.size(), '*');
-    if (v != drawnText) {
-      drawnText = v;
-      // the end of the text stays visible
-      const int CHARS = 36;
-      if ((int)v.size() > CHARS - 1) v = v.substr(v.size() - (CHARS - 1));
-      box(10, 26, 300, 22, BLACK, CYAN, 2);
-      text(16, 31, v + "_", WHITE);
-    }
-    if (whole || k.page != drawn.page || shown != drawnShown)
-      drawOsk(k, shown);
-    else if (k.row != drawn.row || k.col != drawn.col) {
-      drawOskPlace(k, drawn.row, drawn.col, shown);
-      drawOskPlace(k, k.row, k.col, shown);
-    }
-    drawn = k;
-    drawnShown = shown;
-    whole = false;
-    // the keys of what was used last: the joystick on the keyboard of the screen, or a keyboard
-    bool pad = inputPadLast();
-    bool bt = pad && inputPadKind() == PADKIND_BLUETOOTH;
-    int help = pad ? (bt ? -3 : -2) : keyboard;
-    if (help != drawnHelp) {
-      drawnHelp = help;
-      box(0, 160, 320, 30, BLACK, BLACK, 0);
-      std::string h = t(pad ? N_OSK_HELP : N_INPUT_HELP);
-      // a Bluetooth pad shows or hides the password with SELECT, its button where a DB9 pad has MODE
-      if (bt && h.find("MODE") != std::string::npos) h.replace(h.find("MODE"), 4, "SELECT");
-      centered(160, 164, h, GREY, true);
-      if (!pad) centered(160, 178, format(t(N_LAYOUT), KEYBOARDS[keyboard].name), GREY, true);
-    }
-    fabgl::VirtualKeyItem item;
-    if (!nextKey(item)) return false;
-    pad = inputPadLast();
-    OskResult r = OSK_NOTHING;
-    switch (item.vk) {
-    case fabgl::VK_UP: oskMove(k, 0, -1); break;
-    case fabgl::VK_DOWN: oskMove(k, 0, 1); break;
-    case fabgl::VK_LEFT: oskMove(k, -1, 0); break;
-    case fabgl::VK_RIGHT: oskMove(k, 1, 0); break;
-    case fabgl::VK_RETURN:
-    case fabgl::VK_KP_ENTER:
-      // A writes the place of the cursor; ENTER of a keyboard accepts the text
-      r = pad ? oskPress(k, s, maxLength, shown) : OSK_ACCEPT;
-      break;
-    case fabgl::VK_ESCAPE: r = pad ? oskBack(s) : OSK_CANCEL; break;
-    case fabgl::VK_BACKSPACE:
-      if (!s.empty()) s.pop_back();
-      break;
-    case fabgl::VK_TAB: shown = !shown; break;
-    case fabgl::VK_F2:
-      keyboard = (keyboard + 1) % KEYBOARD_COUNT;
-      ps2->keyboard()->setLayout(KEYBOARDS[keyboard].layout);
-      break;
-    default:
-      if (pad && item.vk == fabgl::VK_O)
-        r = OSK_ACCEPT;  // START
-      else if (pad && item.vk == fabgl::VK_W)
-        shown = !shown;  // MODE: it was writing a W
-      // printable ASCII only: names with other characters can be written in loader.ini
-      else if (!pad && item.ASCII >= 32 && item.ASCII < 127 && s.size() < maxLength)
-        s += (char)item.ASCII;
-      break;
-    }
-    if (r == OSK_ACCEPT) {
-      value = s;
-      return true;
-    }
-    if (r == OSK_CANCEL) return false;
   }
 }

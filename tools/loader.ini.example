@@ -237,15 +237,15 @@ wifi_mode=station
 hostname=esp32loader
 
 ; FTP server in the WiFi mode, next to the web page: the files of the card from a
-; program such as FileZilla or WinSCP, one connection at a time. FTP is not
-; encrypted: use it only on your own network.
+; program such as FileZilla or WinSCP. FTP is not encrypted: use it only on your
+; own network.
 ;   0 = off, 1 = on
 ; Default: 0
 ftp=0
 
 ; User and password FTP asks for. Without them, any are taken. The password typed
-; on the web page is not written here: it is kept in the flash of the board, unless
-; it is written after the '=' (remove the ';').
+; in the options or on the web page is not written here: it is kept in the flash of
+; the board, unless it is written after the '=' (remove the ';').
 ; Default: empty (any)
 ftp_user=
 ;ftp_password=

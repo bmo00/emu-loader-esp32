@@ -8,6 +8,7 @@
 
 #include "charset.h"
 #include "i18n.h"
+#include "osk.h"
 #include "pad.h"
 #include "themes.h"
 #include "video.h"
@@ -99,7 +100,14 @@ public:
   void batteryMark(int x, int y, int percent);     // 11x6
 
   void clear();  // all black
+  // One line of text, typed with the keyboard layout chosen with F2 (it may change here), or written with
+  // a joystick on the keyboard of the screen (osk.h); false if it was left (textinput.cpp)
+  bool input(std::string const & title, std::string & value, size_t maxLength, bool secret, int & keyboard);
+
 protected:
+  virtual bool inputEnds() { return false; }  // the text being written has to be left (the app restarts)
+  void drawOsk(Osk const & k, bool shown);
+  void drawOskPlace(Osk const & k, int row, int col, bool shown);
   const char * tr(Str s);
   // Text with the key names of the keyboard in use (see membrane)
   std::string keys(const char * text);

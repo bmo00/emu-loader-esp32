@@ -19,6 +19,7 @@
 #include "logos.h"
 #include "menu.h"
 #include "restart.h"
+#include "textinput.h"
 
 void Ui::loadImages(std::vector<Emulator> const & list) {
   if (!flags[0].data)  // may be called first without emulators (video mode search)
@@ -1059,6 +1060,9 @@ void Ui::options(Config & c) {
     CENTER_X,
     CENTER_Y,
     BLUETOOTH,
+    FTP_ACCESS,
+    FTP_USER,
+    FTP_PASSWORD,
     BOARD_SYNC,
     STARTMSG,
     HELP
@@ -1070,14 +1074,13 @@ void Ui::options(Config & c) {
     Id id;
     bool * flag;  // CHECK: the setting it turns on and off
   };
-  static const Str SECTIONS[] = { S_SEC_GENERAL,   S_SEC_LOOK,      S_SEC_VIDEO,
-                                  S_SEC_EMULATORS, S_SEC_BLUETOOTH, S_SEC_UPDATES };
+  static const Str SECTIONS[] = { S_SEC_GENERAL,   S_SEC_LOOK, S_SEC_VIDEO,  S_SEC_EMULATORS,
+                                  S_SEC_BLUETOOTH, S_SEC_FTP,  S_SEC_UPDATES };
   const int SECTION_COUNT = sizeof(SECTIONS) / sizeof(SECTIONS[0]);
   const Line LINES[] = {
     { 0, VALUE, S_OPT_LANGUAGE, S_COUNT, LANGUAGE, nullptr },
     { 0, VALUE, S_OPT_AUTOBOOT, S_COUNT, AUTOBOOT, nullptr },
     { 0, CHECK, S_SHORT_LOG, S_OPT_LOG, NONE, &c.log },
-    { 0, CHECK, S_SHORT_FTP, S_OPT_FTP, NONE, &c.ftp },
     { 0, LINK, S_OPT_HELP_LINK, S_HELP_HELP_LINK, HELP, nullptr },
     { 1, VALUE, S_OPT_THEME, S_HELP_THEME, THEME, nullptr },
     { 1, VALUE, S_OPT_MENU, S_HELP_MENU, MENU, nullptr },
@@ -1093,10 +1096,14 @@ void Ui::options(Config & c) {
     { 3, CHECK, S_SHORT_BOARD_SYNC, S_HELP_BOARD_SYNC, BOARD_SYNC, &c.boardSync },
     { 3, CHECK, S_SHORT_STARTMSG, S_OPT_STARTMSG, STARTMSG, &c.startMsgOff },
     { 4, LINK, S_H_BLUETOOTH, S_COUNT, BLUETOOTH, nullptr },
-    { 5, CHECK, S_SHORT_LOADER_OFFER, S_OPT_LOADER_OFFER, NONE, &c.loaderOffer },
-    { 5, CHECK, S_SHORT_UPDATE_CHECK, S_OPT_UPDATE_CHECK, NONE, &c.updateCheck },
-    { 5, CHECK, S_SHORT_DB_UPDATE, S_OPT_DB_UPDATE, NONE, &c.dbUpdate },
-    { 5, CHECK, S_SHORT_PRERELEASES, S_OPT_PRERELEASES, NONE, &c.updatePrereleases },
+    { 5, CHECK, S_SHORT_FTP, S_OPT_FTP, NONE, &c.ftp },
+    { 5, VALUE, S_FTP_ACCESS, S_HELP_FTP_ACCESS, FTP_ACCESS, nullptr },
+    { 5, VALUE, S_FTP_USER, S_HELP_FTP_USER, FTP_USER, nullptr },
+    { 5, VALUE, S_FTP_PASSWORD, S_HELP_FTP_PASSWORD, FTP_PASSWORD, nullptr },
+    { 6, CHECK, S_SHORT_LOADER_OFFER, S_OPT_LOADER_OFFER, NONE, &c.loaderOffer },
+    { 6, CHECK, S_SHORT_UPDATE_CHECK, S_OPT_UPDATE_CHECK, NONE, &c.updateCheck },
+    { 6, CHECK, S_SHORT_DB_UPDATE, S_OPT_DB_UPDATE, NONE, &c.dbUpdate },
+    { 6, CHECK, S_SHORT_PRERELEASES, S_OPT_PRERELEASES, NONE, &c.updatePrereleases },
   };
   const int COUNT = sizeof(LINES) / sizeof(LINES[0]), TOP = 30, STEP = 18, RX = 106;
   static const int AUTOBOOT_STEPS[] = { 0, 1, 2, 3, 5, 10, 15, 30 };
@@ -1114,9 +1121,30 @@ void Ui::options(Config & c) {
     while (at < count - 1 && steps[at] < now) ++at;
     return steps[steps[at] == now ? (at + 1) % count : at];
   };
+  // the FTP server takes anyone without a user nor a password; the menu does not need it for anything else
+  c.readFtpPassword();
+  auto ftpWithUser = [&]() { return !c.ftpUser.empty() || !c.ftpPassword.empty(); };
+  // the user and the password, written on the screen; false if it was left
+  int layout = keyboardFor(c.keyboard, c.lang);
+  auto write = [&](Str title, std::string & value, bool secret) {
+    int was = layout;
+    bool ok = input(tr(title), value, 63, secret, layout);
+    ps2->keyboard()->setLayout(&fabgl::USLayout);  // the one of the menu
+    if (layout != was) c.keyboard = KEYBOARDS[layout].code;
+    return ok;
+  };
+  auto keepFtp = [&](std::string const & user, std::string const & password) {
+    c.ftpUser = user;
+    if (password != c.ftpPassword) {
+      c.ftpPassword = password;
+      c.keepFtpPassword();
+    }
+    c.save();  // both at once: the password is in the flash already
+  };
   auto usable = [&](Line const & l) {
     if (l.id == CENTER_X || l.id == CENTER_Y) return crt;
     if (l.id == STARTMSG) return c.boardSync;
+    if (l.id == FTP_USER || l.id == FTP_PASSWORD) return ftpWithUser();
     return true;
   };
   auto firstOf = [&](int section) {
@@ -1166,6 +1194,12 @@ void Ui::options(Config & c) {
       v = c.screensaver ? format(tr(S_MINUTES), c.screensaver) : tr(S_OFF);
     else if (l.id == SCAN)
       v = format("%d s", c.scanSeconds);
+    else if (l.id == FTP_ACCESS)
+      v = tr(ftpWithUser() ? S_FTP_WITH_USER : S_FTP_ANONYMOUS);
+    else if (l.id == FTP_USER)
+      v = c.ftpUser.empty() ? tr(S_FTP_ANY) : utf8(shorten(latin1(c.ftpUser), 18));
+    else if (l.id == FTP_PASSWORD)
+      v = c.ftpPassword.empty() ? tr(S_FTP_NONE) : "******";
     else
       v = format("%+d", l.id == CENTER_X ? c.centerX : c.centerY);
     if (moving && position) v = "< " + v + " >";
@@ -1307,7 +1341,19 @@ void Ui::options(Config & c) {
         c.screensaver = step(c.screensaver, SAVER_STEPS, 8);
       else if (l.id == SCAN)
         c.scanSeconds = c.scanSeconds < 10 ? c.scanSeconds + 1 : 2;
-      else {
+      else if (l.id == FTP_ACCESS || l.id == FTP_USER || l.id == FTP_PASSWORD) {
+        std::string user = c.ftpUser, password;
+        if (l.id == FTP_USER) {
+          if (write(S_FTP_USER_PROMPT, user, false)) keepFtp(user, c.ftpPassword);
+        } else if (l.id == FTP_PASSWORD) {
+          // the one kept is not shown; left empty, it stays
+          if (write(S_FTP_PASS_PROMPT, password, true) && !password.empty()) keepFtp(user, password);
+        } else if (ftpWithUser()) {
+          if (confirm(S_FTP_Q_ANON)) keepFtp("", "");
+        } else if (write(S_FTP_USER_PROMPT, user, false) && write(S_FTP_PASS_PROMPT, password, true))
+          keepFtp(user, password);
+        full = true;
+      } else {
         // the position of the picture, in both directions at once
         beforeX = c.centerX;
         beforeY = c.centerY;

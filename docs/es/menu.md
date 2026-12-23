@@ -171,8 +171,8 @@ más adelante en las opciones o en la página web.
 ## Opciones
 <img src="../images/options.png" width="480" alt="Pantalla de opciones">
 
-Se abren con O. A la izquierda están las secciones (General, Apariencia, Vídeo, Emuladores, Bluetooth y
-Actualizaciones), a la derecha las opciones de la sección, y debajo la explicación de la opción seleccionada.
+Se abren con O. A la izquierda están las secciones (General, Apariencia, Vídeo, Emuladores, Bluetooth,
+FTP y Actualizaciones), a la derecha las opciones de la sección, y debajo la explicación de la opción seleccionada.
 
 | Tecla | Acción |
 |---|---|

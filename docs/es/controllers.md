@@ -71,8 +71,9 @@ demás funciones, se mantiene pulsado el 2 y se mueve la palanca o se pulsa el 1
 Las pantallas muestran los botones o las teclas del último dispositivo utilizado: joystick, mando o
 teclado. La ayuda del menú tiene una sección con los botones de cada mando.
 
-Con un joystick o un mando también se puede escribir la contraseña del WiFi, en un teclado en pantalla:
-ver [Red](wifi.md#red).
+Con un joystick o un mando también se pueden escribir la contraseña del WiFi y el usuario y la contraseña del
+[servidor FTP](wifi.md#ftp), en un teclado en pantalla. Un teclado Bluetooth los escribe como uno de EE. UU. Ver
+[Red](wifi.md#red).
 
 ## Teclado ZX Spectrum
 El teclado integrado de las placas ESPectrum y ESPectrum+. Funciona a la vez que un teclado PS/2 en

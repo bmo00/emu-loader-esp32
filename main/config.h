@@ -82,5 +82,6 @@ struct Config {
   void movePasswords();
   void readPasswords();    // from the flash, those loader.ini does not have
   void keepPasswords();    // to the flash, those loader.ini does not have; to loader.ini if that fails. Then save()
+  void readFtpPassword();  // from the flash, when loader.ini does not have it
   void keepFtpPassword();  // the same, of the FTP server
 };

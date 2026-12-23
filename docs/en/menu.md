@@ -169,8 +169,8 @@ the web page.
 ## Options
 <img src="../images/options.png" width="480" alt="Options screen">
 
-O opens them. The sections are on the left (General, Appearance, Video, Emulators, Bluetooth and
-Updates), the options of the section on the right, and the explanation of the selected option under them.
+O opens them. The sections are on the left (General, Appearance, Video, Emulators, Bluetooth, FTP
+and Updates), the options of the section on the right, and the explanation of the selected option under them.
 
 | Key | Action |
 |---|---|

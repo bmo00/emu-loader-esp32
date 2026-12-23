@@ -5,7 +5,8 @@
 ### Features
 
 - FTP server in the WiFi mode, for programs such as FileZilla or WinSCP. Off by default: it is turned on in the
-  options of the menu, on the web page or with `ftp=1` in `loader.ini`, with a user and a password if wanted.
+  options of the menu, on the web page or with `ftp=1` in `loader.ini`. It is anonymous unless a user and a
+  password are set, in the options or on the page.
 - The whole name of the selected version is shown in the menu: one that does not fit scrolls, and in the rows a
   long name loses its middle and not its end.
 - Clearer options: up and down stay in the sections or in the options of one, left and right go from one side to
