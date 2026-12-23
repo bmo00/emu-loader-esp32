@@ -2,6 +2,10 @@
 
 ## [1.0.9] - Unreleased
 
+### Changes
+
+- The web page opens folders with many files faster.
+
 ### Fixes
 
 - Names of files with accents or in other alphabets are right on the screen, on the web page and inside old

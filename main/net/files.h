@@ -38,6 +38,23 @@ struct SdEntry {
   uint32_t size;
   int64_t time;
 };
+// Reads a folder entry by entry, without partial uploads. The size and date come with each name: asking
+// for them one by one (stat) looks through the folder again every time, too slow in a big one
+class SdDir {
+public:
+  SdDir() = default;
+  SdDir(SdDir const &) = delete;
+  SdDir & operator=(SdDir const &) = delete;
+  ~SdDir() { close(); }
+  bool open(std::string const & absolute);
+  bool next(SdEntry & e);  // false at the end
+  void close();
+  bool isOpen() const { return dir != nullptr; }
+
+private:
+  void * dir = nullptr;
+  std::string path;
+};
 // What a folder holds, folders first, then by name (not case sensitive); false if it cannot be read
 bool sdList(std::string const & absolute, std::vector<SdEntry> & out);
 // Deletes a file, or a folder with everything inside it; false if something stayed
