@@ -4,7 +4,7 @@
 //   GET  /api/list?emu=E         files of an emulator
 //   POST /api/upload?path=P&mtime=T[&replace=1]   body: the file
 //   POST /api/delete?path=P
-//   POST /api/rename?path=P&to=Q
+//   POST /api/rename?path=P (the new path in the body)
 //   GET  /api/download?path=P
 //   GET  /api/log                /loader.old.log and /loader.log, for diagnosis
 //   GET  /api/github/scan[?peek=1]  versions on GitHub (updates.h): searches; peek, the last result

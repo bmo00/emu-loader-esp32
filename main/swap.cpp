@@ -112,12 +112,12 @@ static bool writeText(std::string const & path, std::string const & text) {
 }
 
 static std::string readText(std::string const & path) {
-  char t[256] = { 0 };
   FILE * f = fopen(path.c_str(), "rb");
   if (!f) return "";
-  size_t n = fread(t, 1, sizeof(t) - 1, f);
+  std::string t(LISTING_LINE, 0);
+  t.resize(fread(&t[0], 1, t.size(), f));
   fclose(f);
-  return std::string(t, n);
+  return t;
 }
 
 // Releases the keyboard and starts the firmware in the emulator slot (mark: restart.h)
