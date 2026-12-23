@@ -22,7 +22,7 @@ static void put32(uint8_t * p, uint32_t v) {
 }
 
 bool zipEntryName(std::string const & name) {
-  if (name.empty() || name.size() > 200 || name[0] == '/' || name.back() == '/') return false;
+  if (name.empty() || name.size() > 255 || name[0] == '/' || name.back() == '/') return false;
   size_t from = 0;
   for (;;) {
     size_t slash = name.find('/', from);

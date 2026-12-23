@@ -284,6 +284,7 @@
       .item .what {
         flex: 1;
         min-width: 0;
+        overflow-wrap: anywhere;
       }
       .item .v {
         font-size: 16px;
@@ -2082,7 +2083,9 @@
         gone = ''; // a flashing the page waits for; a version started (the page is no longer served)
       const $ = id => document.getElementById(id);
       const tr = (k, ...a) => (T[k] ? T[k][lang] : k).replace(/%(\d)/g, (m, n) => a[n - 1]);
-      const enc = encodeURIComponent;
+      const enc = encodeURIComponent,
+        // a new name for the card: macOS may give an accent apart from its letter
+        joined = s => s.normalize('NFC');
       const size = n =>
         n >= 1073741824
           ? (n / 1073741824).toFixed(1) + ' GB'
@@ -2178,8 +2181,8 @@
         });
       }
 
-      async function api(method, url, timeout = 10000) {
-        const r = await fetch(url, { method, signal: AbortSignal.timeout(timeout) });
+      async function api(method, url, timeout = 10000, body) {
+        const r = await fetch(url, { method, body, signal: AbortSignal.timeout(timeout) });
         const j = await r.json().catch(() => null);
         if (!r.ok) throw new Error(j && j.error ? tr('e_' + j.error) : r.status);
         if (j === null) throw new Error('bad answer from ' + url);
@@ -2669,7 +2672,7 @@
           const to = (r.dir ? r.dir + '/' : '') + r.name;
           if (to === shown) return;
           try {
-            await api('POST', '/api/rename?' + q + '&to=' + enc(entry ? to : emu + '/' + to), 300000);
+            await api('POST', '/api/rename?' + q, 300000, joined(entry ? to : emu + '/' + to));
             toast(tr('renamed'));
           } catch (e) {
             toast(tr('error') + ': ' + e.message, true);
@@ -2978,7 +2981,7 @@
               row.remove();
               return;
             }
-            const path = to + '/' + (folder && to === target ? folder + '/' : '') + file.name;
+            const path = to + '/' + (folder && to === target ? folder + '/' : '') + joined(file.name);
             let res = await send(file, path, false, crc, row);
             if (res.status === 409 && (await ask(tr('replace', file.name), path, tr('replacebtn'))))
               res = await send(file, path, true, crc, row);
@@ -3162,7 +3165,7 @@
           // a bare name stays in this folder; a path with a slash is from the root of the card
           const to = r.to.includes('/') ? r.to.replace(/^\/+/, '') : (sdDir ? sdDir + '/' : '') + r.to;
           try {
-            await api('POST', '/api/sd?op=rename&path=' + enc(path) + '&to=' + enc(to), 120000);
+            await api('POST', '/api/sd?op=rename&path=' + enc(path), 120000, joined(to));
             toast(tr('renamed'));
           } catch (e) {
             toast(tr('error') + ': ' + e.message, true);
@@ -3199,7 +3202,7 @@
           $('sdqueue').append(row);
           sdBusy = sdBusy.then(async () => {
             const crc = hex8(crc32(new Uint8Array(await file.arrayBuffer()))),
-              path = (dir ? dir + '/' : '') + file.name;
+              path = (dir ? dir + '/' : '') + joined(file.name);
             let res = await send(file, path, false, crc, row, '/api/sd?op=upload&path=');
             if (res.status === 409 && (await ask(tr('replace', file.name), path, tr('replacebtn'))))
               res = await send(file, path, true, crc, row, '/api/sd?op=upload&path=');
@@ -3228,7 +3231,7 @@
         const name = r && r.name.replace(/^\/+|\/+$/g, '');
         if (!name) return;
         try {
-          await api('POST', '/api/sd?op=mkdir&path=' + enc((sdDir ? sdDir + '/' : '') + name));
+          await api('POST', '/api/sd?op=mkdir&path=' + enc((sdDir ? sdDir + '/' : '') + joined(name)));
         } catch (e) {
           toast(tr('error') + ': ' + e.message, true);
         }
