@@ -113,6 +113,7 @@ the table indicates is lost:
 | Path | What |
 |---|---|
 | `settings/<emulator>/<version>/` | the [settings saved](emulator-settings.md) for each version |
+| `roms/espectrum/<48k, 128k or tk>/` | the [custom ROMs](emulator-settings.md#custom-roms) chosen for ESPectrum, one in each folder; `roms/folder`, the last folder a ROM was chosen from |
 | `cache/` | the data obtained from each image (fingerprint, requirements); generated again when missing |
 | `screenshots/` | `screen-0001.bmp`... taken with Print Screen |
 | `update.bin` | a new loader waiting to be installed |

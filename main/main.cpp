@@ -5,7 +5,7 @@
 // Video mode at power on: 1, 2 or 3 held with Q (VGA 60 Hz), W (VGA 50 Hz) or E (CRT 15 kHz), or 4+W
 // (VGA 720x576 50 Hz), as in CPCESP. V alone, the first start or video=auto try the modes in turn.
 // Keys of the menu: arrows, PgUp/PgDn and Home/End choose, ENTER boots, F filter, V video mode,
-// O options, B Bluetooth, W WiFi mode, C thanks, F1 help, DEL deletes the settings of the version,
+// O options, B Bluetooth, R the custom ROMs of ESPectrum, W WiFi mode, C thanks, F1 help, DEL deletes the settings of the version,
 // CTRL+ALT+DEL or F12 restart. The files on the card are described in catalog.h.
 #include <algorithm>
 #include <stdio.h>
@@ -19,6 +19,7 @@
 #include "bt.h"
 #include "catalog.h"
 #include "config.h"
+#include "customrom.h"
 #include "fault.h"
 #include "faultlog.h"
 #include "fingerprint.h"
@@ -790,6 +791,16 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
   case fabgl::VK_b:
   case fabgl::VK_B:
     ui.bluetooth(config);
+    partial = false;
+    break;
+  case fabgl::VK_r:
+  case fabgl::VK_R:
+    // only on the emulator that has them
+    if (m.empty() || !hasCustomRoms(m.list[m.sel].key)) {
+      nothing = true;
+      break;
+    }
+    ui.customRoms();
     partial = false;
     break;
   case fabgl::VK_o:

@@ -20,6 +20,7 @@
 #include "btshare.h"
 #include "cardfile.h"
 #include "catalog.h"
+#include "customrom.h"
 #include "fingerprint.h"
 #include "flashsync.h"
 #include "input.h"
@@ -39,6 +40,7 @@ struct State {
   char name[64];
   uint8_t sha[32];             // hash of the app as it was flashed
   uint32_t srcSize, srcMtime;  // source file, to detect updates
+  uint32_t roms;               // CustomRoms::id of the custom ROMs in it
 };
 struct Info {
   uint32_t srcSize, srcMtime;
@@ -396,17 +398,49 @@ static bool knownZipImage(Version const & v, Info const & src, uint32_t & start,
   return true;
 }
 
+// roms: the custom ROMs to put in the image. left: one of them had no place in it.
 static Failure flashApp(std::string const & path, std::string const & entry, uint32_t start, uint32_t len, SwapUi & ui,
-                        const esp_partition_t * p, uint8_t sha[32]) {
+                        const esp_partition_t * p, uint8_t sha[32], CustomRoms const & roms = CustomRoms(),
+                        bool * left = nullptr) {
   BinFile f;
   if (!f.open(path, entry)) return fail(S_ERR_READ, fileName(path, entry));
   int64_t t = nowMs();
   // read forwards only: a zip entry is decompressed once
   Reader source = [&f, start](uint32_t o, uint8_t * d, uint32_t n) { return f.read(start + o, d, n); };
   SyncStats stats;
-  SyncResult r = flashSync(flashOf(p), len, source, progressOf(ui), stats);
+  SyncResult r;
+  bool twice = false;
+  if (roms.any()) {
+    // the ROMs go in as the image passes; out of the way before the check, which uses the SHA hardware too
+    std::unique_ptr<RomPatch> patch(new RomPatch(source, len));
+    CardFile files[ROM_SLOTS];
+    for (int i = 0; i < ROM_SLOTS; ++i) {
+      CustomRom const & rom = roms.rom[i];
+      if (rom.name.empty()) continue;
+      CardFile & file = files[i];
+      if (!file.open(romPath((RomSlot)i, rom.name))) return fail(S_ERR_READ, rom.name);
+      patch->set((RomSlot)i, rom.size, [&file](uint32_t o, uint8_t * d, uint32_t n) { return file.read(o, d, n); });
+    }
+    RomPatch & image = *patch;
+    r = flashSync(
+        flashOf(p), len, [&image](uint32_t o, uint8_t * d, uint32_t n) { return image.read(o, d, n); }, progressOf(ui),
+        stats);
+    twice = r == SYNC_OK && image.repeated();
+    for (int i = 0; i < ROM_SLOTS; ++i) {
+      if (roms.rom[i].name.empty()) continue;
+      LOG("custom ROM %s: %s, %s", ROM_SLOT[i].title, roms.rom[i].name.c_str(),
+          image.placed((RomSlot)i) ? "flashed" : "no place for it in this version");
+      if (left && !image.placed((RomSlot)i)) *left = true;
+    }
+  } else
+    r = flashSync(flashOf(p), len, source, progressOf(ui), stats);
   f.close();
   logSync("flash", stats, t);
+  if (twice) {
+    LOG("custom ROMs: a mark is twice in the image, flashed without them");
+    if (left) *left = true;
+    return flashApp(path, entry, start, len, ui, p, sha);
+  }
   if (r == SYNC_SOURCE_ERROR) return fail(S_ERR_READ, path);
   if (r != SYNC_OK) return fail(S_ERR_FLASH, std::string("write"));
   t = nowMs();
@@ -462,11 +496,19 @@ std::string loadedId() {
   return readLoaded(s) ? s.name : "";
 }
 
+static CustomRoms romsFor(Version const & version) {
+  return hasCustomRoms(emulatorKey(version.id)) ? loadCustomRoms() : CustomRoms();
+}
+
+// The version flashed, from the file as it is now and with these custom ROMs
+static bool sameImage(State const & s, Version const & version, Info const & src, CustomRoms const & roms) {
+  return version.id == s.name && src.srcSize == s.srcSize && src.srcMtime == s.srcMtime && roms.id == s.roms;
+}
+
 bool inEmulatorSlot(Version const & version) {
   State s;
   Info src;
-  return readLoaded(s) && version.id == s.name && srcInfo(version.path, src) && src.srcSize == s.srcSize &&
-         src.srcMtime == s.srcMtime;
+  return readLoaded(s) && srcInfo(version.path, src) && sameImage(s, version, src, romsFor(version));
 }
 
 // Writes "videomode" in the emulator settings, now in the NVS partition, and reads it back: the one
@@ -845,9 +887,10 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
   if (problem(version) == PROBLEM_PSRAM) return fail(S_ERR_PSRAM, shortName(name));
   State s;
   bool have = readLoaded(s);
-  // the one in the emulator slot, its file as it was: started without opening the file (a zip would
+  // the one in the emulator slot, its file and its custom ROMs as they were: started without opening the file (a zip would
   // be unzipped for it)
-  bool inFlash = have && name == s.name && src.srcSize == s.srcSize && src.srcMtime == s.srcMtime;
+  CustomRoms roms = romsFor(version);
+  bool inFlash = have && sameImage(s, version, src, roms);
   uint32_t start = 0, len = 0;
   Failure f = NO_FAILURE;
   if (!inFlash) {
@@ -937,6 +980,7 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
   strlcpy(n.name, name.c_str(), sizeof(n.name));
   n.srcSize = src.srcSize;
   n.srcMtime = src.srcMtime;
+  n.roms = roms.id;
   // nothing is saved while in FLASHING state, so a power cut cannot overwrite good copies
   esp_err_t e = writeState(n);
   if (e != ESP_OK) return fail(S_ERR_FLASH, e);
@@ -948,8 +992,10 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
   else if (!entry.empty())
     source += std::string(", ") + ui.translate(S_FROM) + " " + fileName(path, "");
   ui.step(S_FLASHING, source);
-  f = flashApp(path, entry, start, len, ui, slot0(), n.sha);
+  bool romLeft = roms.damaged;
+  f = flashApp(path, entry, start, len, ui, slot0(), n.sha, roms, &romLeft);
   if (failed(f)) return f;
+  if (romLeft) ui.notice(S_ROM_LEFT);
   ui.step(chosen.empty() ? S_SETTINGS_EMPTY : S_RESTORING, shortName(name));
   f = restoreNvs(chosen, sum, ui);
   if (failed(f)) return f;

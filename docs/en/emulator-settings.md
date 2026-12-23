@@ -83,6 +83,41 @@ assigned: see [Shared with the emulators](controllers.md#shared-with-the-emulato
 On a board without PSRAM the loader always turns the Bluetooth of the emulator off, because none can use it
 without PSRAM.
 
+## Custom ROMs
+ESPectrum can use a ROM of the user instead of those of its machines. Its own *Flash Custom ROM* does not work
+with the loader (_Problem flashing ROM. Code = 261_), because it needs a [second app
+partition](technical.md#flash-layout) that is not there. The loader puts the ROMs in instead, as it flashes
+ESPectrum.
+
+<img src="../images/custom-roms.png" width="480" alt="Custom ROMs screen">
+
+1. In the menu, press R on a version of ESPectrum, or open *Custom ROMs* in the Emulators section of the
+   options (the way with a joystick or a pad).
+2. Choose a place and press Enter: the explorer shows the folders and the `.rom` files of the card. Delete,
+   or *(none)* in the explorer, removes the ROM. The [web page](wifi.md#emulators) does the same, and can
+   send a ROM from the computer.
+3. Start ESPectrum from the menu. It is flashed again, only the part that changes, if the ROMs are not the
+   ones it has.
+4. In ESPectrum, choose the ROM named *Custom*.
+
+| Place | Size of the ROM | Versions of ESPectrum |
+|---|---|---|
+| 48K | up to 16 KB | 1.0.4 on |
+| 128K | 32 KB, or 16 KB | 1.0.4 on |
+| TK | up to 16 KB | 1.3 on |
+
+- The ROMs are the same for every version. One without the place of a ROM starts without it, and the loader
+  says so when it flashes that version.
+- The loader keeps its own copy: the original file can be moved or deleted.
+- The image of ESPectrum on the card does not change, nor its fingerprint mark.
+- A 128K ROM of 16 KB is only the first half, the menu and the editor. The loader completes it with the 48 BASIC
+  of the Spectrum 128K, as ESPectrum does, and the screen then shows *16 KB + BASIC 48*. It takes that BASIC from
+  any image of ESPectrum on the card, from 1.0 on, when the ROM is chosen, which takes a few seconds.
+- A name that does not fit in its row is shown with `~` in place of its middle. In the selected row it scrolls, to
+  show it whole.
+
+<img src="../images/custom-roms-explorer.png" width="480" alt="Explorer of the card for a custom ROM">
+
 ## Reference
 ### Where each emulator keeps its settings
 The settings are in the NVS partition of the flash, in a namespace of the emulator:

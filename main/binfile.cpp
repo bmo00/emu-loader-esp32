@@ -12,11 +12,11 @@
 // the state would stay in the internal RAM)
 #ifdef ESP_PLATFORM
 #include "esp_heap_caps.h"
-static void * unzipMemory(size_t bytes) {
+void * unzipMemory(size_t bytes) {
   return heap_caps_malloc_prefer(bytes, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
 }
 #else
-static void * unzipMemory(size_t bytes) { return malloc(bytes); }
+void * unzipMemory(size_t bytes) { return malloc(bytes); }
 #endif
 
 static uint16_t u16(const uint8_t * p) { return p[0] | p[1] << 8; }

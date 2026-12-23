@@ -58,7 +58,6 @@ Complete list of the functions of the loader, by subject. Each title links to th
 - Subfolders up to three levels deep, and versions sorted by date of publication.
 - Only the flash sectors that differ are written, and the result is verified. The version already loaded on the
   board starts without flashing.
-- Changes that an emulator makes to its own program (a custom ROM, for example) are kept.
 
 ### [Image identification](docs/en/menu.md#fingerprints-and-origin)
 - Each image is identified by its contents (SHA-256), regardless of the file name, against a list of more than
@@ -122,6 +121,7 @@ have each option:
 - **Images:** upload (also by dragging the files), download, rename, move and delete, even inside a zip.
 - Identification of the images before they are sent, and verification on the card when received.
 - **Start from the page:** start a version, or flash it without leaving the WiFi mode.
+- **[Custom ROMs](docs/en/emulator-settings.md#custom-roms) of ESPectrum**, 48K, 128K and TK, also from the menu (from 1.0.9).
 - **Logos:** any picture can be used as the logo of an emulator; the page converts it.
 - **Settings:** those of the loader, grouped by section.
 - [FTP server](docs/en/wifi.md#ftp), optional, for the files of the card from programs such as FileZilla (from 1.0.9).
@@ -194,6 +194,9 @@ have each option:
   ([What can run](docs/en/sd-card.md#what-can-run)).
 - The emulators cannot update themselves from their own menus: add the new image to the card, from
   the web page or from GitHub.
+- ESPectrum cannot flash a custom ROM from its menu either (_Problem flashing ROM. Code = 261_): the
+  [menu of the loader](docs/en/emulator-settings.md#custom-roms) does it (from 1.0.9). Both need a second copy of the
+  emulator in the flash, and [the loader takes that room](docs/en/technical.md#flash-layout).
 - Updating the loader over WiFi flashes the emulator loaded again the next time it is booted.
 - WiFi works on 2.4 GHz networks only.
 - Bluetooth works in the menu, not in the WiFi mode (the memory does not allow both), and remembers 4 devices; in

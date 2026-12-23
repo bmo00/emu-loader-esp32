@@ -39,6 +39,9 @@ as `/.loader/logos/<folder>.img`. It goes before the logo built in, so it also c
 ESPectrum, CPCESP or MSPX; *Remove logo* restores that one. The menu shows it the next time it
 starts. Without a logo, the card shows the name of the emulator.
 
+**Custom ROMs** (ESPectrum): the [48K, 128K and TK ROMs](emulator-settings.md#custom-roms) it is flashed with.
+*Upload* sends a `.rom` from the computer, *From the card* chooses one that is there, and *Remove* takes it away.
+
 **To add images**: *Upload files*, or drop them anywhere on the page, into the folder chosen.
 Before sending a file the page recognises it:
 

@@ -38,6 +38,10 @@ como `/.loader/logos/<carpeta>.img`. Tiene prioridad sobre el logo de serie, por
 sustituye al de ESPectrum, CPCESP o MSPX; *Quitar logo* recupera el de serie. El menú lo muestra la próxima vez que
 arranca. Sin logo, la tarjeta muestra el nombre del emulador.
 
+**ROMs personalizadas** (ESPectrum): las [ROMs 48K, 128K y TK](emulator-settings.md#roms-personalizadas) con las que
+se flashea. *Subir* envía un `.rom` desde el ordenador, *De la tarjeta* elige uno que ya está en ella, y *Quitar*
+lo retira.
+
 **Para añadir imágenes**: *Subir ficheros*, o arrastrarlas a cualquier parte de la página; se guardan
 en la carpeta seleccionada. Antes de enviar un fichero, la página lo identifica:
 

@@ -115,6 +115,7 @@ que indica la tabla:
 | Ruta | Contenido |
 |---|---|
 | `settings/<emulador>/<versión>/` | la [configuración guardada](emulator-settings.md) de cada versión |
+| `roms/espectrum/<48k, 128k o tk>/` | las [ROMs personalizadas](emulator-settings.md#roms-personalizadas) elegidas para ESPectrum, una en cada carpeta; `roms/folder`, la última carpeta de la que se eligió una |
 | `cache/` | los datos obtenidos de cada imagen (huella, requisitos); se genera de nuevo si falta |
 | `screenshots/` | las capturas hechas con Impr Pant (`screen-0001.bmp`...) |
 | `update.bin` | un loader nuevo pendiente de instalar |

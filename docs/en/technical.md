@@ -74,8 +74,9 @@ menu back.
 
 `nvs`, `otadata` and `esp0` are where the official emulator images expect them, so their programs
 run unchanged; that is also why an emulator has 1920 KB and no more. The official images have a
-second slot (`esp1`) where the emulators update themselves: here that room is the loader, so they
-cannot. The table is `partitions.csv`.
+second slot (`esp1`) where the emulators update themselves and ESPectrum flashes its custom ROMs: here that
+room is the loader, so they cannot, and the loader [puts the ROMs in](#custom-roms-of-espectrum) itself. The table
+is `partitions.csv`.
 
 Which program the bootloader starts:
 
@@ -181,6 +182,23 @@ Nothing is written to the eFuses, and other flash chips are left as they are. Th
 installer does the same before starting anything, so an emulator restarted by its own reset (ESPectrum's
 F12, which resets the whole chip) gets 3.3 V too; the loader's own check covers boards installed with an
 earlier bootloader, which a loader update does not replace.
+
+#### Custom ROMs of ESPectrum
+The program of ESPectrum has a place for each [custom ROM](emulator-settings.md#custom-roms): a mark of 8 letters
+(`ESPR_48K`, `ESPR_128`, `ESPR_TKX`) and, after it, 16, 32 and 16 KB of 0xFF. Its position changes with each
+version, so nothing is noted down about it. When ROMs are chosen, step 2 reads the image through `RomPatch`
+(`main/customrom.cpp`), which looks for the marks as the image passes, puts each ROM after its own (the rest of
+the place stays at 0xFF), and makes the checksum and the SHA-256 at the end of the image again. It checks the
+SHA-256 the image had, too: a damaged image still fails the check after flashing. If a mark is twice in the
+image, it is flashed without the ROMs.
+
+A 128K ROM of 16 KB is completed when it is chosen, so the copy on the card always has 32 KB (`.basic48`, next to it,
+says that it was). The loader does not carry the 48 BASIC of the Spectrum 128K: `findBasic48` looks for it in the images
+of ESPectrum on the card, by how it starts and its CRC32. Up to 1.4.15 it is there as it is; in 1.5 it is
+deflated, and it is that of the +2, which only differs in two texts, that are put back.
+
+`ldrstate` also keeps a CRC32 of the ROMs flashed. A version already in `esp0` starts without flashing only if it
+is that of the ROMs chosen now. Without ROMs, the image is flashed as it is on the card.
 
 An update file (`.upg`) is the program alone, the same bytes as its `.bin` from 0x40000 (checked
 with the `firmware.upg` of every ESPectrum release on GitHub): it is flashed the same way.
@@ -397,6 +415,8 @@ What the page asks the board. Errors answer with JSON, `{"error": "<code>"}`.
 |---|---|
 | `GET /api/info` | version, board, PSRAM, network (name and signal, or the own network), emulator loaded, screenshots, language, free space, emulators |
 | `GET /api/settings`, `POST /api/settings?<key>=<value>...` | the settings the page changes; answers with all of them |
+| `GET /api/roms` | the custom ROMs of ESPectrum: name and size of the one in each place, the size it takes and whether the 48 BASIC was added (`joined`) |
+| `POST /api/roms?slot=<48k\|128k\|tk>&op=<upload\|choose\|delete>&path=<path>` | the ROM of a place: the body, with its name in `path` (and `crc`, as in an upload), a file of the card, or none |
 | `GET /api/nvs[?from=flash\|<id>[&prev=1]]` | the settings of the emulators: where they can be read (the NVS partition of the version loaded, and the copy saved for each version), or the settings of one of them by namespace and key (blobs: size and start of their SHA-256 only) |
 | `GET /api/log`, `POST /api/log` | `/loader.old.log` and `/loader.log`; POST deletes them |
 | `GET /api/fault`, `POST /api/fault?op=clear` | the last fault of the loader (`/.loader/fault.txt`: version, the first 8 bytes of the SHA-256 of its ELF, menu or WiFi mode, reset reason, the addresses, how many since it was deleted), or `null`; POST deletes it |
