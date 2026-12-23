@@ -37,7 +37,7 @@
 static constexpr int SAFE_CARD_KHZ = 19000;     // the SD clock ESPectrum uses on these boards
 static constexpr int BOOT_KEYS_MS = 1500;       // how long the keys held at power on are read
 static constexpr int SCAN_VIDEO = -2;           // bootKeys(): V alone, look for a mode
-static constexpr int SCROLL_STEP_MS = 20;       // the computers scrolling on the selected card
+static constexpr int SCROLL_STEP_MS = 20;       // the computers on the selected card, and a long name
 static constexpr int STATS_MS = 500;            // the diagnosis panel (X) is updated twice a second
 static constexpr int ARROW_LIT_MS = 150;        // an arrow of the version box lit after a key
 static constexpr int MAX_WAIT_MS = 5000;        // longest wait for a key in the menu loop
@@ -841,7 +841,7 @@ static void runMenu(MenuState & m) {
     fabgl::VirtualKey k = PS2.keyboard()->getNextVirtualKey(&down, wait);
     inputPadScreen(PADSCREEN_OTHER);
     if (nowMs() >= scrollAt) {
-      ui.scrollModels();
+      ui.scroll();
       scrollAt = nowMs() + SCROLL_STEP_MS;
     }
     watch.bluetooth(m);

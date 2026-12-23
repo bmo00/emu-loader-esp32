@@ -1520,6 +1520,8 @@ static void testCharset() {
   CHECK(latin1("\u0301x") == "x");
   CHECK(latin1("Очень длинное имя, Щука и ЁЖ") == "Ochen dlinnoe imya, Shchuka i YoZh");  // Cyrillic
   CHECK(latin1("ПРОБА Їжак, ґ Ђ") == "PROBA Yizhak, g ?");
+  CHECK(shorten("ESPectrum beta1", 14) == "ESPectr~ beta1" && shorten("1.4.15", 6) == "1.4.15");
+  CHECK(shorten("1.4.14.pr12", 10) == "1.4.1~pr12" && shorten("abc", 1) == "~" && shorten("abc", 0).empty());
   CHECK(latin1("ゼビ 😀!") == "?? ?!");  // one mark a letter
   CHECK(latin1("a\xFF"
                "b\xC3") == "a?b?" &&

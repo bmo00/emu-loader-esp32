@@ -9,6 +9,10 @@
 std::string latin1(std::string const & utf8);
 std::string utf8(std::string const & latin1);  // back, for text cut in that codepage
 
+// Latin-1 text in `room` letters at most, "~" in place of its middle: names that only differ at the end
+// (beta1, beta2) are told apart.
+std::string shorten(std::string const & latin1, size_t room);
+
 // The first `bytes` bytes of the text at most, without cutting a letter in two.
 std::string utf8Cut(std::string const & s, size_t bytes);
 

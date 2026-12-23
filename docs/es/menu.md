@@ -120,7 +120,7 @@ Los valores próximos al límite se muestran en ámbar o en rojo.
 - su tipo: Release, RC, Pre, Beta o Alpha;
 - la fecha en que se publicó (`11/08/25`), si el loader la conoce.
 
-**De la versión seleccionada**, además, su nombre completo, dos marcas ([de dónde viene y su
+**De la versión seleccionada**, además, su nombre completo (si no cabe, se desplaza), dos marcas ([de dónde viene y su
 huella](#huellas-y-origen)) y alguno de estos textos:
 
 | Texto | Significado |

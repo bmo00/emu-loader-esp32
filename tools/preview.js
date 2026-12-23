@@ -573,7 +573,8 @@ function menu(
     const versionRow = (x0, y, w, r, on, marks = true) => {
       s.box(x0, y - 3, w, 15, on ? DARK : PANEL, on ? SELLINE : PANEL, on ? 1 : 0);
       const room = marks ? 10 : 14;
-      const name = r.v.length > room ? r.v.slice(0, room - 1) + '~' : r.v;
+      const name =
+        r.v.length > room ? r.v.slice(0, Math.ceil(room / 2)) + '~' + r.v.slice(-Math.floor((room - 1) / 2)) : r.v;
       s.text(x0 + 6, y, name, on ? SELTEXT : r.loaded ? GREEN : GREY, true);
       if (marks) {
         icon(s, x0 + 70, y + 1, 'origin:' + r.origin);
