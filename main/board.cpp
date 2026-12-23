@@ -50,6 +50,16 @@ BoardInfo detectBoard() {
   uint32_t id = 0;
   if (esp_flash_read_id(nullptr, &id) == ESP_OK) b.flashId = id;
 
+  // The keyboard expander of the ESPectrum+ first, on GPIO 27 and 0: GPIO 26, which the shift register
+  // of the other membrane moves, is the left channel of its stereo audio, and moving it is a click in
+  // the speaker. Held silent as the right one, or the amplifier hears the radio.
+  zxSetup(ZX_MCP23017);
+  if ((b.mcpKeyboard = zxMcpFound())) {
+    audioQuiet(GPIO_NUM_26, LEDC_CHANNEL_6);
+    zxScan(b.rows);  // every half row, for the log
+    return b;
+  }
+
   zxSetup(ZX_SHIFT_REGISTER);
   uint8_t none[8];
   zxScan(none);  // leaves every row high
@@ -63,17 +73,9 @@ BoardInfo detectBoard() {
   bool c35 = gpio_get_level(GPIO_NUM_35);
   b.columns = (c34 ? 1 : 0) | (c35 ? 2 : 0) | (c39 ? 4 : 0);
   b.zxKeyboard = c34 && c35 && c39;
-  if (!b.zxKeyboard) {
-    // GPIO 27 and 0 are also the I2C bus of the keyboard expander of the ESPectrum+
-    zxSetup(ZX_MCP23017);
-    b.mcpKeyboard = zxMcpFound();
-  }
-  zxScan(b.rows);  // every half row, for the log
+  zxScan(b.rows);
   // the pins go back to how they were: GPIO 26 and 27 are also the second PS/2 port
-  if (!b.zxKeyboard && !b.mcpKeyboard) zxRelease();
-  // the ESPectrum+ has stereo audio, its left channel on GPIO 26 (free there: the keyboard expander is
-  // on GPIO 27 and 0): that input of the amplifier held too, or it hears the radio
-  if (b.mcpKeyboard) audioQuiet(GPIO_NUM_26, LEDC_CHANNEL_6);
+  if (!b.zxKeyboard) zxRelease();
   return b;
 }
 
