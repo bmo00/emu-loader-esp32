@@ -123,7 +123,7 @@ works (the option *Kbd / DB9 adapter* in the emulators):
 
 The loader finds the adapter when its first button is pressed.
 
-**In the emulators.** With the option *Turn on DB9 adapter or mouse in emulators*, the loader leaves the
+**In the emulators.** With the option *Set up DB9 and mouse*, the loader leaves the
 adapter already selected in the emulator it boots (its *second PS/2 device*). It must have detected it
 before, and it changes nothing if another device other than the mouse is selected in the emulator. It works in
 ESPectrum, in CPCESP from 1.0.rc2 and in MSPX from 0.1.
