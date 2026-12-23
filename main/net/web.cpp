@@ -27,6 +27,7 @@
 #include "cardfile.h"
 #include "catalog.h"
 #include "config.h"
+#include "customrom.h"
 #include "emulators.h"
 #include "faultlog.h"
 #include "files.h"
@@ -1282,6 +1283,59 @@ static esp_err_t logo(httpd_req_t * r) {
   return json(r, "{}");
 }
 
+// The custom ROMs of ESPectrum (customrom.h). GET: what each place has. POST, with slot=: op=upload, the
+// body is the ROM and path= its name; op=choose, path= is a file of the card; op=delete. ESPectrum gets
+// them the next time it starts from the menu.
+static esp_err_t roms(httpd_req_t * r) {
+  std::lock_guard<std::recursive_mutex> g(card);
+  cardCheck();
+  if (r->method == HTTP_GET) {
+    std::string s = "[";
+    for (int i = 0; i < ROM_SLOTS; ++i) {
+      CustomRom rom = romChosen((RomSlot)i);
+      s += std::string(i ? "," : "") + "{\"slot\":\"" + ROM_SLOT[i].key + "\",\"title\":\"" + ROM_SLOT[i].title +
+           "\",\"max\":" + decimal(ROM_SLOT[i].size) + ",\"whole\":" + (ROM_SLOT[i].whole ? "true" : "false") +
+           ",\"name\":" + jsonString(rom.name) + ",\"size\":" + decimal(rom.size) +
+           ",\"joined\":" + (rom.joined ? "true" : "false") + "}";
+    }
+    return json(r, s + "]");
+  }
+  int at = romSlotByKey(query(r, "slot"));
+  if (at < 0) return error(r, "400 Bad Request", "path");
+  RomSlot slot = (RomSlot)at;
+  std::string op = query(r, "op"), rel = query(r, "path"), name = baseName(rel);
+  if (op == "delete") {
+    if (!romRemove(slot)) return error(r, "500 Internal Server Error", "write");
+    LOG("web: custom ROM %s removed", ROM_SLOT[at].title);
+    return json(r, "{}");
+  }
+  auto failed = [r](RomResult result) {
+    if (result == ROM_NO_BASIC) return error(r, "422 Unprocessable Entity", "rombasic");
+    return error(r, "500 Internal Server Error", "write");
+  };
+  RomResult result;
+  std::string path = sdPath(rel, false);
+  if (path.empty() || rel.empty() || name[0] == '.' || (op != "upload" && op != "choose"))
+    return error(r, "400 Bad Request", "path");
+  if (op == "upload") {
+    if (!romSizeFits(slot, r->content_len)) return error(r, "422 Unprocessable Entity", "romsize");
+    esp_err_t e = receive(r, romIncoming(slot), name);
+    if (e != ESP_OK) return e == ESP_FAIL ? ESP_FAIL : ESP_OK;
+    working(N_COUNT, "", 0, 0);
+    result = romPlace(slot, name);
+    if (result != ROM_OK) return failed(result);
+    event(N_RECEIVED, name);
+  } else {
+    struct stat st;
+    if (stat(path.c_str(), &st) != 0 || S_ISDIR(st.st_mode)) return error(r, "404 Not Found", "missing");
+    if (!romSizeFits(slot, st.st_size)) return error(r, "422 Unprocessable Entity", "romsize");
+    result = romChoose(slot, path);
+    if (result != ROM_OK) return failed(result);
+  }
+  LOG("web: custom ROM %s: %s", ROM_SLOT[at].title, rel.c_str());
+  return json(r, "{}");
+}
+
 // The settings of loader.ini that make sense from the page (not the network: it is in use)
 static std::string settingsJson(Config const & c) {
   return std::string("{\"language\":\"") + LANG_CODE[c.lang] + "\",\"theme\":\"" + THEME_KEYS[c.theme] +
@@ -1383,7 +1437,7 @@ bool webStart(Lang lang, int kHz) {
   httpd_config_t c = HTTPD_DEFAULT_CONFIG();
   c.stack_size = 6144;
   c.core_id = 0;            // with WiFi: core 1 generates the picture (see github.cpp)
-  c.max_uri_handlers = 34;  // the routes of uris[] below, and room for two more
+  c.max_uri_handlers = 36;  // the routes of uris[] below, and room for two more
   c.lru_purge_enable = true;
   c.open_fn = connected;
   c.recv_wait_timeout = 10;
@@ -1417,6 +1471,8 @@ bool webStart(Lang lang, int kHz) {
     { "/api/settings", HTTP_POST, settingsApi, nullptr },
     { "/api/logo", HTTP_GET, logo, nullptr },
     { "/api/logo", HTTP_POST, logo, nullptr },
+    { "/api/roms", HTTP_GET, roms, nullptr },
+    { "/api/roms", HTTP_POST, roms, nullptr },
     { "/api/nvs", HTTP_GET, nvsApi, nullptr },
     { "/api/nvs", HTTP_POST, nvsEditApi, nullptr },
     { "/api/stats", HTTP_GET, statsApi, nullptr },

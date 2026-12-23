@@ -25,6 +25,9 @@ public:
   // Bluetooth pads (bt.h): on or off, pair one, the pads paired and forget one; from the options
   // or with B. Turning Bluetooth on or off saves loader.ini and restarts the menu.
   void bluetooth(Config & c);
+  // The custom ROMs of ESPectrum (customrom.h): one per place, chosen on the card; from the options or
+  // with R
+  void customRoms();
   void loadImages(std::vector<Emulator> const & list);
   void message(Str s);
   // Start-up screen: what is ready, one row at a time (value empty: still working on it)
@@ -62,6 +65,7 @@ public:
   std::string pinned;  // version shown whatever the filter says (default= in loader.ini)
 
 private:
+  void chooseRom(int slot);  // the explorer of the card
   bool yesNo();
   void icon(int x, int y, int kind, RGB888 color);
   int cardKey[3] = { -1, -1, -1 };                 // what each card slot shows, to redraw only changes
@@ -71,16 +75,22 @@ private:
   int modelsX = -1;
   int64_t modelsStart = 0;  // ms when they started scrolling
   // The name of the selected version when it does not fit in its line: its text (empty: it fits), where,
-  // its width in letters and its font
+  // its width in letters, its font and its colours. Also the selected row of the custom ROMs
   struct LongName {
     std::string text;
     int x, y, chars;
     bool small;
+    RGB888 color, background;
   } name = {};
   int64_t nameStart = 0;  // ms when it was selected
   void scrollModels();
   void scrollName();
   void longName(LongName const & n);
+  // The next key, with the long name of the screen moving until it comes
+  fabgl::VirtualKey keyWhileScrolling(bool * down);
+  // The name of a ROM in its row, in `chars` letters: the selected one scrolls if it does not fit, the
+  // others lose their middle
+  void romName(int x, int y, int chars, std::string const & file, RGB888 color, bool selected);
   int barDrawn = -1;                                     // progress bar (Screen::bar)
   int subtitle = -1;                                     // countdown shown in place of the subtitle (0: the subtitle)
   int filterX = -1, filterChars_ = 0, filterShown = -1;  // the filter cell of the grid

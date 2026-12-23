@@ -74,8 +74,9 @@ al menú.
 
 `nvs`, `otadata` y `esp0` están donde los esperan las imágenes oficiales de los emuladores, así que
 sus programas funcionan sin cambios; por eso también un emulador tiene 1920 KB y no más. Las imágenes
-oficiales tienen una segunda partición (`esp1`) donde los emuladores se actualizan solos: aquí ese sitio es
-el loader, así que no pueden. La tabla es `partitions.csv`.
+oficiales tienen una segunda partición (`esp1`) donde los emuladores se actualizan solos y ESPectrum flashea
+sus ROMs personalizadas: aquí ese sitio es el loader, así que no pueden, y es el
+loader quien [incluye las ROMs](#roms-personalizadas-de-espectrum). La tabla es `partitions.csv`.
 
 Qué programa arranca el bootloader:
 
@@ -182,6 +183,23 @@ registros). No se escribe nada en los eFuses, y otras flash se dejan como están
 hace lo mismo antes de arrancar nada, así que un emulador reiniciado con su propio reset (el F12 de
 ESPectrum, que reinicia todo el chip) también tiene los 3,3 V; la comprobación del loader cubre las
 placas instaladas con un bootloader anterior, que una actualización del loader no cambia.
+
+#### ROMs personalizadas de ESPectrum
+El programa de ESPectrum tiene un hueco para cada [ROM personalizada](emulator-settings.md#roms-personalizadas): una
+marca de 8 letras (`ESPR_48K`, `ESPR_128`, `ESPR_TKX`) y, detrás, 16, 32 y 16 KB de 0xFF. Su posición cambia en
+cada versión, por lo que no se anota en ningún sitio. Cuando hay ROMs elegidas, el paso 2 lee la imagen a través
+de `RomPatch` (`main/customrom.cpp`), que busca las marcas según pasa la imagen, coloca cada ROM detrás de la suya
+(el resto del hueco sigue a 0xFF) y vuelve a calcular la suma de control y el SHA-256 del final. También comprueba
+el SHA-256 que traía la imagen: una imagen dañada sigue sin pasar la comprobación posterior. Si una marca está dos
+veces, la imagen se flashea sin las ROMs.
+
+Una ROM 128K de 16 KB se completa al elegirla, así que la copia de la tarjeta siempre tiene 32 KB (`.basic48`, a su
+lado, indica que se completó). El loader no lleva dentro el BASIC 48 del Spectrum 128K: `findBasic48` lo busca en las
+imágenes de ESPectrum de la tarjeta, por cómo empieza y por su CRC32. Hasta la 1.4.15 está tal cual; en la 1.5 está
+comprimido (deflate) y es el del +2, que solo se diferencia en dos textos, que se reponen.
+
+`ldrstate` guarda además un CRC32 de las ROMs flasheadas. Una versión que ya está en `esp0` arranca sin flashear
+solo si coincide con el de las ROMs elegidas ahora. Sin ROMs, la imagen se flashea tal como está en la tarjeta.
 
 Un fichero de actualización (`.upg`) es el programa solo, los mismos bytes que su `.bin` desde
 0x40000 (comprobado con el `firmware.upg` de cada release de ESPectrum en GitHub): se flashea igual.
@@ -407,6 +425,8 @@ Lo que la página le pide a la placa. Los errores responden con JSON, `{"error":
 |---|---|
 | `GET /api/info` | versión, placa, PSRAM, red (nombre y señal, o la red propia), emulador cargado, capturas, idioma, espacio libre, emuladores |
 | `GET /api/settings`, `POST /api/settings?<clave>=<valor>...` | los ajustes que cambia la página; responde con todos |
+| `GET /api/roms` | las ROMs personalizadas de ESPectrum: nombre y tamaño de la de cada hueco, el tamaño que admite y si se le añadió el BASIC 48 (`joined`) |
+| `POST /api/roms?slot=<48k\|128k\|tk>&op=<upload\|choose\|delete>&path=<ruta>` | la ROM de un hueco: el cuerpo, con su nombre en `path` (y `crc`, como en una subida), un fichero de la tarjeta, o ninguna |
 | `GET /api/nvs[?from=flash\|<id>[&prev=1]]` | la configuración de los emuladores: de dónde se puede leer (la partición NVS de la versión cargada y la copia guardada de cada versión), o los ajustes de una de ellas por espacio y clave (de los blobs, solo el tamaño y el principio de su SHA-256) |
 | `GET /api/log`, `POST /api/log` | `/loader.old.log` y `/loader.log`; POST los borra |
 | `GET /api/fault`, `POST /api/fault?op=clear` | el último fallo del loader (`/.loader/fault.txt`: versión, los 8 primeros bytes del SHA-256 de su ELF, menú o modo WiFi, motivo del reinicio, las direcciones, cuántos desde que se borró), o `null`; POST lo borra |

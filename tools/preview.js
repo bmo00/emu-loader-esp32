@@ -745,6 +745,7 @@ function help(s, section = 0) {
       'C',
       'W',
       'B',
+      'R',
       '1-4+Q/W/E',
       'X',
       'PrtScr',
@@ -764,15 +765,17 @@ function help(s, section = 0) {
       'CREDITS',
       'WIFI',
       'BLUETOOTH',
+      'ROMS',
       'BOOT_KEYS',
       'STATS',
       'CAPTURE',
     ];
     keys.forEach((k, i) => {
-      const y = TOP + i * 11;
+      const y = TOP - 1 + i * 10;
       if (i < 2) ARROWS(RX, y, i === 0 ? 0 : 2, i === 0 ? 1 : 3);
       else s.text(RX, y, k, CYAN, true);
-      s.text(RX + 78, y, s.tr(`S_H_${names[i]}`), i % 2 ? GREY : WHITE, true);
+      const label = s.tr(`S_H_${names[i]}`) + (names[i] === 'ROMS' ? ' (ESPectrum)' : '');
+      s.text(RX + 78, y, label, i % 2 ? GREY : WHITE, true);
     });
   } else if (section === 1) {
     const COL = [186, 230, 274];
@@ -901,6 +904,7 @@ const OPTIONS = [
   [3, 'check', 'S_SHORT_RSTOFF', false, 'S_HELP_RSTOFF'],
   [3, 'check', 'S_SHORT_BOARD_SYNC', true, 'S_HELP_BOARD_SYNC'],
   [3, 'check', 'S_SHORT_STARTMSG', true, 'S_HELP_STARTMSG'],
+  [3, 'link', 'S_H_ROMS', null, 'S_HELP_ROMS'],
   [4, 'link', 'S_H_BLUETOOTH', null, 'S_HELP_BLUETOOTH'],
   [5, 'check', 'S_SHORT_FTP', true, 'S_HELP_FTP'],
   [5, 'value', 'S_FTP_ACCESS', s => s.tr('S_FTP_WITH_USER'), 'S_HELP_FTP_ACCESS'],
@@ -1055,6 +1059,51 @@ function bluetooth(s, { on = true, share = true, pads = [], sel = 0, left = 0, s
   if (state) s.centered(160, 190, s.tr(state), state === 'S_BT_FAILED' ? RED : AMBER, true);
   else if (left) s.centered(160, 190, s.tr('S_BT_PAIR_HINT'), AMBER, true);
   s.centered(160, 212, s.tr(sel >= 3 ? 'S_BT_HELP_FORGET' : 'S_BT_HELP'), GREY, true);
+  versionLabel(s);
+}
+
+// The custom ROMs of ESPectrum (R), as Ui::customRoms: [name, size] of each place, null without one
+function customRoms(s, roms, sel) {
+  s.fill(0, 0, 320, 240, BLACK);
+  header(s, s.tr('S_H_ROMS'), WHITE);
+  ['48K', '128K', 'TK'].forEach((title, i) => {
+    const y = 40 + i * 22,
+      on = i === sel;
+    if (on) s.box(12, y - 6, 296, 20, DARK, SELLINE);
+    s.text(26, y, title, on ? SELTEXT : CYAN);
+    if (!roms[i]) return s.text(74, y + 1, s.tr('S_ROM_NONE'), GREY, true);
+    const [name, size] = roms[i];
+    s.text(74, y + 1, name, on ? SELTEXT : WHITE, true);
+    s.text(300 - size.length * 6, y + 1, size, GREEN, true);
+  });
+  let rest = s.tr('S_ROM_NOTE');
+  for (let y = 122; rest; y += 10) {
+    let n = rest.length;
+    if (n > 46) n = Math.max(...[' ', '/', '.', '_', '-'].map(c => rest.lastIndexOf(c, 45))) + 1;
+    s.centered(160, y, rest.slice(0, n).trimEnd(), GREY, true);
+    rest = rest.slice(n);
+  }
+  s.centered(160, 212, s.tr(roms[sel] ? 'S_ROM_HELP' : 'S_BT_HELP'), GREY, true);
+  versionLabel(s);
+}
+
+// Its explorer of the card, as Ui::chooseRom. list: [name, size], the size empty for a folder and `bad`
+// for a ROM that does not fit
+function chooseRom(s, { title, path, list, sel, none = false }) {
+  s.fill(0, 0, 320, 240, BLACK);
+  header(s, `${s.tr('S_H_ROMS')}: ${title}`, WHITE);
+  s.text(14, 30, path, AMBER, true);
+  s.text(306 - `${list.length}`.length * 6, 30, `${list.length}`, GREY, true);
+  const rows = [...(none ? [[s.tr('S_ROM_NONE'), null]] : []), ['..', null], ...list];
+  rows.forEach(([name, size, bad], i) => {
+    const y = 46 + i * 12,
+      on = i === sel;
+    if (on) s.box(12, y - 2, 296, 12, DARK, SELLINE);
+    if (size === '') s.tri(19, y + 4, 1, on ? SELTEXT : CYAN);
+    s.text(26, y, name, bad ? DIM : on ? SELTEXT : size ? WHITE : CYAN, true);
+    if (size) s.text(300 - size.length * 6, y, size, bad ? DIM : GREEN, true);
+  });
+  s.centered(160, 208, s.tr('S_ROM_PICK_HELP'), GREY, true);
   versionLabel(s);
 }
 
@@ -1647,6 +1696,21 @@ const FIT_OFFERS = [
   ['CPCESP', '0.85', 'new', 2],
   ['ESPectrum', '1.0beta5', 'new', 4],
 ];
+const ROMS_CHOSEN = [['Gosh Wonderful.rom', '16 KB'], ['Derby menu.rom', '16 KB + BASIC 48'], null];
+const ROM_PICK = {
+  title: '48K',
+  path: '/ROMs/Spectrum',
+  list: [
+    ['Diagnostics', ''],
+    ['Old', ''],
+    ['128 Spanish.rom', '32 KB', true],
+    ['Gosh Wonderful.rom', '16 KB'],
+    ['Looking Glass.rom', '16 KB'],
+    ['OpenSE.rom', '16 KB'],
+  ],
+  sel: 5,
+  none: true,
+};
 const shots = [
   [
     '16-bluetooth-es',
@@ -1683,7 +1747,13 @@ const shots = [
       foot(s, { board: 'ESPectrum (PSRAM)', video: 'CRT 384x288 50Hz', bt: 2 });
     },
   ],
-  ['19-options-bluetooth-it', 'it', s => options(s, 17)],
+  ['19-options-bluetooth-it', 'it', s => options(s, 18)],
+  ...['en', 'es', 'pt', 'it', 'fr'].flatMap(l => [
+    [`22-roms-${l}`, l, s => customRoms(s, ROMS_CHOSEN, 0)],
+    [`23-roms-explorer-${l}`, l, s => chooseRom(s, ROM_PICK)],
+    [`24-options-roms-${l}`, l, s => options(s, 17)],
+    [`25-help-keys-${l}`, l, s => help(s)],
+  ]),
   ['7-help-en', 'en', help],
   [
     '15-marks-es',
@@ -1892,6 +1962,8 @@ const shots = [
       }),
   ],
   ['readme-help', 'en', s => help(s, 1)],
+  ['readme-custom-roms', 'en', s => customRoms(s, ROMS_CHOSEN, 0)],
+  ['readme-custom-roms-explorer', 'en', s => chooseRom(s, ROM_PICK)],
   [
     'marks-es',
     'es',

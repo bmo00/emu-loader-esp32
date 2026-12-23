@@ -61,7 +61,6 @@ Relación completa de las funciones del loader, por temas. Cada título enlaza c
 - Subcarpetas de hasta tres niveles y versiones ordenadas por fecha de publicación.
 - Solo se escriben los sectores de la flash que difieren, y se verifica el resultado. La versión ya cargada en la
   placa se inicia sin flashear.
-- Las modificaciones que un emulador hace en su propio programa (por ejemplo, una ROM personalizada) se conservan.
 
 ### [Identificación de imágenes](docs/es/menu.md#huellas-y-origen)
 - Cada imagen se identifica por su contenido (SHA-256), con independencia del nombre del fichero, mediante una
@@ -126,6 +125,8 @@ disponen de cada opción:
   un zip.
 - Identificación de las imágenes antes del envío y verificación en la tarjeta al recibirlas.
 - **Inicio desde la página:** iniciar una versión, o flashearla sin salir del modo WiFi.
+- **[ROMs personalizadas](docs/es/emulator-settings.md#roms-personalizadas) de ESPectrum**, 48K, 128K y TK, también desde
+  el menú (a partir de la 1.0.9).
 - **Logos:** cualquier imagen puede utilizarse como logo de un emulador; la página realiza la conversión.
 - **Ajustes:** los del loader, agrupados por secciones.
 - [Servidor FTP](docs/es/wifi.md#ftp), opcional, para los ficheros de la tarjeta desde programas como FileZilla
@@ -199,6 +200,10 @@ disponen de cada opción:
   pueden arrancar ([Qué puede arrancar](docs/es/sd-card.md#qué-puede-arrancar)).
 - Los emuladores no pueden actualizarse desde sus propios menús: la imagen nueva se añade a la
   tarjeta desde la página web o desde GitHub.
+- ESPectrum tampoco puede flashear una ROM personalizada desde su menú (_Problem flashing ROM. Code = 261_).
+  Se hace desde el [menú del loader](docs/es/emulator-settings.md#roms-personalizadas) (a partir de la 1.0.9).
+  Ambas cosas necesitan una segunda copia del emulador en la flash, y
+  [ese espacio lo ocupa el loader](docs/es/technical.md#mapa-de-la-flash).
 - Actualizar el loader por WiFi hace que el emulador cargado se vuelva a flashear la próxima vez que
   se arranque.
 - El WiFi solo funciona en redes de 2,4 GHz.

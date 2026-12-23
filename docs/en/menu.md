@@ -77,6 +77,7 @@ arrows change the section.
 | O | [options](#options) |
 | W | [WiFi mode and web page](wifi.md) |
 | B | [Bluetooth](controllers.md#bluetooth) |
+| R | [custom ROMs](emulator-settings.md#custom-roms), on ESPectrum |
 | C | thanks screen |
 | X | [diagnosis panel](#diagnosis-panel) |
 | F1 | help, with these keys |

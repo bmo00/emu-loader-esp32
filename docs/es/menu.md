@@ -78,6 +78,7 @@ Ayuda. Las flechas cambian de sección.
 | O | [opciones](#opciones) |
 | W | [modo WiFi y página web](wifi.md) |
 | B | [Bluetooth](controllers.md#bluetooth) |
+| R | [ROMs personalizadas](emulator-settings.md#roms-personalizadas), en ESPectrum |
 | C | agradecimientos (demo) |
 | X | [panel de diagnóstico](#panel-de-diagnóstico) |
 | F1 | ayuda, con estas teclas |
