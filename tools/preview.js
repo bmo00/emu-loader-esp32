@@ -887,7 +887,6 @@ const OPTIONS = [
   [0, 'lang', 'S_OPT_LANGUAGE'],
   [0, 'value', 'S_OPT_AUTOBOOT', s => '3 s'],
   [0, 'check', 'S_SHORT_LOG', false, 'S_OPT_LOG'],
-  [0, 'check', 'S_SHORT_FTP', false, 'S_OPT_FTP'],
   [0, 'link', 'S_OPT_HELP_LINK', null, 'S_HELP_HELP_LINK'],
   [1, 'value', 'S_OPT_THEME', s => s.tr('S_THEME_GRAFITO'), 'S_HELP_THEME'],
   [1, 'value', 'S_OPT_MENU', s => s.tr('S_MENU_LIST'), 'S_HELP_MENU'],
@@ -903,12 +902,24 @@ const OPTIONS = [
   [3, 'check', 'S_SHORT_BOARD_SYNC', true, 'S_HELP_BOARD_SYNC'],
   [3, 'check', 'S_SHORT_STARTMSG', true, 'S_OPT_STARTMSG'],
   [4, 'link', 'S_H_BLUETOOTH'],
-  [5, 'check', 'S_SHORT_LOADER_OFFER', true, 'S_OPT_LOADER_OFFER'],
-  [5, 'check', 'S_SHORT_UPDATE_CHECK', false, 'S_OPT_UPDATE_CHECK'],
-  [5, 'check', 'S_SHORT_DB_UPDATE', true, 'S_OPT_DB_UPDATE'],
-  [5, 'check', 'S_SHORT_PRERELEASES', false, 'S_OPT_PRERELEASES'],
+  [5, 'check', 'S_SHORT_FTP', true, 'S_OPT_FTP'],
+  [5, 'value', 'S_FTP_ACCESS', s => s.tr('S_FTP_WITH_USER'), 'S_HELP_FTP_ACCESS'],
+  [5, 'value', 'S_FTP_USER', s => 'retro', 'S_HELP_FTP_USER'],
+  [5, 'value', 'S_FTP_PASSWORD', s => '******', 'S_HELP_FTP_PASSWORD'],
+  [6, 'check', 'S_SHORT_LOADER_OFFER', true, 'S_OPT_LOADER_OFFER'],
+  [6, 'check', 'S_SHORT_UPDATE_CHECK', false, 'S_OPT_UPDATE_CHECK'],
+  [6, 'check', 'S_SHORT_DB_UPDATE', true, 'S_OPT_DB_UPDATE'],
+  [6, 'check', 'S_SHORT_PRERELEASES', false, 'S_OPT_PRERELEASES'],
 ];
-const SECTIONS = ['S_SEC_GENERAL', 'S_SEC_LOOK', 'S_SEC_VIDEO', 'S_SEC_EMULATORS', 'S_SEC_BLUETOOTH', 'S_SEC_UPDATES'];
+const SECTIONS = [
+  'S_SEC_GENERAL',
+  'S_SEC_LOOK',
+  'S_SEC_VIDEO',
+  'S_SEC_EMULATORS',
+  'S_SEC_BLUETOOTH',
+  'S_SEC_FTP',
+  'S_SEC_UPDATES',
+];
 function options(s, sel, { inside = true, moving = false, crt = moving } = {}) {
   const NAMES = { en: 'English', es: 'Español', pt: 'Português', it: 'Italiano', fr: 'Français' };
   const TOP = 30,
@@ -1386,7 +1397,7 @@ function networks(s, list, sel, current) {
   foot(s, { keyboard: true });
 }
 
-// NetUi::input: a line of text and the keyboard on the screen under it (osk.h, NetUi::drawOsk)
+// Screen::input: a line of text and the keyboard on the screen under it (osk.h, Screen::drawOsk)
 const OSK_PAGES = [
   ['1234567890', 'qwertyuiop', 'asdfghjkl-', 'zxcvbnm._@'],
   ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL-', 'ZXCVBNM._@'],
@@ -1977,7 +1988,7 @@ const shots = [
         btConnected: 1,
       }),
   ],
-  ['readme-options', 'en', s => options(s, 4)],
+  ['readme-options', 'en', s => options(s, 3)],
   ['readme-video', 'en', s => videoModes(s, 6, 1, true)],
   ['8-scan-es', 'es', scan],
   ['7-help-es', 'es', help],
@@ -2001,16 +2012,18 @@ const shots = [
       keepMode(s);
     },
   ],
-  ['30-options-top-es', 'es', s => options(s, 4)],
+  ['30-options-top-es', 'es', s => options(s, 3)],
   ['34-versions-fit-unknown-es', 'es', s => versions(s, FIT_OFFERS, 2)],
   ['35-versions-fit-no-fr', 'fr', s => versions(s, FIT_OFFERS, 3)],
   ['36-versions-fit-ask-es', 'es', s => versions(s, FIT_OFFERS, 5, true)],
   ['32-first-language-es', 'es', s => firstLanguage(s, 1, 10)],
   ['readme-first-language', 'en', s => firstLanguage(s, 0, 7)],
   ['33-first-language-fr', 'fr', s => firstLanguage(s, 4, 6)],
-  ['31-options-down-es', 'es', s => options(s, 16)],
-  ['31-options-sections-es', 'es', s => options(s, 8, { inside: false })],
-  ['31-options-moving-fr', 'fr', s => options(s, 11, { moving: true })],
+  ['31-options-down-es', 'es', s => options(s, 15)],
+  ['31-options-ftp-es', 'es', s => options(s, 19)],
+  ['31-options-ftp-fr', 'fr', s => options(s, 21)],
+  ['31-options-sections-es', 'es', s => options(s, 7, { inside: false })],
+  ['31-options-moving-fr', 'fr', s => options(s, 10, { moving: true })],
   [
     '40-menu-carousel-es',
     'es',

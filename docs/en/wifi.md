@@ -169,10 +169,13 @@ starts at once, without restarting) or with [`ftp=1`](loader-ini.md#ftp). The sc
 |---|---|
 | Protocol, encryption | FTP, plain (without TLS) |
 | Server, port | `esp32loader.local` or the address on the screen, 21 |
-| User, password | any, unless they are set in the settings |
+| User, password | any (anonymous), unless they are set |
 | Mode | passive (the usual one) |
 | Connections at a time | 2 with PSRAM, 1 without it. They need no setting: when there is no more room, one that is doing nothing gives its place to the new one |
 
+- **Who gets in.** It is anonymous until a user, a password or both are set, in the section *FTP* of the options
+  (*Access*: *with a user*) or on the page. Going back to anonymous deletes them. The password is kept in the
+  flash of the board and is never shown.
 - **What can be changed:** the whole card, except the files of the loader (`/.loader`), which are read only. In
   the folder of each emulator (`/.loader/firmwares/<emulator>`) only its images are taken: `.bin`, `.upg` and `.zip`.
 - **Uploads** are checked on the card before they replace the old file. One that is cut leaves the old file as it

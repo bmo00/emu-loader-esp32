@@ -71,7 +71,8 @@ functions, hold 2 and move the stick or press 1:
 The screens show the buttons or keys of the last device used: joystick, pad or keyboard.
 The help of the menu has a section with the buttons of each pad.
 
-The WiFi password can also be typed with a joystick or a pad, on an on-screen keyboard: see
+The password of the WiFi, and the user and the password of the [FTP server](wifi.md#ftp), can also be typed
+with a joystick or a pad, on an on-screen keyboard. A Bluetooth keyboard writes them as a US one. See
 [Network](wifi.md#network).
 
 ## ZX Spectrum keyboard
