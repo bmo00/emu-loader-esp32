@@ -126,11 +126,10 @@ disponen de cada opción:
 - Identificación de las imágenes antes del envío y verificación en la tarjeta al recibirlas.
 - **Inicio desde la página:** iniciar una versión, o flashearla sin salir del modo WiFi.
 - **[ROMs personalizadas](docs/es/emulator-settings.md#roms-personalizadas) de ESPectrum**, 48K, 128K y TK, también desde
-  el menú (a partir de la 1.0.9).
+  el menú.
 - **Logos:** cualquier imagen puede utilizarse como logo de un emulador; la página realiza la conversión.
 - **Ajustes:** los del loader, agrupados por secciones.
-- [Servidor FTP](docs/es/wifi.md#ftp), opcional, para los ficheros de la tarjeta desde programas como FileZilla
-  (desde la 1.0.9).
+- [Servidor FTP](docs/es/wifi.md#ftp), opcional, para los ficheros de la tarjeta desde programas como FileZilla.
 
 ### [Descargas en línea](docs/es/wifi.md#novedades)
 - Búsqueda de versiones nuevas de los emuladores y del loader en GitHub y en los instaladores web oficiales.
@@ -201,7 +200,7 @@ disponen de cada opción:
 - Los emuladores no pueden actualizarse desde sus propios menús: la imagen nueva se añade a la
   tarjeta desde la página web o desde GitHub.
 - ESPectrum tampoco puede flashear una ROM personalizada desde su menú (_Problem flashing ROM. Code = 261_).
-  Se hace desde el [menú del loader](docs/es/emulator-settings.md#roms-personalizadas) (a partir de la 1.0.9).
+  Se hace desde el [menú del loader](docs/es/emulator-settings.md#roms-personalizadas).
   Ambas cosas necesitan una segunda copia del emulador en la flash, y
   [ese espacio lo ocupa el loader](docs/es/technical.md#mapa-de-la-flash).
 - Actualizar el loader por WiFi hace que el emulador cargado se vuelva a flashear la próxima vez que

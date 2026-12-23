@@ -115,6 +115,9 @@ ESPectrum.
   cualquier imagen de ESPectrum de la tarjeta, desde la 1.0, al elegir la ROM, y tarda unos segundos.
 - Un nombre que no cabe en su fila se muestra con `~` en lugar de la parte central. En la fila seleccionada se
   desplaza, para mostrarlo entero.
+- Una ROM que use TR-DOS al arrancar, como la GLUK en el hueco 128K, puede dejar la pantalla en negro en ESPectrum
+  1.5 si *Interfaz de disco* está en *DivIDE sin firmware (+3e)*, porque TR-DOS no responde en ese caso. Para esa
+  ROM debe ponerse en *Desactivada*.
 
 <img src="../images/custom-roms-explorer.png" width="480" alt="Explorador de la tarjeta para una ROM personalizada">
 
