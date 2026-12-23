@@ -35,6 +35,22 @@ def set_encrypted_flag(zip_bytes: bytes) -> bytes:
     return bytes(raw)
 
 
+def old_name(data: bytes, name: str) -> bytes:
+    """Returns a zip of one stored entry with its name in codepage 437 and no UTF-8 mark."""
+    new, old = name.encode(), name.encode("cp437")
+    b = bytearray(data)
+    central = data.index(b"PK\x01\x02")
+    end = data.index(b"PK\x05\x06")
+    shorter = len(new) - len(old)
+    b[end + 12 : end + 16] = (end - central - shorter).to_bytes(4, "little")
+    b[end + 16 : end + 20] = (central - shorter).to_bytes(4, "little")
+    for at, flags, length, where in ((central, 8, 28, 46), (0, 6, 26, 30)):
+        b[at + flags + 1] &= ~8
+        b[at + length : at + length + 2] = len(old).to_bytes(2, "little")
+        b[at + where : at + where + len(new)] = old
+    return bytes(b)
+
+
 def main() -> None:
     """Writes the files into the folder given on the command line."""
     if len(sys.argv) != 2:
@@ -57,6 +73,11 @@ def main() -> None:
     with zipfile.ZipFile(out / "comment.zip", "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("a/MSPX.0.40.alpha.bin", other)
         z.comment = bytes(rnd.randrange(32, 127) for _ in range(3000))  # end record before the last 1 KB
+    # a name in codepage 437, as old zip programs write it, and the same one in UTF-8
+    info = zipfile.ZipInfo("Año/Nº1 ESPectrum.1.4.bin")
+    with zipfile.ZipFile(out / "utf8.zip", "w", zipfile.ZIP_STORED) as z:
+        z.writestr(info, data)
+    (out / "cp437.zip").write_bytes(old_name((out / "utf8.zip").read_bytes(), info.filename))
     (out / "encrypted.zip").write_bytes(set_encrypted_flag((out / "stored.zip").read_bytes()))
     (out / "broken.zip").write_bytes(b"this is not a zip file" * 10)
 

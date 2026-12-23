@@ -432,7 +432,7 @@ void Ui::menuCards(std::vector<Emulator> const & list, std::vector<int> const & 
     // big font (8 px), x 24-296: the icon takes two cells (8 px and a gap)
     const int L0 = 24, CELLS = 34;
     int room = CELLS - (origin ? 2 : 0);
-    std::string shown = latin1(title).size() > (size_t)room ? title.substr(0, room) : title;
+    std::string shown = utf8(latin1(title).substr(0, room));  // cut by letters, not bytes
     int cells = latin1(shown).size() + (origin ? 2 : 0);
     int x = std::max(L0, CX - cells * 4);
     int lead = (x - L0) / 8;

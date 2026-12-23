@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.9] - Unreleased
+
+### Fixes
+
+- Names of files with accents or in other alphabets are right on the screen, on the web page and inside old
+  zips. What the fonts of the screen lack is written with the nearest letter, and Russian and Ukrainian in
+  Latin letters.
+
 ## [1.0.8] - 2026-12-22
 
 ### Changes
