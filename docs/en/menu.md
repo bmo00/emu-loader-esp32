@@ -119,7 +119,7 @@ Values that are running short are in amber or red.
 - its kind: Release, RC, Pre, Beta or Alpha;
 - the date it was published (`11/08/25`), if the loader knows it.
 
-**The selected version** also shows its full name, two marks ([where it comes from and its
+**The selected version** also shows its full name (one that does not fit scrolls), two marks ([where it comes from and its
 fingerprint](#fingerprints-and-origin)) and some of these texts:
 
 | Text | Meaning |

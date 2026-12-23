@@ -112,9 +112,10 @@ protected:
   int wrapped(int y, std::string const & utf8, RGB888 color, int lines = 2, int chars = 44);
   void text(int x, int y, std::string const & utf8, RGB888 color, bool small = false);
   void arrows(int x, int y, std::string const & latin1, RGB888 color, bool small);  // see screen.cpp
-  // A strip `w` pixels wide of small text repeated without end, moved `shift` pixels to the left,
+  // A strip `w` pixels wide of text (the small font, or the big one) repeated without end, moved `shift` pixels to the left,
   // written straight into the frame: nothing is cleared first, so a scroller does not flicker
-  void strip(int x, int y, int w, std::string const & utf8, int shift, RGB888 color, RGB888 background);
+  void strip(int x, int y, int w, std::string const & utf8, int shift, RGB888 color, RGB888 background,
+             bool small = true);
   // Text on a black background, padded with spaces to 'chars' and centred in it: it replaces
   // what was there without clearing first, so nothing flickers
   void line(int x, int y, int chars, std::string const & utf8, RGB888 color, bool small);

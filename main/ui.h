@@ -37,8 +37,9 @@ public:
   // full: whole screen; otherwise only what changed (cards, version box), without clearing
   void menu(std::vector<Emulator> const & list, std::vector<int> const & ver, int sel, std::string const & loaded,
             int countdown, bool full = true);
-  // One step (a pixel) of the computers scrolling on the selected card; called every 33 ms
-  void scrollModels();
+  // One step of what scrolls: the computers on the selected card and the name of the version, if it does
+  // not fit; called often
+  void scroll();
   void error(Failure const & f);
 
   void step(Str s, std::string const & detail = "") override;
@@ -68,7 +69,18 @@ private:
   int rowKey[7] = { -1, -1, -1, -1, -1, -1, -1 };  // and what each of its rows shows
   std::string models;                              // scroller of the selected card: its text, x of the card
   int modelsX = -1;
-  int64_t modelsStart = 0;                               // ms when they started scrolling
+  int64_t modelsStart = 0;  // ms when they started scrolling
+  // The name of the selected version when it does not fit in its line: its text (empty: it fits), where,
+  // its width in letters and its font
+  struct LongName {
+    std::string text;
+    int x, y, chars;
+    bool small;
+  } name = {};
+  int64_t nameStart = 0;  // ms when it was selected
+  void scrollModels();
+  void scrollName();
+  void longName(LongName const & n);
   int barDrawn = -1;                                     // progress bar (Screen::bar)
   int subtitle = -1;                                     // countdown shown in place of the subtitle (0: the subtitle)
   int filterX = -1, filterChars_ = 0, filterShown = -1;  // the filter cell of the grid
@@ -84,7 +96,8 @@ private:
   void versionRow(int x0, int y, int w, Version const & v, bool on, bool isLoaded, bool marks = true);
   void versionLine(int x0, int y, int chars, Emulator const & e, Version const & v, int at, int count,
                    std::string const & loaded);
-  std::string versionDetail(Emulator const & e, Version const & v, int at, int count, std::string const & loaded);
+  void versionDetail(int x, int y, int chars, Emulator const & e, Version const & v, int at, int count,
+                     std::string const & loaded);
 
   Image flags[LANG_COUNT];
   std::vector<Image> art;              // one per emulator
