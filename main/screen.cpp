@@ -14,7 +14,6 @@
 #include "layout.h"
 #include "stats.h"
 
-// UTF-8 to Latin-1 (the fonts used are codepage 1252)
 // RGB888 of the 64 colours: each part 0, 85, 170 or 255
 #define C(r, g, b) RGB888(r, g, b)
 const Theme THEMES[THEME_COUNT] = {
@@ -133,35 +132,6 @@ RGB888 ink(RGB888 c) {
   int l = (c.R * 30 + c.G * 59 + c.B * 11) / 100;
   uint8_t v = (uint8_t)((l + 42) / 85 * 85);
   return RGB888(v, v, v);
-}
-
-std::string latin1(std::string const & s) {
-  std::string out;
-  for (size_t i = 0; i < s.size(); ++i) {
-    uint8_t c = s[i];
-    if (c < 0x80)
-      out += (char)c;
-    else if ((c == 0xC2 || c == 0xC3) && i + 1 < s.size())
-      out += (char)(((c & 3) << 6) | (s[++i] & 0x3F));
-    else {
-      out += '?';
-      while (i + 1 < s.size() && (s[i + 1] & 0xC0) == 0x80) ++i;
-    }
-  }
-  return out;
-}
-
-std::string utf8(std::string const & s) {
-  std::string out;
-  for (unsigned char c : s) {
-    if (c < 0x80)
-      out += (char)c;
-    else {
-      out += (char)(0xC0 | c >> 6);
-      out += (char)(0x80 | (c & 0x3F));
-    }
-  }
-  return out;
 }
 
 std::string format(const char * fmt, const char * a) {
