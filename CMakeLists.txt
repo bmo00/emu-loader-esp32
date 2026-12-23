@@ -9,3 +9,14 @@ foreach(dep arduino esp_http_client)
   target_link_libraries(${fabgl_lib} PUBLIC ${dep_lib})
 endforeach()
 target_include_directories(${fabgl_lib} PUBLIC ${CMAKE_SOURCE_DIR}/compat)
+
+# FabGL needs the core of Arduino but none of its libraries, and the loader does not need the network
+# part of FabGL: neither compiles without IPv6
+function(leave_out component regex)
+  idf_component_get_property(lib ${component} COMPONENT_LIB)
+  get_target_property(sources ${lib} SOURCES)
+  list(FILTER sources EXCLUDE REGEX "${regex}")
+  set_target_properties(${lib} PROPERTIES SOURCES "${sources}")
+endfunction()
+leave_out(arduino "(^|/)libraries/")
+leave_out(fabgl "/network/")

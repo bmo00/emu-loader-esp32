@@ -153,7 +153,8 @@ publicar el instalador web (`tools/pages_site.py`).
 | `tools/video_modes.py <ficheros o carpetas>` | muestra la tabla de modos de vídeo, el tamaño y el SHA-256 de cada imagen (`.bin`, o dentro de `.zip`) |
 | `tools/make_db.py revision` | sube la revisión de `tools/firmware.db` tras editarla a mano (el CI lo pide) |
 | `tools/make_db.py add [--origin github\|patreon\|web\|private] <carpetas>` | añade imágenes a la base de huellas, y el `.upg` de cada `.bin` de ESPectrum desde la 1.2; `tools/make_db.py` regenera `main/firmware_db.inc` |
-| `tools/make_ini.py` | genera `main/loader_ini.inc` a partir de `tools/loader.ini.example`: el `loader.ini` que crea el loader es ese fichero (los tests del PC comprueban que coinciden) |
+| `tools/make_ini.py` | genera `main/loader_ini.inc` a partir de `tools/loader.ini.example`: el `loader.ini` que crea el loader es ese fichero, comprimido en el programa (los tests del PC comprueban que coinciden) |
+| `tools/make_page.py <page.html> <page.html.gz>` | la página del modo WiFi tal como va en el programa: sin sangrías ni comentarios, comprimida (la ejecuta la compilación) |
 | `tools/nvs_dump.py <origen> [<otro>]` | los ajustes de una partición NVS (un `nvs.bin` que guarda el loader, o una copia completa de la flash), o solo lo que cambia entre dos |
 | `tools/make_logo.py <imagen.png> <carpeta> [<tarjeta>]` | hace el logo de un emulador para el menú, como la página web: `<tarjeta>/.loader/logos/<carpeta>.img` |
 | `tools/extra_logos.js` | dibuja los logos de [Emuladores extra](extra-emulators.md) que no tienen en `docs/extra-emulators/logos`, y los escribe junto con los publicados en `out/assets` para `preview.js` |

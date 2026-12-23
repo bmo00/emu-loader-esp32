@@ -12,12 +12,12 @@ idf_component_register(SRCS "${miniz_dir}/miniz.c" "main.cpp" "i18n.cpp" "catalo
 # miniz.c is used as it is, with its warnings
 set_source_files_properties(${miniz_dir}/miniz.c PROPERTIES COMPILE_OPTIONS "-w")
 
-# The page goes compressed (gzip, about a quarter of its size): every browser accepts it
+# The page goes without its indentation and comments, and compressed (gzip): every browser accepts it
 set(page_gz ${CMAKE_CURRENT_BINARY_DIR}/page.html.gz)
 add_custom_command(OUTPUT ${page_gz}
-                   COMMAND ${PYTHON} -c "import gzip,sys; open(sys.argv[2],'wb').write(gzip.compress(open(sys.argv[1],'rb').read(),9,mtime=0))"
+                   COMMAND ${PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/make_page.py
                            ${CMAKE_CURRENT_SOURCE_DIR}/net/page.html ${page_gz}
-                   DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/net/page.html VERBATIM)
+                   DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/net/page.html ${CMAKE_CURRENT_SOURCE_DIR}/../tools/make_page.py VERBATIM)
 add_custom_target(page_gz DEPENDS ${page_gz})
 add_dependencies(${COMPONENT_LIB} page_gz)
 target_add_binary_data(${COMPONENT_LIB} ${page_gz} BINARY)
