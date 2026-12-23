@@ -115,6 +115,9 @@ ESPectrum.
   any image of ESPectrum on the card, from 1.0 on, when the ROM is chosen, which takes a few seconds.
 - A name that does not fit in its row is shown with `~` in place of its middle. In the selected row it scrolls, to
   show it whole.
+- A ROM that uses TR-DOS when it starts, such as GLUK in the 128K place, may leave the screen black in ESPectrum 1.5
+  with *Disk interface* set to *DivIDE no firmware (+3e)*: TR-DOS does not answer then. Set it to *Disabled* for
+  that ROM.
 
 <img src="../images/custom-roms-explorer.png" width="480" alt="Explorer of the card for a custom ROM">
 

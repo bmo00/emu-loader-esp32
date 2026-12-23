@@ -76,6 +76,13 @@ const T = {
     'Le impostazioni di ogni versione si salvano sulla scheda SD quando se ne carica un’altra e si ripristinano al riutilizzo. Una versione nuova può ereditare quelle della precedente.',
     'Les réglages de chaque version sont enregistrés sur la carte SD lorsqu’une autre est chargée, puis restaurés à sa réutilisation. Une nouvelle version peut hériter de ceux de la précédente.',
   ],
+  roms: ['ROMs personalizadas', 'ROMs personalizadas', 'ROM personalizzate', 'ROM personnalisées'],
+  'roms-text': [
+    'ROMs personalizadas de 48K, 128K y TK para ESPectrum, elegidas en la tarjeta. El loader las incluye al flashear el emulador.',
+    'ROMs personalizadas de 48K, 128K e TK para o ESPectrum, escolhidas no cartão. O loader inclui-as ao gravar o emulador.',
+    'ROM personalizzate 48K, 128K e TK per ESPectrum, scelte sulla scheda SD. Il loader le include quando scrive l’emulatore.',
+    'ROM personnalisées 48K, 128K et TK pour ESPectrum, choisies sur la carte SD. Le loader les intègre lors du flashage de l’émulateur.',
+  ],
   images: [
     'Identificación de imágenes',
     'Identificação de imagens',
@@ -142,6 +149,13 @@ const T = {
     'Gestione completa della scheda SD dal browser: caricare, scaricare, rinominare, spostare ed eliminare file. Indica gli emulatori compatibili con ogni file.',
     'Gestion complète de la carte SD depuis le navigateur : envoyer, télécharger, renommer, déplacer et supprimer des fichiers. Les émulateurs compatibles avec chaque fichier sont indiqués.',
   ],
+  ftp: ['Servidor FTP', 'Servidor FTP', 'Server FTP', 'Serveur FTP'],
+  'ftp-text': [
+    'Acceso opcional a la tarjeta desde programas como FileZilla o WinSCP, con o sin usuario y contraseña.',
+    'Acesso opcional ao cartão a partir de programas como o FileZilla ou o WinSCP, com ou sem utilizador e palavra-passe.',
+    'Accesso facoltativo alla scheda SD da programmi come FileZilla o WinSCP, con o senza utente e password.',
+    'Accès facultatif à la carte SD depuis des programmes comme FileZilla ou WinSCP, avec ou sans utilisateur et mot de passe.',
+  ],
   nvs: ['Explorador NVS', 'Explorador NVS', 'Esplora NVS', 'Explorateur NVS'],
   'nvs-text': [
     'Consulta, edición y comparación de la configuración que los emuladores guardan en la memoria flash.',
@@ -170,6 +184,7 @@ const T = {
     'Liste complète des fonctionnalités (en anglais)',
   ],
   shots: ['Capturas de pantalla', 'Capturas de ecrã', 'Schermate', 'Captures d’écran'],
+  'shot-menu': ['Vista de lista', 'Vista em lista', 'Vista a elenco', 'Vue liste'],
   'shot-menu-carousel': ['Vista de carrusel', 'Vista em carrossel', 'Vista a carosello', 'Vue carrousel'],
   'shot-menu-minimal': ['Vista minimalista', 'Vista minimalista', 'Vista minimale', 'Vue minimaliste'],
   'shot-themes': ['Los seis temas', 'Os seis temas', 'I sei temi', 'Les six thèmes'],
@@ -179,6 +194,8 @@ const T = {
   'shot-bluetooth': ['Bluetooth', 'Bluetooth', 'Bluetooth', 'Bluetooth'],
   'shot-wifi': ['Modo WiFi', 'Modo WiFi', 'Modo WiFi', 'Mode WiFi'],
   'shot-options': ['Opciones', 'Opções', 'Opzioni', 'Options'],
+  'shot-custom-roms': ['ROMs personalizadas', 'ROMs personalizadas', 'ROM personalizzate', 'ROM personnalisées'],
+  'shot-osk': ['Teclado en pantalla', 'Teclado no ecrã', 'Tastiera sullo schermo', 'Clavier à l’écran'],
   'shot-web': [
     'Emuladores, en la página web de la placa',
     'Emuladores, na página web da placa',
