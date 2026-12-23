@@ -163,7 +163,7 @@ Their screen opens with **B** in the menu, or with *Bluetooth devices* in the op
 
 | Row | Enter |
 |---|---|
-| Bluetooth | on or off; the menu restarts to apply it |
+| Bluetooth | on or off; the loader restarts to apply it, and asks first |
 | Share the pairings with the emulators | on or off (below) |
 | Pair a new device | starts or stops the pairing |
 | each device paired (up to 4), with its state and battery | forget it (asks for confirmation) |

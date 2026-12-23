@@ -1102,16 +1102,17 @@ void Ui::options(Config & c) {
   static const int AUTOBOOT_STEPS[] = { 0, 1, 2, 3, 5, 10, 15, 30 };
   static const int SAVER_STEPS[] = { 0, 1, 2, 5, 10, 15, 30, 60 };
   bool crt = VIDEO_SIGNAL[mode].w > 320;  // the position only moves the picture in the CRT modes
-  int sel = 0;
-  // the next step up or down; a value from loader.ini between two steps goes to one of them
-  auto step = [](int now, const int * steps, int count, int dir) {
+  // the arrows move inside one of the two sides: up and down in the sections or in the options of the one
+  // in use, left and right from one side to the other. A section keeps its last option used.
+  int section = 0, used[SECTION_COUNT] = {}, sel = 0;
+  bool inside = false;           // on the options, not on the sections
+  bool moving = false;           // the picture follows the arrows (its position, in the CRT modes)
+  int beforeX = 0, beforeY = 0;  // the position to go back to with ESC
+  // the next step; a value from loader.ini between two steps goes to one of them
+  auto step = [](int now, const int * steps, int count) {
     int at = 0;
     while (at < count - 1 && steps[at] < now) ++at;
-    if (steps[at] == now)
-      at = (at + count + dir) % count;
-    else if (dir < 0)
-      at = at > 0 ? at - 1 : 0;
-    return steps[at];
+    return steps[steps[at] == now ? (at + 1) % count : at];
   };
   auto usable = [&](Line const & l) {
     if (l.id == CENTER_X || l.id == CENTER_Y) return crt;
@@ -1123,11 +1124,17 @@ void Ui::options(Config & c) {
     while (i < COUNT && LINES[i].section != section) ++i;
     return i;
   };
+  auto sizeOf = [&](int section) {
+    int n = 0;
+    for (auto const & l : LINES) n += l.section == section;
+    return n;
+  };
   // one line of the right side, over its own background
   auto row = [&](int i) {
     Line const & l = LINES[i];
     int y = TOP + (i - firstOf(l.section)) * STEP;
-    bool on = i == sel, can = usable(l);
+    bool position = l.id == CENTER_X || l.id == CENTER_Y;
+    bool on = inside && (moving ? position : i == sel), can = usable(l);
     box(RX - 4, y - 4, 320 - RX, 17, on ? DARK : BLACK, on ? SELLINE : BLACK, on ? 1 : 0);
     RGB888 fg = on ? SELTEXT : can ? WHITE : DIM;
     if (l.kind == CHECK) {
@@ -1161,21 +1168,24 @@ void Ui::options(Config & c) {
       v = format("%d s", c.scanSeconds);
     else
       v = format("%+d", l.id == CENTER_X ? c.centerX : c.centerY);
-    v = "< " + v + " >";
+    if (moving && position) v = "< " + v + " >";
     text(312 - (int)latin1(v).size() * 6, y + 1, v, on ? SELTEXT : can ? CYAN : DIM, true);
   };
-  // the sections, the one in use lit
+  // the sections, the one in use lit; less so while the arrows are on its options
   auto sections = [&]() {
-    int now = LINES[sel].section;
     for (int i = 0; i < SECTION_COUNT; ++i) {
       int y = TOP + i * STEP;
-      bool on = i == now;
-      box(4, y - 4, 94, 17, on ? DARK : BLACK, on ? SELLINE : BLACK, on ? 1 : 0);
-      text(9, y + 1, tr(SECTIONS[i]), on ? SELTEXT : GREY, true);
+      bool on = i == section, lit = on && !inside;
+      box(4, y - 4, 94, 17, lit ? DARK : BLACK, lit ? SELLINE : on ? DIM : BLACK, on ? 1 : 0);
+      text(9, y + 1, tr(SECTIONS[i]), lit ? SELTEXT : on ? WHITE : GREY, true);
     }
   };
   // what the selected option does, in the box below the options
   auto helpBox = [&]() {
+    if (!inside) {
+      box(RX - 4, 146, 320 - RX - 2, 62, BLACK, BLACK, 0);
+      return;
+    }
     Line const & l = LINES[sel];
     box(RX - 4, 146, 320 - RX - 2, 62, PANEL, DIM);
     std::string h = tr(l.help == S_COUNT ? l.label : l.help);
@@ -1196,7 +1206,7 @@ void Ui::options(Config & c) {
   auto side = [&]() {
     box(RX - 4, TOP - 4, 320 - RX, 6 * STEP, BLACK, BLACK, 0);
     for (int i = 0; i < COUNT; ++i)
-      if (LINES[i].section == LINES[sel].section) row(i);
+      if (LINES[i].section == section) row(i);
     helpBox();
   };
   bool full = true;
@@ -1212,27 +1222,61 @@ void Ui::options(Config & c) {
       side();
       box(0, 214, 320, 26, theme->bar, theme->bar, 0);
       box(0, 214, 320, 1, theme->barLine, theme->barLine, 0);
-      text(4, 222, tr(S_OPT_HELP), GREY, true);
+      text(4, 222, tr(moving ? S_OPT_MOVE_HELP : S_OPT_HELP), GREY, true);
       full = false;
     }
     bool down = false;
     auto k = ps2->keyboard()->getNextVirtualKey(&down, -1);
     if (!down) continue;
     if (followKeys()) full = true;  // the help names the keys of what was used
-    bool change = k == fabgl::VK_SPACE || k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER;
-    int dir = k == fabgl::VK_LEFT ? -1 : (k == fabgl::VK_RIGHT || change) ? 1 : 0;
+    bool enter = k == fabgl::VK_SPACE || k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER;
+    int vertical = k == fabgl::VK_UP ? -1 : k == fabgl::VK_DOWN ? 1 : 0;
+    int horizontal = k == fabgl::VK_LEFT ? -1 : k == fabgl::VK_RIGHT ? 1 : 0;
+    if (moving) {
+      if (enter)
+        moving = false;
+      else if (k == fabgl::VK_ESCAPE) {
+        c.centerX = beforeX;
+        c.centerY = beforeY;
+        moving = false;
+      } else if (vertical || horizontal) {
+        c.centerX = std::max(-16, std::min(16, c.centerX + horizontal));
+        c.centerY = std::max(-16, std::min(16, c.centerY + vertical));
+      } else
+        continue;
+      full = true;
+      continue;
+    }
+    if (k == fabgl::VK_ESCAPE || k == fabgl::VK_o || k == fabgl::VK_O) return;
+    bool page = k == fabgl::VK_TAB || k == fabgl::VK_PAGEDOWN || k == fabgl::VK_PAGEUP;
+    if (page || (!inside && vertical)) {
+      int by = page ? (k == fabgl::VK_PAGEUP ? -1 : 1) : vertical;
+      section = (section + SECTION_COUNT + by) % SECTION_COUNT;
+      sel = firstOf(section) + used[section];
+      if (full) continue;
+      sections();
+      side();
+      continue;
+    }
+    if (inside ? horizontal < 0 : horizontal > 0 || enter) {
+      inside = !inside;
+      if (full) continue;
+      sections();
+      row(sel);
+      helpBox();
+      continue;
+    }
+    if (!inside) continue;
     int was = sel;
-    if (k == fabgl::VK_UP || k == fabgl::VK_DOWN) {
-      sel = (sel + COUNT + (k == fabgl::VK_UP ? -1 : 1)) % COUNT;  // on to the next section at the ends
-    } else if (k == fabgl::VK_TAB || k == fabgl::VK_PAGEDOWN || k == fabgl::VK_PAGEUP) {
-      int s = (LINES[sel].section + (k == fabgl::VK_PAGEUP ? SECTION_COUNT - 1 : 1)) % SECTION_COUNT;
-      sel = firstOf(s);
-    } else if (k == fabgl::VK_ESCAPE || k == fabgl::VK_o || k == fabgl::VK_O)
-      return;
+    if (vertical) {
+      int n = sizeOf(section);
+      used[section] = (used[section] + n + vertical) % n;  // round, in the same section
+      sel = firstOf(section) + used[section];
+    } else if (!enter || !usable(LINES[sel]))
+      continue;
     else {
       Line const & l = LINES[sel];
       if (l.kind == CHECK) {
-        if (!change || !usable(l)) continue;
         *l.flag = !*l.flag;
         if (l.id == BOARD_SYNC && !c.boardSync) c.startMsgOff = false;
         if (l.id == BOARD_SYNC) row(sel + 1);  // the start message, below: usable or greyed
@@ -1242,44 +1286,35 @@ void Ui::options(Config & c) {
           setMode(mode, c.centerX, c.centerY);
           full = true;
         }
-      } else if (l.id == BLUETOOTH || l.id == HELP) {
-        if (!change && k != fabgl::VK_RIGHT) continue;
-        if (l.id == HELP)
-          Ui::help();  // the help screen (the box of the options is helpBox)
-        else
-          bluetooth(c);
+      } else if (l.id == HELP) {
+        Ui::help();  // the help screen (the box of the options is helpBox)
         full = true;
-      } else if (!dir)
-        continue;
-      else if (l.id == LANGUAGE) {
-        c.lang = (Lang)((c.lang + LANG_COUNT + dir) % LANG_COUNT);
+      } else if (l.id == BLUETOOTH) {
+        bluetooth(c);
+        full = true;
+      } else if (l.id == LANGUAGE) {
+        c.lang = (Lang)((c.lang + 1) % LANG_COUNT);
         full = true;
       } else if (l.id == THEME) {
-        c.theme = (c.theme + THEME_COUNT + dir) % THEME_COUNT;
+        c.theme = (c.theme + 1) % THEME_COUNT;
         setTheme(c.theme);  // seen at once
         full = true;
       } else if (l.id == MENU)
-        c.menu = (c.menu + MENU_LAYOUT_COUNT + dir) % MENU_LAYOUT_COUNT;
+        c.menu = (c.menu + 1) % MENU_LAYOUT_COUNT;
       else if (l.id == AUTOBOOT)
-        c.autoboot = step(c.autoboot, AUTOBOOT_STEPS, 8, dir);
+        c.autoboot = step(c.autoboot, AUTOBOOT_STEPS, 8);
       else if (l.id == SAVER)
-        c.screensaver = step(c.screensaver, SAVER_STEPS, 8, dir);
+        c.screensaver = step(c.screensaver, SAVER_STEPS, 8);
       else if (l.id == SCAN)
-        c.scanSeconds = std::max(2, std::min(10, c.scanSeconds + dir));
-      else if (crt && l.id == CENTER_X) {
-        c.centerX = std::max(-16, std::min(16, c.centerX + dir));
-        full = true;
-      } else if (crt && l.id == CENTER_Y) {
-        c.centerY = std::max(-16, std::min(16, c.centerY + dir));
-        full = true;
+        c.scanSeconds = c.scanSeconds < 10 ? c.scanSeconds + 1 : 2;
+      else {
+        // the position of the picture, in both directions at once
+        beforeX = c.centerX;
+        beforeY = c.centerY;
+        moving = full = true;
       }
     }
     if (full) continue;
-    if (LINES[was].section != LINES[sel].section) {
-      sections();
-      side();
-      continue;
-    }
     if (was != sel) row(was);
     row(sel);
     helpBox();
@@ -1445,10 +1480,12 @@ void Ui::bluetooth(Config & c) {
     else if (k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER || k == fabgl::VK_SPACE) {
       if (sel == ENABLE) {
         // on or off for good needs its memory back, or kept: saved, and the menu starts again
-        c.bluetooth = !c.bluetooth;
-        c.save();
-        step(S_WAIT);
-        restartToMenu();
+        if (confirm(S_BT_Q_RESTART)) {
+          c.bluetooth = !c.bluetooth;
+          c.save();
+          restartToMenu();
+        }
+        revision = -1;  // everything again, over the question
       } else if (sel == SHARE && c.bluetooth && hostBoard.psramKB != 0) {
         c.bluetoothShare = !c.bluetoothShare;
         c.save();
