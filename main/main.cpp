@@ -463,6 +463,8 @@ static Failure launchVersion(Version const & v, SwapUi & answers, bool shareBlue
   s.easterEggs = config.easterEggs;
   s.boardSync = config.boardSync;
   s.startMsgOff = config.boardSync && config.startMsgOff;
+  s.audioIn = config.audioIn;
+  s.audioOn = config.audioOn;
   bool resetOff = s.resetButtonOff;
   Failure failure = launch(v, answers, s, boot);
   if (failed(failure)) giveBackResetButtonOff(resetOff);
@@ -695,13 +697,13 @@ static void showOptions() {
     waitKey();
   }
   LOG("options: language %s, verify %d, video sync %d, csync %d, joystick sync %d, board sync %d, start message off "
-      "%d, "
+      "%d, audio input %d, on %d, "
       "log %d, loader offer %d, update check %d, prereleases %d, autoboot %d, screen saver %d min, scan %d s, center "
       "%d %d",
       LANG_CODE[config.lang], config.verify, config.videoSync, config.compositeSync, config.joystickSync,
-      config.boardSync, config.startMsgOff, config.log, config.loaderOffer, config.updateCheck,
-      config.updatePrereleases, config.autoboot, config.screensaver, config.scanSeconds, config.centerX,
-      config.centerY);
+      config.boardSync, config.startMsgOff, config.audioIn, config.audioOn, config.log, config.loaderOffer,
+      config.updateCheck, config.updatePrereleases, config.autoboot, config.screensaver, config.scanSeconds,
+      config.centerX, config.centerY);
 }
 
 // The slots of the flash (S, or the options). True to boot the selected version. A board with more flash
@@ -923,7 +925,7 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
     break;
   case fabgl::VK_b:
   case fabgl::VK_B:
-    ui.bluetooth(config);
+    ui.bluetooth();
     partial = false;
     break;
   case fabgl::VK_i:

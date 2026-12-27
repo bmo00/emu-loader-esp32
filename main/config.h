@@ -16,6 +16,11 @@ static const char * const OFFICIAL_WEB[WEB_COUNT] = { "https://retroespmachine.c
                                                       "https://retroespmachine.com/firmware/cpcesp/manifest.json",
                                                       "https://retroespmachine.com/firmware/mspx/manifest.json" };
 
+// GPIOs the audio input can be wired to on a board without its socket, 0 none: those of the menus of the
+// emulators. The last two are also the second PS/2 port
+static const int AUDIO_PINS[] = { 0, 34, 39, 26, 27 };
+static const int AUDIO_PIN_COUNT = sizeof(AUDIO_PINS) / sizeof(AUDIO_PINS[0]);
+
 // What the user and the password of the FTP server can be: up to 63 characters, no control ones
 bool ftpTextOk(std::string const & s);
 
@@ -37,6 +42,8 @@ struct Config {
   bool startMsgOff = false;    // the start message of the emulators (with its countdown) not shown: only
                                // with boardSync, as some find the board only while they show it
   bool easterEggs = false;     // unlock the easter eggs of the emulators that keep them in their settings
+  int audioIn = 0;             // one of AUDIO_PINS, given to the emulators; not used on the boards with the socket
+  bool audioOn = false;        // the emulators listen to the audio input from their start
   int screensaver = 5;         // minutes without a key before the screen saver, 0 off
   bool wifiStart = false;      // the servers of the WiFi mode go on behind the menu, where the board can
   bool bluetooth = true;       // Bluetooth pads in the menu, where the board has PSRAM

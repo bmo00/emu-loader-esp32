@@ -63,6 +63,12 @@ bool emulatorHasEasterEgg(const char * emulator, std::string const & version);
 // in the images): ESPectrum from 1.5 and CPCESP from 1.0
 bool emulatorHasCompositeSync(const char * emulator, std::string const & version);
 
+// The audio input of a version of an emulator (tapes from a player): whether it loads from it, and how it
+// keeps that it is on ("AudioInMode"): as the text "true" or "false", or as a u8. Read in the images:
+// ESPectrum from 1.4.pr6 and CPCESP from 1.0.rc1. MSPX has the settings, but does not read the input.
+enum AudioInput { AUDIO_INPUT_NONE, AUDIO_INPUT_TEXT, AUDIO_INPUT_NUMBER };
+AudioInput emulatorAudioInput(const char * emulator, std::string const & version);
+
 // Whether a mode of the menu is one of the CRT ones (15 kHz)
 inline bool isCrtMode(int mode) { return mode >= V_CRT384 && mode <= V_CRT768; }
 enum { CRT_WIDTH = 384, CRT_HEIGHT = 288 };  // the points of the picture in the CRT modes (their modeline)
