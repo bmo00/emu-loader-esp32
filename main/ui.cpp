@@ -219,32 +219,6 @@ void Ui::screensaver(bool (*wake)()) {
   ps2->keyboard()->emptyVirtualKeyQueue();  // the key up, and anything else pressed
 }
 
-void Ui::splash() {
-  clear();
-  header();
-  centered(160, 50, tr(S_SPLASH_TITLE), AMBER);
-  box(28, 72, 264, 130, PANEL, DIM, 1);
-  version();
-}
-
-void Ui::splashStep(Str what) {
-  line(34, 186, 42, tr(what), GREY, true);  // centred over its own background, inside the panel
-}
-
-void Ui::splashRow(int row, Str label, std::string const & value, RGB888 color) {
-  // "label ........ value": the value at the right, dots between them
-  const int X0 = 40, X1 = 280, y = 82 + row * 22;
-  std::string name = latin1(tr(label)), shown = latin1(value.empty() ? "..." : value);
-  int dx = X0 + (int)name.size() * 8 + 8;
-  size_t room = (X1 - 8 - dx) / 8;  // what fits after the label and a dot: "ESPectrum (No PSRAM)" whole
-  if (shown.size() > room) shown.resize(room);
-  int vx = X1 - (int)shown.size() * 8;
-  box(X0, y, X1 - X0, 13, PANEL, PANEL, 0);
-  text(X0, y, tr(label), WHITE);
-  if (vx - 8 > dx) text(dx, y, std::string((vx - 8 - dx) / 8, '.'), DIM);
-  text(vx, y, utf8(shown), value.empty() ? AMBER : color);
-}
-
 // The kind of a version in the column of the menu, the same in every language
 static const char * const STAGE_SHORT[STAGE_COUNT] = { "Alpha", "Beta", "Pre", "RC", "Release" };
 
@@ -864,15 +838,15 @@ void Ui::help() {
   };
   auto keysSection = [&]() {
     static const char * const KEY[] = {
-      "",  "",  "PgUp PgDn", "Home End", "ENTER", "1-9", "DEL",       "F", "Ctrl+Alt+Del",
-      "V", "O", "C",         "W",        "B",     "R",   "1-4+Q/W/E", "X", "PrtScr"
+      "",  "",  "PgUp PgDn", "Home End", "ENTER", "1-9",       "DEL", "F", "Ctrl+Alt+Del", "V",
+      "O", "C", "W",         "B",        "R",     "1-4+Q/W/E", "X",   "I", "PrtScr"
     };
     // the membrane of the ZX Spectrum (zxkeyboard.cpp): the arrows and DELETE with CAPS SHIFT (CS); the
     // keys it does not have, a dash
-    static const char * const ZX[] = { "CS+5 CS+8", "CS+6 CS+7", "-", "-", "ENTER", "1-9", "CS+0",      "F", "-",
-                                       "V",         "O",         "C", "W", "B",     "R",   "1-4+Q/W/E", "X", "-" };
-    for (int i = 0; i < 18; ++i) {
-      int y = TOP - 1 + i * 10;
+    static const char * const ZX[] = { "CS+5 CS+8", "CS+6 CS+7", "-", "-", "ENTER", "1-9",       "CS+0", "F", "-", "V",
+                                       "O",         "C",         "W", "B", "R",     "1-4+Q/W/E", "X",    "I", "-" };
+    for (int i = 0; i < 19; ++i) {
+      int y = TOP - 1 + i * 9;
       if (membrane)
         text(RX, y, ZX[i], ZX[i][0] == '-' ? GREY : CYAN, true);
       else if (i < 2) {
@@ -884,8 +858,8 @@ void Ui::help() {
       text(RX + 78, y, std::string(tr(what)) + (what == S_H_ROMS ? " (ESPectrum)" : ""), i % 2 ? GREY : WHITE, true);
     }
     if (slotList().empty()) return;  // the last row, only on the boards that have them
-    text(RX, TOP - 1 + 18 * 10, "S", CYAN, true);
-    text(RX + 78, TOP - 1 + 18 * 10, tr(S_H_SLOTS), WHITE, true);
+    text(RX, TOP - 1 + 19 * 9, "S", CYAN, true);
+    text(RX + 78, TOP - 1 + 19 * 9, tr(S_H_SLOTS), WHITE, true);
   };
   auto padsSection = [&]() {
     // what each button does, for each kind of pad: a Mega Drive pad and an Atari joystick on a DB9

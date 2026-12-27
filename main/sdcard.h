@@ -9,6 +9,14 @@ bool sdMount(int kHz);
 void sdUnmount();
 int sdClockKHz();  // the clock in use after mounting, for the log
 int sdMisoPin();
+// What the card says of itself (its CID), and its format; maker 0 without a card
+struct SdCard {
+  int maker, month, year;
+  char name[8];
+  const char * format;
+};
+SdCard sdCard();
+
 // The space of the card, in bytes; total 0: not known. sdSpace() asks FatFs: at once when the card says how
 // much is free, but it may count the whole FAT the first time, some seconds. sdSpaceKnown() is what the last
 // one found, without using the card.

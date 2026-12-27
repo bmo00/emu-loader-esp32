@@ -466,6 +466,10 @@ void inputPadGone(int pad) {
 }
 
 int inputMousePorts() { return mousePorts; }
+bool inputPortKeyboard(int port) {
+  if (port) return port1Keyboard;
+  return portKind[0] == 0 || (portKind[0] == -2 && keyboard && !port1Keyboard);
+}
 
 void inputStartPort1() {
   if (!port1Free || port1Started) return;

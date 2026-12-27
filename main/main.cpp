@@ -346,17 +346,6 @@ static VideoMode startVideoMode(int64_t keyboardStart, bool & trying) {
 
 // ---- Catalogue ----
 
-static std::string cardSize() {
-  uint64_t bytes = sdCapacity();
-  char text[24];
-  if (!bytes) return "OK";
-  if (bytes >= 1000000000ull)
-    snprintf(text, sizeof(text), "%u GB", (unsigned)((bytes + 500000000ull) / 1000000000ull));
-  else
-    snprintf(text, sizeof(text), "%u MB", (unsigned)(bytes / 1000000));
-  return text;
-}
-
 // Moves the selected version to one the filter shows.
 static void applyFilter(MenuState & m) {
   if (m.empty()) return;
@@ -382,28 +371,13 @@ static void listCard(MenuState & m) {
       (int)(nowMs() - scanned));
 }
 
-// The emulators on the card, in the selection of the menu, with the start-up screen telling what is ready.
-// quiet: without that screen, for a change of the card while the menu is on it. listed: m.list is there
-static void readCard(MenuState & m, VideoMode mode, bool quiet = false, bool listed = false) {
-  if (!quiet) {
-    ui.splash();
-    ui.splashRow(0, S_SPLASH_CARD, cardSize());
-    ui.splashRow(1, S_SPLASH_BOARD, ui.board.empty() ? STRINGS[S_BOARD_SHORT_UNKNOWN][ui.lang] : ui.board, CYAN);
-    ui.splashRow(2, S_SPLASH_VIDEO, VIDEO_INFO[mode].name, CYAN);
-    ui.splashRow(3, S_SPLASH_EMULATORS, "");
-  }
+// The emulators on the card, in the selection of the menu. Only its bar is on the screen meanwhile.
+// quiet: not even that, for a change of the card while the menu is on it. listed: m.list is there
+static void readCard(MenuState & m, bool quiet = false, bool listed = false) {
+  if (!quiet) ui.opening();
   int64_t t = nowMs();
-  if (!quiet && !listed) ui.splashStep(S_STEP_CARD);
   if (!listed) listCard(m);
-  if (!quiet) {
-    int versions = 0;
-    for (auto const & e : m.list) versions += e.versions.size();
-    ui.splashRow(3, S_SPLASH_EMULATORS, std::to_string(m.list.size()));
-    ui.splashRow(4, S_SPLASH_VERSIONS, std::to_string(versions));
-    ui.splashStep(S_STEP_LOGOS);
-  }
   ui.loadImages(m.list);
-
   // the version shown first: the loaded one, else the last booted or the default of each emulator;
   // default= in loader.ini wins over both
   readFlash(m);
@@ -539,8 +513,7 @@ static void webRequest(MenuState & m) {
 // A new version of the loader left on the card by the WiFi mode (or the second step of its
 // installation). Only returns when there is nothing to install, or on failure.
 static void installLoaderUpdate(MenuState & m) {
-  // nothing to do, as nearly always: the start-up screen stays (the menu was drawn here, and what
-  // the start-up said next, "Starting Bluetooth", went over it)
+  // nothing to do, as nearly always: the menu is drawn once, when everything is ready
   if (!loaderUpdatePending() && !restoreAfterUpdatePending()) return;
   m.draw();
   Failure f = updateLoader(ui);
@@ -770,7 +743,7 @@ static void deleteSettings(MenuState & m) {
 static void readAgain(MenuState & m, bool quiet) {
   std::string shown = m.empty() ? "" : m.selected().id;
   m.sel = 0;
-  readCard(m, ui.shown(), quiet);
+  readCard(m, quiet);
   for (int i = 0; i < (int)m.list.size(); ++i)
     for (int j = 0; j < (int)m.list[i].versions.size(); ++j)
       if (m.list[i].versions[j].id == shown) {
@@ -953,6 +926,14 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
     ui.bluetooth(config);
     partial = false;
     break;
+  case fabgl::VK_i:
+  case fabgl::VK_I: {
+    int versions = 0;
+    for (auto const & e : m.list) versions += e.versions.size();
+    ui.info(board, m.list.size(), versions);
+    partial = false;
+    break;
+  }
   case fabgl::VK_r:
   case fabgl::VK_R:
     // only on the emulator that has them
@@ -1196,7 +1177,7 @@ extern "C" void app_main() {
     }
   }
 
-  readCard(m, mode, false, listed);
+  readCard(m, false, listed);
   logMemory("card read");
   installLoaderUpdate(m);
 #ifdef LOADER_TEST_BLUETOOTH
@@ -1215,15 +1196,18 @@ extern "C" void app_main() {
   // fingerprint, and what they need, now (once: the card keeps them)
   if (config.bluetooth && board.psramKB <= 0) {
     FingerprintWorker zips;
+    bool told = false;
     for (auto const & e : m.list)
       for (auto const & v : e.versions) {
         if (v.entry.empty()) continue;
-        if (v.check == CHECK_PENDING || v.features < 0) ui.splashStep(S_STEP_FINGERPRINTS);
+        if (!told && (v.check == CHECK_PENDING || v.features < 0)) {
+          ui.message(S_STEP_FINGERPRINTS);  // it may take some seconds for each one
+          told = true;
+        }
         while ((v.check == CHECK_PENDING || v.features < 0) && !zips.skips(v) && !zips.idle(m.list))
           zips.step(m.list, &v, 65536);
       }
   }
-  if (config.bluetooth) ui.splashStep(S_STEP_BLUETOOTH);
   {
     NvsOpen open;  // the pairings may come from the settings of the emulator
     bluetoothBegin(config.bluetooth, config.bluetoothShare ? emulatorSpace(m.loaded) : nullptr, m.loaded);

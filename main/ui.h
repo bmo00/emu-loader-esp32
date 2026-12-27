@@ -25,6 +25,7 @@ public:
   // Bluetooth pads (bt.h): on or off, pair one, the pads paired and forget one; from the options
   // or with B. Turning Bluetooth on or off saves loader.ini and restarts the menu.
   void bluetooth(Config & c);
+  void info(struct BoardInfo const & board, int emulators, int versions);  // with I (info.cpp)
   // The custom ROMs of ESPectrum (customrom.h): one per place, chosen on the card; from the options or
   // with R
   void customRoms();
@@ -36,13 +37,8 @@ public:
   std::vector<std::string> flashed;  // the versions that start without flashing (ids)
   void loadImages(std::vector<Emulator> const & list);
   void message(Str s);
-  // Start-up screen: what is ready, one row at a time (value empty: still working on it)
-  void splash();
   void opening();  // the bar of the menu alone, while the card is read
   // Screen saver: the name of the loader moving over the background until a key (the key does nothing else)
-  void splashRow(int row, Str label, std::string const & value, RGB888 color = GREEN);
-  // What the start-up is doing, at the bottom of its panel
-  void splashStep(Str what);
   void screensaver(bool (*wake)());  // until a key, or wake()
   // full: whole screen; otherwise only what changed (cards, version box), without clearing
   void menu(std::vector<Emulator> const & list, std::vector<int> const & ver, int sel, std::string const & loaded,

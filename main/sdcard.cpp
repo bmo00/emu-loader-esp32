@@ -172,6 +172,21 @@ int sdClockKHz() { return clockKHz; }
 
 int sdMisoPin() { return miso; }
 
+SdCard sdCard() {
+  SdCard c = {};
+  c.format = "FAT";
+  if (!card) return c;
+  c.maker = card->cid.mfg_id;
+  strlcpy(c.name, card->cid.name, sizeof(c.name));
+  c.month = card->cid.date & 15;
+  c.year = 2000 + (card->cid.date >> 4 & 255);
+  FATFS * fs = nullptr;
+  DWORD clusters = 0;
+  if (f_getfree("0:", &clusters, &fs) == FR_OK)
+    c.format = fs->fs_type == FS_EXFAT ? "exFAT" : fs->fs_type == FS_FAT32 ? "FAT32" : "FAT16";
+  return c;
+}
+
 uint64_t sdCapacity() { return card ? (uint64_t)card->csd.capacity * card->csd.sector_size : 0; }
 
 // in KB: read from other tasks than the one that asked

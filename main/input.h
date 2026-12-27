@@ -47,6 +47,8 @@ int inputPadPorts();
 // Ports with a PS/2 mouse: bit 0 port 0, bit 1 port 1. The emulators take one as their second PS/2
 // device (swap.cpp). Port 1 is known once it started; port 0 after inputCheckMouse
 int inputMousePorts();
+// Whether a PS/2 keyboard is on that port
+bool inputPortKeyboard(int port);
 // Whether what answered on port 0 is a mouse; once, after the boot keys (asking a keyboard what it is
 // could make it forget the keys held). True when it is one: it is no longer taken for a keyboard.
 // From then on the ports are asked now and then what is there: keyboards and mice come and go
