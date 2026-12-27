@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <dirent.h>
 #include <errno.h>
+#include <memory>
 #include <mutex>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
@@ -182,11 +183,85 @@ static bool exists(std::string const & p) {
   return stat(p.c_str(), &st) == 0;
 }
 
+// Files that come in pieces, each in its own request (at= and total=), so that the card and the web server are free
+// between them. With the card locked.
+struct Partial {
+  std::string part;                 // the file written
+  uint32_t at, total, crc, stored;  // the CRC32 of what came, and of what the card gives back
+  int64_t lastMs;
+};
+static std::vector<Partial> partials;
+static constexpr int PARTIAL_WAIT_MS = 20000;  // without another piece: the page was closed
+
+static void forgetPartial(std::string const & part) {
+  for (size_t i = partials.size(); i-- > 0;)
+    if (partials[i].part == part) partials.erase(partials.begin() + i);
+}
+
+static void dropPartials(int waitMs = PARTIAL_WAIT_MS) {
+  int64_t now = esp_timer_get_time() / 1000;
+  for (size_t i = partials.size(); i-- > 0;) {
+    if (now - partials[i].lastMs < waitMs) continue;
+    std::string part = partials[i].part;
+    LOG("web: %s not finished, %u of %u bytes", part.c_str(), (unsigned)partials[i].at, (unsigned)partials[i].total);
+    partials.erase(partials.begin() + i);
+    remove(part.c_str());
+    if (part.compare(0, sizeof(FIRMWARES_DIR), FIRMWARES_DIR "/") == 0) removeEmptyParents(part);
+    std::string name = baseName(part);
+    event(N_REJECTED, name.substr(0, name.rfind(UPLOAD_SUFFIX)));
+    working(N_COUNT, "", 0, 0);
+  }
+}
+
+// Size of the file a request brings, whole or a piece of it
+static uint32_t fileSize(httpd_req_t * r) {
+  std::string total = query(r, "total");
+  return total.empty() ? r->content_len : strtoul(total.c_str(), nullptr, 10);
+}
+
+// Images received whose fingerprint is not known yet: read by whoever has the screen (webFingerprints), in small
+// steps, so that no request waits for it
+static std::vector<std::pair<std::string, std::string>> unread;  // emulator, path; with activityLock
+
+void webFingerprint(std::string const & emulator, std::string const & path) {
+  std::lock_guard<std::mutex> g(activityLock);
+  unread.push_back({ emulator, path });
+}
+
+static std::vector<Emulator> reading;  // the one being read, alone in it
+static std::unique_ptr<FingerprintWorker> worker;
+
+bool webFingerprints() {
+  if (reading.empty()) {
+    std::pair<std::string, std::string> next;
+    {
+      std::lock_guard<std::mutex> g(activityLock);
+      if (unread.empty()) return false;
+      next = unread.front();
+      unread.erase(unread.begin());
+    }
+    uint8_t known[32];
+    cardLock();
+    bool read = cachedDigest(next.second, known);  // the menu did, meanwhile
+    cardUnlock();
+    if (read) return true;
+    reading = fingerprintList(next.first, next.second);
+    worker.reset(new FingerprintWorker);
+  }
+  std::lock_guard<std::recursive_mutex> g(card);
+  worker->step(reading, nullptr, 32768);
+  if (!worker->idle(reading)) return true;
+  worker.reset();
+  reading.clear();
+  return true;
+}
+
 void webCardCheck() { cardCheck(); }
 uint64_t webCardFree() { return sdSpace().free; }
 void webCardSpace() {
   if (!card.try_lock()) return;  // in use: next time
   sdSpace();
+  dropPartials();
   logFlush();  // what was logged while the card was in use
   card.unlock();
 }
@@ -196,12 +271,18 @@ void webWorking(NStr doing, std::string const & name, uint32_t done, uint32_t to
 }
 
 // A file of the card as the next pieces of the answer; with the card locked
-static esp_err_t sendPieces(httpd_req_t * r, CardFile & f, char * buffer) {
-  uint32_t at = 0;
-  long n;
-  for (; (n = f.readSome(at, buffer, CHUNK)) > 0; at += n)
+static esp_err_t sendPieces(httpd_req_t * r, CardFile & f, char * buffer, uint32_t at = 0, uint32_t end = ~0u) {
+  long n = 0;
+  for (; at < end && (n = f.readSome(at, buffer, std::min<uint32_t>(CHUNK, end - at))) > 0; at += n)
     if (httpd_resp_send_chunk(r, buffer, n) != ESP_OK) return ESP_FAIL;
-  return n == 0 ? ESP_OK : ESP_FAIL;
+  return n >= 0 ? ESP_OK : ESP_FAIL;
+}
+
+// The part of a file a request asks for: at= and len=, or the whole of it
+static void partOf(httpd_req_t * r, uint32_t size, uint32_t & from, uint32_t & end) {
+  std::string len = query(r, "len");
+  from = std::min<uint32_t>(size, strtoul(query(r, "at").c_str(), nullptr, 10));
+  end = len.empty() ? size : from + std::min<uint32_t>(size - from, strtoul(len.c_str(), nullptr, 10));
 }
 
 static esp_err_t page(httpd_req_t * r) {
@@ -238,13 +319,22 @@ static esp_err_t info(httpd_req_t * r) {
   cardUnlock();
   std::string s =
       "{\"version\":" + jsonString(esp_ota_get_app_description()->version) + ",\"board\":" + jsonString(runningOn) +
-      ",\"psram\":" + decimal(psramKB) + ",\"network\":" + (network.empty() ? std::string("null") : network) +
-      ",\"loaded\":" + jsonString(loaded) + ",\"shots\":" + decimal(shots) + ",\"lang\":\"" + LANG_CODE[language] +
-      "\",\"free\":" + decimal(space.free) + ",\"total\":" + decimal(space.total) + ",\"emulators\":[";
+      ",\"psram\":" + decimal(psramKB) + (hostBoard.zxBoard ? ",\"zx\":true" : "") +
+      ",\"network\":" + (network.empty() ? std::string("null") : network) + ",\"loaded\":" + jsonString(loaded) +
+      ",\"shots\":" + decimal(shots) + ",\"lang\":\"" + LANG_CODE[language] + "\",\"free\":" + decimal(space.free) +
+      ",\"total\":" + decimal(space.total) + ",\"emulators\":[";
   for (size_t i = 0; i < emulators().size(); ++i)
     s += std::string(i ? "," : "") + "{\"key\":" + jsonString(emulators()[i].key) +
          ",\"title\":" + jsonString(emulators()[i].title) + (emulators()[i].extra ? ",\"extra\":true}" : "}");
   return json(r, s + "]}");
+}
+
+// Whether a version runs on this board, as the menu says it (Problem, catalog.h); -1 while its image has not been
+// looked at (the menu does): it is not opened here
+static int fitHere(Version const & v) {
+  if (v.compat < 0) return -1;
+  Problem p = problem(v);
+  return p == PROBLEM_NONE && v.features < 0 ? -1 : p;
 }
 
 // What the menu knows of an image: its version (from the fingerprint database when it is there),
@@ -259,7 +349,7 @@ static std::string described(Version const * v, std::string const & loaded, std:
          (v->id == loaded                                                     ? ",\"loaded\":true"
           : std::find(flashed.begin(), flashed.end(), v->id) != flashed.end() ? ",\"flashed\":true"
                                                                               : "") +
-         (psram ? ",\"psram\":true" : "");
+         (psram ? ",\"psram\":true" : "") + ",\"fit\":" + decimal(fitHere(*v));
 }
 
 static esp_err_t list(httpd_req_t * r) {
@@ -306,24 +396,22 @@ static esp_err_t list(httpd_req_t * r) {
   return json(r, s + "]");
 }
 
-// Writes the body of the request to a file. ESP_OK when complete; otherwise the answer was sent or
-// the connection is to be closed, and the file is removed.
-// CRC32 of a file on the card, read back; mounted again if the card stops answering
-static bool cardCrc(std::string const & path, uint32_t & crc) {
-  Piece piece;
-  char * buffer = piece.data;
-  if (!buffer) return false;
+// Goes on with the CRC32 of a file on the card, read back from a place to its end; mounted again if the card stops
+// answering. False too when it does not end at `end`. The buffer (of CHUNK bytes) is the one of who asks: a second one
+// did not fit with little memory, and that was told as an error of the card
+static bool cardCrc(char * buffer, std::string const & path, uint32_t from, uint32_t end, uint32_t & crc) {
+  const uint32_t before = crc;
   for (int attempt = 0; attempt < 3; ++attempt) {
     {
       CardFile f(path);
-      crc = 0;
-      uint32_t done = 0;
+      crc = before;
+      uint32_t done = from;
       long n;
       while ((n = f.readSome(done, buffer, CHUNK)) > 0) {
         crc = crc32Update(crc, buffer, n);
         done += n;
       }
-      if (n == 0) return true;
+      if (n == 0) return done == end;
     }  // closed before the card is mounted again
     remount("read back");
   }
@@ -336,6 +424,9 @@ static std::string hex(uint32_t v) {
   return t;
 }
 
+// Writes the body of the request to a file. ESP_OK when complete; otherwise the answer was sent or
+// the connection is to be closed, and the file is removed. Each piece is read back when it is written: with the
+// whole file at the end, the last request took seconds, and the server attends one at a time.
 static esp_err_t receive(httpd_req_t * r, std::string const & part, std::string const & name,
                          NStr doing = N_RECEIVING) {
   Piece piece;
@@ -344,21 +435,42 @@ static esp_err_t receive(httpd_req_t * r, std::string const & part, std::string 
     error(r, "500 Internal Server Error", "memory");
     return ESP_ERR_INVALID_STATE;
   }
-  if (r->content_len + 65536 > sdSpace().free) {
+  const uint32_t total = fileSize(r), first = strtoul(query(r, "at").c_str(), nullptr, 10);
+  uint32_t received = 0, stored = 0;  // CRC32 of what came over the network, and of what is on the card
+  bool follows = first == 0;
+  for (auto const & p : partials)
+    if (first && p.part == part && p.at == first && p.total == total) {
+      follows = true;
+      received = p.crc;
+      stored = p.stored;
+    }
+  forgetPartial(part);  // again below, when this piece is on the card
+  if (!follows || first > total || r->content_len > total - first) {
+    remove(part.c_str());
+    working(N_COUNT, "", 0, 0);
+    error(r, "400 Bad Request", "net");
+    return ESP_ERR_INVALID_STATE;
+  }
+  if (first == 0 && !sdFits((uint64_t)total + STORE_MARGIN)) {
     error(r, "507 Insufficient Storage", "space");
     return ESP_ERR_INVALID_STATE;
   }
-  int f = ::open(part.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666);
+  int f = ::open(part.c_str(), first ? O_WRONLY : O_WRONLY | O_CREAT | O_TRUNC, 0666);
+  if (f >= 0 && first && lseek(f, first, SEEK_SET) != (off_t)first) {
+    ::close(f);
+    f = -1;
+  }
   if (f < 0) {
+    remove(part.c_str());
+    working(N_COUNT, "", 0, 0);
     error(r, "500 Internal Server Error", "write");
     return ESP_ERR_INVALID_STATE;
   }
-  LOG("web: receiving %s, %u bytes", name.c_str(), (unsigned)r->content_len);
+  if (first == 0) LOG("web: receiving %s, %u bytes", name.c_str(), (unsigned)total);
   size_t left = r->content_len;
-  uint32_t received = 0;  // CRC32 of what came over the network
   int timeouts = 0, writeRetries = 0;
   bool ok = true;
-  working(doing, name, 0, r->content_len);
+  working(doing, name, first, total);
   while (left > 0) {
     // whole pieces: what comes from the network at a time is not a whole number of sectors, and the card would
     // read and write each one several times
@@ -376,7 +488,7 @@ static esp_err_t receive(httpd_req_t * r, std::string const & part, std::string 
     }
     if (::write(f, buffer, n) != (ssize_t)n) {
       // the card stopped answering: mounted again, and the piece written again at its place
-      long at = r->content_len - left;
+      long at = first + r->content_len - left;
       ::close(f);
       f = -1;
       LOG("web: write error at %ld", at);
@@ -390,19 +502,26 @@ static esp_err_t receive(httpd_req_t * r, std::string const & part, std::string 
     }
     received = crc32Update(received, buffer, n);
     left -= n;
-    working(doing, name, r->content_len - left, r->content_len);
+    working(doing, name, first + r->content_len - left, total);
   }
   if (f >= 0) ok = ::close(f) == 0 && ok;
-  working(ok ? N_CHECKING : N_COUNT, name, 0, 0);  // the card read back: it takes a moment
+  const uint32_t end = first + r->content_len;
+  if (ok && end == total) working(N_CHECKING, name, 0, 0);  // whole in one request, it takes a moment
+  bool same = ok && cardCrc(buffer, part, first, end, stored) && stored == received;
+  if (same && end < total) {  // more to come: the screen goes on with it
+    partials.push_back({ part, end, total, received, stored, esp_timer_get_time() / 1000 });
+    json(r, "{}");
+    return ESP_ERR_INVALID_STATE;  // answered
+  }
+  if (!ok) working(N_COUNT, name, 0, 0);
   if (ok) {
     // the CRC32 the page computed, what arrived, and what the card holds now must be the same
     std::string want = query(r, "crc");
-    uint32_t stored = 0;
     const char * bad = nullptr;
-    if (!want.empty() && strtoul(want.c_str(), nullptr, 16) != received)
-      bad = "crc_net";
-    else if (!cardCrc(part, stored) || stored != received)
+    if (!same)
       bad = "crc_card";
+    else if (!want.empty() && strtoul(want.c_str(), nullptr, 16) != received)
+      bad = "crc_net";
     LOG("web: %s CRC32 page %s, received %s, on the card %s", name.c_str(), want.empty() ? "-" : want.c_str(),
         hex(received).c_str(), hex(stored).c_str());
     if (!bad) return ESP_OK;  // the caller says when it is done (working N_COUNT)
@@ -459,8 +578,8 @@ static esp_err_t upload(httpd_req_t * r) {
   }
   event(N_RECEIVED, name);
   LOG("web: %s received", rel.c_str());
-  // its fingerprint now, so the page and the menu know what it is (zips: the menu does it)
-  if (endsWithNoCase(name, ".bin") || endsWithNoCase(name, ".upg")) fingerprintFile(rel.substr(0, rel.find('/')), path);
+  // its fingerprint next, so the page and the menu know what it is (zips: the menu does it)
+  if (endsWithNoCase(name, ".bin") || endsWithNoCase(name, ".upg")) webFingerprint(rel.substr(0, rel.find('/')), path);
   working(N_COUNT, "", 0, 0);
   return json(r, "{}");
 }
@@ -515,7 +634,7 @@ static esp_err_t rewriteZip(httpd_req_t * r, std::string const & path, std::stri
                             std::string const & newName) {
   struct stat st;
   if (stat(path.c_str(), &st) != 0) return error(r, "404 Not Found", "missing");
-  if ((uint64_t)st.st_size + 65536 > sdSpace().free) return error(r, "507 Insufficient Storage", "space");
+  if (!sdFits((uint64_t)st.st_size + STORE_MARGIN)) return error(r, "507 Insufficient Storage", "space");
   std::string tmp = path + UPLOAD_SUFFIX, name = baseName(path);
   LOG("web: %s %s in %s%s%s", newName.empty() ? "deleting" : "renaming", entry.c_str(), path.c_str(),
       newName.empty() ? "" : " to ", newName.c_str());
@@ -592,7 +711,7 @@ static esp_err_t download(httpd_req_t * r) {
   if (path.empty()) return error(r, "400 Bad Request", "path");
   std::lock_guard<std::recursive_mutex> g(card);
   cardCheck();
-  uint32_t start = 0, length = 0;
+  uint32_t start = 0, length = 0, sent = 0, end = 0;
   char method[8], size[16], crc[16];
   if (!entry.empty()) {
     ZipData d;
@@ -605,10 +724,12 @@ static esp_err_t download(httpd_req_t * r) {
     httpd_resp_set_hdr(r, "X-Zip-Method", method);
     httpd_resp_set_hdr(r, "X-Zip-Size", size);
     httpd_resp_set_hdr(r, "X-Zip-Crc", crc);
+    end = length;
   } else {
     struct stat st;
     if (stat(path.c_str(), &st) != 0) return error(r, "404 Not Found", "missing");
     length = st.st_size;
+    partOf(r, length, sent, end);
   }
   CardFile f(path);
   if (!f.isOpen()) return error(r, "404 Not Found", "missing");
@@ -617,13 +738,14 @@ static esp_err_t download(httpd_req_t * r) {
   disposition += "\"";
   httpd_resp_set_type(r, "application/octet-stream");
   httpd_resp_set_hdr(r, "Content-Disposition", disposition.c_str());
-  LOG("web: sending %s%s%s, %u bytes, %u bytes free", rel.c_str(), entry.empty() ? "" : " : ", entry.c_str(),
-      (unsigned)length, (unsigned)esp_get_free_heap_size());
+  if (!sent)
+    LOG("web: sending %s%s%s, %u bytes, %u bytes free", rel.c_str(), entry.empty() ? "" : " : ", entry.c_str(),
+        (unsigned)length, (unsigned)esp_get_free_heap_size());
   esp_err_t e = ESP_OK;
-  uint32_t sent = 0, shown = 0;
+  uint32_t shown = sent;
   int retries = 0;
-  while (e == ESP_OK && sent < length) {
-    uint32_t n = std::min<uint32_t>(CHUNK, length - sent);
+  while (e == ESP_OK && sent < end) {
+    uint32_t n = std::min<uint32_t>(CHUNK, end - sent);
     if (!f.read(start + sent, buffer, n)) {
       // the card stopped answering: mounted again, and the file read again from where it was
       LOG("web: read error at %u", (unsigned)sent);
@@ -648,6 +770,7 @@ static esp_err_t download(httpd_req_t * r) {
   f.close();
   working(N_COUNT, "", 0, 0);
   if (e != ESP_OK) return ESP_FAIL;
+  if (end < length) return httpd_resp_send_chunk(r, nullptr, 0);  // the page asks for the rest
   LOG("web: %s sent, lowest free memory %u bytes", name.c_str(),
       (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT));
   event(N_SENT, name);
@@ -781,7 +904,8 @@ static esp_err_t githubTest(httpd_req_t * r) {
     if (f) {
       cardLock();
       written = fclose(f) == 0 && written;
-      readBack = written && cardCrc(part, stored) && stored == crc;
+      Piece piece;
+      readBack = written && piece.data && cardCrc(piece.data, part, 0, dl.bytes, stored) && stored == crc;
       remove(part.c_str());
       cardUnlock();
     }
@@ -937,9 +1061,11 @@ static esp_err_t sdFiles(httpd_req_t * r) {
     disposition += "\"";
     httpd_resp_set_type(r, "application/octet-stream");
     httpd_resp_set_hdr(r, "Content-Disposition", disposition.c_str());
-    if (sendPieces(r, f, piece.data) != ESP_OK) return ESP_FAIL;
+    uint32_t size = f.size(), from, end;
+    partOf(r, size, from, end);
+    if (sendPieces(r, f, piece.data, from, end) != ESP_OK) return ESP_FAIL;
     f.close();
-    event(N_SENT, name);
+    if (end == size) event(N_SENT, name);
     return httpd_resp_send_chunk(r, nullptr, 0);
   }
   if (!post) return error(r, "400 Bad Request", "path");
@@ -1085,7 +1211,7 @@ static esp_err_t knownImages(httpd_req_t * r) {
     dbUseBuiltIn();
     LOG("web: the list of known images built in is used, the one of the card deleted");
   } else if (r->method == HTTP_POST) {
-    if (r->content_len > 262144) return error(r, "413 Payload Too Large", "size");
+    if (fileSize(r) > 262144) return error(r, "413 Payload Too Large", "size");
     std::string part = std::string(DB_CARD) + ".tmp";
     if (receive(r, part, "firmware.db") != ESP_OK) return ESP_OK;  // receive() answered
     working(N_COUNT, "", 0, 0);
@@ -1380,7 +1506,7 @@ static esp_err_t roms(httpd_req_t * r) {
   if (path.empty() || rel.empty() || name[0] == '.' || (op != "upload" && op != "choose"))
     return error(r, "400 Bad Request", "path");
   if (op == "upload") {
-    if (!romSizeFits(slot, r->content_len)) return error(r, "422 Unprocessable Entity", "romsize");
+    if (!romSizeFits(slot, fileSize(r))) return error(r, "422 Unprocessable Entity", "romsize");
     esp_err_t e = receive(r, romIncoming(slot), name);
     if (e != ESP_OK) return e == ESP_FAIL ? ESP_FAIL : ESP_OK;
     working(N_COUNT, "", 0, 0);
@@ -1521,6 +1647,7 @@ bool webStart(Lang lang, int kHz) {
     std::lock_guard<std::mutex> g(activityLock);
     uint32_t serial = activity.serial;
     activity = Activity();  // of a WiFi mode closed before
+    unread.clear();
     activity.serial = serial + 1;
   }
   webShareCard();
@@ -1576,4 +1703,8 @@ bool webStart(Lang lang, int kHz) {
 void webStop() {
   if (server) httpd_stop(server);
   server = nullptr;
+  std::lock_guard<std::recursive_mutex> g(card);
+  worker.reset();  // the menu reads it
+  reading.clear();
+  dropPartials(0);  // nobody will send the rest
 }

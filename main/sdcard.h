@@ -26,6 +26,9 @@ struct SdSpace {
 SdSpace sdSpace();
 SdSpace sdSpaceKnown();
 void sdSpaceKnow(SdSpace const & s);  // known from before a restart (Screen::resume)
+// Whether that many bytes fit. The number the card gives may be wrong (it was taken out while something was
+// being written), so the free clusters are counted before saying no. True if the space is not known.
+bool sdFits(uint64_t bytes);
 
 // Leaves FatFs next to free clusters, so the next file written does not wait for it to read the table: at once
 // if it already is, under 1 s if not. From then on, writing over a file does not send it back to the clusters

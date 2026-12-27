@@ -65,6 +65,10 @@ void webCardCheck();     // mounts it again if it stopped answering
 uint64_t webCardFree();  // bytes
 // For the screen: asks for the space of the card, unless something is using it (sdSpaceKnown)
 void webCardSpace();
+// An image was received: its fingerprint is read later, by webFingerprints(): a step of it each time, from the
+// loop of the WiFi mode (the menu reads those of its list by itself)
+void webFingerprint(std::string const & emulator, std::string const & path);
+bool webFingerprints();  // false: nothing to read
 // With the menu using the card too: called before (true) and after the card is mounted again; false if it cannot be
 void webHoldMenu(bool (*hold)(bool));
 void webEvent(NStr what, std::string const & name);

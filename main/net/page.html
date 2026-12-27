@@ -64,6 +64,27 @@
       #status .ap {
         color: #fa0;
       }
+      .sdspace i {
+        display: inline-block;
+        width: 90px;
+        height: 8px;
+        margin-right: 8px;
+        border: 1px solid #667;
+        border-radius: 4px;
+        overflow: hidden;
+        vertical-align: middle;
+      }
+      .sdspace b {
+        display: block;
+        height: 100%;
+        background: #0dd;
+      }
+      .sdspace b.short {
+        background: #fa0;
+      }
+      .sdspace b.full {
+        background: #f44;
+      }
       #banner {
         background: #520;
         color: #fc8;
@@ -845,6 +866,10 @@
           <div id="rompick" hidden></div>
           <input type="file" id="romfile" accept=".rom" hidden />
         </details>
+        <details class="box" id="fitbox" hidden>
+          <summary id="t_fits"></summary>
+          <div id="fits"></div>
+        </details>
         <details class="box" id="slotbox" hidden>
           <summary id="t_slots"></summary>
           <p class="hint" id="t_slothint"></p>
@@ -989,6 +1014,72 @@
           'Impossibile leggere l\u2019immagine',
           'Impossible de lire cette image',
         ],
+        runs: [
+          'Compatibility with this board',
+          'Compatibilidad con esta placa',
+          'Compatibilidade com esta placa',
+          'Compatibilità con questa scheda',
+          'Compatibilité avec cette carte',
+        ],
+        runpsram: ['PSRAM: %1', 'PSRAM: %1', 'PSRAM: %1', 'PSRAM: %1', 'PSRAM : %1'],
+        runnone: ['none', 'no tiene', 'não tem', 'assente', 'aucune'],
+        runzx: [
+          'keyboard of the board: ZX Spectrum',
+          'teclado de la placa: ZX Spectrum',
+          'teclado da placa: ZX Spectrum',
+          'tastiera della scheda: ZX Spectrum',
+          'clavier de la carte : ZX Spectrum',
+        ],
+        rununknown: [
+          'Not checked yet (the menu does it while it waits)',
+          'Sin comprobar (lo hace el menú mientras espera)',
+          'Por verificar (o menu fá-lo enquanto espera)',
+          'Da controllare (lo fa il menu mentre attende)',
+          'Pas encore vérifié (le menu le fait pendant l’attente)',
+        ],
+        run0: [
+          'No known problems',
+          'Sin problemas conocidos',
+          'Sem problemas conhecidos',
+          'Nessun problema noto',
+          'Aucun problème connu',
+        ],
+        run1: [
+          'Does not start, old partitions',
+          'No arranca, particiones antiguas',
+          'Não arranca, partições antigas',
+          'Non si avvia, vecchie partizioni',
+          'Ne démarre pas, anciennes partitions',
+        ],
+        run2: [
+          'Does not start, needs PSRAM',
+          'No arranca, necesita PSRAM',
+          'Não arranca, precisa de PSRAM',
+          'Non si avvia, richiede PSRAM',
+          'Ne démarre pas, requiert la PSRAM',
+        ],
+        run3: [
+          'Starts, but needs a PS/2 keyboard (does not read the one of the board)',
+          'Arranca, pero necesita un teclado PS/2 (no lee el de la placa)',
+          'Arranca, mas precisa de um teclado PS/2 (não lê o da placa)',
+          'Si avvia, ma serve una tastiera PS/2 (non legge quella della scheda)',
+          'Démarre, mais avec un clavier PS/2 (ne lit pas celui de la carte)',
+        ],
+        run4: [
+          'Cannot be read inside its zip',
+          'No se puede leer dentro de su zip',
+          'Não se pode ler dentro do zip',
+          'Non leggibile nel suo zip',
+          'Illisible dans son zip',
+        ],
+        runextra: [
+          'Extra emulator: without integrations. The loader does not set up anything in it, and only knows of its needs what its image says: see the page of its author.',
+          'Emulador extra: sin integraciones. El loader no configura nada en él automáticamente, y de sus requisitos solo conoce lo que indica su imagen: consulte la página de su autor.',
+          'Emulador extra: sem integrações. O loader não configura nada nele automaticamente, e dos seus requisitos só conhece o que a imagem indica: veja a página do autor.',
+          'Emulatore extra: senza integrazioni. Il loader non vi configura nulla automaticamente, e dei suoi requisiti conosce solo ciò che indica l’immagine: vedere la pagina dell’autore.',
+          'Émulateur supplémentaire : sans intégrations. Le loader n’y configure rien, et ne connaît de ses besoins que ce que dit son image : voir la page de son auteur.',
+        ],
+        runwarn: ['%1 with a warning', '%1 con aviso', '%1 com aviso', '%1 con avviso', '%1 avec un avis'],
         slots: ['Flash slots', 'Huecos de la flash', 'Espaços da flash', 'Spazi della flash', 'Emplacements flash'],
         slothint: [
           'The emulators in a slot start without flashing. The loader chooses the slot; when flashing a version, another one can be chosen.',
@@ -2479,7 +2570,16 @@
           );
         if (i.board) s.append(el('span', i.board));
         s.append(el('span', i.loaded ? tr('loadedst', i.loaded.split('/').pop()) : tr('nothingloaded')));
-        s.append(el('span', tr('free', size(i.free), size(i.total))));
+        const sd = el('span', tr('free', size(i.free), size(i.total)), 'sdspace');
+        if (i.total) {
+          const bar = el('i'),
+            used = el('b');
+          used.style.width = 100 - (100 * i.free) / i.total + '%';
+          used.className = i.free < 52428800 ? 'full' : i.free < i.total / 10 ? 'short' : '';
+          bar.append(used);
+          sd.prepend(bar);
+        }
+        s.append(sd);
         $('sysinfo').textContent = tr('sysinfo', i.version, i.board || tr('unknownboard'));
         last = i;
         return i;
@@ -2960,13 +3060,10 @@
           q = 'path=' + enc(path) + (entry ? '&entry=' + enc(entry) : '');
         const down = el('button', tr('down'), 'link');
         down.onclick = async () => {
-          if (!entry) {
-            location.href = '/api/download?' + q;
-            return;
-          }
           down.disabled = true;
           try {
-            await downloadEntry(path, entry);
+            if (entry) await downloadEntry(path, entry);
+            else await getFile('/api/download?' + q, files.find(f => f.path === path).size, path.split('/').pop());
           } catch (e) {
             toast(tr('error') + ': ' + e.message, true);
           }
@@ -3057,6 +3154,51 @@
         if (want !== emu) return;
         folderSelect();
         draw();
+        fitDraw();
+        // an image just received: the board reads it to know which one it is
+        clearTimeout(looking);
+        looks = files.some(f => f.check === 0 && !f.entries) && looks < 15 ? looks + 1 : 0;
+        if (looks) looking = setTimeout(() => list().catch(() => {}), 2000);
+      }
+      let looking,
+        looks = 0;
+      // ---- what this board has, and which versions of the emulator run on it (fit: Problem, catalog.h)
+      function fitDraw() {
+        const groups = {},
+          box = $('fits');
+        for (const f of files)
+          for (const v of f.entries || [f]) {
+            const fit = v.ok === false ? 4 : v.fit;
+            if (fit !== undefined) (groups[fit] = groups[fit] || []).push(v.v || (v.name || f.path).split('/').pop());
+          }
+        const marks = {
+          '-1': ['·', 'hint'],
+          0: ['✓', 'ok'],
+          1: ['✗', 'bad'],
+          2: ['✗', 'bad'],
+          3: ['!', 'known'],
+          4: ['✗', 'bad'],
+        };
+        $('fitbox').hidden = !last;
+        if (!last) return;
+        const some = [1, 2, 3, 4].reduce((n, k) => n + (groups[k] || []).length, 0);
+        $('t_fits').textContent = tr('runs') + (some ? ' (' + tr('runwarn', some) + ')' : '');
+        box.textContent = '';
+        const board = [last.board || tr('unknownboard')];
+        if (last.psram >= 0) board.push(tr('runpsram', last.psram ? size(last.psram * 1024) : tr('runnone')));
+        if (last.zx) board.push(tr('runzx'));
+        box.append(el('p', board.join(' · ')));
+        for (const k of [0, 3, 2, 1, 4, -1]) {
+          if (!groups[k]) continue;
+          const r = el('div', null, 'item'),
+            what = el('div', tr(k < 0 ? 'rununknown' : 'run' + k) + ': ' + groups[k].length, 'what');
+          // which ones, but for those without anything to say
+          if (k > 0) what.append(el('div', groups[k].join(', '), 'hint'));
+          r.append(el('b', marks[k][0], marks[k][1] + ' icon'), what);
+          box.append(r);
+        }
+        const mine = emulators.find(e => e.key === emu);
+        if (mine && mine.extra) box.append(el('p', tr('runextra'), 'hint'));
       }
       // an emulator without images: its latest version (its web installer, else its newest release, else its
       // newest), found by a search of everything
@@ -3144,10 +3286,22 @@
         else if (method !== '0') throw new Error(tr('e_content'));
         const data = new Uint8Array(await new Response(body).arrayBuffer());
         if (hex8(crc32(data)) !== want) throw new Error(tr('e_crc_zip'));
-        const a = el('a', null, null, {
-          href: URL.createObjectURL(new Blob([data])),
-          download: entry.split('/').pop(),
-        });
+        saveAs([data], entry.split('/').pop());
+      }
+      // A file of the card in pieces, as those sent: the board attends other things between them
+      async function getFile(url, total, name) {
+        const parts = [];
+        for (let at = 0; at < total; at += PIECE) {
+          const r = await fetch(url + '&at=' + at + '&len=' + PIECE);
+          if (!r.ok) throw new Error(tr('e_missing'));
+          const part = await r.blob();
+          if (part.size !== Math.min(PIECE, total - at)) throw new Error(tr('e_net'));
+          parts.push(part);
+        }
+        saveAs(parts, name);
+      }
+      function saveAs(parts, name) {
+        const a = el('a', null, null, { href: URL.createObjectURL(new Blob(parts)), download: name });
         document.body.append(a);
         a.click();
         a.remove();
@@ -3161,49 +3315,48 @@
 
       // ---- uploads: recognised first, then one at a time (the card is slow and the board has little memory)
       let busy = Promise.resolve();
-      function send(file, path, replace, crc, row, base = '/api/upload?path=') {
-        return new Promise(done => {
-          const x = new XMLHttpRequest(),
-            bar = el('progress', null, null, { max: 1, value: 0 }),
-            line = el('div', '', 'count'),
-            t0 = Date.now();
-          row.append(bar, line);
-          x.upload.onprogress = e => {
-            if (!e.lengthComputable) return;
-            bar.value = e.loaded / e.total;
-            line.textContent = tr(
-              'speed',
-              size(e.loaded),
-              size(e.total),
-              size(e.loaded / Math.max(0.1, (Date.now() - t0) / 1000)),
-            );
-          };
-          x.onload = () => {
-            bar.remove();
-            line.remove();
-            let j = {};
-            try {
-              j = JSON.parse(x.responseText);
-            } catch (e) {}
-            done({ status: x.status, error: j.error });
-          };
-          x.onerror = () => {
-            bar.remove();
-            line.remove();
-            done({ status: 0, error: 'net' });
-          };
-          x.open(
-            'POST',
-            base +
-              enc(path) +
-              '&mtime=' +
-              Math.floor(file.lastModified / 1000) +
-              '&crc=' +
-              crc +
-              (replace ? '&replace=1' : ''),
-          );
-          x.send(file);
-        });
+      // In pieces, each answered when it is on the card: the progress is what the board has, not what the browser
+      // or a proxy took at once, and the board attends other things between them
+      const PIECE = 128 * 1024;
+      async function sendFile(url, file, progress) {
+        for (let at = 0; ; at += PIECE) {
+          let status, j;
+          try {
+            const r = await fetch(url + '&at=' + at + '&total=' + file.size, {
+              method: 'POST',
+              body: file.slice(at, at + PIECE),
+            });
+            status = r.status;
+            j = await r.json().catch(() => ({}));
+          } catch (e) {
+            return { status: 0, error: 'net' };
+          }
+          if (status !== 200 || at + PIECE >= file.size) return { status, error: j.error };
+          progress(at + PIECE);
+        }
+      }
+      async function send(file, path, replace, crc, row, base = '/api/upload?path=') {
+        const bar = el('progress', null, null, { max: 1, value: 0 }),
+          line = el('div', '', 'count'),
+          t0 = Date.now();
+        row.append(bar, line);
+        const r = await sendFile(
+          base +
+            enc(path) +
+            '&mtime=' +
+            Math.floor(file.lastModified / 1000) +
+            '&crc=' +
+            crc +
+            (replace ? '&replace=1' : ''),
+          file,
+          done => {
+            bar.value = done / file.size;
+            line.textContent = tr('speed', size(done), size(file.size), size(done / ((Date.now() - t0) / 1000)));
+          },
+        );
+        bar.remove();
+        line.remove();
+        return r;
       }
       function choice(row, buttons) {
         return new Promise(done => {
@@ -3429,8 +3582,21 @@
             'meta',
           );
           const acts = el('div', null, 'acts row');
-          if (!x.dir)
-            acts.append(el('a', tr('down'), 'link', { href: '/api/sd?op=get&path=' + enc(path), download: x.name }));
+          if (!x.dir) {
+            const url = '/api/sd?op=get&path=' + enc(path),
+              down = el('a', tr('down'), 'link', { href: url, download: x.name });
+            // a very big one goes straight to the disk
+            if (x.size < 64 * 1024 * 1024)
+              down.onclick = e => {
+                e.preventDefault();
+                if (down.classList.contains('off')) return;
+                down.classList.add('off');
+                getFile(url, x.size, x.name)
+                  .catch(e => toast(tr('error') + ': ' + e.message, true))
+                  .finally(() => down.classList.remove('off'));
+              };
+            acts.append(down);
+          }
           if (sdReadOnly(path)) acts.append(el('span', tr('readonly'), 'count'));
           else acts.append(sdMenu(x, path));
           r.append(el('span', x.dir ? '📁' : '📄', 'icon'), what, meta, acts);
@@ -3739,25 +3905,11 @@
         const crc = hex8(crc32(new Uint8Array(await file.arrayBuffer())));
         const bar = el('progress', null, null, { max: 1, value: 0 });
         state.append(file.name + ' ', bar);
-        const r = await new Promise(done => {
-          const x = new XMLHttpRequest();
-          x.upload.onprogress = e => {
-            if (e.lengthComputable) bar.value = e.loaded / e.total;
-          };
-          x.onload = () => {
-            let j = {};
-            try {
-              j = JSON.parse(x.responseText);
-            } catch (e) {}
-            done({ status: x.status, error: j.error });
-          };
-          x.onerror = () => done({ status: 0, error: 'net' });
-          x.open(
-            'POST',
-            '/api/system?mtime=' + Math.floor(file.lastModified / 1000) + '&crc=' + crc + '&version=' + enc(d.version),
-          );
-          x.send(file);
-        });
+        const r = await sendFile(
+          '/api/system?mtime=' + Math.floor(file.lastModified / 1000) + '&crc=' + crc + '&version=' + enc(d.version),
+          file,
+          done => (bar.value = done / file.size),
+        );
         if (r.status !== 200) {
           state.textContent = tr('error') + ': ' + (T['e_' + r.error] ? tr('e_' + r.error) : r.status);
           state.className = 'bad';
