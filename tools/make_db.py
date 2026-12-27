@@ -14,8 +14,8 @@ gets it when its revision is newer (tools/pages_site.py, docs/en/technical.md). 
 the revision when they change the list; CI checks that a list that changed has a newer one.
 
 add: the images found (.bin, .upg, also inside .zip; folders searched) go to the list as "known". The
-emulator is the name of a folder of the path (espectrum, cpcesp, mspx) and the version comes from the
-file name. For a whole flash image (.bin) of ESPectrum 1.2 or later (the only emulator that publishes
+emulator is the name of a folder of the path (espectrum, cpcesp, mspx or one of EXTRAS) and the version
+comes from the file name. For a whole flash image (.bin) of ESPectrum 1.2 or later (the only emulator that publishes
 .upg), its app is added too: the .upg of that version, the same bytes as the .bin from the app on.
 An app of an image already in the list takes its version, source and origin. Mark an entry "official"
 only after comparing it with the official download; then run make_db.py again and rebuild.
@@ -47,7 +47,54 @@ LIST = TOOLS / "firmware.db"
 INC = TOOLS.parent / "main" / "firmware_db.inc"
 FORMAT = 1  # DB_FORMAT of main/fingerprint.h: what a loader can read
 HEADER = re.compile(r"^# emu-loader-esp32 firmware\.db format (\d+) revision (\d{10})$")
-EMULATORS = ("espectrum", "cpcesp", "mspx")
+# The extra emulators with known images: their folder (docs/en/extra-emulators.md) and the name of their files
+EXTRAS = {
+    "especcy": "ESPeccy",
+    "coco": "CoCo",
+    "appleii": "Apple II",
+    "pcxt": "PC_XT",
+    "macplus": "Mac Plus",
+    "mc1000": "MC-1000",
+    "esp32-c64-fabgl2": "esp32-c64-fabgl2",
+    "classic99": "Classic99",
+    "amiga": "Amiga 500",
+    "nes": "NES",
+    "sms": "Master System",
+    "ttgo-vga32-atari800": "TTGO-VGA32-Atari800",
+    "vectrex": "Vectrex",
+    "msx": "MSX",
+    "msx2": "MSX2",
+    "markiii": "Mark III",
+    "megadrive": "Mega Drive",
+    "pcengine": "PC Engine",
+    "pc88": "PC-88",
+    "x1": "Sharp X1",
+    "x1turbo": "X1turbo",
+    "mz2500": "MZ-2500",
+}
+# These need PSRAM without the text the others print when it is missing (needs_of)
+PSRAM_WITHOUT_TEXT = (
+    "cpcesp",
+    "amiga",
+    "appleii",
+    "classic99",
+    "coco",
+    "macplus",
+    "mc1000",
+    "pcxt",
+    "sms",
+    "ttgo-vga32-atari800",
+    "msx",
+    "msx2",
+    "markiii",
+    "megadrive",
+    "pcengine",
+    "pc88",
+    "x1",
+    "x1turbo",
+    "mz2500",
+)
+EMULATORS = ("espectrum", "cpcesp", "mspx", *EXTRAS)
 ORIGINS = ("", "github", "patreon", "web", "private")  # order of enum Origin, fingerprint.h
 STAGES = ("alpha", "beta", "prerelease", "rc", "release")  # order of enum Stage, catalog.h
 STAGE_TAGS = (("alpha", "alpha"), ("beta", "beta"), ("pr", "prerelease"), ("rc", "rc"))
@@ -113,11 +160,12 @@ def needs_of(data: bytes, emulator: str) -> str:
     """Returns the needs column of an image: the texts found in it.
 
     CPCESP needs PSRAM, every version up to 1.0 as its author says, but goes on without it instead of
-    stopping with the text the others print. MSPX has the text of the ESPectrum+ keyboard but does not
+    stopping with the text the others print; the extra emulators of that list ask for it by
+    themselves or say so in their documents (that of NES says it does not need it). MSPX has the text of the ESPectrum+ keyboard but does not
     read it (nor the membrane of the ESPectrum): PS/2 or Bluetooth keyboards only, up to now.
     """
     names = list(dict.fromkeys(name for name, _, text in NEEDS if text in data))
-    if emulator == "cpcesp" and "psram" not in names:
+    if emulator in PSRAM_WITHOUT_TEXT and "psram" not in names:
         names.insert(0, "psram")
     if emulator == "mspx" and "zxplus" in names:
         names.remove("zxplus")
@@ -267,8 +315,13 @@ def version_of_name(stem: str, emulator: str) -> str:
     """Returns the version a file name gives, as the loader reads it (catalog.cpp).
 
     "ESPectrum.1.4.15" gives 1.4.15; an update file named after the jump it makes,
-    "firmware-1.4pr2-1.4pr3", gives the version it installs, 1.4pr3.
+    "firmware-1.4pr2-1.4pr3", gives the version it installs, 1.4pr3. The files of some extra emulators keep
+    the name of their release: "Classic99-v0.2.0-standalone-app" gives 0.2.0.
     """
+    if emulator in EXTRAS:
+        names = "|".join(re.escape(name) for name in (EXTRAS[emulator], emulator))
+        version = re.sub(rf"^(?:{names})[-_. ]?", "", stem, flags=re.IGNORECASE) or stem
+        return re.sub(r"^v(?=\d)|(?:-standalone)?(?:-app)?$", "", version)
     jump = re.fullmatch(r"[A-Za-z]+[-_ ][^-_ ]*\d[^-_ ]*[-_ ]([^-_ ]*\d[^-_ ]*)", stem)
     if jump:
         return jump.group(1)
@@ -299,7 +352,7 @@ def add(paths: list[str], origin: str) -> None:
     new = []
     for file in firmware_files(paths):
         folders = [part.lower() for part in file.parts[:-1]]
-        emulator = next((e for e in EMULATORS if e in folders), None)
+        emulator = next((f for f in reversed(folders) if f in EMULATORS), None)
         if not emulator:
             print("skipped, not in an emulator folder:", file)
             continue

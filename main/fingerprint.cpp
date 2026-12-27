@@ -1,6 +1,7 @@
 #include "fingerprint.h"
 
 #include "cardfile.h"
+#include "emulators.h"
 #include "versions.h"
 #ifdef ESP_PLATFORM
 #include "esp_timer.h"
@@ -314,8 +315,21 @@ bool dbRemoteInfo(std::string const & json, DbRemote & out) {
   return hexDigest(out.sha256.c_str(), 64, d);
 }
 
+// The name the database gives a version of a file name: "1.0rc1.hotfix1" is "1.0rc1.1", and a variant before
+// the version goes after it, "villena.1.0rc1" is "1.0rc1.villena"
+static std::string knownName(std::string name) {
+  size_t dot = name.find('.');
+  if (dot != std::string::npos && dot + 1 < name.size() && isdigit((unsigned char)name[dot + 1]) &&
+      name.find_first_of("0123456789") > dot)
+    name = name.substr(dot + 1) + "." + name.substr(0, dot);
+  size_t h = name.find(".hotfix");
+  if (h != std::string::npos) name.erase(h + 1, 6);
+  return name;
+}
+
 // The version of a file name is the one of the database, maybe without its stage: "0.85" is "0.85 alpha"
-static bool sameVersionName(std::string const & name, const char * known) {
+static bool sameVersionName(std::string const & file, const char * known) {
+  std::string name = knownName(file);
   if (name == known) return true;
   std::string k(known);
   if (k.size() <= name.size() || k.compare(0, name.size(), name) != 0) return false;
@@ -360,7 +374,10 @@ bool classify(Version const & v, const uint8_t sha[32]) {
   v.origin = ORIGIN_NONE;
   v.date = 0;
   v.stage = versionKind(v.version);  // from the name, unless the database knows the file
-  if (e && emulator == e->emulator) {
+  // the folder of an extra emulator has the name its line gives it: an image of one the menu does not have
+  // under its own name is taken as it is
+  const EmulatorInfo * folder = findEmulator(emulator);
+  if (e && (emulator == e->emulator || (folder && folder->extra && !findEmulator(e->emulator)))) {
     v.check = e->official ? CHECK_OFFICIAL : CHECK_KNOWN;
     v.dbVersion = e->version;
     v.origin = e->origin;
@@ -372,9 +389,11 @@ bool classify(Version const & v, const uint8_t sha[32]) {
     if (e->needs >= 0) v.features = e->needs;
     return e->needs >= 0;
   }
-  // a file in the wrong folder, or one whose name gives a version the database knows otherwise
+  // a file in the wrong folder, or one whose name gives a version the database knows otherwise. A name
+  // without numbers ("#last") is that of a release its author replaces, not of a version
   bool named = e != nullptr;
-  for (int i = 0, n = dbCount(); i < n && !named; ++i)
+  int n = v.version.find_first_of("0123456789") == std::string::npos ? 0 : dbCount();
+  for (int i = 0; i < n && !named; ++i)
     if (emulator == dbEntry(i).emulator && sameVersionName(v.version, dbEntry(i).version)) named = true;
   v.check = named ? CHECK_MISMATCH : CHECK_UNKNOWN;
   return false;

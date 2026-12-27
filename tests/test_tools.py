@@ -153,6 +153,22 @@ class KnownImages(unittest.TestCase):
         self.assertEqual(make_db.next_revision(2026121201, "20261212"), 2026121202)
         self.assertEqual(make_db.next_revision(2026121309, "20261212"), 2026121310)
 
+    def test_extra_versions(self) -> None:
+        """The versions of the extra emulators, from the names their files have on the card."""
+        for emulator, stem, version in (
+            ("coco", "CoCo.0.24.0", "0.24.0"),
+            ("amiga", "Amiga 500.build-20261105-8c5ad37", "build-20261105-8c5ad37"),
+            ("especcy", "ESPeccy.2504261505.nopsram", "2504261505.nopsram"),
+            ("classic99", "Classic99-0.2.0-standalone-app", "0.2.0"),
+            ("ttgo-vga32-atari800", "TTGO-VGA32-Atari800-v0.3.1-standalone", "0.3.1"),
+            ("nes", "NES.#last", "#last"),
+            ("markiii", "Mark III.1.0.8", "1.0.8"),
+            ("x1", "Sharp X1.1.0.8.rev3", "1.0.8.rev3"),
+            ("msx2", "MSX2.1.0.8", "1.0.8"),
+            ("espectrum", "firmware-1.4pr2-1.4pr3", "1.4pr3"),
+        ):
+            self.assertEqual(make_db.version_of_name(stem, emulator), version)
+
     def test_revision_checked(self) -> None:
         """CI: a list that changed needs a newer revision; the same lines, or a first list, need nothing."""
         old = self.HEAD.format(2026121101) + self.LINE

@@ -30,23 +30,38 @@
 void Ui::loadImages(std::vector<Emulator> const & list) {
   if (!flags[0].data)  // may be called first without emulators (video mode search)
     for (int i = 0; i < LANG_COUNT; ++i) flags[i] = loadImage(std::string("flag_") + LANG_CODE[i]);
-  // a logo on the card goes before the one built in
-  art.clear();
-  cardLogos.clear();
-  cardLogos.reserve(list.size());  // art points into these strings
-  for (auto const & e : list) {
-    cardLogos.push_back(readLogo(e.key));
-    std::string const & d = cardLogos.back();
-    Image img;
-    if (!d.empty()) {
-      img.data = (const uint8_t *)d.data();
-      img.size = d.size();
-      img.w = img.data[4] | img.data[5] << 8;
-      img.h = img.data[6] | img.data[7] << 8;
-    } else
-      img = loadImage(e.key);
-    art.push_back(img);
+  art.assign(list.size(), {});
+  artRead.clear();
+  for (size_t i = 0; i < list.size(); ++i) art[i].key = list[i].key;
+}
+
+// The logo of an emulator of the list, to be drawn now. Only the ones of the view are kept (four in the
+// list, three cards); the others are read again from the card when they come into view.
+Image const & Ui::logo(int n) {
+  static const size_t KEPT = 4;
+  Art & a = art[n];
+  if (a.read) return a.image;
+  if (artRead.size() == KEPT) {  // the one farthest in the menu goes: it is out of view
+    auto far = std::max_element(artRead.begin(), artRead.end(),
+                                [n](int one, int other) { return std::abs(one - n) < std::abs(other - n); });
+    Art & old = art[*far];
+    old.data = std::string();
+    old.image = {};
+    old.read = false;
+    artRead.erase(far);
   }
+  artRead.push_back(n);
+  a.read = true;
+  a.data = readLogo(a.key);
+  if (a.data.empty()) {
+    a.image = loadImage(a.key);  // the one built in; a logo on the card goes before it
+    return a.image;
+  }
+  a.image.data = (const uint8_t *)a.data.data();
+  a.image.size = a.data.size();
+  a.image.w = a.image.data[4] | a.image.data[5] << 8;
+  a.image.h = a.image.data[6] | a.image.data[7] << 8;
+  return a.image;
 }
 
 void Ui::opening() {
@@ -427,8 +442,8 @@ void Ui::menuCards(std::vector<Emulator> const & list, std::vector<int> const & 
     if (cardKey[i] == key) continue;
     cardKey[i] = key;
     box(x, g.cardY, 100, g.cardH, on ? DARK : BLACK, on ? SELLINE : DIM, on ? 3 : 1);
-    if (art[n].data)
-      image(x + (100 - art[n].w) / 2, g.cardY + g.artDy + (32 - art[n].h) / 2, art[n]);
+    if (logo(n).data)
+      image(x + (100 - logo(n).w) / 2, g.cardY + g.artDy + (32 - logo(n).h) / 2, logo(n));
     else
       centered(x + 50, g.cardY + g.artDy + 10, e.title.substr(0, 11), WHITE);
     // the minimal view: the system in the big font when it fits
@@ -582,8 +597,8 @@ void Ui::menuList(std::vector<Emulator> const & list, std::vector<int> const & v
     cardKey[i] = key;
     box(4, y, 104, 46, on ? DARK : PANEL, on ? SELLINE : DIM, on ? 2 : 1);
     box(8, y + 3, 96, 29, INK, INK, 0);
-    if (art[n].data)
-      image(8 + (96 - art[n].w) / 2, y + 3 + (29 - art[n].h) / 2, art[n]);
+    if (logo(n).data)
+      image(8 + (96 - logo(n).w) / 2, y + 3 + (29 - logo(n).h) / 2, logo(n));
     else
       centered(56, y + 11, e.title.substr(0, 11), PURE_WHITE);
     std::string sys = latin1(e.system);
@@ -672,8 +687,8 @@ void Ui::menuCarousel(std::vector<Emulator> const & list, std::vector<int> const
     triangle(291, 74, 1, sel + 1 < count ? CYAN : BLACK);
     box(36, 28, 248, 92, DARK, SELLINE, 2);
     box(110, 33, 100, 31, INK, INK, 0);
-    if (art[sel].data)
-      image(110 + (100 - art[sel].w) / 2, 33 + (31 - art[sel].h) / 2, art[sel]);
+    if (logo(sel).data)
+      image(110 + (100 - logo(sel).w) / 2, 33 + (31 - logo(sel).h) / 2, logo(sel));
     else
       centered(160, 42, e.title.substr(0, 12), PURE_WHITE);
     centered(160, 67, e.system, SELTEXT);
@@ -1761,8 +1776,8 @@ bool Ui::slots(std::vector<Emulator> const & list, Version const * chosen, std::
       smallLogo(x + 11, y + 5, on ? DARK : BLACK, on ? SELTEXT : WHITE);
     else if (s.use == USE_FREE || s.use == USE_SPARE)
       centered(x + 52, y + 15, slotLabel(s.n), DIM);
-    else if (e >= 0 && art[e].data)
-      image(x + 4 + (96 - art[e].w) / 2, y + 3 + (32 - art[e].h) / 2, art[e]);
+    else if (e >= 0 && logo(e).data)
+      image(x + 4 + (96 - logo(e).w) / 2, y + 3 + (32 - logo(e).h) / 2, logo(e));
     else
       centered(x + 52, y + 15, utf8(shorten(latin1(e >= 0 ? list[e].title : emulatorKey(s.id)), 11)), WHITE);
     auto side = [&](int dy, std::string const & t, RGB888 color) {

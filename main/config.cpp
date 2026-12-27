@@ -104,7 +104,7 @@ void Config::load() {
       created = true;
     }
   }
-  extraEmulators.clear();
+  std::vector<EmulatorInfo> extraEmulators;  // kept once, in emulators(): two dozen take 9 KB
   wifiPasswordInIni = apPasswordInIni = ftpPasswordInIni = passwordNote = passwordLine = false;
   bool otherWeb = false;  // an address that is not the official one: the file is written again
   std::string text = readAll(INI), key, value;
@@ -213,7 +213,7 @@ void Config::load() {
                  key.find_first_not_of("0123456789", 14) == std::string::npos && key[14] != '0' &&
                  atoi(key.c_str() + 14) <= MAX_EXTRA_EMULATORS && !value.empty()) {
         EmulatorInfo e;
-        if (parseExtraEmulator(value, e)) extraEmulators.push_back(e);
+        if (parseExtraEmulator(value, e)) extraEmulators.push_back(std::move(e));
       } else if (key == "update_channel") {
         updatePrereleases = strcasecmp(value.c_str(), "prerelease") == 0;
       } else if (key == "update_check") {
@@ -240,8 +240,8 @@ void Config::load() {
     p = e + 1;
   }
   if (!boardSync) startMsgOff = false;  // without the board, some emulators find it at their start message
-  setExtraEmulators(extraEmulators);
   if (audioIn == 26 || audioIn == 27) ps2Port2 = false;  // its circuit is on that port
+  setExtraEmulators(std::move(extraEmulators));
   if (otherWeb) {
     std::string().swap(text);  // its room, for the save
     save();

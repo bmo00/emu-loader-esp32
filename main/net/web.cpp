@@ -243,7 +243,7 @@ static esp_err_t info(httpd_req_t * r) {
       "\",\"free\":" + decimal(space.free) + ",\"total\":" + decimal(space.total) + ",\"emulators\":[";
   for (size_t i = 0; i < emulators().size(); ++i)
     s += std::string(i ? "," : "") + "{\"key\":" + jsonString(emulators()[i].key) +
-         ",\"title\":" + jsonString(emulators()[i].title) + "}";
+         ",\"title\":" + jsonString(emulators()[i].title) + (emulators()[i].extra ? ",\"extra\":true}" : "}");
   return json(r, s + "]}");
 }
 
