@@ -821,7 +821,8 @@ void Ui::help() {
   auto padsSection = [&]() {
     // what each button does, for each kind of pad: a Mega Drive pad and an Atari joystick on a DB9
     // adapter, a Bluetooth pad
-    static const PadKind KIND[3] = { PADKIND_DB9, PADKIND_ATARI, PADKIND_BLUETOOTH };
+    // (the one in use, by its brand)
+    const PadKind KIND[3] = { PADKIND_DB9, PADKIND_ATARI, pad && bluetoothKind(padKind) ? padKind : PADKIND_BLUETOOTH };
     const int COL[3] = { 186, 230, 274 };
     megaDriveMark(COL[0] + 8, TOP + 3);
     padMark(COL[1] + 10, TOP + 1);
@@ -845,15 +846,17 @@ void Ui::help() {
       text(RX, y, utf8(label), WHITE, true);
       for (int k = 0; k < 3; ++k) {
         std::string name;
+        bool none = false;
         if (r.key == PADKEY_LEFT)
           name = PAD_ARROW_LEFT PAD_ARROW_RIGHT;
         else if (r.key == PADKEY_UP)
           name = PAD_ARROW_UP PAD_ARROW_DOWN;
         else {
           const char * b = padButtonFor(r.key, KIND[k], r.screen);
+          none = !b;
           name = b ? b : "-";
         }
-        text(COL[k] + 20 - (int)name.size() * 3, y, name, name == "-" ? DIM : AMBER, true);
+        text(COL[k] + 20 - (int)name.size() * 3, y, name, none ? DIM : AMBER, true);
       }
       y += 15;
     }
@@ -2026,7 +2029,8 @@ int Ui::chooseVideo() {
     checkbox(30, 178, videoSync);
     // with a pad, START does it (its A chooses the mode)
     std::string label = tr(S_VIDEO_SYNC);
-    if (pad && label.compare(0, 1, "A") == 0) label = "START" + label.substr(1);
+    const char * start = pad ? padButtonFor(PADKEY_OPTIONS, padKind, PADSCREEN_OTHER) : nullptr;
+    if (pad && label.compare(0, 1, "A") == 0) label = (start ? start : "START") + label.substr(1);
     text(48, 179, label, videoSync ? WHITE : GREY, true);
   };
   auto draw = [&]() {

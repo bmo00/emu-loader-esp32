@@ -14,7 +14,7 @@ PadKey padKey(PadButton b, PadKind kind, PadScreen screen) {
     if (b == PAD_C) return screen == PADSCREEN_MENU ? PADKEY_OPTIONS : PADKEY_ESCAPE;
     return PADKEY_NONE;
   }
-  bool db9 = kind != PADKIND_BLUETOOTH;
+  bool db9 = !bluetoothKind(kind);
   // the screenshot everywhere: C of a DB9 joystick (Z filters in the menu), CAPTURE of a Bluetooth pad
   if (b == (db9 ? PAD_C : PAD_Z)) return PADKEY_SCREENSHOT;
   switch (screen) {
@@ -77,11 +77,22 @@ const char * padButtonFor(PadKey key, PadKind kind, PadScreen screen) {
       if (padAtariCombo(c.b, screen) == key) return c.name;
     return nullptr;
   }
-  static const char * const DB9[PAD_BUTTONS] = { "", "", "", "", "START", "MODE", "A", "B", "C", "X", "Y", "Z" };
-  static const char * const BT[PAD_BUTTONS] = { "", "", "", "", "START", "SELECT", "A", "B", "C", "X", "Y", "CAPTURE" };
-  bool db9 = kind != PADKIND_BLUETOOTH;
-  for (int b = PAD_START; b < PAD_BUTTONS; ++b)
-    if (padKey((PadButton)b, kind, screen) == key && (db9 || b != PAD_C)) return db9 ? DB9[b] : BT[b];
+  // from START on: START, MODE, A, B, C, X, Y, Z of PadButton (Z: the one for screenshots, C: none on these)
+  static const char * const NAMES[PADKIND_COUNT][PAD_BUTTONS - PAD_START] = {
+    {},
+    { "START", "MODE", "A", "B", "C", "X", "Y", "Z" },
+    { "START", "SELECT", "A", "B", nullptr, "X", "Y", "CAPTURE" },
+    {},
+    { PAD_LINES, PAD_WINDOWS, "A", "B", nullptr, "X", "Y", "SHARE" },
+    { "+", "-", "A", "B", nullptr, "X", "Y", "CAPTURE" },
+    { "START", "SELECT", PAD_CROSS, PAD_CIRCLE, nullptr, PAD_SQUARE, PAD_TRIANGLE, nullptr },
+    { PAD_LINES, "SHARE", PAD_CROSS, PAD_CIRCLE, nullptr, PAD_SQUARE, PAD_TRIANGLE, nullptr },
+    { PAD_LINES, PAD_RAYS, PAD_CROSS, PAD_CIRCLE, nullptr, PAD_SQUARE, PAD_TRIANGLE, "MUTE" },
+  };
+  for (int b = PAD_START; b < PAD_BUTTONS; ++b) {
+    const char * name = NAMES[kind][b - PAD_START];
+    if (name && padKey((PadButton)b, kind, screen) == key) return name;
+  }
   return nullptr;
 }
 
@@ -112,5 +123,12 @@ uint16_t btPadMask(uint8_t dpad, uint16_t buttons, uint8_t misc, int axisX, int 
   if (misc & 2) m |= 1 << PAD_MODE;
   if (misc & 4) m |= 1 << PAD_START;
   if (misc & 8) m |= 1 << PAD_Z;
+  return m;
+}
+
+uint16_t nintendoLetters(uint16_t m) {
+  static const PadButton PAIRS[][2] = { { PAD_A, PAD_B }, { PAD_X, PAD_Y } };
+  for (auto const & p : PAIRS)
+    if ((m >> p[0] & 1) != (m >> p[1] & 1)) m ^= 1 << p[0] | 1 << p[1];
   return m;
 }

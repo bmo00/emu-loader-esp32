@@ -1918,12 +1918,41 @@ static void testPads() {
         std::string(padButtonFor(PADKEY_SCREENSHOT, DB9, MENU)) == "C" &&
         padButtonFor(PADKEY_FILTER, DB9, WIFI) == nullptr);
   CHECK(std::string(padButtonName(PAD_A)) == "A");
+  // the Bluetooth pads of a brand do the same as any other, with their own names
+  for (int k = PADKIND_XBOX; k < PADKIND_COUNT; ++k)
+    for (PadScreen s : { MENU, WIFI, OTHER })
+      for (int b = 0; b < PAD_BUTTONS; ++b)
+        CHECK(bluetoothKind((PadKind)k) && padKey((PadButton)b, (PadKind)k, s) == padKey((PadButton)b, BT, s));
+  CHECK(!bluetoothKind(DB9) && !bluetoothKind(PADKIND_ATARI) && !bluetoothKind(PADKIND_NONE) && bluetoothKind(BT));
   CHECK(padKey(PAD_B, BT, MENU) == PADKEY_NONE && padKey(PAD_B, BT, OTHER) == PADKEY_ESCAPE);
+  auto names = [&](PadKind kind) {
+    std::string all;
+    for (PadKey k : { PADKEY_ENTER, PADKEY_OPTIONS, PADKEY_WIFI, PADKEY_BLUETOOTH, PADKEY_FILTER, PADKEY_SCREENSHOT }) {
+      const char * b = padButtonFor(k, kind, MENU);
+      all += std::string(b ? b : "none") + " ";
+    }
+    const char * back = padButtonFor(PADKEY_ESCAPE, kind, OTHER);
+    return all + (back ? back : "none");
+  };
+  CHECK(names(PADKIND_XBOX) == "A " PAD_LINES " " PAD_WINDOWS " Y X SHARE B");
+  CHECK(names(PADKIND_NINTENDO) == "A + - Y X CAPTURE B");
+  CHECK(names(PADKIND_PS3) == PAD_CROSS " START SELECT " PAD_TRIANGLE " " PAD_SQUARE " none " PAD_CIRCLE);
+  CHECK(names(PADKIND_PS4) == PAD_CROSS " " PAD_LINES " SHARE " PAD_TRIANGLE " " PAD_SQUARE " none " PAD_CIRCLE);
+  CHECK(names(PADKIND_PS5) == PAD_CROSS " " PAD_LINES " " PAD_RAYS " " PAD_TRIANGLE " " PAD_SQUARE " MUTE " PAD_CIRCLE);
+  CHECK(keyNames("N Networks   U Check versions   ESC Back", false, PADKIND_NINTENDO, WIFI) ==
+        "- Networks   A Check versions   B Back");
+  // Nintendo: the letter printed, not the place; both or none stay as they are
+  for (int m = 0; m < 1 << PAD_BUTTONS; ++m) {
+    int n = nintendoLetters(m), others = ~(1 << PAD_A | 1 << PAD_B | 1 << PAD_X | 1 << PAD_Y);
+    CHECK((n & others) == (m & others) && (n >> PAD_A & 1) == (m >> PAD_B & 1) &&
+          (n >> PAD_B & 1) == (m >> PAD_A & 1) && (n >> PAD_X & 1) == (m >> PAD_Y & 1) &&
+          (n >> PAD_Y & 1) == (m >> PAD_X & 1));
+  }
   // the row of keys: what the menu shows, and the keys of a text
   std::vector<KeyCell> row = menuKeys(LANG_EN, true, PADKIND_NONE);
   CHECK(row.size() == 4 && row[0].key == "ENTER" && row[1].key == "O" && row[2].key == "W" && row[3].key == "EDIT");
-  row = menuKeys(LANG_EN, false, BT);
-  CHECK(row[0].key == "A" && row[1].key == "START" && row[2].key == "SELECT" && row[3].key == "Y" &&
+  row = menuKeys(LANG_EN, false, PADKIND_PS4);
+  CHECK(row[0].key == PAD_CROSS && row[1].key == PAD_LINES && row[2].key == "SHARE" && row[3].key == PAD_TRIANGLE &&
         row[3].label == "Bluetooth");
   row = keysOf("N Networks   U Check versions   ESC Back to menu");
   CHECK(row.size() == 3 && row[1].key == "U" && row[1].label == "Check versions" && row[2].label == "Back to menu");
@@ -2011,7 +2040,7 @@ static void testTextWidths() {
   for (int li = 0; li < LANG_COUNT; ++li) {
     Lang l = (Lang)li;
     // rows of keys, of the menu and of the WiFi mode, with every device
-    for (int k = 0; k < 8; ++k) {
+    for (int k = 0; k < 2 * PADKIND_COUNT; ++k) {
       PadKind pad = (PadKind)(k / 2);
       std::vector<KeyCell> rows[] = { menuKeys(l, k & 1, pad),
                                       keysOf(keyNames(NSTRINGS[N_HELP][l], k & 1, pad, PADSCREEN_WIFI)) };

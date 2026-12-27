@@ -70,6 +70,8 @@ void inputPadButton(int pad, PadButton b, bool down);
 // The screen shown: the buttons of the pads do what they do there (pad.h); set by the menu and the WiFi
 // mode while they wait for a key, PADSCREEN_OTHER by the screens they open
 void inputPadScreen(PadScreen screen);
+// What a Bluetooth pad (0 or 1) is, by its brand: before its buttons
+void inputPadBrand(int pad, PadKind kind);
 // What sent the last button: a DB9 joystick or a Bluetooth pad (the texts name its buttons)
 PadKind inputPadKind();
 // What the next screenshot of a pad was asked by, for the log (the raw buttons of a Bluetooth pad)

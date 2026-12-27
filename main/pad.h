@@ -57,16 +57,38 @@ enum PadKey {
 };
 // Where the buttons are: the menu, the screen of the WiFi mode, or any other screen
 enum PadScreen { PADSCREEN_OTHER, PADSCREEN_MENU, PADSCREEN_WIFI };
-// What sent them: a pad of Mega Drive on a DB9 adapter (its buttons named as on it), a Bluetooth pad, or
-// a joystick of Atari type on a DB9 adapter (two fire buttons, B and C of the adapter, named 1 and 2:
-// a DB9 pad is taken for one until a button only a Mega Drive pad has arrives)
-enum PadKind { PADKIND_NONE, PADKIND_DB9, PADKIND_BLUETOOTH, PADKIND_ATARI };
+// What sent them: a pad of Mega Drive on a DB9 adapter (its buttons named as on it), a joystick of Atari type
+// on a DB9 adapter (two fire buttons, B and C of the adapter, named 1 and 2: a DB9 pad is taken for one until a
+// button only a Mega Drive pad has arrives), or a Bluetooth pad: of a brand, or one that is not known
+enum PadKind {
+  PADKIND_NONE,
+  PADKIND_DB9,
+  PADKIND_BLUETOOTH,
+  PADKIND_ATARI,
+  PADKIND_XBOX,
+  PADKIND_NINTENDO,
+  PADKIND_PS3,
+  PADKIND_PS4,
+  PADKIND_PS5,
+  PADKIND_COUNT
+};
+inline bool bluetoothKind(PadKind k) { return k == PADKIND_BLUETOOTH || k >= PADKIND_XBOX; }
 
 // In the names of buttons: arrows, drawn as such by the screens (Screen::text)
 #define PAD_ARROW_UP "\x01"
 #define PAD_ARROW_DOWN "\x02"
 #define PAD_ARROW_LEFT "\x03"
 #define PAD_ARROW_RIGHT "\x04"
+// and the signs on the buttons of some pads, drawn too: cross, circle, square and triangle (PlayStation), the
+// three lines (options), the two windows (View of Xbox) and the three rays (Create of PlayStation 5)
+#define PAD_CROSS "\x05"
+#define PAD_CIRCLE "\x06"
+#define PAD_SQUARE "\x07"
+#define PAD_TRIANGLE "\x08"
+#define PAD_LINES "\x0B"
+#define PAD_WINDOWS "\x0C"
+#define PAD_RAYS "\x0E"
+inline bool padSign(char c) { return c >= 1 && c <= 14 && c != '\t' && c != '\n' && c != '\r'; }
 
 PadKey padKey(PadButton b, PadKind kind, PadScreen screen);
 // A joystick of Atari type has only two buttons: fire 2 held with a direction does what the others do
@@ -88,3 +110,6 @@ bool espjoyButton(uint8_t code, int & pad, PadButton & button);
 //   buttons: A 1 (the lower one), B 2 (right), X 4 (left), Y 8 (upper)
 //   misc: system 1, select 2 (MODE: WiFi), start 4 (START: options), capture 8 (Z: screenshot)
 uint16_t btPadMask(uint8_t dpad, uint16_t buttons, uint8_t misc, int axisX, int axisY);
+// That mask by the letters printed on a Nintendo pad: Bluepad32 goes by where a button is, and there A and B,
+// and X and Y, are the other way round than on an Xbox pad
+uint16_t nintendoLetters(uint16_t mask);

@@ -336,13 +336,28 @@ void Screen::clear() {
   cv.waitCompletion(false);
 }
 
-// The arrows in the names of buttons (PAD_ARROW_*, bytes 1 to 4): the fonts have none, a small
-// triangle in their cell. t: in the codepage of the fonts
-void Screen::arrows(int x, int y, std::string const & t, RGB888 color, bool small) {
+// The arrows and signs in the names of buttons (PAD_ARROW_*, PAD_CROSS...): the fonts have none, they are
+// drawn in their cell. t: in the codepage of the fonts
+void Screen::signs(int x, int y, std::string const & t, RGB888 color, bool small) {
+  // 7x7, from PAD_CROSS on: one more column than a small letter, over the space after it
+  static const uint8_t SIGNS[][7] = {
+    { 0x41, 0x22, 0x14, 0x08, 0x14, 0x22, 0x41 }, { 0x1C, 0x22, 0x41, 0x41, 0x41, 0x22, 0x1C },
+    { 0x7F, 0x41, 0x41, 0x41, 0x41, 0x41, 0x7F }, { 0x08, 0x08, 0x14, 0x14, 0x22, 0x22, 0x7F },
+    { 0x00, 0x7F, 0x00, 0x7F, 0x00, 0x7F, 0x00 }, { 0x7C, 0x44, 0x5F, 0x55, 0x7D, 0x11, 0x1F },
+    { 0x08, 0x49, 0x2A, 0x00, 0x00, 0x00, 0x00 },
+  };
   int w = small ? 6 : 8, h = small ? 10 : 13;
   for (size_t i = 0; i < t.size(); ++i) {
     int dir = (unsigned char)t[i];
-    if (dir < 1 || dir > 4) continue;
+    if (!padSign(t[i])) continue;
+    if (dir > 4) {
+      const uint8_t * sign = SIGNS[dir <= 8 ? dir - 5 : dir == 14 ? 6 : dir - 7];
+      int left = x + (int)i * w, top = y + h / 2 - 4;
+      for (int r = 0; r < 7; ++r)
+        for (int c = 0; c < 7; ++c)
+          if (sign[r] >> (6 - c) & 1) box(left + c, top + r, 1, 1, color, color, 0);
+      continue;
+    }
     int cx = x + (int)i * w + w / 2 - 1, cy = y + h / 2 - 1;
     for (int k = 0; k < 3; ++k) {
       if (dir == 1) box(cx - k, cy - 1 + k, 2 * k + 1, 1, color, color, 0);  // up
@@ -366,18 +381,18 @@ void Screen::text(int x, int y, std::string const & s, RGB888 color, bool small)
   std::string t = latin1(s);
   bool marks = false;
   for (char & c : t)
-    if (c >= 1 && c <= 4) marks = true;
+    if (padSign(c)) marks = true;
   std::string shown = t;
   if (marks)
     for (char & c : shown)
-      if (c >= 1 && c <= 4) c = ' ';
+      if (padSign(c)) c = ' ';
   fabgl::Canvas cv(&vga);
   cv.selectFont(small ? &fabgl::FONT_6x10 : &fabgl::FONT_8x13);
   cv.setGlyphOptions(GlyphOptions().FillBackground(false));
   cv.setPenColor(ink(color));
   cv.drawText(ox + x, oy + y, shown.c_str());
   cv.waitCompletion(false);
-  if (marks) arrows(x, y, t, color, small);
+  if (marks) signs(x, y, t, color, small);
 }
 
 static uint8_t rawPixel(fabgl::VGAController & vga, RGB888 c) {
@@ -410,7 +425,7 @@ void Screen::line(int x, int y, int chars, std::string const & s, RGB888 color, 
   t = std::string(left, ' ') + t + std::string(chars - left - t.size(), ' ');
   std::string marked = t;
   for (char & c : t)
-    if (c >= 1 && c <= 4) c = ' ';
+    if (padSign(c)) c = ' ';
   fabgl::Canvas cv(&vga);
   cv.selectFont(small ? &fabgl::FONT_6x10 : &fabgl::FONT_8x13);
   cv.setGlyphOptions(GlyphOptions().FillBackground(true));
@@ -418,7 +433,7 @@ void Screen::line(int x, int y, int chars, std::string const & s, RGB888 color, 
   cv.setPenColor(ink(color));
   cv.drawText(ox + x, oy + y, t.c_str());
   cv.waitCompletion(false);
-  if (marked != t) arrows(x, y, marked, color, small);
+  if (marked != t) signs(x, y, marked, color, small);
 }
 
 void Screen::centered(int cx, int y, std::string const & s, RGB888 color, bool small) {
