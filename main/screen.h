@@ -8,6 +8,7 @@
 
 #include "charset.h"
 #include "i18n.h"
+#include "layout.h"
 #include "osk.h"
 #include "pad.h"
 #include "themes.h"
@@ -83,12 +84,17 @@ public:
   bool keyboard = false;  // PS/2 keyboard found (input.h): its mark before the joysticks
   // Bluetooth (bt.h) at the left of the version: 0 not shown, 1 on, 2 pairing; and how many of
   // its pads and keyboard are connected
+  int wifiMark = 0;  // the servers behind the menu: 1 without a network yet, 2 on it
   int btMark = 0, btConnected = 0;
-  bool btKeyboard = false;  // a Bluetooth keyboard connected: its own mark at the foot
+  bool btKeyboard = false;                         // a Bluetooth keyboard connected: its own mark at the foot
+  SpaceMark space = { "", 0, SpaceMark::ENOUGH };  // of the card (sdcard.h), before the marks
+  int footLeft = 108;                              // what is written on the left of the foot ends there
   // The diagnosis panel (X): four lines at the top right, over whatever is shown (stats.h)
   bool statsShown = false;
   bool statsFramed = false;  // its frame is drawn: later updates only rewrite the lines
   void statsPanel();
+  // 9x11 SD card, filled from the bottom with what is used
+  void cardMark(int x, int y, int rows, RGB888 color);
   void padMark(int x, int y);                    // 7x9 joystick (Atari type)
   void megaDriveMark(int x, int y);              // 10x7 Mega Drive pad
   void btPadMark(int x, int y);                  // 10x7 Bluetooth pad
@@ -96,8 +102,29 @@ public:
   // 12x7 keyboards: PS/2 (grey), ZX Spectrum membrane (grey, with the rainbow), Bluetooth (blue)
   enum KeyboardKind { KB_PS2, KB_MEMBRANE, KB_BLUETOOTH };
   void keyboardMark(int x, int y, KeyboardKind kind = KB_PS2);
+  void wifiSign(int x, int y, RGB888 color);       // 9x7
   void bluetoothMark(int x, int y, RGB888 color);  // 7x9
   void batteryMark(int x, int y, int percent);     // 11x6
+
+  // The menu and the WiFi mode are the same app after a restart (restart.h), and one goes on with the screen
+  // of the other: keep() writes down in RTC memory how the picture is, right before that restart; resume()
+  // starts the same picture, before the keyboard and the card. False if nothing was kept (power on, a fault,
+  // a video mode still to be chosen): the settings of the card say it then.
+  void keep(struct Config const & c);
+  bool resume(fabgl::PS2Controller * ps2);
+  static int blackMs();  // how long there was no picture in the last resume(), for the log
+  VideoMode shown() const { return mode; }
+
+  // The WiFi mode starting: its steps, with the network they end in
+  struct WifiSteps {
+    enum { CARD, RADIO, WEB, FTP, NETWORK, COUNT };
+    StepState state[COUNT];
+    char ssid[33];  // empty: to be chosen, or the own network
+    bool ftp;       // with the FTP server on
+  } wifi = {};
+  void wifiFor(struct Config const & c);  // the steps to do
+  void wifiStep(int step, StepState state);
+  void wifiPage(bool full, bool keys = false);  // keys: the ones of the WiFi mode can be used
 
   void clear();  // all black
   // One line of text, typed with the keyboard layout chosen with F2 (it may change here), or written with
@@ -114,6 +141,18 @@ protected:
   // The device of the key just pressed (a keyboard, a DB9 joystick or a Bluetooth pad) taken for the
   // key names of the texts; true if it changed, and the screen has to draw its texts again
   bool followKeys();
+
+public:
+  // Below a line (y 214): the board and the video mode; on the right the space of the card, the marks of what
+  // is connected and the version. The screens keep above y 214.
+  void foot();
+  void stateMark(int x, int y, int state);  // 8x8, a StepState
+  bool followSpace();                       // the same for the space of the card, as it was last known
+  // What is connected (input.h) taken for the marks of the foot; true if it changed, and the foot has to
+  // be drawn again
+  bool followMarks();
+
+protected:
   const char * keyed(const char * text);  // text with the key names of the keyboard in use (see tr)
   // Centred small text over up to 'lines' lines of 'chars' characters, cut between words, folders
   // or parts of a file name; returns the lines used
@@ -150,12 +189,9 @@ protected:
   // Progress bar that only paints what changed (a frame cleared at every step would flicker).
   // drawn: width painted so far, -1 when the frame is not on the screen yet
   void bar(int x, int y, int w, int h, int percent, int & drawn);
-  // Below a line (y 214): marks of keyboard and joysticks, board and version; video mode
-  // under the board and the site on the right. The screens keep above y 214.
-  void foot();
   VideoMode mode = VIDEO_VGA;
   int ox = 0, oy = 0;  // origin of the 320x240 layout
   void place(int centerX, int centerY, int & col, int & row);
-  fabgl::VGAController vga;  // 64 colours
+  static fabgl::VGAController vga;  // 64 colours; one picture, for the menu and the WiFi mode
   fabgl::PS2Controller * ps2 = nullptr;
 };

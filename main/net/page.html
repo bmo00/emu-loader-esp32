@@ -1679,7 +1679,14 @@
           'File di log (/loader.log)',
           'Journal (/loader.log)',
         ],
-        sec_ftp: ['FTP', 'FTP', 'FTP', 'FTP', 'FTP'],
+        sec_ftp: ['WiFi and FTP', 'WiFi y FTP', 'WiFi e FTP', 'WiFi e FTP', 'WiFi et FTP'],
+        s_wifi_start: [
+          'WiFi on while the menu is open (PSRAM and a chip of revision 3 needed)',
+          'WiFi activo con el menú abierto (requiere PSRAM y chip de revisión 3)',
+          'WiFi ativo com o menu aberto (requer PSRAM e chip de revisão 3)',
+          'WiFi attivo con il menu aperto (richiede PSRAM e chip di revisione 3)',
+          'WiFi actif avec le menu ouvert (PSRAM et puce de révision 3 nécessaires)',
+        ],
         s_ftp: [
           'FTP server in the WiFi mode (not encrypted: only on your own network)',
           'Servidor FTP en el modo WiFi (sin cifrar: solo en una red propia)',
@@ -3917,7 +3924,7 @@
         ],
         ['sec_bluetooth', [['bluetooth'], ['bluetooth_share']]],
         ['sec_updates', [['loader_offer'], ['update_check'], ['prereleases'], ['db_update']]],
-        ['sec_ftp', [['ftp'], ['ftp_user', 'text'], ['ftp_password', 'password']]],
+        ['sec_ftp', [['wifi_start'], ['ftp'], ['ftp_user', 'text'], ['ftp_password', 'password']]],
       ];
       // ---- settings of the emulators (/api/nvs): one source, or the differences between two
       async function nvsSources() {
@@ -4318,9 +4325,11 @@
               } else input = el('input', null, null, { id, type: 'checkbox', checked: settings[key] === 1 });
               // sharing Bluetooth needs PSRAM: every emulator with Bluetooth needs it
               const noPsram = key === 'bluetooth_share' && last && last.psram === 0;
+              // WiFi behind the menu: PSRAM and a chip of revision 3, as the board says
+              const noMenuWifi = key === 'wifi_start' && settings.wifi_menu !== 1;
               // the start message can only be left out where the emulators are told the board
               const noBoard = key === 'start_msg_off' && settings.board_sync !== 1;
-              if (noPsram || noBoard) {
+              if (noPsram || noMenuWifi || noBoard) {
                 input.checked = false;
                 input.disabled = true;
                 r.classList.add('off');

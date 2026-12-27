@@ -1,11 +1,15 @@
 #include "sdcard.h"
 
+#include <atomic>
+
 #include "driver/sdspi_host.h"
 #include "driver/spi_common.h"
 #include "esp_vfs_fat.h"
+#include "ff.h"
 #include "sdmmc_cmd.h"
 
 #include "catalog.h"
+#include "netmem.h"
 
 // SD pins: MISO depends on the board
 static const gpio_num_t MISO_PINS[] = { GPIO_NUM_2, GPIO_NUM_35 };
@@ -53,6 +57,7 @@ static bool mountOn(gpio_num_t misoPin) {
 
 bool sdMount(int kHz) {
   if (card) return true;
+  SmallInternal hold;  // the driver of the SPI bus
   host.slot = HSPI_HOST;
   host.max_freq_khz = kHz;
   bool ok = false;
@@ -79,3 +84,26 @@ int sdClockKHz() { return clockKHz; }
 int sdMisoPin() { return miso; }
 
 uint64_t sdCapacity() { return card ? (uint64_t)card->csd.capacity * card->csd.sector_size : 0; }
+
+// in KB: read from other tasks than the one that asked
+static std::atomic<uint32_t> freeKB{ 0 }, totalKB{ 0 };
+
+void sdSpaceKnow(SdSpace const & s) {
+  freeKB = (uint32_t)(s.free / 1024);
+  totalKB = (uint32_t)(s.total / 1024);
+}
+
+SdSpace sdSpace() {
+  FATFS * fs = nullptr;
+  DWORD clusters = 0;
+  SdSpace s = { 0, 0 };
+  if (card && f_getfree("0:", &clusters, &fs) == FR_OK) {
+    uint64_t cluster = (uint64_t)fs->csize * 512;
+    s.free = clusters * cluster;
+    s.total = (uint64_t)(fs->n_fatent - 2) * cluster;
+  }
+  sdSpaceKnow(s);
+  return s;
+}
+
+SdSpace sdSpaceKnown() { return { (uint64_t)freeKB * 1024, (uint64_t)totalKB * 1024 }; }

@@ -1,9 +1,13 @@
 #include "netmem.h"
 
 #include <algorithm>
+#include <mutex>
 #include <stdint.h>
 
+#include "esp_heap_caps.h"
 #include "esp_heap_caps_init.h"
+
+#include "sdkconfig.h"
 
 // The sections of the WiFi and Bluetooth code that linker.lf places together (start and end symbols).
 #define PIECE(name) extern "C" uint32_t _loader_##name##_start, _loader_##name##_end
@@ -75,4 +79,35 @@ size_t btHostMemoryRelease() {
   Area areas[] = { AREA(btstack_bss), AREA(btstack_common), AREA(bluepad32_bss), AREA(bluepad32_common) };
 #undef AREA
   return release(areas, sizeof(areas) / sizeof(areas[0]));
+}
+
+// The largest allocation that stays in the internal memory: the tiniest ones would cost more in the
+// headers of the PSRAM heap than they give back
+static constexpr size_t SMALL_INTERNAL = 16;
+static std::mutex limitLock;
+static bool toPsram = false;
+static int holds = 0;
+
+// with limitLock taken
+static void setLimit() {
+  if (!heap_caps_get_total_size(MALLOC_CAP_SPIRAM)) return;
+  heap_caps_malloc_extmem_enable(toPsram && !holds ? SMALL_INTERNAL : CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL);
+}
+
+void smallToPsram() {
+  std::lock_guard<std::mutex> g(limitLock);
+  toPsram = true;
+  setLimit();
+}
+
+SmallInternal::SmallInternal() {
+  std::lock_guard<std::mutex> g(limitLock);
+  ++holds;
+  setLimit();
+}
+
+SmallInternal::~SmallInternal() {
+  std::lock_guard<std::mutex> g(limitLock);
+  --holds;
+  setLimit();
 }

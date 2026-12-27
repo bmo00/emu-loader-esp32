@@ -9,4 +9,14 @@ bool sdMount(int kHz);
 void sdUnmount();
 int sdClockKHz();  // the clock in use after mounting, for the log
 int sdMisoPin();
+// The space of the card, in bytes; total 0: not known. sdSpace() asks FatFs: at once when the card says how
+// much is free, but it may count the whole FAT the first time, some seconds. sdSpaceKnown() is what the last
+// one found, without using the card.
+struct SdSpace {
+  uint64_t free, total;
+};
+SdSpace sdSpace();
+SdSpace sdSpaceKnown();
+void sdSpaceKnow(SdSpace const & s);  // known from before a restart (Screen::resume)
+
 uint64_t sdCapacity();  // bytes of the card mounted, 0 if none   // GPIO the card answered on, -1 if it never did

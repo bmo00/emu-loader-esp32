@@ -1,6 +1,7 @@
 #include "updates.h"
 
 #include <algorithm>
+#include <atomic>
 #include <ctype.h>
 #include <iterator>
 #include <mutex>
@@ -12,6 +13,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include "bigstack.h"
 #include "binfile.h"
 #include "catalog.h"
 #include "emulators.h"
@@ -123,6 +125,7 @@ static bool readManifest(std::string const & url, WebManifest & m, HttpsStats & 
 }
 
 static bool loaderOnlyScan = false;
+static std::atomic<bool> cancelled(false);  // updatesCancel()
 
 // The list of known images (fingerprint.h): firmware.json says its revision; when newer than the one in
 // use, firmware.db is downloaded next to the list of the card, checked (size, SHA-256, every line) and
@@ -260,15 +263,20 @@ static void scan() {
       }
   }
   setStep(0, STEP_WORKING);
+  logMemoryStep("search");
   Installed have = installed();
+  logMemoryPeak("what is installed");
   if (!githubClock(15000)) {
     r.errors.push_back("clock: no answer from pool.ntp.org");
+    LOG("versions: no search, pool.ntp.org did not answer");
     setStep(0, STEP_FAILED);
   } else {
     setStep(0, STEP_DONE);
     size_t step = 0;
     if (withList) updateList(++step, r);
+    logMemoryPeak("list of known images");
     for (auto const & s : sources) {
+      if (cancelled) break;
       if (s.repo.empty()) continue;
       ++step;
       std::vector<Release> releases;
@@ -308,6 +316,7 @@ static void scan() {
             (unsigned)stats.lowestInternal, (unsigned)stats.lowestBlock);
         continue;
       }
+      if (s.kind == TARGET_LOADER) r.loaderRead = true;
       // prereleases too with update_channel=prerelease, or when the board runs one already (a beta)
       bool pre = settings.prereleases || have.loader.find('-') != std::string::npos;
       std::vector<Offer> o =
@@ -327,6 +336,7 @@ static void scan() {
         LOG("versions: %s, %d releases, %d files, lowest free %u, internal %u, block %u", s.repo.c_str(),
             (int)releases.size(), (int)o.size(), (unsigned)stats.lowestFree, (unsigned)stats.lowestInternal,
             (unsigned)stats.lowestBlock);
+      logMemoryPeak(s.repo.c_str());
       r.offers.insert(r.offers.end(), std::make_move_iterator(o.begin()), std::make_move_iterator(o.end()));
     }
   }
@@ -353,12 +363,19 @@ static void scan() {
   result.errors.shrink_to_fit();
 }
 
+bool updatesCancel(int ms) {
+  cancelled = true;
+  for (; state == SCAN_RUNNING && ms > 0; ms -= 50) vTaskDelay(pdMS_TO_TICKS(50));
+  return state != SCAN_RUNNING;
+}
+
 static void scanTask(void *) {
   scan();
+  if (cancelled) LOG("versions: the search was left");
   logMemory("versions looked for");
   ftpRelease();
-  state = SCAN_DONE;
-  vTaskDelete(nullptr);
+  state = cancelled ? SCAN_NONE : SCAN_DONE;
+  bigStackEnd();
 }
 
 std::vector<size_t> updatesFirstInstall() {
@@ -385,9 +402,10 @@ bool updatesScan(bool loaderOnly) {
   if (state == SCAN_RUNNING) return true;
   if (!ftpHold()) return false;
   loaderOnlyScan = loaderOnly;
+  cancelled = false;
   state = SCAN_RUNNING;
   // its own stack is the one of TLS (core 0, with WiFi: see runWithTlsStack)
-  if (xTaskCreatePinnedToCore(scanTask, "versions", TLS_STACK, nullptr, 5, nullptr, 0) != pdPASS) {
+  if (!bigStackTask(scanTask, "versions", TLS_STACK, nullptr, 5)) {
     state = SCAN_DONE;
     ftpRelease();
   }

@@ -28,6 +28,11 @@ int stackLevel(SysStats const & s);
 
 // A line in the log with the memory now and the stack left of every task: `where` says when
 void logMemory(const char * where);
+// A line with the internal memory alone, at a step of a start
+void logMemoryStep(const char * where);
+// Whether the lowest internal memory since the start went down (2 KB or more) in what was just done:
+// where a peak is, to the log
+void logMemoryPeak(const char * where);
 
 // The figures as JSON, for the web page
 std::string sysStatsJson(SysStats const & s);

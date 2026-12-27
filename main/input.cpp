@@ -1,5 +1,6 @@
 #include "input.h"
 
+#include <algorithm>
 #include <atomic>
 #include <stdio.h>
 #include <string.h>
@@ -447,3 +448,18 @@ void inputStop() {
 }
 
 int inputPadPorts() { return padPorts; }
+
+// ---- waiting for a key
+
+void (*keyWaitHook)(bool waiting) = nullptr;
+
+fabgl::VirtualKey waitKeyOf(fabgl::Keyboard * keyboard, bool * down, int ms) {
+  static constexpr int STEP_MS = 200;
+  if (!keyWaitHook) return keyboard->getNextVirtualKey(down, ms);
+  for (;;) {
+    int part = ms < 0 ? STEP_MS : std::min(ms, STEP_MS);
+    KeyWait wait;
+    fabgl::VirtualKey k = keyboard->getNextVirtualKey(down, part);
+    if (k != fabgl::VK_NONE || (ms >= 0 && (ms -= part) <= 0)) return k;
+  }
+}

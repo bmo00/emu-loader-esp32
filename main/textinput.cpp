@@ -103,7 +103,11 @@ bool Screen::input(std::string const & title, std::string & value, size_t maxLen
       if (!pad) centered(160, 178, format(NSTRINGS[N_LAYOUT][lang], KEYBOARDS[keyboard].name), GREY, true);
     }
     fabgl::VirtualKeyItem item;
-    while (!ps2->keyboard()->getNextVirtualKey(&item, 200) || !item.down)
+    auto got = [&]() {
+      KeyWait wait;
+      return ps2->keyboard()->getNextVirtualKey(&item, 200);
+    };
+    while (!got() || !item.down)
       if (inputEnds()) return false;
     followKeys();
     pad = inputPadLast();

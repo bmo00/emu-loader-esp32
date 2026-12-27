@@ -675,6 +675,22 @@ static void testStore() {
   CHECK(save(SD_ROOT "/missing/x.bin", one) == SAVE_WRITE_ERROR);
 }
 
+static void testSpaceMark() {
+  const uint64_t MB = 1048576, GB = 1024 * MB;
+  CHECK(sizeText(1) == "1 KB" && sizeText(640 * 1024) == "640 KB" && sizeText(MB * 3 / 2) == "1.5 MB");
+  CHECK(sizeText(32 * MB) == "32 MB" && sizeText(1023 * MB) == "1023 MB" && sizeText(GB * 119) == "119.0 GB");
+  CHECK(spaceMark(0, 0, 9).text.empty());
+  SpaceMark m = spaceMark(8 * GB, 8 * GB, 9);
+  CHECK(m.text == "8.0 GB" && m.rows == 1 && m.level == SpaceMark::ENOUGH);
+  m = spaceMark(4 * GB, 8 * GB, 9);
+  CHECK(m.rows == 5 && m.level == SpaceMark::ENOUGH);
+  m = spaceMark(700 * MB, 8 * GB, 9);
+  CHECK(m.text == "700 MB" && m.rows == 8 && m.level == SpaceMark::SHORT);
+  m = spaceMark(49 * MB, 100 * MB, 9);
+  CHECK(m.level == SpaceMark::FULL);
+  CHECK(spaceMark(0, 2000 * GB, 9).rows == 9);
+}
+
 // Simulated NOR flash: erase sets 0xFF, write can only clear bits
 struct FakeFlash {
   std::string data;
@@ -2560,6 +2576,7 @@ int main() {
     { "charset", testCharset },
     { "textWidths", testTextWidths },
     { "fileFit", testFileFit },
+    { "spaceMark", testSpaceMark },
     { "osk", testOsk },
     { "fault", testFault },
     { "dbFile", testDbFile },

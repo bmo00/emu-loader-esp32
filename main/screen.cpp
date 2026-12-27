@@ -7,12 +7,18 @@
 #include <vector>
 
 #include "driver/gpio.h"
+#include "esp_attr.h"
 #include "esp_ota_ops.h"
+#include "esp_private/esp_clk.h"
 
 #include "capture.h"
+#include "config.h"
 #include "input.h"
 #include "layout.h"
+#include "net_i18n.h"
+#include "sdcard.h"
 #include "stats.h"
+#include "store.h"
 
 // RGB888 of the 64 colours: each part 0, 85, 170 or 255
 #define C(r, g, b) RGB888(r, g, b)
@@ -204,6 +210,7 @@ bool expandImage(Image const & img, uint8_t * out) {
 
 static fabgl::VGAController * running = nullptr;
 static bool compositeSync = false;
+static RTC_NOINIT_ATTR uint64_t stoppedAt;  // videoStop(), in the clock a restart does not stop
 
 void videoCompositeSync(bool on) { compositeSync = on; }  // the picture on the VGA port, for videoStop()
 
@@ -215,6 +222,7 @@ void videoStop() {
   captureEnd();  // it draws on the picture: a restart in the middle of a screenshot stopped the loader
   running->end();
   running = nullptr;
+  stoppedAt = esp_clk_rtc_time();
   for (gpio_num_t pin :
        { GPIO_NUM_22, GPIO_NUM_21, GPIO_NUM_19, GPIO_NUM_18, GPIO_NUM_5, GPIO_NUM_4, GPIO_NUM_23, GPIO_NUM_15 }) {
     gpio_reset_pin(pin);
@@ -222,6 +230,8 @@ void videoStop() {
     gpio_set_level(pin, 0);
   }
 }
+
+fabgl::VGAController Screen::vga;
 
 void Screen::begin(fabgl::PS2Controller * p, VideoMode m, int centerX, int centerY) {
   ps2 = p;
@@ -232,6 +242,58 @@ void Screen::begin(fabgl::PS2Controller * p, VideoMode m, int centerX, int cente
   running = &vga;
   captureBegin(&vga);  // Print Screen saves the picture (capture.h)
   setMode(m, centerX, centerY);
+}
+
+// What the next start of the app shows at once. The CRC tells it from what the memory has at power on
+static const uint32_t KEPT = 0x53435231;
+static RTC_NOINIT_ATTR struct KeptScreen {
+  uint32_t magic;
+  int32_t video, centerX, centerY, sync, lang, theme, membrane, keyboard;
+  uint32_t freeKB, totalKB;
+  char board[24];
+  Screen::WifiSteps wifi;
+  uint32_t crc;
+} kept;
+static int black = 0;
+
+int Screen::blackMs() { return black; }
+
+void Screen::keep(Config const & c) {
+  kept.magic = 0;
+  if (c.videoAuto || c.videoTry >= 0) return;  // the mode is still to be chosen
+  SdSpace s = sdSpaceKnown();
+  memset(&kept, 0, sizeof(kept));
+  kept.video = c.video;
+  kept.centerX = c.centerX;
+  kept.centerY = c.centerY;
+  kept.sync = c.compositeSync;
+  kept.lang = c.lang;
+  kept.theme = c.theme;
+  kept.membrane = membrane;
+  kept.keyboard = keyboard;
+  kept.freeKB = (uint32_t)(s.free / 1024);
+  kept.totalKB = (uint32_t)(s.total / 1024);
+  strlcpy(kept.board, board.c_str(), sizeof(kept.board));
+  kept.wifi = wifi;
+  kept.magic = KEPT;
+  kept.crc = crc32Update(0, &kept, offsetof(KeptScreen, crc));
+}
+
+bool Screen::resume(fabgl::PS2Controller * p) {
+  bool good = kept.magic == KEPT && kept.crc == crc32Update(0, &kept, offsetof(KeptScreen, crc));
+  kept.magic = 0;  // once: if it does not get to the end, the next start is a usual one
+  if (!good) return false;
+  lang = (Lang)kept.lang;
+  setTheme(kept.theme);
+  membrane = kept.membrane;
+  keyboard = kept.keyboard;
+  board = kept.board;
+  wifi = kept.wifi;
+  sdSpaceKnow({ (uint64_t)kept.freeKB * 1024, (uint64_t)kept.totalKB * 1024 });
+  videoCompositeSync(kept.sync);
+  begin(p, (VideoMode)kept.video, kept.centerX, kept.centerY);
+  black = (int)((esp_clk_rtc_time() - stoppedAt) / 1000);
+  return true;
 }
 
 void Screen::setMode(VideoMode m, int centerX, int centerY) {
@@ -511,6 +573,28 @@ bool Screen::followKeys() {
   return true;
 }
 
+static const int CARD_ROWS = 9;  // inside the icon of the card
+
+bool Screen::followSpace() {
+  SdSpace s = sdSpaceKnown();
+  SpaceMark now = spaceMark(s.free, s.total, CARD_ROWS);
+  if (now == space) return false;
+  space = now;
+  return true;
+}
+
+bool Screen::followMarks() {
+  int nowPads = inputPads(), nowTypes = inputPadTypes();
+  bool mouse = inputMousePorts() != 0, kb = inputKeyboard();
+  if (nowPads == pads && nowTypes == padTypes && mouse == ps2Mouse && kb == keyboard) return followSpace();
+  pads = nowPads;
+  padTypes = nowTypes;
+  ps2Mouse = mouse;
+  keyboard = kb;
+  followSpace();
+  return true;
+}
+
 std::string Screen::keys(const char * text) {
   return keyNames(text, membrane, pad ? (padKind ? padKind : PADKIND_DB9) : PADKIND_NONE, keysOn);
 }
@@ -580,6 +664,15 @@ void Screen::bar(int x, int y, int w, int h, int percent, int & drawn) {
   drawn = fill;
 }
 
+void Screen::cardMark(int x, int y, int rows, RGB888 color) {
+  box(x, y, 9, CARD_ROWS + 2, BLACK, GREY);
+  if (rows > 0) box(x + 1, y + 1 + CARD_ROWS - rows, 7, rows, color, color, 0);
+  // the cut corner
+  box(x + 7, y, 2, 1, theme->bar, theme->bar, 0);
+  box(x + 8, y + 1, 1, 1, theme->bar, theme->bar, 0);
+  box(x + 7, y + 1, 1, 1, GREY, GREY, 0);
+}
+
 // 7x9 joystick: knob, stick and base
 void Screen::padMark(int x, int y) {
   box(x + 2, y, 3, 2, CYAN, CYAN, 0);
@@ -638,6 +731,14 @@ void Screen::keyboardMark(int x, int y, KeyboardKind kind) {
     box(x + 3, y + 5, 6, 1, WHITE, WHITE, 0);  // space bar
 }
 
+// The waves of WiFi, 9x7
+void Screen::wifiSign(int x, int y, RGB888 color) {
+  static const uint16_t ROWS[7] = { 0x0FE, 0x101, 0x07C, 0x082, 0x038, 0x000, 0x010 };  // bit 8 is x
+  for (int r = 0; r < 7; ++r)
+    for (int c = 0; c < 9; ++c)
+      if (ROWS[r] >> (8 - c) & 1) box(x + c, y + r, 1, 1, color, color, 0);
+}
+
 // The Bluetooth rune, 7x9
 void Screen::bluetoothMark(int x, int y, RGB888 color) {
   static const uint8_t ROWS[9] = { 0x08, 0x0C, 0x2A, 0x1C, 0x08, 0x1C, 0x2A, 0x0C, 0x08 };  // bit 6 is x
@@ -655,6 +756,70 @@ void Screen::batteryMark(int x, int y, int percent) {
   if (w > 0) box(x + 1, y + 1, w, 4, c, c, 0);
 }
 
+// 8x8 marks of a state: tick (done), dots (under way), clock (waiting), cross (failed)
+void Screen::stateMark(int x, int y, int state) {
+  if (state == STEP_DONE) {
+    static const int TICK[][2] = { { 0, 4 }, { 1, 5 }, { 2, 6 }, { 3, 5 }, { 4, 4 }, { 5, 3 }, { 6, 2 }, { 7, 1 } };
+    for (auto const & p : TICK) box(x + p[0], y + p[1], 1, 2, GREEN, GREEN, 0);
+  } else if (state == STEP_WORKING) {
+    box(x, y + 3, 2, 2, PURE_AMBER, PURE_AMBER, 0);
+    box(x + 3, y + 3, 2, 2, PURE_AMBER, PURE_AMBER, 0);
+    box(x + 6, y + 3, 2, 2, DIM, DIM, 0);
+  } else if (state == STEP_FAILED) {
+    for (int i = 0; i < 7; ++i) {
+      box(x + i, y + i, 2, 1, RED, RED, 0);
+      box(x + 6 - i, y + i, 2, 1, RED, RED, 0);
+    }
+  } else {
+    box(x, y, 8, 8, PANEL, DIM);
+    box(x + 3, y + 2, 1, 3, DIM, DIM, 0);
+    box(x + 4, y + 4, 2, 1, DIM, DIM, 0);
+  }
+}
+
+void Screen::wifiFor(Config const & c) {
+  wifi = WifiSteps();
+  if (!c.wifiAccessPoint) strlcpy(wifi.ssid, c.wifiSsid.c_str(), sizeof(wifi.ssid));
+  wifi.ftp = c.ftp;
+}
+
+void Screen::wifiStep(int step, StepState state) {
+  wifi.state[step] = state;
+  wifiPage(false);
+}
+
+void Screen::wifiPage(bool full, bool keys) {
+  auto t = [this](NStr s) { return keyed(NSTRINGS[s][lang]); };
+  static const NStr NAME[WifiSteps::COUNT] = { N_START_CARD, N_START_RADIO, N_START_WEB, N_START_FTP, N_START_NETWORK };
+  static StepState drawn[WifiSteps::COUNT];
+  const int X = 28, W = 264, TOP = 74, STEP = 22;
+  if (full) {
+    clear();
+    header(t(N_TITLE), WHITE);
+    centered(160, 44, t(N_STARTING), AMBER);
+    box(X, TOP - 10, W, (wifi.ftp ? 5 : 4) * STEP + 14, PANEL, DIM);
+    foot();
+  }
+  if (keys) centered(160, 203, t(N_HELP), GREY, true);
+  int y = TOP;
+  for (int i = 0; i < WifiSteps::COUNT; ++i) {
+    if (i == WifiSteps::FTP && !wifi.ftp) continue;
+    StepState s = wifi.state[i];
+    if (full || drawn[i] != s) {
+      box(X + 2, y - 4, W - 4, 20, PANEL, PANEL, 0);
+      stateMark(X + 10, y + 2, s);
+      text(X + 26, y, t(NAME[i]), s == STEP_WAITING ? GREY : WHITE);
+      std::string value = i == WifiSteps::NETWORK && wifi.ssid[0] ? shorten(latin1(wifi.ssid), 24)
+                          : s == STEP_DONE                        ? "OK"
+                                                                  : "";
+      RGB888 c = s == STEP_DONE ? GREEN : s == STEP_WORKING ? YELLOW : s == STEP_FAILED ? RED : GREY;
+      text(X + W - 10 - (int)value.size() * 6, y + 2, utf8(value), c, true);
+      drawn[i] = s;
+    }
+    y += STEP;
+  }
+}
+
 void Screen::foot() {
   box(0, 214, 320, 26, theme->bar, theme->bar, 0);
   box(0, 214, 320, 1, theme->barLine, theme->barLine, 0);
@@ -669,12 +834,21 @@ void Screen::foot() {
   int width = 0;
   for (KeyboardKind k : ORDER) width += kb[k] ? 14 : 0;
   if (ps2Mouse) width += 10;
+  if (wifiMark) width += 12;
   // each pad by what it is: a joystick (Atari type) is narrower than a pad
   auto typeOf = [&](int p) { return padTypes >> (4 * p) & 15; };
   for (int p = 0; p < 2; ++p)
     if (pads >> p & 1) width += typeOf(p) == PADTYPE_MEGADRIVE || typeOf(p) == PADTYPE_BLUETOOTH ? 13 : 10;
   if (btMark) width += 7 + (count.empty() ? 0 : 2 + (int)count.size() * 6);
   int x = 318 - width + (btMark ? 0 : 2);  // the last mark ends at the edge, without its gap
+  // first, the card: its icon and what is free
+  followSpace();
+  int cardX = (width ? x : 318) - (width ? 13 : 9), textX = cardX - 3 - (int)space.text.size() * 6;
+  if (!space.text.empty() && textX >= footLeft) {
+    RGB888 c = space.level == SpaceMark::FULL ? RED : space.level == SpaceMark::SHORT ? AMBER : CYAN;
+    cardMark(cardX, 218, space.rows, c);
+    text(textX, 220, space.text, space.level == SpaceMark::ENOUGH ? GREY : c, true);
+  }
   for (KeyboardKind k : ORDER)
     if (kb[k]) {
       keyboardMark(x, 221, k);
@@ -697,6 +871,10 @@ void Screen::foot() {
         x += 10;
       }
     }
+  if (wifiMark) {
+    wifiSign(x, 220, wifiMark == 2 ? CYAN : GREY);
+    x += 12;
+  }
   if (btMark) {
     // grey: on, nothing connected; cyan with the count: connected; amber: pairing
     RGB888 c = btMark == 2 ? AMBER : btConnected ? CYAN : GREY;

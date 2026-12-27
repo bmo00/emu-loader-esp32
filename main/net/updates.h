@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "layout.h"
 #include "net_i18n.h"
 #include "offers.h"
 
@@ -28,13 +29,16 @@ enum ScanState { SCAN_NONE, SCAN_RUNNING, SCAN_DONE };
 // alone (quick: the WiFi mode looks for a newer loader when it starts). False if it cannot be now: a file
 // is on its way over FTP and the board has no PSRAM (ftpserver.h)
 bool updatesScan(bool loaderOnly = false);
+// Leaves the search running after the connection open now; false if it did not end in that time
+bool updatesCancel(int ms);
 ScanState updatesState();
 struct ScanResult {
   std::vector<Offer> offers;        // by target, newest first
   std::vector<std::string> errors;  // "<repo>: <what failed>"
   int fresh = 0;                    // offers that are new
   uint32_t serial = 0;              // changes with each search
-  bool partial = false;             // the loader alone was looked for
+  bool loaderRead = false;  // the releases of the loader were read: only then is it known whether there is a newer one
+  bool partial = false;     // the loader alone was looked for
 };
 // A copy of the last search: only where the list is needed for a while (the screen that chooses);
 // without PSRAM a copy of the whole list did not always fit
@@ -52,7 +56,6 @@ std::vector<size_t> updatesFirstInstall();
 void updatesSummary(uint32_t & serial, int & fresh);
 
 // What the search is doing, to show it while it runs: the clock first, then each repository
-enum StepState { STEP_WAITING, STEP_WORKING, STEP_DONE, STEP_FAILED };
 struct ScanStep {
   Target kind = TARGET_LOADER;  // TARGET_CLOCK: the clock (pool.ntp.org); TARGET_LIST: known images
   std::string repo;

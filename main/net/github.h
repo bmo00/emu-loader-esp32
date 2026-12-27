@@ -39,7 +39,7 @@ bool githubReleases(std::string const & repo, int count, std::vector<Release> & 
 void githubReserve();
 
 // Stack of a task that makes HTTPS requests (the TLS handshake)
-static constexpr uint32_t TLS_STACK = 10240;  // 5.9 KB used in a search of versions (logMemory)
+static constexpr uint32_t TLS_STACK = 9216;  // 6.6 KB used in a search of versions (logMemory)
 
 // Runs job in a task with a stack big enough for TLS and waits for it
 void runWithTlsStack(std::function<void()> const & job);

@@ -11,6 +11,20 @@
 #include "board.h"
 #include "pad.h"
 
+// What goes on behind the screens while they wait for a key (the servers of the WiFi mode, net/net_main.cpp):
+// called with true when the wait starts and every fifth of a second in it, and with false when it ends
+extern void (*keyWaitHook)(bool waiting);
+struct KeyWait {
+  KeyWait() {
+    if (keyWaitHook) keyWaitHook(true);
+  }
+  ~KeyWait() {
+    if (keyWaitHook) keyWaitHook(false);
+  }
+};
+// getNextVirtualKey() for the screens of the menu
+fabgl::VirtualKey waitKeyOf(fabgl::Keyboard * keyboard, bool * down, int ms);
+
 // Port 0 at once (the boot keys need it); port 1 is only prepared
 void inputBegin(fabgl::PS2Controller & ps2, BoardInfo const & board);
 // Listens on port 1 too, if the board has it free (ps2_port2 in loader.ini, known later)

@@ -44,8 +44,9 @@ private:
   int messageBar = -1, statusBar = -1;  // progress bars (Screen::bar)
   std::string qrShown;                  // what the QR code of the status says
   std::vector<std::string> searchRows;  // what each row of the search shows, to draw only changes
-  void stateMark(int x, int y, int state);
-  std::string groupTitle(int kind);  // of a group of the search: the emulator, the loader, the database
+  bool sumKeys = false;                 // the summary of a search is shown: its keys go over the foot
+  void footer();                        // foot(), with those keys
+  std::string groupTitle(int kind);     // of a group of the search: the emulator, the loader, the database
   void qr(std::string const & data);
   bool nextKey(fabgl::VirtualKeyItem & item);
   bool inputEnds() override;

@@ -19,10 +19,10 @@
 #include "esp_partition.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
-#include "ff.h"
 #include "nvsedit.h"
 #include "nvsread.h"
 
+#include "bigstack.h"
 #include "binfile.h"
 #include "cardfile.h"
 #include "catalog.h"
@@ -77,18 +77,26 @@ struct Piece {
 
 void cardLock() { card.lock(); }
 void cardUnlock() { card.unlock(); }
+static bool cardTryLock() { return card.try_lock(); }
 
 static int cardKHz = 19000;
 static int remounts = 0;
+static bool (*holdMenu)(bool) = nullptr;
+void webHoldMenu(bool (*hold)(bool)) { holdMenu = hold; }
 
 // The card can stop answering while WiFi sends (seen on a TTGO VGA32 during downloads): it is
 // mounted again. Called with the card locked.
 static bool remount(const char * why) {
   ++remounts;
+  if (holdMenu && !holdMenu(true)) {
+    LOG("web: card not mounted again (%s): the menu is using it", why);
+    return false;
+  }
   ftpCardGone();
   sdUnmount();
   vTaskDelay(pdMS_TO_TICKS(100));
   bool ok = sdMount(cardKHz);
+  if (holdMenu) holdMenu(false);
   LOG("web: card mounted again (%s, %d times): %s", why, remounts, ok ? "ok" : "FAILED");
   return ok;
 }
@@ -99,11 +107,18 @@ static void cardCheck() {
   if (stat(LOADER_DIR, &st) != 0) remount("not answering");
 }
 
-static void event(NStr what, std::string const & name) {
+// images: what the menu shows may have changed
+static void event(NStr what, std::string const & name, bool images = true) {
   std::lock_guard<std::mutex> g(activityLock);
+  if (images && what != N_SENT && what != N_REJECTED) ++activity.images;
   activity.events.push_back({ what, name });
   if (activity.events.size() > 3) activity.events.erase(activity.events.begin());
   ++activity.serial;
+}
+
+static void imagesChanged() {
+  std::lock_guard<std::mutex> g(activityLock);
+  ++activity.images;
 }
 
 static void working(NStr doing, std::string const & name, uint32_t done, uint32_t total) {
@@ -119,6 +134,11 @@ static void working(NStr doing, std::string const & name, uint32_t done, uint32_
 Activity webActivity() {
   std::lock_guard<std::mutex> g(activityLock);
   return activity;
+}
+
+void webLeft() {
+  std::lock_guard<std::mutex> g(activityLock);
+  activity.leave = false;
 }
 
 static std::string query(httpd_req_t * r, const char * key) {
@@ -160,21 +180,13 @@ static bool exists(std::string const & p) {
   return stat(p.c_str(), &st) == 0;
 }
 
-static void space(uint64_t & freeBytes, uint64_t & total) {
-  FATFS * fs;
-  DWORD clusters;
-  freeBytes = total = 0;
-  if (f_getfree("0:", &clusters, &fs) != FR_OK) return;
-  uint64_t cluster = (uint64_t)fs->csize * 512;
-  freeBytes = clusters * cluster;
-  total = (uint64_t)(fs->n_fatent - 2) * cluster;
-}
-
 void webCardCheck() { cardCheck(); }
-uint64_t webCardFree() {
-  uint64_t freeBytes, total;
-  space(freeBytes, total);
-  return freeBytes;
+uint64_t webCardFree() { return sdSpace().free; }
+void webCardSpace() {
+  if (!card.try_lock()) return;  // in use: next time
+  sdSpace();
+  logFlush();  // what was logged while the card was in use
+  card.unlock();
 }
 void webEvent(NStr what, std::string const & name) { event(what, name); }
 void webWorking(NStr doing, std::string const & name, uint32_t done, uint32_t total) {
@@ -197,10 +209,9 @@ static esp_err_t page(httpd_req_t * r) {
 }
 
 static esp_err_t info(httpd_req_t * r) {
-  uint64_t freeBytes, total;
   cardLock();
   cardCheck();
-  space(freeBytes, total);
+  SdSpace space = sdSpace();
   cardUnlock();
   // the network: joined (its name and signal) or the own one of the board
   wifi_mode_t mode = WIFI_MODE_NULL;
@@ -227,7 +238,7 @@ static esp_err_t info(httpd_req_t * r) {
       "{\"version\":" + jsonString(esp_ota_get_app_description()->version) + ",\"board\":" + jsonString(boardName) +
       ",\"psram\":" + decimal(psramKB) + ",\"network\":" + (network.empty() ? std::string("null") : network) +
       ",\"loaded\":" + jsonString(loaded) + ",\"shots\":" + decimal(shots) + ",\"lang\":\"" + LANG_CODE[language] +
-      "\",\"free\":" + decimal(freeBytes) + ",\"total\":" + decimal(total) + ",\"emulators\":[";
+      "\",\"free\":" + decimal(space.free) + ",\"total\":" + decimal(space.total) + ",\"emulators\":[";
   for (size_t i = 0; i < emulators().size(); ++i)
     s += std::string(i ? "," : "") + "{\"key\":" + jsonString(emulators()[i].key) +
          ",\"title\":" + jsonString(emulators()[i].title) + "}";
@@ -331,9 +342,7 @@ static esp_err_t receive(httpd_req_t * r, std::string const & part, std::string 
     error(r, "500 Internal Server Error", "memory");
     return ESP_ERR_INVALID_STATE;
   }
-  uint64_t freeBytes, total;
-  space(freeBytes, total);
-  if (r->content_len + 65536 > freeBytes) {
+  if (r->content_len + 65536 > sdSpace().free) {
     error(r, "507 Insufficient Storage", "space");
     return ESP_ERR_INVALID_STATE;
   }
@@ -504,9 +513,7 @@ static esp_err_t rewriteZip(httpd_req_t * r, std::string const & path, std::stri
                             std::string const & newName) {
   struct stat st;
   if (stat(path.c_str(), &st) != 0) return error(r, "404 Not Found", "missing");
-  uint64_t freeBytes, total;
-  space(freeBytes, total);
-  if ((uint64_t)st.st_size + 65536 > freeBytes) return error(r, "507 Insufficient Storage", "space");
+  if ((uint64_t)st.st_size + 65536 > sdSpace().free) return error(r, "507 Insufficient Storage", "space");
   std::string tmp = path + UPLOAD_SUFFIX, name = baseName(path);
   LOG("web: %s %s in %s%s%s", newName.empty() ? "deleting" : "renaming", entry.c_str(), path.c_str(),
       newName.empty() ? "" : " to ", newName.c_str());
@@ -790,6 +797,7 @@ static esp_err_t githubTest(httpd_req_t * r) {
                                 : "WRONG",
         (unsigned)dl.lowestFree, (unsigned)dl.lowestBlock);
   });
+  if (out.empty()) return error(r, "503 Service Unavailable", "memory");  // no task for TLS
   return json(r, out);
 }
 
@@ -886,6 +894,13 @@ static esp_err_t versionsGet(httpd_req_t * r) {
 // POST op=upload&path=P&mtime=T&crc=C[&replace=1] (body: the file), op=mkdir&path=P,
 // op=delete&path=P (a folder with everything inside), op=rename&path=P (the new path in the body). Nothing inside /.loader
 // is changed here.
+// loader.ini written from the explorer: the menu reads it again
+static void settingsFile(std::string const & path) {
+  if (strcasecmp(path.c_str(), SD_ROOT "/loader.ini") != 0) return;
+  std::lock_guard<std::mutex> g(activityLock);
+  ++activity.settings;
+}
+
 static esp_err_t sdFiles(httpd_req_t * r) {
   std::string op = query(r, "op");
   bool post = r->method == HTTP_POST;
@@ -943,7 +958,8 @@ static esp_err_t sdFiles(httpd_req_t * r) {
     }
     remove(path.c_str());
     if (rename(part.c_str(), path.c_str()) != 0) return error(r, "500 Internal Server Error", "write");
-    event(N_RECEIVED, name);
+    event(N_RECEIVED, name, false);
+    settingsFile(path);
     LOG("web: card %s received", rel.c_str());
     return json(r, "{}");
   }
@@ -958,7 +974,7 @@ static esp_err_t sdFiles(httpd_req_t * r) {
     bool ok = sdRemove(path);
     LOG("web: card %s deleted%s", rel.c_str(), ok ? "" : " in part");
     if (!ok) return error(r, "500 Internal Server Error", "write");
-    event(N_DELETED, name);
+    event(N_DELETED, name, false);
     return json(r, "{}");
   }
   if (op == "rename") {
@@ -974,7 +990,8 @@ static esp_err_t sdFiles(httpd_req_t * r) {
     if (!sdMakeParents(to) || rename(path.c_str(), to.c_str()) != 0)
       return error(r, "500 Internal Server Error", "write");
     LOG("web: card %s renamed to %s", rel.c_str(), toRel.c_str());
-    event(N_RENAMED, baseName(toRel));
+    event(N_RENAMED, baseName(toRel), false);
+    settingsFile(to);
     return json(r, "{}");
   }
   return error(r, "400 Bad Request", "path");
@@ -1026,6 +1043,7 @@ static esp_err_t slotsApi(httpd_req_t * r) {
   if (r->method == HTTP_POST) cardCheck();
   if (r->method == HTTP_POST && failed(freeSlot(atoi(query(r, "slot").c_str()), silent)))
     return error(r, "409 Conflict", "slot");
+  if (r->method == HTTP_POST) imagesChanged();
   std::string s = "[";
   for (auto const & i : slotList())
     s += std::string(s.size() > 1 ? "," : "") + "{\"n\":" + decimal(i.n) + ",\"name\":" + jsonString(slotLabel(i.n)) +
@@ -1233,6 +1251,14 @@ static esp_err_t nvsApi(httpd_req_t * r) {
 // The figures of the diagnosis panel (stats.h): memory, load of the cores, stacks
 static esp_err_t statsApi(httpd_req_t * r) {
   if (query(r, "log") == "1") logMemory("asked from the page");  // with the stack left of every task
+  if (query(r, "again") == "1") {
+    std::lock_guard<std::mutex> g(activityLock);
+    activity.again = true;
+  }
+  if (query(r, "leave") == "1") {
+    std::lock_guard<std::mutex> g(activityLock);
+    activity.leave = true;
+  }
   return json(r, sysStatsJson(sysStats()));
 }
 
@@ -1294,6 +1320,7 @@ static esp_err_t logo(httpd_req_t * r) {
   if (query(r, "op") == "delete") {
     if (remove(path.c_str()) != 0) return error(r, "404 Not Found", "missing");
     LOG("web: logo of %s deleted", key.c_str());
+    imagesChanged();
     return json(r, "{}");
   }
   if (r->content_len < 10 || r->content_len > LOGO_MAX_SIZE) return error(r, "400 Bad Request", "logo");
@@ -1312,6 +1339,7 @@ static esp_err_t logo(httpd_req_t * r) {
     return error(r, "500 Internal Server Error", "write");
   }
   LOG("web: logo of %s saved, %dx%d", key.c_str(), w, h);
+  imagesChanged();
   return json(r, "{}");
 }
 
@@ -1356,7 +1384,7 @@ static esp_err_t roms(httpd_req_t * r) {
     working(N_COUNT, "", 0, 0);
     result = romPlace(slot, name);
     if (result != ROM_OK) return failed(result);
-    event(N_RECEIVED, name);
+    event(N_RECEIVED, name, false);
   } else {
     struct stat st;
     if (stat(path.c_str(), &st) != 0 || S_ISDIR(st.st_mode)) return error(r, "404 Not Found", "missing");
@@ -1377,6 +1405,7 @@ static std::string settingsJson(Config const & c) {
          ",\"reset_button_off\":" + (c.resetButtonOff ? "1" : "0") + ",\"easter_eggs\":" + (c.easterEggs ? "1" : "0") +
          ",\"board_sync\":" + (c.boardSync ? "1" : "0") + ",\"start_msg_off\":" + (c.startMsgOff ? "1" : "0") +
          ",\"loader_offer\":" + (c.loaderOffer ? "1" : "0") + ",\"csync\":" + (c.compositeSync ? "1" : "0") +
+         ",\"wifi_start\":" + (c.wifiStart ? "1" : "0") + ",\"wifi_menu\":" + (bigStacksInPsram() ? "1" : "0") +
          ",\"bluetooth\":" + (c.bluetooth ? "1" : "0") + ",\"bluetooth_share\":" + (c.bluetoothShare ? "1" : "0") +
          ",\"log\":" + (c.log ? "1" : "0") + ",\"prereleases\":" + (c.updatePrereleases ? "1" : "0") +
          ",\"update_check\":" + (c.updateCheck ? "1" : "0") + ",\"db_update\":" + (c.dbUpdate ? "1" : "0") +
@@ -1435,6 +1464,7 @@ static esp_err_t settingsApi(httpd_req_t * r) {
     flag("update_check", c.updateCheck);
     flag("db_update", c.dbUpdate);
     flag("csync", c.compositeSync);
+    if (bigStacksInPsram()) flag("wifi_start", c.wifiStart);  // the other boards cannot
     flag("bluetooth", c.bluetooth);
     flag("bluetooth_share", c.bluetoothShare);
     flag("log", c.log);
@@ -1451,6 +1481,8 @@ static esp_err_t settingsApi(httpd_req_t * r) {
     ftpConfigure(FtpSettings(c.ftp, c.ftpUser, c.ftpPassword));
     logToCard(c.log);
     LOG("web: settings saved");
+    std::lock_guard<std::mutex> a(activityLock);
+    ++activity.settings;
   }
   return json(r, settingsJson(*settings));
 }
@@ -1462,10 +1494,18 @@ static esp_err_t connected(httpd_handle_t, int fd) {
   return ESP_OK;
 }
 
+void webShareCard() { logCardLock(cardTryLock, cardUnlock); }
+
 bool webStart(Lang lang, int kHz) {
   language = lang;
   cardKHz = kHz;
-  logCardLock(cardLock, cardUnlock);
+  {
+    std::lock_guard<std::mutex> g(activityLock);
+    uint32_t serial = activity.serial;
+    activity = Activity();  // of a WiFi mode closed before
+    activity.serial = serial + 1;
+  }
+  webShareCard();
   httpd_config_t c = HTTPD_DEFAULT_CONFIG();
   c.stack_size = 6144;
   c.core_id = 0;            // with WiFi: core 1 generates the picture (see github.cpp)

@@ -15,6 +15,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include "bigstack.h"
 #include "fingerprint.h"
 #include "logger.h"
 #include "stats.h"
@@ -80,6 +81,9 @@ private:
 
 struct Client {
   Client(int fd, FtpSettings const & s) : session(fd, s, host) {}
+  // in the internal memory: its atomic counters are not reliable in PSRAM
+  static void * operator new(size_t n) noexcept { return heap_caps_malloc(n, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT); }
+  static void operator delete(void * p) { heap_caps_free(p); }
   BoardHost host;
   FtpSession session;
 };
@@ -97,7 +101,7 @@ static void clientTask(void * p) {
     sessions.erase(std::find(sessions.begin(), sessions.end(), &c->session));
   }
   delete c;
-  vTaskDelete(nullptr);
+  bigStackEnd();
 }
 
 void ftpConfigure(FtpSettings const & s) {
@@ -141,9 +145,14 @@ static bool take(int fd) {
     return false;
   }
   Client * c = new Client(fd, settings);
+  if (!c) {
+    LOG("ftp: no memory for a client");
+    close(fd);
+    return true;
+  }
   sessions.push_back(&c->session);
   // core 0, with WiFi: core 1 generates the picture
-  if (xTaskCreatePinnedToCore(clientTask, "ftp", STACK, c, 5, nullptr, 0) == pdPASS) return true;
+  if (bigStackTask(clientTask, "ftp", STACK, c, 5)) return true;
   sessions.pop_back();
   LOG("ftp: no memory for a client, internal %u free", (unsigned)internalFree());
   delete c;  // closes the connection
@@ -230,6 +239,11 @@ void ftpRelease() {
 void ftpCardGone() {
   std::lock_guard<std::mutex> g(lock);
   for (FtpSession * s : sessions) s->cardGone();
+}
+
+void ftpStart() {
+  std::lock_guard<std::mutex> g(lock);
+  stopped = false;
 }
 
 void ftpStop() {
