@@ -840,6 +840,11 @@
           <div id="rompick" hidden></div>
           <input type="file" id="romfile" accept=".rom" hidden />
         </details>
+        <details class="box" id="slotbox" hidden>
+          <summary id="t_slots"></summary>
+          <p class="hint" id="t_slothint"></p>
+          <div id="slots"></div>
+        </details>
         <div id="drop">
           <div id="t_drop"></div>
           <div class="row">
@@ -978,6 +983,31 @@
           'Não foi possível ler essa imagem',
           'Impossibile leggere l\u2019immagine',
           'Impossible de lire cette image',
+        ],
+        slots: ['Flash slots', 'Huecos de la flash', 'Espaços da flash', 'Spazi della flash', 'Emplacements flash'],
+        slothint: [
+          'The emulators in a slot start without flashing. The loader chooses the slot; when flashing a version, another one can be chosen.',
+          'Los emuladores de un hueco arrancan sin flashear. El loader elige el hueco; al flashear una versión se puede elegir otro.',
+          'Os emuladores de um espaço arrancam sem gravar. O loader escolhe o espaço; ao gravar uma versão pode escolher-se outro.',
+          'Gli emulatori in uno spazio si avviano senza scrivere. Il loader sceglie lo spazio; scrivendo una versione se ne può scegliere un altro.',
+          'Les émulateurs d’un emplacement démarrent sans flasher. Le loader choisit l’emplacement ; en flashant une version, on peut en choisir un autre.',
+        ],
+        slot: ['Slot %1', 'Hueco %1', 'Espaço %1', 'Spazio %1', 'Emplacement %1'],
+        slotauto: ['automatic', 'automático', 'automático', 'automatico', 'automatique'],
+        slot0: ['free', 'libre', 'livre', 'libero', 'libre'],
+        slot1: ['before', 'anterior', 'anterior', 'prima', 'avant'],
+        slot2: ['flashed', 'grabada', 'gravada', 'scritta', 'flashée'],
+        slot3: ['loaded', 'cargada', 'carregada', 'caricata', 'chargée'],
+        slot4: ['in use', 'en uso', 'em uso', 'in uso', 'utilisé'],
+        slot5: ['spare', 'reserva', 'reserva', 'riserva', 'réserve'],
+        slotempty: ['Empty', 'Vaciar', 'Esvaziar', 'Svuota', 'Vider'],
+        slotgone: ['%1 empty', '%1 vacío', '%1 vazio', '%1 vuoto', '%1 vide'],
+        e_slot: [
+          'this slot cannot be emptied',
+          'este hueco no se puede vaciar',
+          'este espaço não pode ser esvaziado',
+          'questo spazio non si può svuotare',
+          'cet emplacement ne peut pas être vidé',
         ],
         roms: [
           'Custom ROMs',
@@ -2569,6 +2599,47 @@
         logoLoad();
       };
 
+      // ---- the slots of a board with more flash (/api/slots); an empty list, and no box, on the others
+      let slots = [];
+      async function slotsLoad() {
+        slots = await api('GET', '/api/slots').catch(() => []);
+        $('slotbox').hidden = !slots.length;
+        $('t_slots').textContent = tr('slots') + ' (' + slots.filter(s => s.id).length + ')';
+        $('t_slothint').textContent = tr('slothint');
+        const box = $('slots');
+        box.textContent = '';
+        slots.forEach(s => {
+          const r = el('div', null, 'item'),
+            acts = el('div', null, 'acts row'),
+            name = s.id.split('/').pop();
+          if (s.id) {
+            const boot = el('button', '▶ ' + tr('boot'), 'link slot-boot');
+            boot.onclick = () => bootDo('id=' + enc(s.id), name, 'boot');
+            acts.append(boot);
+          }
+          if (s.id) {
+            const empty = el('button', tr('slotempty'), 'link slot-empty');
+            empty.onclick = async () => {
+              try {
+                await api('POST', '/api/slots?op=free&slot=' + s.n);
+                toast(tr('slotgone', tr('slot', s.name)));
+              } catch (e) {
+                toast(tr('error') + ': ' + e.message, true);
+              }
+              refresh();
+            };
+            acts.append(empty);
+          }
+          r.append(
+            el('b', tr('slot', s.name)),
+            el('div', s.use === 4 ? 'Emu Loader' : name || '–', 'what'),
+            el('div', tr('slot' + s.use) + ' · ' + size(s.size), 'meta'),
+            acts,
+          );
+          box.append(r);
+        });
+      }
+
       // ---- custom ROMs of ESPectrum (/api/roms): one per place, sent from here or chosen on the card
       let romDir = '';
       const romFits = (s, n) => (s.whole ? n === s.max || n === s.max / 2 : n > 0 && n <= s.max);
@@ -2756,6 +2827,7 @@
           t.append(el('span', `(${d.slice(6, 8)}-${d.slice(4, 6)}-${d.slice(0, 4)})`, 'dim'));
         }
         if (x.loaded) t.append(el('span', '⚑ ' + tr('loaded'), 'loaded'));
+        else if (x.flashed) t.append(el('span', '⚑ ' + tr('slot2'), 'cyan flashed'));
         const o = originMark(x.origin);
         if (o) t.append(o);
         if (x.check !== undefined) {
@@ -2780,6 +2852,60 @@
         const meta = el('div', size(x.size) + (x.time ? ' · ' + when(x.time) : ''), 'meta');
         r.append(what, meta, actions(path, entry, shown, x.v || name));
         return r;
+      }
+      // Boots or flashes a version, after asking. q: what it is, for /api/boot; choose: also in which slot
+      async function bootDo(q, title, then, choose) {
+        const boot = then === 'boot';
+        // the slots that can be written over: all but the one of the loader
+        const options = [['', tr('slotauto')]];
+        slots.forEach(s => {
+          if (s.use !== 4)
+            options.push([
+              s.n,
+              tr('slot', s.name) + ' · ' + size(s.size) + ' · ' + (s.id.split('/').pop() || tr('slot' + s.use)),
+            ]);
+        });
+        const answer = await ask(
+          tr(boot ? 'q_boot' : 'q_flash', title),
+          tr(boot ? 'q_boot2' : 'q_flash2'),
+          tr(boot ? 'boot' : 'flash'),
+          choose && slots.length ? [{ key: 'slot', label: tr('slots'), value: '', options }] : null,
+        );
+        if (!answer) return;
+        if (answer.slot) q += '&slot=' + answer.slot;
+        let r;
+        try {
+          r = await api('POST', '/api/boot?' + q + '&then=' + then);
+        } catch (e) {
+          toast(tr('error') + ': ' + e.message, true);
+          return;
+        }
+        if (boot) {
+          gone = tr('booting', title);
+          setOnline(false);
+          return;
+        }
+        waiting = tr('flashing', title);
+        setOnline(false);
+        await sleep(8000);
+        for (let i = 0; i < 90; i++) {
+          try {
+            const n = await info();
+            if (n.loaded === r.id) {
+              waiting = '';
+              toast(tr('flashed', title));
+              refresh();
+              return;
+            }
+            if (i > 45) break;
+          } catch (e) {
+            setOnline(false);
+          }
+          await sleep(2000);
+        }
+        waiting = '';
+        toast(tr('flashfail', title), true);
+        refresh();
       }
       function actions(path, entry, shown, title) {
         const a = el('div', null, 'acts row'),
@@ -2857,50 +2983,9 @@
         };
         // an image (not a zip, nor another file inside one): flashed by the menu, then started or not
         if (/\.(bin|upg)$/i.test(entry || path)) {
-          const go = async then => {
+          const go = then => {
             m.classList.remove('open');
-            const boot = then === 'boot';
-            if (
-              !(await ask(
-                tr(boot ? 'q_boot' : 'q_flash', title),
-                tr(boot ? 'q_boot2' : 'q_flash2'),
-                tr(boot ? 'boot' : 'flash'),
-              ))
-            )
-              return;
-            let r;
-            try {
-              r = await api('POST', '/api/boot?' + q + '&then=' + then);
-            } catch (e) {
-              toast(tr('error') + ': ' + e.message, true);
-              return;
-            }
-            if (boot) {
-              gone = tr('booting', title);
-              setOnline(false);
-              return;
-            }
-            waiting = tr('flashing', title);
-            setOnline(false);
-            await sleep(8000);
-            for (let i = 0; i < 90; i++) {
-              try {
-                const n = await info();
-                if (n.loaded === r.id) {
-                  waiting = '';
-                  toast(tr('flashed', title));
-                  refresh();
-                  return;
-                }
-                if (i > 45) break;
-              } catch (e) {
-                setOnline(false);
-              }
-              await sleep(2000);
-            }
-            waiting = '';
-            toast(tr('flashfail', title), true);
-            refresh();
+            bootDo(q, title, then, true);
           };
           const boot = el('button', '▶ ' + tr('boot'), 'link act-boot'),
             flash = el('button', tr('flash'), 'link act-flash');
@@ -3023,6 +3108,7 @@
       async function refresh() {
         await info().catch(() => {});
         await list().catch(() => {});
+        slotsLoad();
       }
 
       // ---- uploads: recognised first, then one at a time (the card is slow and the board has little memory)
@@ -4354,6 +4440,7 @@
         list();
         logoLoad();
         romsLoad();
+        slotsLoad();
         scanVersions(true); // what the board found already, if anything
         faultCheck(); // a line at the top if the loader stopped after a fault
         watch();

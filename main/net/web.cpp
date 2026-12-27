@@ -39,6 +39,7 @@
 #include "screen.h"
 #include "sdcard.h"
 #include "sha256.h"
+#include "slotstate.h"
 #include "stats.h"
 #include "store.h"
 #include "swap.h"
@@ -235,13 +236,16 @@ static esp_err_t info(httpd_req_t * r) {
 
 // What the menu knows of an image: its version (from the fingerprint database when it is there),
 // kind, fingerprint, where it is published, the version an update file updates, loaded, PSRAM
-static std::string described(Version const * v, std::string const & loaded) {
+static std::string described(Version const * v, std::string const & loaded, std::vector<std::string> const & flashed) {
   if (!v) return "";
   std::string shown = v->shown();
   bool psram = v->features > 0 && (v->features & FEATURE_NEEDS_PSRAM) && psramKB == 0;
   return ",\"v\":" + jsonString(shown) + ",\"stage\":" + decimal(v->stage) + ",\"check\":" + decimal(v->check) +
          ",\"origin\":" + decimal(v->origin) + (v->date ? ",\"date\":" + decimal(v->date) : std::string()) +
-         (v->app() ? std::string(",\"upg\":true") : std::string()) + (v->id == loaded ? ",\"loaded\":true" : "") +
+         (v->app() ? std::string(",\"upg\":true") : std::string()) +
+         (v->id == loaded                                                     ? ",\"loaded\":true"
+          : std::find(flashed.begin(), flashed.end(), v->id) != flashed.end() ? ",\"flashed\":true"
+                                                                              : "") +
          (psram ? ",\"psram\":true" : "");
 }
 
@@ -255,6 +259,7 @@ static esp_err_t list(httpd_req_t * r) {
   std::vector<Emulator> catalog = scanCatalog(emu);
   loadFingerprints(catalog);
   std::string loaded = loadedId();
+  std::vector<std::string> flashed = flashedIds();
   cardUnlock();
   auto find = [&](std::string const & rel, std::string const & entry) -> Version const * {
     std::string path = FIRMWARES_DIR "/" + rel;
@@ -266,7 +271,7 @@ static esp_err_t list(httpd_req_t * r) {
   std::string s = "[";
   for (size_t i = 0; i < files.size(); ++i) {
     s += std::string(i ? "," : "") + "{\"path\":" + jsonString(files[i].path) + ",\"size\":" + decimal(files[i].size) +
-         ",\"time\":" + decimal(files[i].time) + described(find(files[i].path, ""), loaded);
+         ",\"time\":" + decimal(files[i].time) + described(find(files[i].path, ""), loaded, flashed);
     // the entries of a zip, as a subtree
     std::vector<ZipEntry> entries;
     std::string const & p = files[i].path;
@@ -279,7 +284,7 @@ static esp_err_t list(httpd_req_t * r) {
         for (size_t k = 0; k < entries.size(); ++k)
           s += std::string(k ? "," : "") + "{\"name\":" + jsonString(entries[k].name) +
                ",\"size\":" + decimal(entries[k].size) + ",\"ok\":" + (zipSupported(entries[k]) ? "true" : "false") +
-               described(find(p, entries[k].name), loaded) + "}";
+               described(find(p, entries[k].name), loaded, flashed) + "}";
         s += "]";
       }
     }
@@ -976,29 +981,56 @@ static esp_err_t sdFiles(httpd_req_t * r) {
 }
 
 // A version of the card to flash: the menu does it at its next start (BOOT_REQUEST), then starts it
-// (then=boot) or comes back to the WiFi mode (then=flash). Answers with its id and version, and the
+// (then=boot) or comes back to the WiFi mode (then=flash), in the slot chosen (slot=<n>), if any. Answers with its id and version, and the
 // board restarts.
 static esp_err_t bootRequest(httpd_req_t * r) {
   std::string rel = query(r, "path"), entry = query(r, "entry"), path = firmwarePath(rel, false);
   bool stay = query(r, "then") == "flash";
-  if (path.empty()) return error(r, "400 Bad Request", "path");
+  std::string id = query(r, "id");  // or the id of a version, instead of its file
+  if (path.empty() && id.empty()) return error(r, "400 Bad Request", "path");
   std::lock_guard<std::recursive_mutex> g(card);
   cardCheck();
-  std::vector<Emulator> catalog = scanCatalog(rel.substr(0, rel.find('/')));  // its emulator alone
+  std::vector<Emulator> catalog = scanCatalog(emulatorKey(id.empty() ? rel : id));  // its emulator alone
   loadFingerprints(catalog);
   Version const * found = nullptr;
   for (auto const & e : catalog)
     for (auto const & v : e.versions)
-      if (v.path == path && v.entry == entry) found = &v;
+      if (id.empty() ? v.path == path && v.entry == entry : v.id == id) found = &v;
   if (!found) return error(r, "404 Not Found", "missing");
   FILE * f = fopen(BOOT_REQUEST, "wb");
   if (!f) return error(r, "500 Internal Server Error", "write");
-  fprintf(f, "%s\t%s\n", found->id.c_str(), stay ? "flash" : "boot");
+  std::string slot = query(r, "slot");
+  if (!slot.empty()) slot = "\t" + decimal(atoi(slot.c_str()));
+  fprintf(f, "%s\t%s%s\n", found->id.c_str(), stay ? "flash" : "boot", slot.c_str());
   if (fclose(f) != 0) return error(r, "500 Internal Server Error", "write");
   LOG("web: %s %s requested", stay ? "flashing" : "booting", found->id.c_str());
   json(r, "{\"id\":" + jsonString(found->id) + ",\"version\":" + jsonString(found->shown()) + "}");
   restartSoon();
   return ESP_OK;
+}
+
+// The slots of the flash (swap.h, SlotUse), empty on a board without them:
+// [{"n":<number>,"name":<the one shown>,"size":<bytes>,"use":<0-5>,"id":<version>}...]. POST op=free&slot=<n> empties one
+static esp_err_t slotsApi(httpd_req_t * r) {
+  // saving the settings of the version loaded has nothing to ask, and the screen is of another task
+  struct : SwapUi {
+    void step(Str, std::string const &) override {}
+    const char * translate(Str) override { return ""; }
+    void progress(int) override {}
+    bool confirmCopy(std::string const &) override { return false; }
+    bool confirm(Str) override { return false; }
+    bool confirmReplace(std::vector<std::string> const &) override { return false; }
+    void notice(Str) override {}
+  } silent;
+  std::lock_guard<std::recursive_mutex> g(card);
+  if (r->method == HTTP_POST) cardCheck();
+  if (r->method == HTTP_POST && failed(freeSlot(atoi(query(r, "slot").c_str()), silent)))
+    return error(r, "409 Conflict", "slot");
+  std::string s = "[";
+  for (auto const & i : slotList())
+    s += std::string(s.size() > 1 ? "," : "") + "{\"n\":" + decimal(i.n) + ",\"name\":" + jsonString(slotLabel(i.n)) +
+         ",\"size\":" + decimal(i.size) + ",\"use\":" + decimal(i.use) + ",\"id\":" + jsonString(i.id) + "}";
+  return json(r, s + "]");
 }
 
 // The fingerprint database, so the page can tell what a file is before sending it
@@ -1462,6 +1494,8 @@ bool webStart(Lang lang, int kHz) {
     { "/api/fault", HTTP_GET, lastFault, nullptr },
     { "/api/fault", HTTP_POST, lastFault, nullptr },
     { "/api/boot", HTTP_POST, bootRequest, nullptr },
+    { "/api/slots", HTTP_GET, slotsApi, nullptr },
+    { "/api/slots", HTTP_POST, slotsApi, nullptr },
     { "/api/sd", HTTP_GET, sdFiles, nullptr },
     { "/api/sd", HTTP_POST, sdFiles, nullptr },
     { "/api/log", HTTP_POST, clearLog, nullptr },

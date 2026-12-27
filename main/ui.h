@@ -28,6 +28,12 @@ public:
   // The custom ROMs of ESPectrum (customrom.h): one per place, chosen on the card; from the options or
   // with R
   void customRoms();
+  // The slots of the flash (swap.h), with S or from the options. chosen: the version of the menu, which can
+  // be flashed in the slot pointed at; nullptr if none. True to boot `id`, in `slot` if it is not -1
+  bool slots(std::vector<Emulator> const & list, Version const * chosen, std::string & id, int & slot);
+  int answerWithin = 0;              // ms to answer a question, then it is no; 0: no limit
+  bool openSlots = false;            // chosen in the options: the menu opens them
+  std::vector<std::string> flashed;  // the versions that start without flashing (ids)
   void loadImages(std::vector<Emulator> const & list);
   void message(Str s);
   // Start-up screen: what is ready, one row at a time (value empty: still working on it)
@@ -50,6 +56,7 @@ public:
   void progress(int percent) override;
   bool confirmCopy(std::string const & fromId) override;
   bool confirm(Str question) override;
+  bool confirmReplace(std::vector<std::string> const & names) override;
   void notice(Str s) override;
 
   Filter filter = FILTER_ALL;
@@ -103,7 +110,9 @@ private:
   void positionBar(int at, int count);
   void menuCarousel(std::vector<Emulator> const & list, std::vector<int> const & ver, int sel,
                     std::string const & loaded);
-  void versionRow(int x0, int y, int w, Version const & v, bool on, bool isLoaded, bool marks = true);
+  enum Held { ON_CARD, FLASHED, LOADED };  // where a version is: "flashed" and "loaded" in the menu
+  Held held(Version const & v, std::string const & loaded) const;
+  void versionRow(int x0, int y, int w, Version const & v, bool on, Held where, bool marks = true);
   void versionLine(int x0, int y, int chars, Emulator const & e, Version const & v, int at, int count,
                    std::string const & loaded);
   void versionDetail(int x, int y, int chars, Emulator const & e, Version const & v, int at, int count,

@@ -1087,6 +1087,58 @@ function customRoms(s, roms, sel) {
   versionLabel(s);
 }
 
+// The slots of the flash (S), as Ui::slots. list: [KB, use, emulator, version]; use as SlotUse (swap.h)
+const SLOTS = [
+  [1920, 4, '', '1.0.10'],
+  [1920, 3, 'espectrum', '1.5'],
+  [1920, 2, 'cpcesp', '1.0'],
+  [1920, 2, 'mspx', '0.27.683'],
+  [1920, 1, 'espectrum', '1.4.15'],
+  [1920, 0],
+  [2240, 2, 'nes', '1.0'],
+  [2304, 0],
+];
+const SLOT_TITLE = { espectrum: 'ESPectrum', cpcesp: 'CPCESP', mspx: 'MSPX', nes: 'NES' };
+function slots(s, sel, actions, at = -1) {
+  const USE = ['S_SLOT_FREE', 'S_SLOT_BEFORE', 'S_FLASHED', 'S_LOADED'],
+    COLOR = [GREY, AMBER, CYAN, GREEN, WHITE];
+  s.fill(0, 0, 320, 240, BLACK);
+  header(s, s.tr('S_H_SLOTS'), WHITE);
+  SLOTS.forEach(([kb, use, key, v], i) => {
+    const x = 4 + (i % 2) * 158,
+      y = 28 + (i >> 1) * 40,
+      on = i === sel;
+    s.box(x, y, 154, 38, on ? DARK : key ? PANEL : BLACK, on ? SELLINE : DIM, on ? 2 : 1);
+    const logo = key && key !== 'nes' && img(key);
+    if (use === 4) s.centered(x + 52, y + 15, 'Emu Loader', on ? SELTEXT : WHITE);
+    else if (!use) s.centered(x + 52, y + 15, String(i), DIM);
+    else if (logo) s.image(x + 4 + ((96 - logo.w) >> 1), y + 3 + ((32 - logo.h) >> 1), logo);
+    else s.centered(x + 52, y + 15, SLOT_TITLE[key], WHITE);
+    const side = (dy, t, color) => s.text(x + 103, y + dy, t.slice(0, 8), on ? SELTEXT : color, true);
+    side(4, use === 4 ? 'loader' : s.tr(USE[use]), COLOR[use]);
+    if (use) side(15, v, WHITE);
+    side(26, `${kb} KB`, GREY);
+  });
+  const [kb, , key, v] = SLOTS[sel];
+  s.centered(
+    160,
+    190,
+    s.tr('S_SLOT_N').replace('%d', sel) + ` · ${kb} KB` + (key ? ` · ${SLOT_TITLE[key]} ${v}` : ''),
+    WHITE,
+    true,
+  );
+  const say = a => s.tr(a).replace('%s', 'CPCESP 1.0');
+  if (actions.length === 1) s.centered(160, 201, say(actions[0]), AMBER, true);
+  s.centered(160, 212, s.tr('S_BT_HELP'), GREY, true);
+  versionLabel(s);
+  if (at < 0) return;
+  s.box(20, 70, 280, 110, PANEL, SELLINE, 2);
+  actions.forEach((a, i) => {
+    if (i === at) s.box(40, 87 + i * 20, 240, 18, DARK, SELLINE);
+    s.text(50, 92 + i * 20, say(a), i === at ? SELTEXT : WHITE, true);
+  });
+}
+
 // Its explorer of the card, as Ui::chooseRom. list: [name, size], the size empty for a folder and `bad`
 // for a ROM that does not fit
 function chooseRom(s, { title, path, list, sel, none = false }) {
@@ -1753,6 +1805,8 @@ const shots = [
     [`23-roms-explorer-${l}`, l, s => chooseRom(s, ROM_PICK)],
     [`24-options-roms-${l}`, l, s => options(s, 17)],
     [`25-help-keys-${l}`, l, s => help(s)],
+    [`26-slots-${l}`, l, s => slots(s, 5, ['S_SLOT_PUT'])],
+    [`27-slots-menu-${l}`, l, s => slots(s, 3, ['S_SLOT_START', 'S_SLOT_PUT', 'S_SLOT_EMPTY'], 1)],
   ]),
   ['7-help-en', 'en', help],
   [
