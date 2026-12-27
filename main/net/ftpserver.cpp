@@ -16,7 +16,6 @@
 #include "freertos/task.h"
 
 #include "bigstack.h"
-#include "fingerprint.h"
 #include "logger.h"
 #include "stats.h"
 #include "text.h"
@@ -66,8 +65,8 @@ public:
   }
   void event(NStr what, std::string const & name) override { webEvent(what, name); }
   void imageReceived(std::string const & relative, std::string const & absolute) override {
-    // its fingerprint now, so the page and the menu know what it is (zips: the menu does it)
-    if (!endsWithNoCase(relative, ".zip")) fingerprintFile(relative.substr(0, relative.find('/')), absolute);
+    // its fingerprint next, so the page and the menu know what it is (zips: the menu does it)
+    if (!endsWithNoCase(relative, ".zip")) webFingerprint(relative.substr(0, relative.find('/')), absolute);
   }
   void log(std::string const & text) override { LOG("ftp: %s", text.c_str()); }
 

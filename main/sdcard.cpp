@@ -197,11 +197,15 @@ void sdSpaceKnow(SdSpace const & s) {
   totalKB = (uint32_t)(s.total / 1024);
 }
 
-SdSpace sdSpace() {
+static SdSpace askSpace(bool count) {
   FATFS * fs = nullptr;
   DWORD clusters = 0;
   SdSpace s = { 0, 0 };
   if (card && f_getfree("0:", &clusters, &fs) == FR_OK) {
+    if (count) {
+      fs->free_clst = 0xFFFFFFFF;  // forgotten: FatFs counts them in the FAT
+      if (f_getfree("0:", &clusters, &fs) != FR_OK) return sdSpaceKnown();
+    }
     uint64_t cluster = (uint64_t)fs->csize * 512;
     s.free = clusters * cluster;
     s.total = (uint64_t)(fs->n_fatent - 2) * cluster;
@@ -210,4 +214,13 @@ SdSpace sdSpace() {
   return s;
 }
 
+SdSpace sdSpace() { return askSpace(false); }
+
 SdSpace sdSpaceKnown() { return { (uint64_t)freeKB * 1024, (uint64_t)totalKB * 1024 }; }
+
+bool sdFits(uint64_t bytes) {
+  SdSpace s = askSpace(false);
+  if (!s.total || bytes <= s.free) return true;
+  s = askSpace(true);
+  return !s.total || bytes <= s.free;
+}

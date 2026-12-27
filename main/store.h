@@ -20,6 +20,7 @@ typedef std::function<void(int percent)> Progress;
 
 // SAVE_UNCHANGED: the current copy already holds the same data and was checked; nothing written.
 enum SaveResult { SAVE_OK, SAVE_UNCHANGED, SAVE_SOURCE_ERROR, SAVE_WRITE_ERROR, SAVE_VERIFY_ERROR };
+const uint32_t STORE_MARGIN = 65536;  // more than the file: its folder, its .crc and whole clusters
 SaveResult storeSave(std::string const & path, uint32_t size, Reader const & read, bool keepPrevious,
                      Progress const & progress);
 

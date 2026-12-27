@@ -87,6 +87,7 @@ int dbCount();
 DbEntry const & dbEntry(int i);
 // The fingerprint of one file now (a file received over WiFi), cached as the worker does
 void fingerprintFile(std::string const & emulator, std::string const & path);
+std::vector<Emulator> fingerprintList(std::string const & emulator, std::string const & path);  // of it, for a worker
 
 // Sets check, dbVersion and origin of a version from its digest, and what it needs and its partition
 // layout when the database has them. True then: the image need not be read for that

@@ -635,6 +635,7 @@ static bool run(BoardInfo const & board, bool running) {
       webCardSpace();
       spaceAt = esp_timer_get_time() / 1000 + 2000;
     }
+    bool reading = webFingerprints();
     if (followBluetooth()) full = true;
     if (net->ui.followMarks()) full = true;
     if (inputPadLast() != net->ui.pad || inputPadKind() != net->ui.padKind) {
@@ -762,7 +763,7 @@ static bool run(BoardInfo const & board, bool running) {
     bool down = false;
     // the buttons of the pads do what they do on this screen while it waits (A versions, MODE networks)
     inputPadScreen(PADSCREEN_WIFI);
-    auto k = PS2.keyboard()->getNextVirtualKey(&down, 100);
+    auto k = PS2.keyboard()->getNextVirtualKey(&down, reading ? 5 : 100);
     inputPadScreen(PADSCREEN_OTHER);
     if (k == fabgl::VK_NONE || !down) continue;
     auto kb = PS2.keyboard();

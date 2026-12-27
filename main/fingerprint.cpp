@@ -655,12 +655,17 @@ Version const * FingerprintWorker::step(std::vector<Emulator> const & list, Vers
   return v;
 }
 
-void fingerprintFile(std::string const & emulator, std::string const & path) {
+std::vector<Emulator> fingerprintList(std::string const & emulator, std::string const & path) {
   std::vector<Emulator> list(1);
   list[0].key = emulator;
   std::string name = path.substr(path.rfind('/') + 1), stem = name.substr(0, name.rfind('.'));
   Version v = { emulator + "/" + stem, stem, path, STAGE_RELEASE, -1, CHECK_PENDING, nullptr, "", -1, 0, 0, 0, 0 };
   list[0].versions.push_back(v);
+  return list;
+}
+
+void fingerprintFile(std::string const & emulator, std::string const & path) {
+  std::vector<Emulator> list = fingerprintList(emulator, path);
   FingerprintWorker worker;
   // a few hundred steps of 64 KB at most; a step without memory is tried again a few times
   for (int i = 0; i < 400 && !worker.idle(list); ++i) worker.step(list, &list[0].versions[0], 65536);
