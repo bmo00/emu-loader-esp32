@@ -91,14 +91,28 @@ bool Screen::input(std::string const & title, std::string & value, size_t maxLen
     whole = false;
     // the keys of what was used last: the joystick on the keyboard of the screen, or a keyboard
     bool pad = inputPadLast();
-    bool bt = pad && inputPadKind() == PADKIND_BLUETOOTH;
-    int help = pad ? (bt ? -3 : -2) : keyboard;
+    PadKind kind = inputPadKind();
+    int help = pad ? -1 - kind : keyboard;
     if (help != drawnHelp) {
       drawnHelp = help;
       box(0, 160, 320, 30, BLACK, BLACK, 0);
       std::string h = keyed(NSTRINGS[pad ? N_OSK_HELP : N_INPUT_HELP][lang]);
-      // a Bluetooth pad shows or hides the password with SELECT, its button where a DB9 pad has MODE
-      if (bt && h.find("MODE") != std::string::npos) h.replace(h.find("MODE"), 4, "SELECT");
+      if (pad) {
+        // the text has the buttons of a DB9 pad: the ones of this pad that do the same
+        static const struct {
+          const char * name;
+          PadKey key;
+        } BUTTONS[] = {
+          { "START", PADKEY_OPTIONS }, { "MODE", PADKEY_WIFI }, { "B ", PADKEY_ESCAPE }, { "A ", PADKEY_ENTER }
+        };
+        for (auto const & b : BUTTONS) {
+          const char * button = bluetoothKind(kind) ? padButtonFor(b.key, kind, PADSCREEN_OTHER) : nullptr;
+          size_t at = h.find(b.name), n = strlen(b.name);
+          while (at != std::string::npos && at > 0 && h[at - 1] != ' ') at = h.find(b.name, at + 1);
+          if (button && at != std::string::npos)
+            h.replace(at, n, std::string(button) + (b.name[n - 1] == ' ' ? " " : ""));
+        }
+      }
       centered(160, 164, h, GREY, true);
       if (!pad) centered(160, 178, format(NSTRINGS[N_LAYOUT][lang], KEYBOARDS[keyboard].name), GREY, true);
     }

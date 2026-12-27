@@ -159,7 +159,7 @@ protected:
   // or parts of a file name; returns the lines used
   int wrapped(int y, std::string const & utf8, RGB888 color, int lines = 2, int chars = 44);
   void text(int x, int y, std::string const & utf8, RGB888 color, bool small = false);
-  void arrows(int x, int y, std::string const & latin1, RGB888 color, bool small);  // see screen.cpp
+  void signs(int x, int y, std::string const & latin1, RGB888 color, bool small);  // see screen.cpp
   // The row of keys above the foot (layout.h): the keys lit, over what was there
   void keysRow(std::vector<KeyCell> cells);
   // A strip `w` pixels wide of text (the small font, or the big one) repeated without end, moved `shift` pixels to the left,

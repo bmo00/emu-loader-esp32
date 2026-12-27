@@ -148,13 +148,20 @@ void inputPadFrom(int pad, const char * from) {
   if (pad >= 0 && pad <= 1) strlcpy(padFrom[pad], from, sizeof(padFrom[pad]));
 }
 
+static std::atomic<int> padBrand[2] = { { PADKIND_BLUETOOTH }, { PADKIND_BLUETOOTH } };
+
+void inputPadBrand(int pad, PadKind kind) {
+  if (pad >= 0 && pad <= 1) padBrand[pad] = kind;
+}
+
 void inputPadButton(int pad, PadButton b, bool down) {
   if (pad < 0 || pad > 1 || !port0) return;
   seen |= 1 << pad;
   padType(pad, PADTYPE_BLUETOOTH);
   padLast = true;
-  padKind = PADKIND_BLUETOOTH;
-  fabgl::VirtualKey vk = keyOf(padKey(b, PADKIND_BLUETOOTH, (PadScreen)(int)padScreen));
+  PadKind kind = (PadKind)(int)padBrand[pad];
+  padKind = kind;
+  fabgl::VirtualKey vk = keyOf(padKey(b, kind, (PadScreen)(int)padScreen));
   if (vk == fabgl::VK_PRINTSCREEN) {
     if (down) captureRequest(padFrom[pad]);
   } else if (vk != fabgl::VK_NONE)

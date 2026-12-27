@@ -37,6 +37,7 @@ void inputPadButton(int pad, PadButton b, bool down);
 void inputHidKeys(uint8_t modifiers, const uint8_t * keys, int count);
 void inputPadFrom(int pad, const char * from);
 void inputPadGone(int pad);
+void inputPadBrand(int pad, PadKind kind);
 
 // The values btPadMask (pad.h) is written for
 static_assert(DPAD_UP == 1 && DPAD_DOWN == 2 && DPAD_RIGHT == 4 && DPAD_LEFT == 8, "D-pad bits of Bluepad32");
@@ -588,6 +589,31 @@ static void battery(uni_hid_device_t * d, int idx, uint8_t value) {
   if (changed) ++revision;
 }
 
+// The brand of a pad, for the names of its buttons. By what it says it is: many pads of others say they are one
+// of Xbox or of Nintendo, as the mode they are turned on in
+static PadKind brandOf(uni_hid_device_t const * d) {
+  switch (d->controller_type) {
+  case CONTROLLER_TYPE_XBox360Controller:
+  case CONTROLLER_TYPE_XBoxOneController: return PADKIND_XBOX;
+  case CONTROLLER_TYPE_SwitchProController:
+  case CONTROLLER_TYPE_SwitchJoyConPair:
+  case CONTROLLER_TYPE_SwitchInputOnlyController:
+  case CONTROLLER_TYPE_XInputSwitchController:
+  case CONTROLLER_TYPE_8BitdoController: return PADKIND_NINTENDO;  // 8BitDo: the letters of Nintendo
+  case CONTROLLER_TYPE_WiiController:
+    // the remote has other buttons, 1 and 2, and half a Joy-Con pair is held on its side: not these
+    return d->controller_subtype == CONTROLLER_SUBTYPE_WII_CLASSIC ||
+                   d->controller_subtype == CONTROLLER_SUBTYPE_WIIUPRO
+               ? PADKIND_NINTENDO
+               : PADKIND_BLUETOOTH;
+  case CONTROLLER_TYPE_PS3Controller: return PADKIND_PS3;
+  case CONTROLLER_TYPE_PS4Controller:
+  case CONTROLLER_TYPE_XInputPS4Controller: return PADKIND_PS4;
+  case CONTROLLER_TYPE_PS5Controller: return PADKIND_PS5;
+  default: return PADKIND_BLUETOOTH;
+  }
+}
+
 static void onData(uni_hid_device_t * d, uni_controller_t * ctl) {
   int idx = uni_hid_device_get_idx_for_instance(d);
   if (idx < 0 || idx >= DEVICES || deviceSeat[idx] < 0) return;
@@ -595,7 +621,11 @@ static void onData(uni_hid_device_t * d, uni_controller_t * ctl) {
   int seat = deviceSeat[idx];
   if (ctl->klass == UNI_CONTROLLER_CLASS_GAMEPAD && (seat == 0 || seat == 1)) {
     uni_gamepad_t const & g = ctl->gamepad;
-    uint16_t now = btPadMask(g.dpad, g.buttons, g.misc_buttons, g.axis_x, g.axis_y), changed = now ^ held[seat];
+    PadKind brand = brandOf(d);
+    uint16_t now = btPadMask(g.dpad, g.buttons, g.misc_buttons, g.axis_x, g.axis_y);
+    if (brand == PADKIND_NINTENDO) now = nintendoLetters(now);
+    uint16_t changed = now ^ held[seat];
+    if (changed) inputPadBrand(seat, brand);
     held[seat] = now;
     if (changed & now & (1 << PAD_Z)) {  // which button of this pad takes a screenshot, for the log
       char from[48];
