@@ -130,6 +130,8 @@ protected:
   void centered(int cx, int y, std::string const & utf8, RGB888 color, bool small = false);
   void box(int x, int y, int w, int h, RGB888 fill, RGB888 border, int thickness = 1);
   // opaque: transparent pixels painted black (an image that moves leaves nothing behind)
+  // The logo of the loader in 82 x 27: the cartridge, and its name in two lines
+  void smallLogo(int x, int y, RGB888 back, RGB888 name);
   void image(int x, int y, Image const & img, bool opaque = false, int scale = 1);
   void triangle(int cx, int cy, int dir, RGB888 color);  // dir: 0 left, 1 right, 2 up, 3 down
   void panel();

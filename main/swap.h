@@ -17,6 +17,8 @@ struct SwapUi {
   // Asks whether the settings of another version must be copied
   virtual bool confirmCopy(std::string const & fromId) = 0;
   virtual bool confirm(Str question) = 0;
+  // Asks whether an emulator gives its slot to the one chosen
+  virtual bool confirmReplace(std::vector<std::string> const & names) = 0;
   // Shows a message for a moment
   virtual void notice(Str s) = 0;
 };
@@ -29,6 +31,30 @@ inline bool failed(Failure const & f) { return f.message != S_COUNT; }  // S_COU
 
 // Id of the firmware currently in the emulator slot, empty if none
 std::string loadedId();
+
+// The slots of a board with more flash (slots.h), for the screen and the web page
+enum SlotUse {
+  USE_FREE,
+  USE_BEFORE,   // a version that gave its place to another: whole, the first to be written over
+  USE_FLASHED,  // starts without flashing
+  USE_LOADED,   // its settings are the ones in the flash
+  USE_LOADER,
+  USE_SPARE,  // empty, and the one the next version of the loader goes to
+};
+struct SlotInfo {
+  int n;  // its number
+  SlotUse use;
+  uint32_t size;
+  std::string id;  // of the version, empty for USE_FREE, USE_LOADER and USE_SPARE
+};
+std::vector<SlotInfo> slotList();       // as they are divided now; empty on a board without slots
+std::vector<std::string> flashedIds();  // the versions in them
+// Whether the user can put that emulator there, before knowing the size of the image
+bool slotTakes(int slot, std::string const & key);
+// Empties a slot, any but the one of the loader. The settings of the version loaded are saved first, and
+// nothing is emptied if they cannot be
+bool canFreeSlot(SlotInfo const & s);
+Failure freeSlot(int slot, SwapUi & ui);
 
 // Deletes the saved settings of a version (not a saved firmware).
 Failure resetSettings(Version const & version);
@@ -52,6 +78,10 @@ Failure updateLoader(SwapUi & ui);
 // menu does it before reading the card
 bool loaderUpdatePending();
 
+// A board with more flash than the table uses (expand.h, canExpand): asks, and makes the slots. The
+// emulator loaded is put back after the restart
+Failure offerSlots(SwapUi & ui);
+
 // NVS editor of the web page (nvsedit.h). A change to the settings of the emulator loaded, written
 // into the NVS partition now; the partition is copied first (nvsUndo puts that copy back).
 struct NvsEdit;
@@ -72,6 +102,7 @@ struct LaunchSettings {
   bool boardSync = false;       // the emulator told the board it runs on (board_sync)
   bool startMsgOff = false;     // the emulator without its start message (start_msg_off)
   bool easterEggs = false;      // its easter egg unlocked, if it keeps one (easter_eggs)
+  int slot = -1;                // the slot chosen by hand; -1: the loader chooses
   // Called once every question is answered, before the flash and the settings are written: the menu
   // stops Bluetooth then, not before (a question could not be answered with a Bluetooth pad)
   void (*quiet)() = nullptr;

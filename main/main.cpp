@@ -5,7 +5,7 @@
 // Video mode at power on: 1, 2 or 3 held with Q (VGA 60 Hz), W (VGA 50 Hz) or E (CRT 15 kHz), or 4+W
 // (VGA 720x576 50 Hz), as in CPCESP. V alone, the first start or video=auto try the modes in turn.
 // Keys of the menu: arrows, PgUp/PgDn and Home/End choose, ENTER boots, F filter, V video mode,
-// O options, B Bluetooth, R the custom ROMs of ESPectrum, W WiFi mode, C thanks, F1 help, DEL deletes the settings of the version,
+// O options, B Bluetooth, R the custom ROMs of ESPectrum, S the slots of the flash, W WiFi mode, C thanks, F1 help, DEL deletes the settings of the version,
 // CTRL+ALT+DEL or F12 restart. The files on the card are described in catalog.h.
 #include <algorithm>
 #include <stdio.h>
@@ -20,6 +20,7 @@
 #include "catalog.h"
 #include "config.h"
 #include "customrom.h"
+#include "expand.h"
 #include "fault.h"
 #include "faultlog.h"
 #include "fingerprint.h"
@@ -41,6 +42,7 @@ static constexpr int SCAN_VIDEO = -2;           // bootKeys(): V alone, look for
 static constexpr int SCROLL_STEP_MS = 20;       // the computers on the selected card, and a long name
 static constexpr int STATS_MS = 500;            // the diagnosis panel (X) is updated twice a second
 static constexpr int ARROW_LIT_MS = 150;        // an arrow of the version box lit after a key
+static constexpr int SLOTS_ANSWER_MS = 20000;   // the question about the slots, with the auto boot on
 static constexpr int MAX_WAIT_MS = 5000;        // longest wait for a key in the menu loop
 static constexpr int BOOT_ERROR_MS = 10000;     // a failure of a boot asked by the web page stays on screen
 static constexpr int RADIO_RESTART_MS = 20000;  // after a failed boot that stopped Bluetooth
@@ -63,6 +65,7 @@ struct MenuState {
   int countdown = 0;         // seconds left before the auto boot; 0 when off
   bool preselected = false;  // the loaded version or default= was found: auto boot allowed
   BootKeys keys;             // the boot keys the selected version is booted with
+  int slot = -1;             // the slot chosen for it, -1 none
 
   bool empty() const { return list.empty(); }  // no emulator images on the card
   Version const & selected() const { return list[sel].versions[ver[sel]]; }
@@ -326,6 +329,12 @@ static void applyFilter(MenuState & m) {
   saveCompatCache(m.list);
 }
 
+// What is in the flash now: the version loaded and, on a board with slots, the others flashed.
+static void readFlash(MenuState & m) {
+  m.loaded = loadedId();
+  ui.flashed = flashedIds();
+}
+
 // The emulators on the card, with the start-up screen telling what is ready. Everything is read
 // before asking about the video mode, so the menu appears right after the answer.
 static void readCard(MenuState & m, VideoMode mode) {
@@ -353,7 +362,7 @@ static void readCard(MenuState & m, VideoMode mode) {
 
   // the version shown first: the loaded one, else the last booted or the default of each emulator;
   // default= in loader.ini wins over both
-  m.loaded = loadedId();
+  readFlash(m);
   m.ver.assign(m.list.size(), 0);
   for (int i = 0; i < (int)m.list.size(); ++i) {
     int last = rememberedVersion(m.list[i]);
@@ -408,6 +417,10 @@ struct WebAnswers : SwapUi {
     LOG("web: settings of %s copied", fromId.c_str());
     return true;
   }
+  bool confirmReplace(std::vector<std::string> const & names) override {
+    for (auto const & name : names) LOG("web: %s gives its slot", name.c_str());
+    return true;
+  }
   bool confirm(Str question) override {
     LOG("web: question %d answered no", (int)question);
     return false;
@@ -416,10 +429,11 @@ struct WebAnswers : SwapUi {
 };
 
 // Flashes the version `v` and, if `boot`, starts it (then it does not return); otherwise returns after
-// flashing. reset_button_off goes to it when it has the setting.
-static Failure launchVersion(Version const & v, SwapUi & answers, bool shareBluetooth, bool boot, BootKeys keys = {},
-                             void (*quiet)() = nullptr) {
+// flashing. slot: the one chosen by hand, or -1. reset_button_off goes to it when it has the setting.
+static Failure launchVersion(Version const & v, SwapUi & answers, bool shareBluetooth, bool boot, int slot = -1,
+                             BootKeys keys = {}, void (*quiet)() = nullptr) {
   LaunchSettings s;
+  s.slot = slot;
   s.quiet = quiet;
   s.videoMode = config.videoSync ? config.video : -1;
   s.keys = keys;
@@ -437,7 +451,7 @@ static Failure launchVersion(Version const & v, SwapUi & answers, bool shareBlue
 }
 
 // A version chosen on the web page of the WiFi mode (/api/boot): "<id>" boots it, "<id>\tflash"
-// flashes it and goes back to the WiFi mode.
+// flashes it and goes back to the WiFi mode. After it, "\t<slot>" if one was chosen.
 static void webRequest(MenuState & m) {
   FILE * f = fopen(BOOT_REQUEST, "rb");
   if (!f) return;
@@ -447,6 +461,8 @@ static void webRequest(MenuState & m) {
   remove(BOOT_REQUEST);
   std::string request = line, id = request.substr(0, request.find('\t'));
   bool stay = request.find("\tflash") != std::string::npos;
+  size_t last = request.rfind('\t');
+  int slot = last != std::string::npos && isdigit((uint8_t)request[last + 1]) ? atoi(&request[last + 1]) : -1;
   Version const * version = nullptr;
   for (auto const & e : m.list)
     for (auto const & v : e.versions)
@@ -458,13 +474,13 @@ static void webRequest(MenuState & m) {
   }
   m.draw();
   WebAnswers answers;
-  Failure failure = launchVersion(*version, answers, config.bluetoothShare && config.bluetooth, !stay);
+  Failure failure = launchVersion(*version, answers, config.bluetoothShare && config.bluetooth, !stay, slot);
   if (failed(failure)) {
     ui.error(failure);
     waitKeyFor(BOOT_ERROR_MS);
   }
   if (stay) restartToNetwork();  // flashed (or not, as the screen and the log say): back to the page
-  m.loaded = loadedId();
+  readFlash(m);
 }
 
 // A new version of the loader left on the card by the WiFi mode (or the second step of its
@@ -480,15 +496,17 @@ static void installLoaderUpdate(MenuState & m) {
     ui.error(f);
     waitKey();
   }
-  m.loaded = loadedId();  // none after the first step of an update that failed later
+  readFlash(m);  // none after the first step of an update that failed later
   m.draw();
 }
 
 // The checks before booting the selected version; false if it must not boot now.
 static bool readyToBoot(MenuState & m, FingerprintWorker & fingerprints) {
   if (m.empty()) return false;
-  if (visibleVersions(m.list[m.sel], ui.filter, m.loaded, ui.pinned).empty()) return false;  // none of the kind
   Version const & v = m.selected();
+  // none of the kind, unless it was chosen in its slot
+  bool inSlot = std::find(ui.flashed.begin(), ui.flashed.end(), v.id) != ui.flashed.end();
+  if (!inSlot && visibleVersions(m.list[m.sel], ui.filter, m.loaded, ui.pinned).empty()) return false;
   if (v.app()) {
     // an update file (.upg) is only known by its fingerprint: computed now if it is not yet, and one
     // the database does not know is only flashed if the user says so
@@ -514,7 +532,7 @@ static void stopRadio() {
 }
 
 // Flashes and boots the selected version; on failure says why and comes back to the menu.
-static void bootSelected(MenuState & m, FingerprintWorker & fingerprints) {
+static void bootSelected(MenuState & m, FingerprintWorker & fingerprints, int slot = -1) {
   fingerprints.stop();  // the card is needed for flashing
   rememberVersion(m.selected().id);
   BtStatus bt = bluetoothStatus();
@@ -527,7 +545,7 @@ static void bootSelected(MenuState & m, FingerprintWorker & fingerprints) {
   if (radio && hostBoard.psramKB <= 0 && !chosen.entry.empty() && !inEmulatorSlot(chosen)) {
     FILE * f = fopen(BOOT_REQUEST, "wb");
     if (f) {
-      fprintf(f, "%s\tboot\n", chosen.id.c_str());
+      fprintf(f, slot < 0 ? "%s\tboot\n" : "%s\tboot\t%d\n", chosen.id.c_str(), slot);
       fclose(f);
       stopRadio();
       LOG("%s is in a zip: flashed after a restart, without Bluetooth", chosen.id.c_str());
@@ -535,14 +553,14 @@ static void bootSelected(MenuState & m, FingerprintWorker & fingerprints) {
       restartToMenu();
     }
   }
-  ui.error(launchVersion(m.selected(), ui, config.bluetoothShare && radio, true, m.keys, stopRadio));
+  ui.error(launchVersion(m.selected(), ui, config.bluetoothShare && radio, true, slot, m.keys, stopRadio));
   // Bluetooth only comes back with a restart: after a key, or by itself (a pad cannot press one now)
   if (radioStopped) {
     waitKeyFor(RADIO_RESTART_MS);
     restartToMenu();
   }
   waitKey();
-  m.loaded = loadedId();
+  readFlash(m);
   PS2.keyboard()->emptyVirtualKeyQueue();
   m.draw();
 }
@@ -649,6 +667,27 @@ static void showOptions() {
       config.centerY);
 }
 
+// The slots of the flash (S, or the options). True to boot the selected version. A board with more flash
+// and no slots yet is asked about them again: after a restart, with nothing else running.
+static bool openSlots(MenuState & m) {
+  ui.openSlots = false;
+  if (canExpand()) {
+    askSlots();
+    restartToMenu();
+  }
+  std::string id;
+  bool any = !m.empty() && !visibleVersions(m.list[m.sel], ui.filter, m.loaded, ui.pinned).empty();
+  bool boot = ui.slots(m.list, any ? &m.selected() : nullptr, id, m.slot);
+  readFlash(m);
+  for (int i = 0; boot && i < (int)m.list.size(); ++i)
+    for (int j = 0; j < (int)m.list[i].versions.size(); ++j)
+      if (m.list[i].versions[j].id == id) {
+        m.sel = i;
+        m.ver[i] = j;
+      }
+  return boot;
+}
+
 // DEL deletes the settings saved for the selected version, after asking; CTRL+ALT+DEL restarts the
 // loader, as ESPectrum does with the ESP32.
 static void deleteSettings(MenuState & m) {
@@ -705,6 +744,7 @@ static bool selectCard(MenuState & m, int digit) {
   m.sel = digit - 1;
   m.ver[m.sel] = quickVersion(m.list[m.sel], ui.filter, m.loaded, ui.pinned);
   m.keys = BootKeys{};
+  m.slot = -1;
   LOG("number key %d: %s", digit, m.selected().id.c_str());
   return true;
 }
@@ -714,6 +754,7 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
                       bool & nothing) {
   // a digit held and a letter: the selected version boots with them (W is then not the WiFi mode)
   m.keys = bootKeysOf(k);
+  m.slot = -1;
   if (m.keys) {
     LOG("boot keys in the menu: %d+%c", m.keys.digit, m.keys.letter);
     return !m.empty();
@@ -807,7 +848,16 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
   case fabgl::VK_O:
     showOptions();
     partial = false;
+    if (ui.openSlots) return openSlots(m);
     break;
+  case fabgl::VK_s:
+  case fabgl::VK_S:
+    if (!hasSlots()) {
+      nothing = true;
+      break;
+    }
+    partial = false;
+    return openSlots(m);
   case fabgl::VK_DELETE:
   case fabgl::VK_KP_DELETE:
   case fabgl::VK_BACKSPACE:  // DELETE on the membrane
@@ -930,7 +980,8 @@ static void runMenu(MenuState & m) {
       m.draw();
     }
     if (boot) {
-      bootSelected(m, fingerprints);
+      bootSelected(m, fingerprints, m.slot);
+      m.slot = -1;
       numbers.ignore(digitHeld());  // it failed: the key that closed the message
     }
   }
@@ -958,6 +1009,18 @@ extern "C" void app_main() {
   if (loaderUpdatePending()) {
     ui.clear();
     Failure f = updateLoader(ui);  // restarts when it goes on
+    if (failed(f)) {
+      ui.error(f);
+      waitKey();
+    }
+  }
+
+  if (offerExpand()) {
+    ui.clear();
+    // a board that starts an emulator by itself waits once: without an answer it is no
+    if (config.autoboot) ui.answerWithin = SLOTS_ANSWER_MS;
+    Failure f = offerSlots(ui);  // restarts when it is done
+    ui.answerWithin = 0;
     if (failed(f)) {
       ui.error(f);
       waitKey();

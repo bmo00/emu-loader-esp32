@@ -15,6 +15,7 @@
 #include "nvsread.h"
 
 #include "binfile.h"
+#include "bootrecord.h"
 #include "btshare.h"
 #include "cardfile.h"
 #include "catalog.h"
@@ -38,6 +39,8 @@
 #include "releases.h"
 #include "secret.h"
 #include "sha256.h"
+#include "slots.h"
+#include "slotstate.h"
 #include "store.h"
 #include "versions.h"
 #include "video.h"
@@ -792,6 +795,191 @@ static bool patched(RomPatch & patch, size_t size, std::string & out) {
   for (size_t o = 0; o < size; o += 4096)
     if (!patch.read(o, (uint8_t *)&out[o], std::min<size_t>(4096, size - o))) return false;
   return true;
+}
+
+static void testSlots() {
+  const uint32_t MB = 1024 * 1024;
+  CHECK(slotTable(4 * MB).empty());  // the table of 4 MB is never made again
+  CHECK(slotTable(2 * MB).empty() && slotTable(0).empty() && slotTable(32 * MB).empty());
+  for (uint32_t size : { 8 * MB, 16 * MB }) {
+    std::vector<TablePart> t = slotTable(size);
+    std::vector<int> owner(size / 4096, 0);  // how many of the main parts hold each sector
+    int slots = 0;
+    for (TablePart const & p : t) {
+      CHECK(p.offset % 4096 == 0 && p.size % 4096 == 0 && p.size > 0 && p.offset + p.size <= size);
+      std::string name = p.name;
+      CHECK(name != "esp0" && name != "esp1");  // ESPectrum writes to them
+      bool overlay = false;
+      if (p.type == 0) {
+        CHECK(p.offset % 0x10000 == 0 && p.size % 0x10000 == 0);
+        CHECK(p.subtype == SLOT_SUBTYPE + slots && name == "slot" + std::to_string(slots));
+        overlay = slots >= 8;
+        ++slots;
+      }
+      if (!overlay)
+        for (uint32_t o = p.offset; o < p.offset + p.size; o += 4096) ++owner[o / 4096];
+    }
+    for (uint32_t i = 9; i < owner.size(); ++i) CHECK(owner[i] == 1);  // no gaps, nothing twice
+    for (uint32_t i = 0; i < 9; ++i) CHECK(owner[i] == 0);             // the bootloader and the table
+    // what the update from 4 MB does not move
+    CHECK(t[0].offset == 0x9000 && t[0].size == 0x35000 && std::string(t[0].name) == "nvs");
+    CHECK(t[2].offset == 0x40000 && t[3].offset == 0x220000 && t[3].size >= 0x1D0000);
+    std::vector<uint8_t> image = tableImage(t, [](const uint8_t *, uint32_t len, uint8_t out[16]) {
+      memset(out, 0, 16);
+      out[0] = (uint8_t)(len / 32);
+    });
+    CHECK(image.size() == TABLE_SIZE && image[0] == 0xAA && image[1] == 0x50);
+    CHECK(image[32 * t.size()] == 0xEB && image[32 * t.size() + 16] == t.size());
+    CHECK(image[32 * t.size() + 32] == 0xFF);
+  }
+
+  boot_record_t r[2];
+  memset(r, 0xFF, sizeof(r));  // erased flash
+  CHECK(boot_record_pick(r) == -1);
+  auto fill = [](boot_record_t & x, uint32_t number, uint8_t loader) {
+    x = { BOOT_RECORD_MAGIC, number, loader, BOOT_NO_SLOT, 2, 0, 0 };
+    x.check = boot_record_check(&x);
+  };
+  fill(r[0], 1, 1);
+  CHECK(boot_record_pick(r) == 0);
+  fill(r[1], 2, 0);
+  CHECK(boot_record_pick(r) == 1);
+  fill(r[0], 3, 1);
+  CHECK(boot_record_pick(r) == 0);
+  r[0].loader = 5;  // written by half: the one before counts
+  CHECK(boot_record_pick(r) == 1);
+  r[1].check ^= 1;
+  CHECK(boot_record_pick(r) == -1);
+}
+
+static void testSlotChoice() {
+  const uint32_t KB = 1024, S = 1920 * KB;
+  const uint32_t big[SLOT_COUNT] = { S,         S,         S,         S,         S,         S,        2240 * KB,
+                                     2304 * KB, 1088 * KB, 1152 * KB, 1152 * KB, 1152 * KB, 4544 * KB };
+  const uint32_t mid[SLOT_COUNT] = { S, S, S, 2112 * KB };
+  SlotStates s;
+  uint32_t busy = 1 << 1;  // the loader, in slot 1
+  auto write = [&](const char * id, SlotChoice const & c) {
+    for (int i = 0; i < SLOT_COUNT; ++i)
+      if (shareFlash(i, c.slot)) s.slot[i] = SlotState();
+    strcpy(s.slot[c.slot].name, id);
+    for (int i = 0; i < SLOT_COUNT; ++i)
+      if (c.evicts & 1u << i && s.slot[i].phase == SLOT_READY) s.slot[i].phase = SLOT_REPLACED;
+    slotStarted(s, c.slot);
+  };
+  // flashes a version as launch() does; the slot it went to, 100 + the one given up when it asks
+  auto put = [&](const uint32_t * sizes, const char * id, uint32_t kb) {
+    std::string name = id;
+    SlotChoice c = chooseSlot(s, sizes, busy, name.substr(0, name.find('/')), kb * KB);
+    if (c.slot < 0) return -1;
+    CHECK(!(busy & 1u << c.slot) && sizes[c.slot] >= kb * KB);
+    write(id, c);
+    return c.evicts ? 100 + __builtin_ctz(c.evicts) : c.slot;
+  };
+  auto live = [&]() {
+    int n = 0;
+    for (auto const & c : s.slot) n += c.phase == SLOT_READY;
+    return n;
+  };
+  s.clear();
+  CHECK(put(big, "espectrum/1.5", 1730) == 0);
+  CHECK(put(big, "cpcesp/1.0", 1523) == 2 && put(big, "mspx/0.1", 1151) == 3 && put(big, "coupesp/1", 1700) == 4);
+  CHECK(live() == 4);
+  // a new version goes to the free slot, and the one before leaves its own
+  CHECK(put(big, "espectrum/1.6", 1800) == 5 && live() == 4 && s.slot[0].phase == SLOT_REPLACED);
+  CHECK(put(big, "cpcesp/1.1", 1523) == 0 && s.slot[2].phase == SLOT_REPLACED && live() == 4);
+  // the loader too, and its slot is then the free one
+  CHECK(chooseSlot(s, big, busy, "", 1856 * KB).slot == 2);
+  s.slot[2] = SlotState();
+  busy = 1 << 2;
+  CHECK(put(big, "mspx/0.2", 1151) == 1 && live() == 4);
+  // the ones of others: a half when it is enough, next to one in use; the main ones are not touched
+  CHECK(put(big, "nes/1", 460) == 8 && put(big, "sms/1", 504) == 9 && live() == 6);
+  CHECK(put(big, "coco/1", 1263) == 7 && live() == 7);
+  CHECK((slotsInUse(s, big) == std::vector<int>{ 0, 1, 2, 3, 4, 5, 8, 9, 7 }));
+  CHECK(put(big, "atari/1", 566) == 108 && live() == 7 && s.slot[7].phase == SLOT_READY);  // asks for the oldest
+  CHECK(put(big, "sms/2", 504) == 9);  // no place for both: over its own, without asking
+  CHECK(put(big, "coco/2", 1263) == 7);
+  // one that needs a whole slot, and one that needs both
+  CHECK(put(big, "retrogamer/1", 2006) == 107 && live() == 7);
+  CHECK(put(big, "huge/1", 4000) >= 100 && live() == 5);
+  CHECK(put(big, "huge/2", 4545) == -1 && put(big, "espectrum/2", 1921) == -1);
+  CHECK(s.slot[5].phase == SLOT_READY && std::string(s.slot[5].name) == "espectrum/1.6");
+  // and back: four small ones in the place of the big one, which is asked for once
+  CHECK((slotsInUse(s, big) == std::vector<int>{ 0, 1, 2, 3, 4, 5, 12 }));
+  CHECK(slotLabel(0) == "0" && slotLabel(7) == "7" && slotLabel(8) == "6a" && slotLabel(11) == "7b");
+  CHECK(slotLabel(12) == "6+7");
+  CHECK(put(big, "nes/1", 460) == 112 && s.slot[8].phase == SLOT_READY && s.slot[12].phase == SLOT_EMPTY);
+  CHECK(put(big, "sms/1", 504) == 9 && put(big, "atari/1", 566) == 10 && put(big, "vectrex/1", 485) == 11);
+  CHECK((slotsInUse(s, big) == std::vector<int>{ 0, 1, 2, 3, 4, 5, 8, 9, 10, 11 }));
+  // a version that gave its place is the first to be written over
+  s.slot[10].phase = SLOT_REPLACED;
+  CHECK(put(big, "appleii/1", 1161) == 111 && s.slot[7].phase == SLOT_READY);
+
+  // whatever is flashed, no two hold the same flash, one main slot is free, and nothing is lost unasked
+  s.clear();
+  busy = 1 << 1;
+  uint32_t seed = 1;
+  auto dice = [&](uint32_t n) { return (seed = seed * 1103515245u + 12345u) / 65536u % n; };
+  static const char * const NAMES[] = { "espectrum", "cpcesp", "mspx", "coupesp", "nes", "sms", "coco", "atari" };
+  for (int turn = 0; turn < 3000; ++turn) {
+    std::string key = NAMES[dice(8)], id = key + "/" + std::to_string(dice(3));
+    uint32_t length = (400 + dice(turn % 7 ? 1500 : 4100)) * KB;
+    SlotStates before = s;
+    SlotChoice c;
+    if (dice(4) == 0) {
+      if (canPut(s, big, busy, dice(SLOT_COUNT), key, length, &c) != SLOT_FITS) continue;
+    } else
+      c = chooseSlot(s, big, busy, key, length);
+    if (c.slot < 0) continue;
+    CHECK(big[c.slot] >= length && !(busy & 1u << c.slot));
+    write(id.c_str(), c);
+    int free = 0;
+    for (int a = 0; a < SLOT_COUNT; ++a) {
+      if (a < SLOTS_MAIN) free += a != 1 && s.slot[a].phase != SLOT_READY;
+      for (int b = a + 1; b < SLOT_COUNT; ++b)
+        CHECK(!shareFlash(a, b) || s.slot[a].phase == SLOT_EMPTY || s.slot[b].phase == SLOT_EMPTY);
+      bool other =
+          before.slot[a].phase == SLOT_READY && std::string(before.slot[a].name).compare(0, key.size() + 1, key + "/");
+      if (other && !(c.evicts & 1u << a)) CHECK(s.slot[a].phase == SLOT_READY);
+    }
+    CHECK(free >= 1 && s.slot[c.slot].phase == SLOT_READY);
+  }
+
+  // 8 MB: two emulators of any kind, and one slot always free
+  s.clear();
+  busy = 1 << 1;
+  CHECK(put(mid, "espectrum/1.5", 1730) == 0 && put(mid, "nes/1", 460) == 2 && live() == 2);
+  CHECK(put(mid, "cpcesp/1.0", 1523) == 100 && live() == 2 && s.slot[0].phase == SLOT_REPLACED);
+  CHECK(chooseSlot(s, mid, busy, "", 1856 * KB).slot == 0 && !chooseSlot(s, mid, busy, "", 1856 * KB).evicts);
+  CHECK(put(mid, "nes/2", 460) == 0 && live() == 2);
+
+  // a slot chosen by hand: any but the one of the loader, if the program fits
+  s.clear();
+  put(big, "espectrum/1.5", 1730);  // 0
+  put(big, "cpcesp/1.0", 1523);     // 2
+  CHECK(canPut(s, big, busy, 6, "espectrum", 1730 * KB) == SLOT_FITS);
+  CHECK(canPut(s, big, busy, 5, "nes", 460 * KB) == SLOT_FITS);
+  CHECK(canPut(s, big, busy, 1, "nes", 460 * KB) == SLOT_BUSY && canPut(s, big, busy, 13, "nes", 1) == SLOT_BUSY);
+  CHECK(canPut(s, mid, busy, 5, "nes", 1) == SLOT_BUSY);
+  CHECK(canPut(s, big, busy, 0, "retrogamer", 2006 * KB) == SLOT_SMALL);
+  put(big, "mspx/0.1", 1151);   // 3
+  put(big, "coupesp/1", 1700);  // 4: 5 is the only one free
+  CHECK(canPut(s, big, busy, 5, "nes", 460 * KB) == SLOT_LAST);
+  CHECK(canPut(s, big, busy, 5, "mspx", 1151 * KB) == SLOT_FITS);  // the other version leaves its own
+  CHECK(canPut(s, big, busy, 4, "nes", 460 * KB) == SLOT_FITS);    // over another emulator
+  // pointing at a whole slot takes the half that is enough, and at a half the whole one it needs
+  SlotChoice c;
+  CHECK(canPut(s, big, busy, 6, "nes", 460 * KB, &c) == SLOT_FITS && c.slot == 8 && !c.evicts);
+  write("nes/1", c);
+  CHECK(canPut(s, big, busy, 9, "coco", 1263 * KB, &c) == SLOT_FITS && c.slot == 6 && c.evicts == 1u << 8);
+  CHECK(canPut(s, big, busy, 9, "coco", 1000 * KB, &c) == SLOT_FITS && c.slot == 9 && !c.evicts);
+
+  // two copies: a damaged one is not taken
+  s.seal(7);
+  CHECK(s.good() && s.number == 7);
+  s.slot[3].name[0] ^= 1;
+  CHECK(!s.good());
 }
 
 static void testCustomRoms() {
@@ -2351,6 +2539,8 @@ int main() {
     { "menu", testMenu },
     { "store", testStore },
     { "flashSync", testFlashSync },
+    { "slots", testSlots },
+    { "slotChoice", testSlotChoice },
     { "customRoms", testCustomRoms },
     { "card file", testCardFile },
     { "fingerprint", testFingerprint },

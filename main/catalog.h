@@ -42,6 +42,8 @@ constexpr size_t LISTING_LINE = 1024;
 // First version with one app for the menu and the WiFi mode in a 1856 KB partition: older ones are
 // for another partition table and are never installed
 #define LOADER_MIN_VERSION "1.0.0"
+// Last version that only knows the partition table of 4 MB
+#define LAST_WITHOUT_SLOTS "1.0.9"
 
 // Kind of release, from the version text: "alpha", "beta", "pr"/"pre" (prerelease), "rc"
 // (release candidate); nothing of that is a release. The order is the sort order.

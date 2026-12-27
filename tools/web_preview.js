@@ -221,6 +221,18 @@ const parentOf = p => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 let scanned = false,
   scanning = 0,
   loaded = 'espectrum/ESPectrum.1.4.11',
+  // the slots of a board with 16 MB: [KB, use (swap.h, SlotUse), version]
+  slots = [
+    [1920, 4, ''],
+    [1920, 3, 'espectrum/ESPectrum.1.4.11'],
+    [1920, 2, 'cpcesp/CPCESP-1.0'],
+    [1920, 1, 'mspx/MSPX.0.27.683.1.alpha'],
+    [1920, 0, ''],
+    [1920, 0, ''],
+    [2240, 0, ''],
+    [2304, 0, ''],
+  ],
+  bootSlot = null,
   logCleared = false,
   booted = '';
 const idOf = (p, entry) =>
@@ -507,7 +519,19 @@ const server = http.createServer(function answer(req, res) {
     logCleared = true;
     return json(res, 200, {});
   }
+  if (u.pathname === '/api/slots') {
+    if (req.method === 'POST') {
+      if (![1, 2].includes(slots[q('slot')][1])) return json(res, 409, { error: 'slot' });
+      slots[q('slot')] = [slots[q('slot')][0], 0, ''];
+    }
+    return json(
+      res,
+      200,
+      slots.map(([kb, use, id], n) => ({ n, name: String(n), size: kb * 1024, use, id })),
+    );
+  }
   if (u.pathname === '/api/boot') {
+    bootSlot = q('slot');
     // the menu flashes it after a restart; then=flash comes back to the WiFi mode with it loaded
     if (!files.has(q('path'))) return json(res, 404, { error: 'missing' });
     const id = idOf(q('path'), q('entry'));
@@ -833,6 +857,7 @@ const server = http.createServer(function answer(req, res) {
     );
   await p.click(`${rowSel('Betas/ESPectrum.1.5.rc6.bin')} .menu > button`);
   await p.click(`${rowSel('Betas/ESPectrum.1.5.rc6.bin')} .pop .act-flash`);
+  await p.selectOption('#dfields select', '4');
   await answer(true);
   await p.waitForFunction(
     n =>
@@ -847,6 +872,17 @@ const server = http.createServer(function answer(req, res) {
     'flashed from the page, back in the WiFi mode with it loaded',
   );
   check(!(await p.isVisible('#banner')), 'no banner once it is back');
+  check(bootSlot === '4', 'flashed in the slot chosen');
+
+  // the slots: what each one has, and one emptied
+  await p.click('#t_slots');
+  check((await p.$$('#slots .item')).length === 8, 'a row for each slot');
+  check((await p.$$('#slots .slot-empty')).length === 3, 'the loader cannot be emptied');
+  await p.locator('#slotbox').screenshot({ path: path.join(ROOT, `out/preview/web-slots-${lang}.png`) });
+  await p.click('#slots .item:nth-child(3) .slot-empty');
+  await p.waitForFunction(() => document.querySelectorAll('#slots .slot-empty').length === 2);
+  check(slots[2][1] === 0, 'a slot emptied');
+  await p.click('#t_slots');
 
   // logo of the emulator: an image of the computer fitted and saved, then removed
   await p.waitForFunction(() => document.getElementById('logoset').textContent);

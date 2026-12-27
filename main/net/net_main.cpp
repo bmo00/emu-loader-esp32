@@ -56,6 +56,7 @@ struct NetSteps : SwapUi {
   const char * translate(Str s) override { return STRINGS[s][net->config.lang]; }
   void progress(int percent) override { net->ui.progress(percent); }
   bool confirmCopy(std::string const &) override { return true; }
+  bool confirmReplace(std::vector<std::string> const &) override { return true; }
   bool confirm(Str) override { return false; }
   void notice(Str s) override {
     net->ui.message(translate(s), AMBER);

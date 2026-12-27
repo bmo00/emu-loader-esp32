@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 #include <stdbool.h>
+#include <string.h>
 #include "esp_log.h"
 #include "bootloader_init.h"
 #include "bootloader_utility.h"
@@ -23,6 +24,9 @@
 #include "soc/efuse_reg.h"
 #include "esp32/rom/spi_flash.h"
 #include "esp_rom_sys.h"
+#include "bootloader_flash_priv.h"
+#include "esp_flash_partitions.h"
+#include "bootrecord.h"
 
 static const char *TAG = "boot";
 
@@ -113,6 +117,90 @@ void __attribute__((noreturn)) call_start_cpu0(void)
     bootloader_utility_load_boot_image(&bs, boot_index);
 }
 
+// ---- boards with more than 4 MB of flash, with slots (main/slots.h, main/bootrecord.h). The table of
+// 4 MB has none: selected_boot_partition() does everything there
+
+#define MAX_SLOTS 16
+#define FIRST_LOADER_SLOT 1  // where the loader is when the slots are made
+
+typedef struct {
+    esp_partition_pos_t slot[MAX_SLOTS];
+    esp_partition_pos_t state;  // ldrstate
+} slots_t;
+
+static bool find_slots(slots_t *s)
+{
+    memset(s, 0, sizeof(*s));
+    const esp_partition_info_t *t = bootloader_mmap(ESP_PARTITION_TABLE_OFFSET, ESP_PARTITION_TABLE_MAX_LEN);
+    if (!t) {
+        return false;
+    }
+    bool any = false;
+    for (int i = 0; i < ESP_PARTITION_TABLE_MAX_ENTRIES && t[i].magic == ESP_PARTITION_MAGIC; i++) {
+        if (t[i].type == PART_TYPE_APP && t[i].subtype >= SLOT_SUBTYPE && t[i].subtype < SLOT_SUBTYPE + MAX_SLOTS) {
+            s->slot[t[i].subtype - SLOT_SUBTYPE] = t[i].pos;
+            any = true;
+        } else if (t[i].type == PART_TYPE_DATA && t[i].subtype == 0x40) {
+            s->state = t[i].pos;
+        }
+    }
+    bootloader_munmap(t);
+    return any;
+}
+
+static esp_partition_pos_t slot_at(const slots_t *s, uint8_t n)
+{
+    esp_partition_pos_t none = { 0 };
+    return n < MAX_SLOTS ? s->slot[n] : none;
+}
+
+// The loader goes in the place of the factory app and the program to start, if any, in the one of
+// ota_0: bootloader_utility_load_boot_image() then falls back from the second to the first
+static int selected_slot(bootloader_state_t *bs, const slots_t *s)
+{
+    boot_record_t copy[2];
+    int n = -1;
+    if (s->state.offset != 0 &&
+            bootloader_flash_read(s->state.offset + BOOT_RECORD_OFFSET, &copy[0], sizeof(copy[0]), true) == ESP_OK &&
+            bootloader_flash_read(s->state.offset + BOOT_RECORD_OFFSET + BOOT_RECORD_SECTOR, &copy[1], sizeof(copy[1]), true) == ESP_OK) {
+        n = boot_record_pick(copy);
+    }
+    uint8_t loader = n < 0 ? FIRST_LOADER_SLOT : copy[n].loader;
+    uint8_t trial = n < 0 ? BOOT_NO_SLOT : copy[n].trial;
+    uint8_t emulator = n < 0 ? BOOT_NO_SLOT : copy[n].emulator;
+    if (n < 0) {
+        ESP_LOGW(TAG, "no boot record: the loader is taken from slot %d", loader);
+    }
+    bs->factory = slot_at(s, loader);
+    memset(bs->ota, 0, sizeof(bs->ota));
+    bs->app_count = 1;
+
+    uint32_t mark = REG_READ(RTC_CNTL_STORE0_REG);
+    if (mark == 0x4C445231u) {
+        REG_WRITE(RTC_CNTL_STORE0_REG, 0);
+        return FACTORY_INDEX;
+    }
+    RESET_REASON reason = bootloader_common_get_reset_reason(0);
+    if (reason == POWERON_RESET || reason == RTCWDT_BROWN_OUT_RESET ||
+            (reason == RTCWDT_RTC_RESET && !emulator_was_started())) {
+        return FACTORY_INDEX;
+    }
+    // A new loader on trial: its starts are counted, and after 3 without confirming the one before is back
+    if ((mark & 0xFFFFFF00u) == 0x55504400u) {
+        uint32_t starts = (mark & 0xFF) + 1;
+        if (starts > 3 || slot_at(s, trial).size == 0) {
+            REG_WRITE(RTC_CNTL_STORE0_REG, 0);
+            ESP_LOGW(TAG, "new loader not confirmed: back to the one before");
+            return FACTORY_INDEX;
+        }
+        REG_WRITE(RTC_CNTL_STORE0_REG, (mark & 0xFFFFFF00u) | starts);
+        bs->ota[0] = slot_at(s, trial);
+        return 0;
+    }
+    bs->ota[0] = slot_at(s, emulator);
+    return bs->ota[0].size != 0 ? 0 : FACTORY_INDEX;
+}
+
 // Select the number of boot partition
 static int select_partition_number(bootloader_state_t *bs)
 {
@@ -123,7 +211,8 @@ static int select_partition_number(bootloader_state_t *bs)
     }
 
     // 2. Select the number of boot partition
-    int boot_index = selected_boot_partition(bs);
+    slots_t slots;
+    int boot_index = find_slots(&slots) ? selected_slot(bs, &slots) : selected_boot_partition(bs);
     note_start(boot_index >= 0);
     return boot_index;
 }

@@ -14,6 +14,7 @@
 #include "bt.h"
 #include "customrom.h"
 #include "demo.h"
+#include "expand.h"
 #include "fingerprint.h"
 #include "input.h"
 #include "layout.h"
@@ -21,6 +22,7 @@
 #include "logos.h"
 #include "menu.h"
 #include "restart.h"
+#include "slotstate.h"
 #include "textinput.h"
 
 void Ui::loadImages(std::vector<Emulator> const & list) {
@@ -250,11 +252,18 @@ static RGB888 checkColor(int c) {
 // One version in a row of the menu (list and carousel): its name, where it is published and the
 // fingerprint mark (with marks), its kind and its date. x0: the left of the row. Without the marks
 // (the list, which shows them in the line under its table) the name takes their place.
-void Ui::versionRow(int x0, int y, int w, Version const & v, bool on, bool isLoaded, bool marks) {
+Ui::Held Ui::held(Version const & v, std::string const & loaded) const {
+  if (v.id == loaded) return LOADED;
+  return std::find(flashed.begin(), flashed.end(), v.id) != flashed.end() ? FLASHED : ON_CARD;
+}
+static const Str HELD_TEXT[] = { S_COUNT, S_FLASHED, S_LOADED };
+static RGB888 heldColor(int held) { return held == 2 ? GREEN : CYAN; }
+
+void Ui::versionRow(int x0, int y, int w, Version const & v, bool on, Held where, bool marks) {
   box(x0, y - 3, w, 15, on ? DARK : PANEL, on ? SELLINE : PANEL, on ? 1 : 0);
   std::string name = latin1(v.shown());
   size_t room = marks ? 10 : 14;
-  text(x0 + 6, y, utf8(shorten(name, room)), on ? SELTEXT : isLoaded ? GREEN : GREY, true);
+  text(x0 + 6, y, utf8(shorten(name, room)), on ? SELTEXT : where ? heldColor(where) : GREY, true);
   if (!marks) {
     // nothing else: the kind and the date below
   } else if (v.origin > ORIGIN_NONE && v.origin < ORIGIN_COUNT)
@@ -272,7 +281,7 @@ void Ui::versionRow(int x0, int y, int w, Version const & v, bool on, bool isLoa
 
 // The line under the versions of the list: where the version is among them on the left, always in
 // the same place; centred in the rest, the marks of where it is published and of its fingerprint, its
-// whole name, what keeps it from starting (or that it is an update file) and "loaded", in green. Each
+// whole name, what keeps it from starting (or that it is an update file) and "loaded" or "flashed". Each
 // cell is written over the old line, nothing cleared first: it does not blink.
 void Ui::versionLine(int x0, int y, int chars, Emulator const & e, Version const & v, int at, int count,
                      std::string const & loaded) {
@@ -304,17 +313,17 @@ void Ui::versionLine(int x0, int y, int chars, Emulator const & e, Version const
     extra = "(upg)";
     extraColor = CYAN;
   }
-  bool isLoaded = v.id == loaded;
-  std::string loadedText = latin1(tr(S_LOADED));
+  Held where = held(v, loaded);
+  std::string whereText = where ? latin1(tr(HELD_TEXT[where])) : "";
   // the centred part, in cells: a mark takes two (8 px and a gap), " · " three between texts
   auto width = [&]() {
     return (origin ? 2 : 0) + (verify ? 2 : 0) + (int)name.size() + (extra.empty() ? 0 : 3 + (int)extra.size()) +
-           (isLoaded ? 3 + (int)loadedText.size() : 0);
+           (where ? 3 + (int)whereText.size() : 0);
   };
   int room = chars - posEnd - 2;
   std::string whole = name;
-  // a long name scrolls in the place the rest leaves; "loaded" goes first, the row says it in green
-  if (width() > room && isLoaded && (int)name.size() - (width() - room) < 12) isLoaded = false;
+  // a long name scrolls in the place the rest leaves; "loaded" goes first, the row says it with its colour
+  if (width() > room && where && (int)name.size() - (width() - room) < 12) where = ON_CARD;
   if (width() > room) name.resize(std::max<int>(1, name.size() - (width() - room)));
   int c = std::max(posEnd + 2, (chars - width()) / 2);
   int markCell[2] = { -1, -1 };
@@ -329,7 +338,7 @@ void Ui::versionLine(int x0, int y, int chars, Emulator const & e, Version const
   int nameCell = c;
   c = put(c, utf8(name), WHITE);
   if (!extra.empty()) c = put(put(c, " · ", GREY), utf8(extra), extraColor);
-  if (isLoaded) put(put(c, " · ", GREY), tr(S_LOADED), GREEN);
+  if (where) put(put(c, " · ", GREY), utf8(whereText), heldColor(where));
   // runs of one colour, then the marks over their cells
   auto same = [](RGB888 a, RGB888 b) { return a.R == b.R && a.G == b.G && a.B == b.B; };
   for (int i = 0; i < chars;) {
@@ -362,7 +371,7 @@ void Ui::versionDetail(int x, int y, int chars, Emulator const & e, Version cons
     d += std::string(" · ") + tr(PROBLEM_TEXT[p]);
   else if (v.app())
     d += " (upg)";
-  if (v.id == loaded) d += std::string(" · ") + tr(S_LOADED);
+  if (Held where = held(v, loaded)) d += std::string(" · ") + tr(HELD_TEXT[where]);
   int left = before.size(), right = latin1(d).size(), room = chars - left - right;
   if ((int)latin1(v.shown()).size() <= room) {
     name.text.clear();
@@ -535,7 +544,7 @@ void Ui::menuCards(std::vector<Emulator> const & list, std::vector<int> const & 
   // an update file (.upg): its version is the one of its fingerprint
   else if (v.app())
     pieces.push_back({ "(upg)", CYAN, 0 });
-  if (v.id == loaded) pieces.push_back({ tr(S_LOADED), GREEN, 0 });
+  if (Held where = held(v, loaded)) pieces.push_back({ tr(HELD_TEXT[where]), heldColor(where), 0 });
   if (verify) {
     static const int ICON[] = { 3, 2, 1, 1, 2 };  // by Check
     const RGB888 ICON_COLOR[] = { GREY, RED, AMBER, GREEN, RED };
@@ -645,11 +654,12 @@ void Ui::menuList(std::vector<Emulator> const & list, std::vector<int> const & v
   int top = std::max(0, std::min(at - ROWS / 2, (int)visible.size() - ROWS));
   for (int r = 0; r < ROWS && top + r < (int)visible.size(); ++r) {
     Version const & v = e.versions[visible[top + r]];
-    bool on = top + r == at, isLoaded = v.id == loaded;
-    int key = ((visible[top + r] * 2 + on) * 2 + isLoaded) * 8 + (int)v.check;
+    bool on = top + r == at;
+    Held where = held(v, loaded);
+    int key = ((visible[top + r] * 2 + on) * 3 + where) * 8 + (int)v.check;
     if (rowKey[r] == key) continue;
     rowKey[r] = key;
-    versionRow(114, 50 + r * 16, 192, v, on, isLoaded, false);
+    versionRow(114, 50 + r * 16, 192, v, on, where, false);
   }
   // where the version is among them: a thin bar on the right
   if (visible.size() > 1) {
@@ -724,10 +734,11 @@ void Ui::menuCarousel(std::vector<Emulator> const & list, std::vector<int> const
       continue;
     }
     Version const & v = e.versions[visible[i]];
-    int key = ((visible[i] * 2 + (r == 0)) * 2 + (v.id == loaded)) * 8 + (int)v.check;
+    Held where = held(v, loaded);
+    int key = ((visible[i] * 2 + (r == 0)) * 3 + where) * 8 + (int)v.check;
     if (rowKey[r + 1] == key) continue;
     rowKey[r + 1] = key;
-    versionRow(64, y, 192, v, r == 0, v.id == loaded);
+    versionRow(64, y, 192, v, r == 0, where);
   }
   versionDetail(28, 176, 44, e, e.versions[ver[sel]], at, visible.size(), loaded);
 }
@@ -866,6 +877,9 @@ void Ui::help() {
       Str what = (Str)(S_H_EMULATOR + i);
       text(RX + 78, y, std::string(tr(what)) + (what == S_H_ROMS ? " (ESPectrum)" : ""), i % 2 ? GREY : WHITE, true);
     }
+    if (slotList().empty()) return;  // the last row, only on the boards that have them
+    text(RX, TOP - 1 + 18 * 10, "S", CYAN, true);
+    text(RX + 78, TOP - 1 + 18 * 10, tr(S_H_SLOTS), WHITE, true);
   };
   auto padsSection = [&]() {
     // what each button does, for each kind of pad: a Mega Drive pad and an Atari joystick on a DB9
@@ -1011,9 +1025,11 @@ void Ui::yesNoLine() {
 bool Ui::yesNo() {
   yesNoLine();
   ps2->keyboard()->emptyVirtualKeyQueue();  // only keys pressed after seeing the question
+  int64_t until = esp_timer_get_time() / 1000 + answerWithin;
   for (;;) {
     bool down = false;
-    auto k = ps2->keyboard()->getNextVirtualKey(&down, -1);
+    auto k = ps2->keyboard()->getNextVirtualKey(&down, answerWithin ? 100 : -1);
+    if (answerWithin && esp_timer_get_time() / 1000 >= until) return false;
     if (!down) continue;
     if (followKeys()) yesNoLine();
     bool yes = k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER;
@@ -1028,6 +1044,17 @@ bool Ui::confirmCopy(std::string const & fromId) {
   std::string from = fromId.substr(fromId.find('/') + 1);
   panel();
   wrapped(92, format(tr(S_COPY_Q), from.c_str()), WHITE);
+  return yesNo();
+}
+
+bool Ui::confirmReplace(std::vector<std::string> const & names) {
+  panel();
+  wrapped(76, tr(S_Q_REPLACE), WHITE);
+  int y = 100;  // a line each, four at most: the halves of the two slots of other emulators
+  for (auto const & name : names) {
+    wrapped(y, name, CYAN, 1);
+    y += 10;
+  }
   return yesNo();
 }
 
@@ -1087,7 +1114,8 @@ void Ui::options(Config & c) {
     BOARD_SYNC,
     STARTMSG,
     ROMS,
-    HELP
+    HELP,
+    SLOTS
   };
   struct Line {
     int section;
@@ -1104,6 +1132,7 @@ void Ui::options(Config & c) {
     { 0, VALUE, S_OPT_AUTOBOOT, S_HELP_AUTOBOOT, AUTOBOOT, nullptr },
     { 0, CHECK, S_SHORT_LOG, S_HELP_LOG, NONE, &c.log },
     { 0, LINK, S_OPT_HELP_LINK, S_HELP_HELP_LINK, HELP, nullptr },
+    { 0, LINK, S_H_SLOTS, S_HELP_SLOTS, SLOTS, nullptr },  // the last: not on a board of 4 MB
     { 1, VALUE, S_OPT_THEME, S_HELP_THEME, THEME, nullptr },
     { 1, VALUE, S_OPT_MENU, S_HELP_MENU, MENU, nullptr },
     { 1, VALUE, S_OPT_SAVER, S_HELP_SAVER, SAVER, nullptr },
@@ -1175,9 +1204,11 @@ void Ui::options(Config & c) {
     while (i < COUNT && LINES[i].section != section) ++i;
     return i;
   };
+  const bool slotsHere = hasSlots() || canExpand();
+  auto shown = [&](Line const & l) { return l.id != SLOTS || slotsHere; };
   auto sizeOf = [&](int section) {
     int n = 0;
-    for (auto const & l : LINES) n += l.section == section;
+    for (auto const & l : LINES) n += l.section == section && shown(l);
     return n;
   };
   // one line of the right side, over its own background
@@ -1262,7 +1293,7 @@ void Ui::options(Config & c) {
   auto side = [&]() {
     box(RX - 4, TOP - 4, 320 - RX, 6 * STEP, BLACK, BLACK, 0);
     for (int i = 0; i < COUNT; ++i)
-      if (LINES[i].section == section) row(i);
+      if (LINES[i].section == section && shown(LINES[i])) row(i);
     helpBox();
   };
   bool full = true;
@@ -1348,6 +1379,9 @@ void Ui::options(Config & c) {
       } else if (l.id == BLUETOOTH) {
         bluetooth(c);
         full = true;
+      } else if (l.id == SLOTS) {
+        openSlots = true;
+        return;
       } else if (l.id == ROMS) {
         customRoms();
         full = true;
@@ -1646,6 +1680,167 @@ void Ui::customRoms() {
     if (was != sel) {
       row(was);
       row(sel);
+      foot();
+    }
+  }
+}
+
+// Two columns of slots, each with the logo of its emulator and, beside it, what it is, the version and
+// its size. Under them, the slot pointed at and what can be done with it.
+bool Ui::slots(std::vector<Emulator> const & list, Version const * chosen, std::string & id, int & slot) {
+  static const Str USE[] = { S_SLOT_FREE, S_SLOT_BEFORE, S_FLASHED, S_LOADED, S_COUNT, S_SLOT_SPARE };
+  const RGB888 COLOR[] = { GREY, AMBER, CYAN, GREEN, WHITE, GREY };
+  std::vector<SlotInfo> all = slotList();
+  int count = all.size();
+  if (!count) return false;
+  const int ROWS = 4;
+  int sel = 0, top = 0;  // top: the first row shown
+  for (int i = 0; i < count; ++i)
+    if (all[i].use == USE_LOADED) sel = i;
+  int chosenEmulator = 0;
+  if (chosen)
+    while (list[chosenEmulator].key != emulatorKey(chosen->id)) ++chosenEmulator;
+  auto emulatorOf = [&](SlotInfo const & s) {
+    int at = list.size() - 1;
+    while (at >= 0 && list[at].key != emulatorKey(s.id)) --at;
+    return s.id.empty() ? -1 : at;
+  };
+  // the version in a slot, if it is still on the card: only then it can start
+  auto versionIn = [&](SlotInfo const & s) -> Version const * {
+    int e = emulatorOf(s);
+    if (e >= 0)
+      for (auto const & v : list[e].versions)
+        if (v.id == s.id) return &v;
+    return nullptr;
+  };
+  auto nameOf = [&](SlotInfo const & s) {
+    Version const * v = versionIn(s);
+    return v ? v->shown() : versionOfId(s.id);
+  };
+  auto cell = [&](int i) {
+    SlotInfo const & s = all[i];
+    int x = 4 + i % 2 * 158, y = 28 + (i / 2 - top) * 40, e = emulatorOf(s);
+    bool on = i == sel;
+    box(x, y, 154, 38, on ? DARK : s.id.empty() ? BLACK : PANEL, on ? SELLINE : DIM, on ? 2 : 1);
+    if (s.use == USE_LOADER)
+      smallLogo(x + 11, y + 5, on ? DARK : BLACK, on ? SELTEXT : WHITE);
+    else if (s.use == USE_FREE || s.use == USE_SPARE)
+      centered(x + 52, y + 15, slotLabel(s.n), DIM);
+    else if (e >= 0 && art[e].data)
+      image(x + 4 + (96 - art[e].w) / 2, y + 3 + (32 - art[e].h) / 2, art[e]);
+    else
+      centered(x + 52, y + 15, utf8(shorten(latin1(e >= 0 ? list[e].title : emulatorKey(s.id)), 11)), WHITE);
+    auto side = [&](int dy, std::string const & t, RGB888 color) {
+      text(x + 103, y + dy, utf8(shorten(latin1(t), 8)), on ? SELTEXT : color, true);
+    };
+    side(4, s.use == USE_LOADER ? "loader" : tr(USE[s.use]), COLOR[s.use]);
+    if (s.use != USE_FREE && s.use != USE_SPARE)
+      side(15, s.use == USE_LOADER ? esp_ota_get_app_description()->version : nameOf(s), WHITE);
+    side(26, kilobytes(s.size), GREY);
+  };
+  // what ENTER can do in the slot pointed at
+  enum { START, PUT, EMPTY };
+  std::vector<int> actions;
+  auto actionText = [&](int a) {
+    std::string name = chosen ? list[chosenEmulator].title + " " + chosen->shown() : "";
+    return a == PUT ? format(tr(S_SLOT_PUT), name.c_str()) : std::string(tr(a == START ? S_SLOT_START : S_SLOT_EMPTY));
+  };
+  auto foot = [&]() {
+    SlotInfo const & s = all[sel];
+    actions.clear();
+    if (versionIn(s)) actions.push_back(START);
+    if (chosen && chosen->id != s.id && slotTakes(s.n, list[chosenEmulator].key)) actions.push_back(PUT);
+    if (canFreeSlot(s)) actions.push_back(EMPTY);
+    box(0, 188, 320, 34, BLACK, BLACK, 0);
+    std::string what = format(tr(S_SLOT_N), slotLabel(s.n).c_str()) + " · " + kilobytes(s.size);
+    int e = emulatorOf(s);
+    if (!s.id.empty()) what += " · " + (e >= 0 ? list[e].title : emulatorKey(s.id)) + " " + nameOf(s);
+    centered(160, 190, utf8(shorten(latin1(what), 47)), WHITE, true);
+    if (top > 0) triangle(8, 194, 2, CYAN);  // more slots above or below
+    if ((top + ROWS) * 2 < count) triangle(312, 194, 3, CYAN);
+    // the only thing ENTER does is said; several are chosen in a menu
+    if (actions.size() == 1) centered(160, 201, utf8(shorten(latin1(actionText(actions[0])), 50)), AMBER, true);
+    centered(160, 212, tr(S_BT_HELP), GREY, true);
+  };
+  // the row of the slot pointed at in sight; true if the others moved
+  auto follow = [&]() {
+    int was = top, row = sel / 2;
+    top = std::max(0, std::min(std::max(row - ROWS + 1, std::min(top, row)), (count + 1) / 2 - ROWS));
+    return top != was;
+  };
+  auto cells = [&]() {
+    box(0, 28, 320, ROWS * 40, BLACK, BLACK, 0);
+    for (int i = top * 2; i < std::min(count, (top + ROWS) * 2); ++i) cell(i);
+  };
+  auto draw = [&]() {
+    follow();
+    clear();
+    header(tr(S_H_SLOTS), WHITE);
+    cells();
+    foot();
+    version();
+  };
+  // the menu of a slot with more than one; -1 with ESC
+  auto choose = [&]() {
+    int at = 0, n = actions.size();
+    panel();
+    for (;;) {
+      for (int i = 0; i < n; ++i) {
+        int y = 92 + i * 20;
+        box(40, y - 5, 240, 18, i == at ? DARK : PANEL, i == at ? SELLINE : PANEL, i == at ? 1 : 0);
+        text(50, y, utf8(shorten(latin1(actionText(actions[i])), 37)), i == at ? SELTEXT : WHITE, true);
+      }
+      bool down = false;
+      auto k = ps2->keyboard()->getNextVirtualKey(&down, -1);
+      if (!down) continue;
+      if (k == fabgl::VK_ESCAPE) return -1;
+      if (k == fabgl::VK_UP) at = (at + n - 1) % n;
+      if (k == fabgl::VK_DOWN) at = (at + 1) % n;
+      if (k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER) return actions[at];
+    }
+  };
+  draw();
+  for (;;) {
+    bool down = false;
+    auto k = ps2->keyboard()->getNextVirtualKey(&down, -1);
+    if (!down) continue;
+    if (followKeys()) foot();
+    int was = sel;
+    if (k == fabgl::VK_ESCAPE || k == fabgl::VK_s || k == fabgl::VK_S)
+      return false;
+    else if (k == fabgl::VK_UP)
+      sel = sel >= 2 ? sel - 2 : std::min(count - 1, (count - 1) / 2 * 2 + sel);
+    else if (k == fabgl::VK_DOWN)
+      sel = sel / 2 < (count - 1) / 2 ? std::min(count - 1, sel + 2) : sel % 2;
+    else if (k == fabgl::VK_LEFT || k == fabgl::VK_RIGHT)
+      sel = std::min(count - 1, sel ^ 1);
+    else if ((k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER) && !actions.empty()) {
+      int action = actions.size() == 1 ? actions[0] : choose();
+      if (action == START || action == PUT) {
+        id = action == START ? all[sel].id : chosen->id;
+        slot = action == START ? -1 : all[sel].n;
+        return true;
+      }
+      if (action == EMPTY) {
+        Failure f = freeSlot(all[sel].n, *this);
+        if (failed(f)) {
+          error(f);
+          ps2->keyboard()->getNextVirtualKey(&down, 5000);
+        }
+        all = slotList();  // two halves can be one slot again
+        count = all.size();
+        sel = std::min(sel, count - 1);
+        was = sel;  // the last one may be gone, and draw() shows them all
+      }
+      draw();
+    }
+    if (was != sel) {
+      if (follow())
+        cells();
+      else {
+        cell(was);
+        cell(sel);
+      }
       foot();
     }
   }

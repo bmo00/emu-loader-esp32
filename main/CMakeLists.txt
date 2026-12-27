@@ -4,7 +4,7 @@
 # the ROM one.
 set(miniz_dir ${IDF_PATH}/components/esptool_py/esptool/flasher_stub)
 
-idf_component_register(SRCS "${miniz_dir}/miniz.c" "main.cpp" "i18n.cpp" "catalog.cpp" "emulators.cpp" "text.cpp" "charset.cpp" "nvsread.cpp" "logos.cpp" "versions.cpp" "config.cpp" "secret.cpp" "logger.cpp" "menu.cpp" "store.cpp" "flashsync.cpp" "customrom.cpp" "video.cpp" "fingerprint.cpp" "sha256.cpp" "demo.cpp" "sdcard.cpp" "board.cpp" "zxkeyboard.cpp" "input.cpp" "capture.cpp" "layout.cpp" "pad.cpp" "hid.cpp" "bt.cpp" "btshare.cpp" "netmem.cpp" "binfile.cpp" "swap.cpp" "screen.cpp" "textinput.cpp" "ui.cpp" "vddsdio.cpp" "nvsedit.cpp" "stats.cpp" "fault.c" "faultlog.cpp" "themes.cpp"
+idf_component_register(SRCS "${miniz_dir}/miniz.c" "main.cpp" "i18n.cpp" "catalog.cpp" "emulators.cpp" "text.cpp" "charset.cpp" "nvsread.cpp" "logos.cpp" "versions.cpp" "config.cpp" "secret.cpp" "logger.cpp" "menu.cpp" "store.cpp" "flashsync.cpp" "slots.cpp" "slotstate.cpp" "expand.cpp" "customrom.cpp" "video.cpp" "fingerprint.cpp" "sha256.cpp" "demo.cpp" "sdcard.cpp" "board.cpp" "zxkeyboard.cpp" "input.cpp" "capture.cpp" "layout.cpp" "pad.cpp" "hid.cpp" "bt.cpp" "btshare.cpp" "netmem.cpp" "binfile.cpp" "swap.cpp" "screen.cpp" "textinput.cpp" "ui.cpp" "vddsdio.cpp" "nvsedit.cpp" "stats.cpp" "fault.c" "faultlog.cpp" "themes.cpp"
                        "net/net_main.cpp" "net/net_i18n.cpp" "net/netui.cpp" "net/wifi.cpp" "net/web.cpp" "net/files.cpp" "net/ftp.cpp" "net/ftpserver.cpp" "net/update.cpp" "net/zipedit.cpp" "net/releases.cpp" "net/github.cpp" "net/offers.cpp" "net/manifest.cpp" "net/updates.cpp" "net/osk.cpp" "net/qrcodegen.c" INCLUDE_DIRS "." "net" "${miniz_dir}/include"
                        LDFRAGMENTS "linker.lf"
                        REQUIRES ulp esp_wifi esp_netif esp_http_server esp_http_client esp-tls mbedtls mdns driver nvs_flash sdmmc fatfs arduino fabgl app_update bootloader_support spi_flash fatfs bt btstack bluepad32)
@@ -21,6 +21,19 @@ add_custom_command(OUTPUT ${page_gz}
 add_custom_target(page_gz DEPENDS ${page_gz})
 add_dependencies(${COMPONENT_LIB} page_gz)
 target_add_binary_data(${COMPONENT_LIB} ${page_gz} BINARY)
+
+# The bootloader of this build goes inside, compressed: expand.cpp writes it with the slots
+idf_build_get_property(build_dir BUILD_DIR)
+set(bootloader_bin ${build_dir}/bootloader/bootloader.bin)
+set(bootloader_z ${CMAKE_CURRENT_BINARY_DIR}/bootloader.z)
+add_custom_command(OUTPUT ${bootloader_z}
+                   COMMAND ${PYTHON} -c "import sys, zlib; open(sys.argv[2], 'wb').write(zlib.compress(open(sys.argv[1], 'rb').read(), 9))"
+                           ${bootloader_bin} ${bootloader_z}
+                   DEPENDS ${bootloader_bin} VERBATIM)
+add_custom_target(bootloader_z DEPENDS ${bootloader_z})
+add_dependencies(bootloader_z bootloader)
+add_dependencies(${COMPONENT_LIB} bootloader_z)
+target_add_binary_data(${COMPONENT_LIB} ${bootloader_z} BINARY)
 
 # Test build (tools/build_nopsram.sh): the same loader, with the PSRAM chip not found
 if(LOADER_TEST_NO_PSRAM)

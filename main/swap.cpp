@@ -21,11 +21,13 @@
 #include "cardfile.h"
 #include "catalog.h"
 #include "customrom.h"
+#include "expand.h"
 #include "fingerprint.h"
 #include "flashsync.h"
 #include "input.h"
 #include "logger.h"
 #include "restart.h"
+#include "slotstate.h"
 #include "store.h"
 #include "versions.h"
 #include "video.h"
@@ -34,6 +36,7 @@
 static constexpr uint32_t BLK = 4096;      // flash sector
 static const uint32_t MAGIC = 0x3152444C;  // "LDR1"
 enum { FLASHING = 1, READY = 2 };
+static constexpr uint32_t LOADER_ROOM = 0x1D0000;  // the loader has to fit in its partition of 4 MB too
 
 struct State {
   uint32_t magic, phase;
@@ -73,7 +76,90 @@ static const esp_partition_t * slot0() {
   return part(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_0, nullptr);
 }
 
+// ---- boards with slots (expand.h): what each one holds (slotstate.h). The emulator of the boot record
+// is the one whose settings are in the NVS partition
+
+static uint8_t activeSlot() {
+  boot_record_t r;
+  return readBootRecord(r) && r.emulator < SLOT_COUNT ? r.emulator : BOOT_NO_SLOT;
+}
+static esp_err_t setActiveSlot(uint8_t n) {
+  boot_record_t r;
+  if (readBootRecord(r) && r.emulator == n) return ESP_OK;
+  r.emulator = n;
+  return writeBootRecord(r);
+}
+
+// The copy that counts, or an empty one; at: the sector it is in, -1 if there was none
+static std::unique_ptr<SlotStates> readStates(int * at = nullptr) {
+  std::unique_ptr<SlotStates> best(new SlotStates), other(new SlotStates);
+  best->clear();
+  int found = -1;
+  for (int i = 0; i < 2; ++i)
+    if (esp_partition_read(statePart(), i * BLK, other.get(), sizeof(SlotStates)) == ESP_OK && other->good() &&
+        (found < 0 || other->number > best->number)) {
+      std::swap(best, other);
+      found = i;
+    }
+  if (at) *at = found;
+  return best;
+}
+static esp_err_t writeStates(SlotStates & s) {
+  int at;
+  uint32_t number = readStates(&at)->number;
+  s.seal(number + 1);
+  uint32_t o = at == 0 ? BLK : 0;
+  esp_err_t e = esp_partition_erase_range(statePart(), o, BLK);
+  return e != ESP_OK ? e : esp_partition_write(statePart(), o, &s, sizeof(s));
+}
+
+static void slotSizes(uint32_t sizes[SLOT_COUNT]) {
+  for (int i = 0; i < SLOT_COUNT; ++i) {
+    const esp_partition_t * p = slotPartition(i);
+    sizes[i] = p ? p->size : 0;
+  }
+}
+// The slots of the loader running and of the one that starts at power on
+static uint32_t busySlots() {
+  boot_record_t r;
+  readBootRecord(r);
+  return 1u << runningSlot() | 1u << r.loader;
+}
+
+// The biggest place an emulator can go in
+static const esp_partition_t * roomFor(std::string const & id) {
+  if (!hasSlots()) return slot0();
+  uint32_t sizes[SLOT_COUNT];
+  slotSizes(sizes);
+  return slotPartition(largestSlot(sizes, emulatorKey(id)));
+}
+
+// The emulator that starts next; nullptr when it is the loader
+static const esp_partition_t * bootEmulator() {
+  if (hasSlots()) return slotPartition(activeSlot());
+  const esp_partition_t * p = esp_ota_get_boot_partition();
+  return p && p->subtype != ESP_PARTITION_SUBTYPE_APP_FACTORY ? p : nullptr;
+}
+
+static State stateOf(SlotState const & c) {
+  State s = {};
+  s.magic = MAGIC;
+  s.phase = c.phase == SLOT_EMPTY ? FLASHING : READY;
+  strlcpy(s.name, c.name, sizeof(s.name));
+  memcpy(s.sha, c.sha, sizeof(s.sha));
+  s.srcSize = c.srcSize;
+  s.srcMtime = c.srcMtime;
+  s.roms = c.roms;
+  return s;
+}
+
 static bool readState(State & s) {
+  if (hasSlots()) {
+    uint8_t n = activeSlot();
+    if (n == BOOT_NO_SLOT) return false;
+    s = stateOf(readStates()->slot[n]);
+    return true;
+  }
   if (esp_partition_read(statePart(), 0, &s, sizeof(s)) != ESP_OK || s.magic != MAGIC) return false;
   s.name[sizeof(s.name) - 1] = 0;
   return true;
@@ -301,8 +387,8 @@ static Failure saveCurrent(State const & s, SwapUi & ui) {
       if (!arch.empty()) writeText(CPCESP_ARCH, arch);
     }
   }
-  const esp_partition_t * run = esp_ota_get_boot_partition();
-  if (!run || run->subtype == ESP_PARTITION_SUBTYPE_APP_FACTORY) return NO_FAILURE;
+  const esp_partition_t * run = bootEmulator();
+  if (!run) return NO_FAILURE;
   esp_partition_pos_t pos = { run->address, run->size };
   esp_image_metadata_t meta;
   if (esp_image_verify(ESP_IMAGE_VERIFY_SILENT, &pos, &meta) != ESP_OK) return NO_FAILURE;
@@ -352,7 +438,7 @@ static std::string fileName(std::string const & path, std::string const & entry)
 
 // Checks that the file holds an app that fits in the partition, before anything is touched
 static Failure inspect(std::string const & path, std::string const & entry, uint32_t & start, uint32_t & len,
-                       const esp_partition_t * p = slot0()) {
+                       const esp_partition_t * p) {
   BinFile f;
   if (!f.open(path, entry)) return fail(S_ERR_MISSING, fileName(path, entry));
   start = appOffset(f);
@@ -390,8 +476,8 @@ static bool knownZipImage(Version const & v, Info const & src, uint32_t & start,
   // it opens, with the memory to unzip it, and an image starts there: nothing is flashed otherwise
   BinFile f;
   uint8_t magic;
-  if (!length || length > slot0()->size || !f.open(v.path, v.entry) || from > f.size() || length > f.size() - from ||
-      !f.read(from, &magic, 1) || magic != 0xE9)
+  if (!length || length > roomFor(v.id)->size || !f.open(v.path, v.entry) || from > f.size() ||
+      length > f.size() - from || !f.read(from, &magic, 1) || magic != 0xE9)
     return false;
   start = from;
   len = length;
@@ -486,10 +572,7 @@ static Failure restoreNvs(std::string const & path, Sum const & sum, SwapUi & ui
 
 // The state is only valid if an emulator was booted since the last full flash of the board:
 // flashing the loader from USB clears otadata, so the boot partition is the loader again.
-static bool readLoaded(State & s) {
-  const esp_partition_t * boot = esp_ota_get_boot_partition();
-  return readState(s) && s.phase == READY && boot && boot->subtype != ESP_PARTITION_SUBTYPE_APP_FACTORY;
-}
+static bool readLoaded(State & s) { return readState(s) && s.phase == READY && bootEmulator(); }
 
 std::string loadedId() {
   State s;
@@ -505,9 +588,82 @@ static bool sameImage(State const & s, Version const & version, Info const & src
   return version.id == s.name && src.srcSize == s.srcSize && src.srcMtime == s.srcMtime && roms.id == s.roms;
 }
 
+// The slot that holds this version as it is on the card, -1 if none; only: that one or none, if not -1
+static int slotWith(Version const & version, Info const & src, CustomRoms const & roms, int only) {
+  if (!hasSlots()) return -1;
+  std::unique_ptr<SlotStates> all = readStates();
+  for (int i = 0; i < SLOT_COUNT; ++i)
+    if ((only < 0 || i == only) && all->slot[i].phase != SLOT_EMPTY &&
+        sameImage(stateOf(all->slot[i]), version, src, roms))
+      return i;
+  return -1;
+}
+
+std::vector<SlotInfo> slotList() {
+  std::vector<SlotInfo> list;
+  if (!hasSlots()) return list;
+  uint32_t sizes[SLOT_COUNT], busy = busySlots();
+  slotSizes(sizes);
+  std::unique_ptr<SlotStates> all = readStates();
+  int active = activeSlot(), spare = chooseSlot(*all, sizes, busy, "", LOADER_ROOM).slot;
+  for (int i : slotsInUse(*all, sizes)) {
+    SlotState const & c = all->slot[i];
+    SlotInfo s = { i, USE_FREE, sizes[i], "" };
+    if (busy & 1u << i)
+      s.use = USE_LOADER;
+    else if (c.phase != SLOT_EMPTY) {
+      s.use = c.phase == SLOT_REPLACED ? USE_BEFORE : i == active ? USE_LOADED : USE_FLASHED;
+      s.id = stateOf(c).name;
+    } else if (i == spare)
+      s.use = USE_SPARE;
+    list.push_back(s);
+  }
+  return list;
+}
+
+std::vector<std::string> flashedIds() {
+  std::vector<std::string> ids;
+  for (auto const & s : slotList())
+    if (!s.id.empty()) ids.push_back(s.id);
+  return ids;
+}
+
+bool slotTakes(int slot, std::string const & key) {
+  if (!hasSlots()) return false;
+  uint32_t sizes[SLOT_COUNT];
+  slotSizes(sizes);
+  return canPut(*readStates(), sizes, busySlots(), slot, key, 0) == SLOT_FITS;
+}
+
+bool canFreeSlot(SlotInfo const & s) { return !s.id.empty(); }
+
+Failure freeSlot(int slot, SwapUi & ui) {
+  std::string id;
+  for (auto const & s : slotList())
+    if (s.n == slot && canFreeSlot(s)) id = s.id;
+  if (id.empty()) return fail(S_ERR_SLOT_KEPT, "slot " + std::to_string(slot));
+  esp_err_t e = ESP_OK;
+  if (slot == activeSlot()) {
+    // its settings are only in the NVS partition, which is of nobody afterwards
+    State s;
+    if (readLoaded(s)) {
+      Failure f = saveCurrent(s, ui);
+      if (failed(f)) return f;
+    }
+    e = setActiveSlot(BOOT_NO_SLOT);
+    if (e == ESP_OK) remove(NVS_UNDO);
+  }
+  std::unique_ptr<SlotStates> all = readStates();
+  all->slot[slot] = SlotState();
+  if (e == ESP_OK) e = writeStates(*all);
+  LOG("slot %d emptied, it had %s (0x%x)", slot, id.c_str(), (unsigned)e);
+  return e == ESP_OK ? NO_FAILURE : fail(S_ERR_FLASH, e);
+}
+
 bool inEmulatorSlot(Version const & version) {
   State s;
   Info src;
+  if (hasSlots()) return srcInfo(version.path, src) && slotWith(version, src, romsFor(version), -1) >= 0;
   return readLoaded(s) && srcInfo(version.path, src) && sameImage(s, version, src, romsFor(version));
 }
 
@@ -890,16 +1046,42 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
   // the one in the emulator slot, its file and its custom ROMs as they were: started without opening the file (a zip would
   // be unzipped for it)
   CustomRoms roms = romsFor(version);
-  bool inFlash = have && sameImage(s, version, src, roms);
+  bool byHand = settings.slot >= 0 && hasSlots();
+  bool inFlash = have && sameImage(s, version, src, roms) && (!byHand || settings.slot == activeSlot());
+  int slot = inFlash ? -1
+                     : slotWith(version, src, roms,
+                                byHand ? settings.slot : -1);  // flashed, but its settings are not in the NVS
+  bool flashed = slot >= 0;
+  uint32_t evicts = 0;  // the slots of the emulators that are given up
   uint32_t start = 0, len = 0;
   Failure f = NO_FAILURE;
-  if (!inFlash) {
+  if (!inFlash && !flashed) {
     // read again, the file may have been replaced; one the database knows is that same file
     if (!version.dbVersion) version.compat = -1;
     if (layoutBlocked(version)) return fail(S_ERR_COMPAT, std::string("SPIFFS"));
     if (version.entry.empty() || !knownZipImage(version, src, start, len)) {
-      f = inspect(version.path, version.entry, start, len);
+      f = inspect(version.path, version.entry, start, len, roomFor(name));
       if (failed(f)) return f;
+    }
+    if (hasSlots()) {
+      uint32_t sizes[SLOT_COUNT];
+      slotSizes(sizes);
+      std::unique_ptr<SlotStates> all = readStates();
+      SlotChoice c;
+      if (byHand) {
+        SlotFit fit = canPut(*all, sizes, busySlots(), settings.slot, emulatorKey(name), len, &c);
+        if (fit == SLOT_BUSY || fit == SLOT_LAST) return fail(S_ERR_SLOT_KEPT, "slot " + std::to_string(settings.slot));
+      } else
+        c = chooseSlot(*all, sizes, busySlots(), emulatorKey(name), len);
+      if (c.slot < 0) return fail(S_ERR_TOO_BIG, std::to_string(len / 1024) + " KB");
+      if (c.evicts) {
+        std::vector<std::string> names;
+        for (int i = 0; i < SLOT_COUNT; ++i)
+          if (c.evicts & 1u << i) names.push_back(shortName(stateOf(all->slot[i]).name));
+        if (!ui.confirmReplace(names)) return fail(S_CANCELLED, shortName(name));
+        evicts = c.evicts;
+      }
+      slot = c.slot;
     }
   }
 
@@ -957,7 +1139,7 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
   std::string path = version.path, entry = version.entry;
   Info i;
   std::string info = readText(dataDir(name) + "/app.info");
-  if (info.size() == sizeof(i)) {
+  if (!flashed && info.size() == sizeof(i)) {
     memcpy(&i, info.data(), sizeof(i));
     if (i.srcSize == src.srcSize && i.srcMtime == src.srcMtime) {
       std::string app;
@@ -966,7 +1148,7 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
       if (a == FOUND_CURRENT || a == FOUND_PREVIOUS) {
         path = app;
         entry.clear();
-        f = inspect(path, entry, start, len);
+        f = inspect(path, entry, start, len, hasSlots() ? slotPartition(slot) : slot0());
         if (failed(f)) return f;
       } else if (a == FOUND_DAMAGED) {
         if (!ui.confirm(S_Q_APP_DAMAGED)) return fail(S_CANCELLED, name);
@@ -982,19 +1164,35 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
   n.srcMtime = src.srcMtime;
   n.roms = roms.id;
   // nothing is saved while in FLASHING state, so a power cut cannot overwrite good copies
-  esp_err_t e = writeState(n);
+  std::unique_ptr<SlotStates> all;
+  esp_err_t e;
+  if (hasSlots()) {
+    all = readStates();
+    for (int i = 0; !flashed && i < SLOT_COUNT; ++i)
+      if (shareFlash(i, slot)) all->slot[i] = SlotState();  // written over
+    e = setActiveSlot(BOOT_NO_SLOT);
+    if (e == ESP_OK && !flashed) e = writeStates(*all);
+  } else
+    e = writeState(n);
   if (e != ESP_OK) return fail(S_ERR_FLASH, e);
-  LOG("flashing %u KB from %s%s%s", (unsigned)(len / 1024), path.c_str(), entry.empty() ? "" : " : ", entry.c_str());
-  // what is flashed, and from where: a zip, or the copy saved after the emulator updated itself
-  std::string source = shortName(name);
-  if (path != version.path)
-    source += std::string(" (") + ui.translate(S_SAVED_COPY) + ")";
-  else if (!entry.empty())
-    source += std::string(", ") + ui.translate(S_FROM) + " " + fileName(path, "");
-  ui.step(S_FLASHING, source);
-  bool romLeft = roms.damaged;
-  f = flashApp(path, entry, start, len, ui, slot0(), n.sha, roms, &romLeft);
-  if (failed(f)) return f;
+  bool romLeft = false;
+  if (flashed) {
+    LOG("%s is in slot %d already", name.c_str(), slot);
+  } else {
+    const esp_partition_t * to = hasSlots() ? slotPartition(slot) : slot0();
+    LOG("flashing %u KB to %s from %s%s%s", (unsigned)(len / 1024), to->label, path.c_str(), entry.empty() ? "" : " : ",
+        entry.c_str());
+    // what is flashed, and from where: a zip, or the copy saved after the emulator updated itself
+    std::string source = shortName(name);
+    if (path != version.path)
+      source += std::string(" (") + ui.translate(S_SAVED_COPY) + ")";
+    else if (!entry.empty())
+      source += std::string(", ") + ui.translate(S_FROM) + " " + fileName(path, "");
+    ui.step(S_FLASHING, source);
+    romLeft = roms.damaged;
+    f = flashApp(path, entry, start, len, ui, to, n.sha, roms, &romLeft);
+    if (failed(f)) return f;
+  }
   if (romLeft) ui.notice(S_ROM_LEFT);
   ui.step(chosen.empty() ? S_SETTINGS_EMPTY : S_RESTORING, shortName(name));
   f = restoreNvs(chosen, sum, ui);
@@ -1004,10 +1202,26 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
   // the file it came from, so a loader update can put it back without reading the whole card
   makeDataDir(name);
   writeText(dataDir(name) + "/source", version.path);
-  if (!entry.empty()) rememberZipImage(version, src, start, len);
-  n.phase = READY;
-  e = writeState(n);
-  if (e == ESP_OK) e = esp_ota_set_boot_partition(slot0());
+  if (!flashed && !entry.empty()) rememberZipImage(version, src, start, len);
+  if (hasSlots()) {
+    SlotState & c = all->slot[slot];
+    if (!flashed) {
+      strlcpy(c.name, n.name, sizeof(c.name));
+      memcpy(c.sha, n.sha, sizeof(c.sha));
+      c.srcSize = n.srcSize;
+      c.srcMtime = n.srcMtime;
+      c.roms = n.roms;
+    }
+    for (int i = 0; i < SLOT_COUNT; ++i)
+      if (evicts & 1u << i && all->slot[i].phase == SLOT_READY) all->slot[i].phase = SLOT_REPLACED;
+    slotStarted(*all, slot);
+    e = writeStates(*all);
+    if (e == ESP_OK) e = setActiveSlot(slot);
+  } else {
+    n.phase = READY;
+    e = writeState(n);
+    if (e == ESP_OK) e = esp_ota_set_boot_partition(slot0());
+  }
   if (e != ESP_OK) return fail(S_ERR_FLASH, e);
   if (!startIt) {
     LOG("%s flashed, swap took %d ms", name.c_str(), (int)(nowMs() - started));
@@ -1022,7 +1236,14 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
 
 // ---- a new version of the loader, through the emulator slot (swap.h)
 
+// Where a new loader ends: its partition or, on a board with slots, the free one. There it is written
+// once and stays
 static const esp_partition_t * loaderPart() {
+  if (hasSlots()) {
+    uint32_t sizes[SLOT_COUNT];
+    slotSizes(sizes);
+    return slotPartition(chooseSlot(*readStates(), sizes, busySlots(), "", LOADER_ROOM).slot);
+  }
   return part(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_FACTORY, nullptr);
 }
 
@@ -1059,13 +1280,57 @@ static Failure installFromSlot(SwapUi & ui) {
   restartToMenu();
 }
 
+// This loader is a new one, started from its slot to see whether it works
+static bool onTrial() {
+  boot_record_t r;
+  return hasSlots() && readBootRecord(r) && r.trial == runningSlot();
+}
+
+// It got here, with the screen and the card: from now on it is the loader, and the slot of the one
+// before is free
+static Failure confirmTrial() {
+  boot_record_t r;
+  readBootRecord(r);
+  r.loader = r.trial;
+  r.trial = BOOT_NO_SLOT;
+  esp_err_t e = writeBootRecord(r);
+  if (e != ESP_OK) return fail(S_ERR_FLASH, e);
+  remove(UPDATE_BIN);
+  remove(UPDATE_TRIES);
+  LOG("update: %s works, it stays in slot %d", esp_ota_get_app_description()->version, r.loader);
+  if (remove(NETWORK_START) == 0) restartToNetwork();
+  restartToMenu();
+}
+
 bool loaderUpdatePending() {
+  if (onTrial()) return true;
   const esp_partition_t * running = esp_ota_get_running_partition();
   struct stat st;
   return (running && running->subtype == ESP_PARTITION_SUBTYPE_APP_OTA_0) || stat(UPDATE_BIN, &st) == 0;
 }
 
+// The emulator loaded gives its place: its settings are saved, and it is noted down to be put back
+static Failure setLoadedAside(State const & s, SwapUi & ui) {
+  Failure f = saveCurrent(s, ui);
+  if (failed(f)) return f;
+  FILE * note = fopen(UPDATE_RESTORE, "w");
+  if (note) {
+    fputs(s.name, note);
+    fclose(note);
+  }
+  esp_err_t e = esp_partition_erase_range(statePart(), 0, BLK);
+  return e == ESP_OK ? NO_FAILURE : fail(S_ERR_FLASH, e);
+}
+
+Failure offerSlots(SwapUi & ui) {
+  return expand(ui, [&ui]() {
+    State s;
+    return readLoaded(s) ? setLoadedAside(s, ui) : NO_FAILURE;
+  });
+}
+
 Failure updateLoader(SwapUi & ui) {
+  if (onTrial()) return confirmTrial();
   const esp_partition_t * running = esp_ota_get_running_partition();
   if (running && running->subtype == ESP_PARTITION_SUBTYPE_APP_OTA_0) return installFromSlot(ui);
 
@@ -1090,6 +1355,9 @@ Failure updateLoader(SwapUi & ui) {
   if (!app || strcmp(file.project_name, LOADER_PROJECT) != 0 ||
       parseVersion(file.version).release < parseVersion(LOADER_MIN_VERSION).release)
     return nothing(fail(S_ERR_UPDATE, app ? std::string(file.version) : std::string("update.bin")));
+  // the versions before the slots do not start with their table
+  if (hasSlots() && parseVersion(file.version).release <= parseVersion(LAST_WITHOUT_SLOTS).release)
+    return nothing(fail(S_ERR_UPDATE, std::string(file.version)));
   if (sameBuild(*mine, file)) {
     LOG("update: %s is the version running already", file.version);
     return nothing(NO_FAILURE);
@@ -1103,31 +1371,37 @@ Failure updateLoader(SwapUi & ui) {
     return nothing(fail(S_ERR_UPDATE_FAILED, std::string(file.version)));
   }
   setUpdateTries(file.version, tries + 1);
-  LOG("update: %s > %s, %u KB, through esp0 (try %d)", mine->version, file.version, (unsigned)(len / 1024), tries + 1);
+  LOG("update: %s > %s, %u KB (try %d)", mine->version, file.version, (unsigned)(len / 1024), tries + 1);
   std::string versions = std::string(mine->version) + " > " + file.version;
   ui.step(S_UPD_INSTALL, versions + " · " + ui.translate(S_UPD_KEEP_ON));
   // the emulator loaded gives its place: its settings are saved first, and the new loader puts it
   // back when it runs (restoreAfterUpdate)
   State s;
-  if (readLoaded(s)) {
-    f = saveCurrent(s, ui);
+  if (!hasSlots() && readLoaded(s)) {
+    f = setLoadedAside(s, ui);
     if (failed(f)) return nothing(f);
-    FILE * note = fopen(UPDATE_RESTORE, "w");
-    if (note) {
-      fputs(s.name, note);
-      fclose(note);
-    }
-    esp_err_t e = esp_partition_erase_range(statePart(), 0, BLK);
-    if (e != ESP_OK) return nothing(fail(S_ERR_FLASH, e));
     LOG("update: %s saved, put back after the update", s.name);
   }
   ui.step(S_UPD_COPY, versions + " · " + ui.translate(S_UPD_KEEP_ON));
   uint8_t sha[32];
-  f = flashApp(UPDATE_BIN, "", start, len, ui, slot0(), sha);
+  const esp_partition_t * to = hasSlots() ? loaderPart() : slot0();
+  if (hasSlots()) {  // what the slot held is no more
+    std::unique_ptr<SlotStates> all = readStates();
+    all->slot[to->subtype - SLOT_SUBTYPE] = SlotState();
+    if (writeStates(*all) != ESP_OK) return nothing(fail(S_ERR_FLASH, std::string("state")));
+  }
+  f = flashApp(UPDATE_BIN, "", start, len, ui, to, sha);
   if (failed(f)) return nothing(f);
-  esp_err_t e = esp_ota_set_boot_partition(slot0());  // checks the image
+  esp_err_t e;
+  if (hasSlots()) {
+    boot_record_t r;
+    readBootRecord(r);
+    r.trial = to->subtype - SLOT_SUBTYPE;
+    e = writeBootRecord(r);
+  } else
+    e = esp_ota_set_boot_partition(to);  // checks the image
   if (e != ESP_OK) return nothing(fail(S_ERR_VERIFY, e));
-  LOG("update: starting %s from esp0", file.version);
+  LOG("update: starting %s from %s", file.version, to->label);
   startFirmware(LOADER_UPDATE_MAGIC);
 }
 

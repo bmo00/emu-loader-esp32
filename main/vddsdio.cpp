@@ -27,7 +27,8 @@ void fixFlashVoltage() {
   // a new loader running from esp0 (an update) is left alone: the mark would send the restart to the
   // loader partition, the version before. Its starts are restarts of the CPU, which keep the voltage.
   esp_partition_t const * running = esp_ota_get_running_partition();
-  if (!running || running->subtype != ESP_PARTITION_SUBTYPE_APP_FACTORY) return;
+  if (!running || running->subtype == ESP_PARTITION_SUBTYPE_APP_OTA_0) return;
+  if ((REG_READ(RTC_CNTL_STORE0_REG) & 0xFFFFFF00u) == LOADER_UPDATE_MAGIC) return;  // on trial, in a slot
   if (!flashIs3V3()) {
     LOG("flash at 1.8 V and not a known 3.3 V part: left as it is");
     return;

@@ -144,7 +144,7 @@ int NetUi::chooseOffer(ScanResult const & r, int sel) {
       if (on) box(8, y - 3, 304, 14, DARK, SELLINE);
       text(14, y, targetTitle(o.target).substr(0, 10), on ? WHITE : GREY, true);
       // amber: not known to work on this board; red: known not to
-      std::string v = (o.version + (o.prerelease ? " *" : "")).substr(0, 24);
+      std::string v = (o.version + (o.prerelease ? " pre" : "")).substr(0, 24);
       text(80, y, v, o.fit ? tint(o.fit) : on ? WHITE : GREY, true);
       std::string st = t(STATE[o.state]);
       int stX = 306 - (int)latin1(st).size() * 6;

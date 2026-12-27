@@ -433,6 +433,16 @@ void Screen::header(std::string const & right, RGB888 color) {
   }
 }
 
+void Screen::smallLogo(int x, int y, RGB888 back, RGB888 name) {
+  RGB888 c = theme->accent;
+  box(x, y, 26, 20, c, c, 0);
+  box(x + 4, y + 4, 18, 9, back, back, 0);
+  box(x + 4, y + 20, 18, 7, c, c, 0);
+  for (int i = 0; i < 4; ++i) box(x + 6 + i * 4, y + 23, 2, 4, back, back, 0);
+  text(x + 34, y, "EMU", c);
+  text(x + 34, y + 14, "LOADER", name);
+}
+
 std::vector<uint8_t> Screen::bigLogo(int & w, int & h) {
   w = 222;
   h = 28;
