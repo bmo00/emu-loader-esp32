@@ -73,8 +73,7 @@ struct Config {
   std::string emulatorRepo[3] = { "EremusOne/ESPectrum", "EremusOne/CPCESP_alpha", "" };
   // Web installers of the built-in emulators: OFFICIAL_WEB, or empty: not looked for
   std::string emulatorWeb[WEB_COUNT] = { OFFICIAL_WEB[0], OFFICIAL_WEB[1], OFFICIAL_WEB[2] };
-  // extra_emulator1 to extra_emulator16 (emulators.h); given to setExtraEmulators() by load()
-  std::vector<EmulatorInfo> extraEmulators;
+  // extra_emulator1 to extra_emulator32 are kept in emulators() (emulators.h), given to it by load()
   bool updatePrereleases = false;  // update_channel=prerelease: also offer prereleases
   bool updateCheck = false;        // look for new versions of everything when the WiFi mode starts (else when asked)
   bool dbUpdate = true;            // the list of known images with each search of versions (fingerprint.h)

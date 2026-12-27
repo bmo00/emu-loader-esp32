@@ -340,8 +340,8 @@ static void scan() {
       r.offers.insert(r.offers.end(), std::make_move_iterator(o.begin()), std::make_move_iterator(o.end()));
     }
   }
-  // what the database says of each version for this board; nothing of the loader nor of the extra
-  // emulators, which it does not know
+  // what the database says of each version for this board; nothing of the loader, nor of the extra
+  // emulators: what theirs need is not always told by a text in the image
   for (auto & o : r.offers) {
     int e = o.target - 1;
     if (o.target == TARGET_LOADER || e < 0 || e >= (int)emulators().size() || emulators()[e].extra) continue;

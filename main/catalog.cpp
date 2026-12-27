@@ -69,9 +69,9 @@ void createFolders() {
 }
 
 static std::string versionOfStem(std::string const & key, std::string const & stem) {
-  // after the folder name, or the name of an extra emulator ("MyEmu.2.1" in myemu/)
+  // after the name of the emulator ("Amiga 500.1.0" in amiga/) or that of its folder
   const EmulatorInfo * e = findEmulator(key);
-  for (std::string const & name : { key, e ? e->title : key }) {
+  for (std::string const & name : { e ? e->title : key, key }) {
     if (!hasPrefix(stem, name) || stem.size() <= name.size()) continue;
     size_t p = name.size();
     if (isSep(stem[p])) ++p;

@@ -28,11 +28,12 @@ static std::vector<EmulatorInfo> & all() {
 
 std::vector<EmulatorInfo> const & emulators() { return all(); }
 
-void setExtraEmulators(std::vector<EmulatorInfo> const & extra) {
+void setExtraEmulators(std::vector<EmulatorInfo> && extra) {
   std::vector<EmulatorInfo> & list = all();
   list.resize(BUILT_IN);
-  for (auto const & e : extra)
-    if ((int)list.size() < BUILT_IN + MAX_EXTRA_EMULATORS && emulatorIndex(e.key) < 0) list.push_back(e);
+  list.reserve(BUILT_IN + extra.size());
+  for (auto & e : extra)
+    if ((int)list.size() < BUILT_IN + MAX_EXTRA_EMULATORS && emulatorIndex(e.key) < 0) list.push_back(std::move(e));
 }
 
 int emulatorIndex(std::string const & key) {

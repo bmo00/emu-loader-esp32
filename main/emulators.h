@@ -1,5 +1,5 @@
 // The emulators the loader knows: those built in (ESPectrum, CPCESP, MSPX) and up to 16 extra ones
-// described in loader.ini (extra_emulator1 to extra_emulator16). An extra emulator only runs: the loader
+// described in loader.ini (extra_emulator1 to extra_emulator32). An extra emulator only runs: the loader
 // saves and restores its settings like those of the others, but writes none of them. Plain C++,
 // tested on the PC (tests/).
 #pragma once
@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-static const int MAX_EXTRA_EMULATORS = 16;
+static const int MAX_EXTRA_EMULATORS = 32;
 static const int EXTRA_RELEASES = 5;  // releases looked at for each extra one (10 for the built-in ones)
 
 struct EmulatorInfo {
@@ -26,7 +26,7 @@ struct EmulatorInfo {
 // Built-in ones first, in their order, then the extra ones
 std::vector<EmulatorInfo> const & emulators();
 // Replaces the extra ones (loader.ini is read again)
-void setExtraEmulators(std::vector<EmulatorInfo> const & extra);
+void setExtraEmulators(std::vector<EmulatorInfo> && extra);
 // By folder name, not case sensitive; null if it is none of them
 const EmulatorInfo * findEmulator(std::string const & key);
 // Position in emulators(), or -1

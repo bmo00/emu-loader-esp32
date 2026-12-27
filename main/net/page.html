@@ -3233,14 +3233,15 @@
             let to = target,
               crc = r ? r.crc : hex8(crc32(new Uint8Array(await file.arrayBuffer())));
             const known = r ? r.images.filter(i => i.known) : [],
-              title = emulators.find(e => e.key === target).title;
+              mine = emulators.find(e => e.key === target),
+              title = mine.title;
             head.textContent = file.name + ' — ';
             if (known.length) {
               for (const i of known)
                 head.append(
                   el(
                     'span',
-                    ' ' + emulators.find(e => e.key === i.known.emu)?.title + ' ' + i.known.v + ' ',
+                    ' ' + (emulators.find(e => e.key === i.known.emu)?.title || i.known.emu) + ' ' + i.known.v + ' ',
                     i.known.off ? 'ok' : 'known',
                   ),
                   originMark(i.known.o) || '',
@@ -3249,12 +3250,13 @@
                     ? el('span', tr('psram'), 'bad')
                     : '',
                 );
-              const other = known.find(i => i.known.emu !== target);
-              if (other) {
-                const where = emulators.find(e => e.key === other.known.emu);
-                head.append(el('div', tr('otheremu', where.title, title), 'bad'));
+              const other = known.find(i => i.known.emu !== target),
+                where = other && emulators.find(e => e.key === other.known.emu);
+              // an extra emulator may have another folder on this card
+              if (where || (other && !mine.extra)) {
+                head.append(el('div', tr('otheremu', where ? where.title : other.known.emu, title), 'bad'));
                 to = await choice(row, [
-                  [tr('sendto', where.title), where.key, 'main'],
+                  ...(where ? [[tr('sendto', where.title), where.key, 'main']] : []),
                   [tr('sendto', title), target],
                   [tr('skip'), null],
                 ]);

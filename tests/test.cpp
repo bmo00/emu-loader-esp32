@@ -1254,6 +1254,10 @@ static void testFingerprint() {
   CHECK(versionFit("espectrum", "1.4.15", board(4096, true)) == FIT_NO_KEYBOARD &&
         versionFit("espectrum", "1.4.15", board(4096, false)) == FIT_OK);
   CHECK(versionFit("espectrum", "1.0beta1", board(4096, false)) == FIT_OLD_LAYOUT &&
+        versionFit("espectrum", "1.0rc1.hotfix1", board(4096, false)) == FIT_OLD_LAYOUT &&  // "1.0rc1.1"
+        versionFit("espectrum", "villena.1.0rc1", board(4096, false)) == FIT_OLD_LAYOUT &&
+        versionFit("espectrum", "villena.1.0rc1.hotfix1", board(4096, false)) == FIT_OLD_LAYOUT &&
+        versionFit("espectrum", "1.0rc1.hotfix9", board(4096, false)) == FIT_UNKNOWN &&
         versionFit("espectrum", "1.0", board(4096, false)) == FIT_OK);  // 1.0 keeps the partition and does not use it
   CHECK(versionFit("cpcesp", "0.84.1", board(4096, false)) == FIT_OK);
   // MSPX does not read the ZX keyboard of any board, ESPectrum the membrane of an ESPectrum board
@@ -2164,16 +2168,15 @@ static void testExtraEmulators() {
 
   write(SD_ROOT "/loader.ini",
         "extra_emulator1=myemu|My Emu|ZX Spectrum|48K|someone/myemu|full.bin,full_lite.bin:lite\n"
-        "extra_emulator2=other\nextra_emulator3=myemu|again\nextra_emulator17=toomany\nextra_emulator05=zero\nextra_"
-        "emulator16=last\nextra_emulator4=bad name\n");
+        "extra_emulator2=other\nextra_emulator3=myemu|again\nextra_emulator33=toomany\nextra_emulator05=zero\nextra_"
+        "emulator32=last\nextra_emulator4=bad name\n");
   Config c;
   c.load();
   // the web installers of the built-in emulators: given unless loader.ini says otherwise
   CHECK(c.emulatorWeb[0].find("/espectrum/manifest.json") != std::string::npos &&
         c.emulatorWeb[2].find("/mspx/manifest.json") != std::string::npos);
-  CHECK(c.extraEmulators.size() == 4 && emulators().size() == 6 && emulators()[3].key == "myemu" &&
-        emulators()[5].key == "last" && emulators()[4].key == "other" && emulatorIndex("MYEMU") == 3 &&
-        findEmulator("toomany") == nullptr);
+  CHECK(emulators().size() == 6 && emulators()[3].key == "myemu" && emulators()[5].key == "last" &&
+        emulators()[4].key == "other" && emulatorIndex("MYEMU") == 3 && findEmulator("toomany") == nullptr);
   CHECK(c.save() && read(SD_ROOT "/loader.ini").find("extra_emulator1=myemu|My Emu") != std::string::npos);
 
   // the catalogue: its folder, after the built-in ones; the version after its name or its folder
@@ -2187,6 +2190,35 @@ static void testExtraEmulators() {
         m->versions.size() == 2 && m - list.begin() == (int)list.size() - 1);
   CHECK(versionOfId("myemu/My Emu.2606232359") == "2606232359" && versionOfId("myemu/myemu-1.2") == "1.2");
   CHECK(!firmwarePath("myemu/x.bin", true).empty() && firmwarePath("nothing/x.bin", true).empty());
+
+  // the known images of the extra emulators: in a folder with another name too, when theirs is not there
+  const DbEntry * coco = nullptr;
+  for (int i = 0; i < dbCount(); ++i)
+    if (std::string(dbEntry(i).emulator) == "coco" && std::string(dbEntry(i).version) == "0.24.0") coco = &dbEntry(i);
+  CHECK(coco && coco->official && coco->origin == ORIGIN_GITHUB && coco->date == 20261126);
+  auto check = [](const char * id, const uint8_t * sha) {
+    Version v = { id, versionOfId(id), "", STAGE_RELEASE, -1, CHECK_PENDING, nullptr };
+    classify(v, sha);
+    return std::make_pair((int)v.check, v.shown());
+  };
+  CHECK(check("myemu/firmware", coco->sha) == std::make_pair((int)CHECK_OFFICIAL, std::string("0.24.0")));
+  CHECK(check("espectrum/firmware", coco->sha).first == CHECK_MISMATCH);
+  std::vector<EmulatorInfo> more(emulators().begin() + 3, emulators().end());
+  for (const char * line : { "coco|CoCo", "nes|NES", "amiga|Amiga 500" }) {
+    EmulatorInfo e;
+    CHECK(parseExtraEmulator(line, e));
+    more.push_back(e);
+  }
+  std::vector<EmulatorInfo> before(emulators().begin() + 3, emulators().end());
+  setExtraEmulators(std::move(more));
+  CHECK(check("coco/firmware", coco->sha).first == CHECK_OFFICIAL &&
+        check("myemu/firmware", coco->sha).first == CHECK_MISMATCH);
+  const uint8_t changedImage[32] = { 1, 2, 3 };
+  CHECK(check("coco/CoCo.0.24.0", changedImage).first == CHECK_MISMATCH);
+  // a release its author replaces, always with the same name
+  CHECK(check("nes/NES.#last", changedImage) == std::make_pair((int)CHECK_UNKNOWN, std::string("#last")));
+  CHECK(versionOfId("amiga/Amiga 500.build-20261105-8c5ad37") == "build-20261105-8c5ad37");
+  setExtraEmulators(std::move(before));
 
   // offers: the files of the list, the version from the tag, saved with it in the name
   auto release = [](const char * tag, bool pre, std::vector<std::string> names) {

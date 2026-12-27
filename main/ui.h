@@ -116,6 +116,12 @@ private:
                      std::string const & loaded);
 
   Image flags[LANG_COUNT];
-  std::vector<Image> art;              // one per emulator
-  std::vector<std::string> cardLogos;  // the data of the logos read from the card (logos.h)
+  struct Art {              // the logo of an emulator
+    std::string key, data;  // data: the one of the card (logos.h)
+    Image image;
+    bool read = false;
+  };
+  std::vector<Art> art;      // one per emulator
+  std::vector<int> artRead;  // the ones in memory
+  Image const & logo(int n);
 };
