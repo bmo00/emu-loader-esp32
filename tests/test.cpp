@@ -342,10 +342,10 @@ static void testConfig() {
   Config fresh;
   CHECK(c.videoSync == fresh.videoSync && c.compositeSync == fresh.compositeSync &&
         c.joystickSync == fresh.joystickSync && c.easterEggs == fresh.easterEggs &&
-        c.startMsgOff == fresh.startMsgOff && c.loaderOffer == fresh.loaderOffer &&
-        c.updateCheck == fresh.updateCheck && c.updatePrereleases == fresh.updatePrereleases &&
-        c.bluetooth == fresh.bluetooth && c.screensaver == fresh.screensaver && c.ftp == fresh.ftp &&
-        c.filter == fresh.filter);
+        c.startMsgOff == fresh.startMsgOff && c.audioIn == fresh.audioIn && c.audioOn == fresh.audioOn &&
+        c.loaderOffer == fresh.loaderOffer && c.updateCheck == fresh.updateCheck &&
+        c.updatePrereleases == fresh.updatePrereleases && c.bluetooth == fresh.bluetooth &&
+        c.screensaver == fresh.screensaver && c.ftp == fresh.ftp && c.filter == fresh.filter);
   for (int e = 0; e < 3; ++e)
     CHECK(c.emulatorWeb[e] == fresh.emulatorWeb[e] && c.emulatorRepo[e] == fresh.emulatorRepo[e]);
 
@@ -445,6 +445,34 @@ static void testConfig() {
   CHECK(emulatorHasEasterEgg("espectrum", "1.5") && !emulatorHasEasterEgg("espectrum", "1.5.rc6") &&
         !emulatorHasEasterEgg("espectrum", "1.4.15") && emulatorHasEasterEgg("cpcesp", "1.0") &&
         !emulatorHasEasterEgg("cpcesp", "0.90.pr9") && !emulatorHasEasterEgg("mspx", "0.1"));
+  // the audio input: from which version, and how each one keeps that it is on
+  CHECK(emulatorAudioInput("espectrum", "1.4.pr5.1") == AUDIO_INPUT_NONE &&
+        emulatorAudioInput("espectrum", "1.4.pr6") == AUDIO_INPUT_TEXT &&
+        emulatorAudioInput("espectrum", "1.4.15") == AUDIO_INPUT_TEXT &&
+        emulatorAudioInput("espectrum", "1.5.pr3") == AUDIO_INPUT_TEXT &&
+        emulatorAudioInput("espectrum", "1.5.pr4") == AUDIO_INPUT_NUMBER &&
+        emulatorAudioInput("espectrum", "1.5") == AUDIO_INPUT_NUMBER);
+  CHECK(emulatorAudioInput("cpcesp", "0.90.pr9") == AUDIO_INPUT_NONE &&
+        emulatorAudioInput("cpcesp", "1.0.rc1") == AUDIO_INPUT_NUMBER &&
+        emulatorAudioInput("mspx", "0.1.alpha") == AUDIO_INPUT_NONE &&
+        emulatorAudioInput("extra", "1.0") == AUDIO_INPUT_NONE);
+  {
+    // only the pins of the list; one of the second PS/2 port takes it from the loader
+    write(SD_ROOT "/loader.ini", "audio_in=39\naudio_on=1\n");
+    Config a;
+    a.load();
+    CHECK(a.audioIn == 39 && a.audioOn && a.ps2Port2);
+    a.audioIn = 26;
+    a.audioOn = false;
+    CHECK(a.save());
+    Config b;
+    b.load();
+    CHECK(b.audioIn == 26 && !b.audioOn && !b.ps2Port2);
+    write(SD_ROOT "/loader.ini", "audio_in=5\n");
+    Config d;
+    d.load();
+    CHECK(d.audioIn == 0 && d.ps2Port2);
+  }
   {
     // the boot keys of each emulator: ESPectrum 1 VGA 60 Hz, 2 VGA 50 Hz, 3 CRT, Q 4:3; CPCESP as the loader
     int mode = -1, aspect = -1;
@@ -1983,8 +2011,14 @@ static void testTextWidths() {
     fits("no images hint", l, STRINGS[S_NO_BIN_HINT][l], 52);
     // options, from x 106: checkboxes, their text from x 122 to 318; values, right-aligned at 312 (the
     // longest one of the row, "< ... >" while the picture moves), with a space before
-    for (Str s : { S_SHORT_LOG, S_SHORT_SYNC, S_SHORT_CSYNC, S_SHORT_VERIFY, S_SHORT_JOYSYNC, S_SHORT_RSTOFF,
-                   S_SHORT_BOARD_SYNC, S_SHORT_STARTMSG, S_SHORT_FTP, S_SHORT_LOADER_OFFER, S_SHORT_UPDATE_CHECK,
+    // the integrations scroll, with a bar at the right: up to x 304
+    for (Str s : { S_SHORT_SYNC, S_SHORT_AUDIO_ON, S_SHORT_JOYSYNC, S_BT_SHARE, S_SHORT_BOARD_SYNC, S_SHORT_STARTMSG,
+                   S_SHORT_RSTOFF })
+      fits("integration", l, STRINGS[s][l], (304 - 122) / 6);
+    fits("integration", l, std::string(STRINGS[S_SHORT_AUDIO_IN][l]) + " GPIO 34", (302 - 106) / 6);
+    for (Str s : { S_SEC_VIDEO, S_GROUP_AUDIO, S_GROUP_PADS, S_GROUP_BOARD, S_GROUP_ROMS })
+      fits("group", l, STRINGS[s][l], 28);
+    for (Str s : { S_SHORT_LOG, S_SHORT_CSYNC, S_SHORT_VERIFY, S_SHORT_FTP, S_SHORT_LOADER_OFFER, S_SHORT_UPDATE_CHECK,
                    S_SHORT_DB_UPDATE, S_SHORT_PRERELEASES })
       fits("option", l, STRINGS[s][l], (318 - 122) / 6);
     std::string off = STRINGS[S_OFF][l];
@@ -2029,7 +2063,7 @@ static void testTextWidths() {
     fits("title", l, STRINGS[S_FIRST_LANG_TITLE][l], 40);
     fits("first language help", l, STRINGS[S_FIRST_LANG_HELP][l], 53);
     fits("first language time", l, fill(STRINGS[S_FIRST_LANG_LEFT][l], "10"), 46);
-    for (Str s : { S_SEC_GENERAL, S_SEC_VIDEO, S_SEC_EMULATORS, S_SEC_UPDATES, S_SEC_BLUETOOTH, S_SEC_FTP })
+    for (Str s : { S_SEC_GENERAL, S_SEC_VIDEO, S_SEC_INTEGRATIONS, S_SEC_UPDATES, S_SEC_BLUETOOTH, S_SEC_FTP })
       fits("section", l, STRINGS[s][l], 40);
     fits("option", l, STRINGS[S_H_BLUETOOTH][l], (288 - 26) / 6);
     // the options of the FTP server: the label and its value, from x 106 to 312
@@ -2039,12 +2073,13 @@ static void testTextWidths() {
     fits("FTP user", l, std::string(STRINGS[S_FTP_USER][l]) + " " + STRINGS[S_FTP_ANY][l], (312 - 106) / 6);
     fits("FTP password", l, std::string(STRINGS[S_FTP_PASSWORD][l]) + " " + STRINGS[S_FTP_NONE][l], (312 - 106) / 6);
     // what each option does: up to four lines of 34, cut between words
-    for (Str s : { S_HELP_LANGUAGE,   S_HELP_AUTOBOOT,     S_HELP_LOG,          S_HELP_HELP_LINK,    S_HELP_THEME,
-                   S_HELP_MENU,       S_HELP_SAVER,        S_HELP_SCAN,         S_HELP_SYNC,         S_HELP_CSYNC,
-                   S_HELP_CENTER,     S_HELP_VERIFY,       S_HELP_JOYSYNC,      S_HELP_RSTOFF,       S_HELP_BOARD_SYNC,
-                   S_HELP_STARTMSG,   S_HELP_ROMS,         S_HELP_BLUETOOTH,    S_HELP_FTP,          S_HELP_FTP_ACCESS,
-                   S_HELP_FTP_USER,   S_HELP_FTP_PASSWORD, S_HELP_LOADER_OFFER, S_HELP_UPDATE_CHECK, S_HELP_DB_UPDATE,
-                   S_HELP_PRERELEASES }) {
+    for (Str s : { S_HELP_LANGUAGE,    S_HELP_AUTOBOOT,     S_HELP_LOG,          S_HELP_HELP_LINK,    S_HELP_THEME,
+                   S_HELP_MENU,        S_HELP_SAVER,        S_HELP_SCAN,         S_HELP_SYNC,         S_HELP_CSYNC,
+                   S_HELP_CENTER,      S_HELP_VERIFY,       S_HELP_JOYSYNC,      S_HELP_RSTOFF,       S_HELP_BOARD_SYNC,
+                   S_HELP_STARTMSG,    S_HELP_ROMS,         S_HELP_BLUETOOTH,    S_HELP_FTP,          S_HELP_FTP_ACCESS,
+                   S_HELP_FTP_USER,    S_HELP_FTP_PASSWORD, S_HELP_LOADER_OFFER, S_HELP_UPDATE_CHECK, S_HELP_DB_UPDATE,
+                   S_HELP_PRERELEASES, S_HELP_BT_ON,        S_HELP_BT_SHARE,     S_HELP_INTEGRATIONS, S_HELP_AUDIO_IN,
+                   S_HELP_AUDIO_ON }) {
       std::string all = latin1(STRINGS[s][l]);
       int lines = 0;
       for (; !all.empty(); ++lines) {
@@ -2059,13 +2094,12 @@ static void testTextWidths() {
     fits("state of FTP", l, NSTRINGS[N_FTP_CLIENT][l], 29);
     fits("bluetooth row", l, std::string(STRINGS[S_BT_PAIR][l]) + " 60 s", (300 - 44) / 6);
     fits("bluetooth row", l, STRINGS[S_BT_NONE][l], (300 - 44) / 6);
-    fits("bluetooth row", l, std::string("Bluetooth ") + STRINGS[S_BT_STARTING][l], (300 - 44) / 6);
     fits("bluetooth pad", l, std::string(STRINGS[S_BT_CONNECTED][l]) + " (2)",
          (300 - 16 - 44) / 6 - 24 - 1);  // and its battery
     fits("bluetooth pad", l, STRINGS[S_BT_NOT_CONNECTED][l], (300 - 44) / 6 - 24 - 1);
-    fits("bluetooth row", l, STRINGS[S_BT_SHARE][l], (300 - 44) / 6);
     fits("bluetooth heading", l, STRINGS[S_BT_PAIRED][l], 48);
-    for (Str s : { S_BT_PAIR_HINT, S_BT_FAILED }) fits("bluetooth state", l, STRINGS[s][l], 53);
+    for (Str s : { S_BT_PAIR_HINT, S_BT_FAILED, S_BT_STARTING, S_BT_OFF })
+      fits("bluetooth state", l, STRINGS[s][l], 53);
     fits("question", l, STRINGS[S_BT_Q_FORGET][l], 33);
     for (Str s : { S_Q_FORCE, S_BT_Q_RESTART, S_FTP_Q_ANON })
       fits("question over two lines", l, STRINGS[s][l], 2 * 44 - 10);

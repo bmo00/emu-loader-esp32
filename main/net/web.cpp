@@ -24,6 +24,7 @@
 
 #include "bigstack.h"
 #include "binfile.h"
+#include "board.h"
 #include "cardfile.h"
 #include "catalog.h"
 #include "config.h"
@@ -34,6 +35,7 @@
 #include "fingerprint.h"
 #include "ftpserver.h"
 #include "github.h"
+#include "input.h"
 #include "logger.h"
 #include "logos.h"
 #include "screen.h"
@@ -55,9 +57,9 @@ extern const char PAGE_END[] asm("_binary_page_html_gz_end");
 
 static httpd_handle_t server = nullptr;
 static Lang language = LANG_EN;
-static std::string boardName;
+static std::string runningOn;
 
-void webSetBoard(std::string const & name) { boardName = name; }
+void webSetBoard(std::string const & name) { runningOn = name; }
 static int psramKB = -1;
 void webSetPsram(int kb) { psramKB = kb; }
 static Config * settings = nullptr;
@@ -235,7 +237,7 @@ static esp_err_t info(httpd_req_t * r) {
   }
   cardUnlock();
   std::string s =
-      "{\"version\":" + jsonString(esp_ota_get_app_description()->version) + ",\"board\":" + jsonString(boardName) +
+      "{\"version\":" + jsonString(esp_ota_get_app_description()->version) + ",\"board\":" + jsonString(runningOn) +
       ",\"psram\":" + decimal(psramKB) + ",\"network\":" + (network.empty() ? std::string("null") : network) +
       ",\"loaded\":" + jsonString(loaded) + ",\"shots\":" + decimal(shots) + ",\"lang\":\"" + LANG_CODE[language] +
       "\",\"free\":" + decimal(space.free) + ",\"total\":" + decimal(space.total) + ",\"emulators\":[";
@@ -1396,6 +1398,16 @@ static esp_err_t roms(httpd_req_t * r) {
   return json(r, "{}");
 }
 
+// The GPIOs the audio input can have here: the one of the board, or those to choose from
+static std::string audioPins(Config const & c) {
+  std::string s;
+  int fixed = audioInputPin(hostBoard.board);
+  if (fixed) return decimal(fixed);
+  for (int pin : AUDIO_PINS)
+    if (pin < 26 || pin > 27 || pin == c.audioIn || !inputPort1Used()) s += (s.empty() ? "" : ",") + decimal(pin);
+  return s;
+}
+
 // The settings of loader.ini that make sense from the page (not the network: it is in use)
 static std::string settingsJson(Config const & c) {
   return std::string("{\"language\":\"") + LANG_CODE[c.lang] + "\",\"theme\":\"" + THEME_KEYS[c.theme] +
@@ -1404,6 +1416,8 @@ static std::string settingsJson(Config const & c) {
          ",\"video_sync\":" + (c.videoSync ? "1" : "0") + ",\"joystick_sync\":" + (c.joystickSync ? "1" : "0") +
          ",\"reset_button_off\":" + (c.resetButtonOff ? "1" : "0") + ",\"easter_eggs\":" + (c.easterEggs ? "1" : "0") +
          ",\"board_sync\":" + (c.boardSync ? "1" : "0") + ",\"start_msg_off\":" + (c.startMsgOff ? "1" : "0") +
+         ",\"audio_in\":" + decimal(audioInputPin(hostBoard.board) ? audioInputPin(hostBoard.board) : c.audioIn) +
+         ",\"audio_on\":" + (c.audioOn ? "1" : "0") + ",\"audio_pins\":[" + audioPins(c) + "]" +
          ",\"loader_offer\":" + (c.loaderOffer ? "1" : "0") + ",\"csync\":" + (c.compositeSync ? "1" : "0") +
          ",\"wifi_start\":" + (c.wifiStart ? "1" : "0") + ",\"wifi_menu\":" + (bigStacksInPsram() ? "1" : "0") +
          ",\"bluetooth\":" + (c.bluetooth ? "1" : "0") + ",\"bluetooth_share\":" + (c.bluetoothShare ? "1" : "0") +
@@ -1460,6 +1474,10 @@ static esp_err_t settingsApi(httpd_req_t * r) {
     flag("board_sync", c.boardSync);
     flag("start_msg_off", c.startMsgOff);
     if (!c.boardSync) c.startMsgOff = false;  // only with the board told (config.h)
+    std::string pin = query(r, "audio_in");
+    for (int p : AUDIO_PINS)
+      if (!pin.empty() && atoi(pin.c_str()) == p) c.audioIn = p;
+    flag("audio_on", c.audioOn);
     flag("loader_offer", c.loaderOffer);
     flag("update_check", c.updateCheck);
     flag("db_update", c.dbUpdate);

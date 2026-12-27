@@ -22,9 +22,9 @@ public:
   // Language, checkboxes and values of loader.ini; changes them in place (the picture moves at once)
   void options(Config & c);
   void firstLanguage(Config & c);  // the first start: the language, by its flag
-  // Bluetooth pads (bt.h): on or off, pair one, the pads paired and forget one; from the options
-  // or with B. Turning Bluetooth on or off saves loader.ini and restarts the menu.
-  void bluetooth(Config & c);
+  // Bluetooth devices (bt.h): pair one, those paired and forget one; from the options or with B. It is
+  // turned on and off in the options
+  void bluetooth();
   void info(struct BoardInfo const & board, int emulators, int versions);  // with I (info.cpp)
   // The custom ROMs of ESPectrum (customrom.h): one per place, chosen on the card; from the options or
   // with R

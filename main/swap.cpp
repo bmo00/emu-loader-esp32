@@ -16,6 +16,7 @@
 #include "nvsopen.h"
 
 #include "binfile.h"
+#include "board.h"
 #include "bt.h"
 #include "btshare.h"
 #include "cardfile.h"
@@ -858,6 +859,46 @@ static void syncEasterEgg(Version const & version) {
   syncU8(version, "egg", 1, emulatorHasEasterEgg(emulatorKey(version.id).c_str(), version.shown()));
 }
 
+// Writes the on/off setting `key` of an emulator, kept as the text "true"/"false" or as a number: as the
+// emulator wrote it, when only one of the two is there; `asText` when there is none, or both (as
+// earlier loaders left 1.5.pr3)
+static void syncFlag(Version const & version, const char * key, bool value, bool asText) {
+  std::string emulator = emulatorKey(version.id);
+  const char * space = videoSpace(emulator, version.shown());
+  if (!space || nvsBegin() != ESP_OK) return;
+  int texts = 0, numbers = 0;
+  for (nvs_iterator_t it = nvs_entry_find("nvs", space, NVS_TYPE_ANY); it; it = nvs_entry_next(it)) {
+    nvs_entry_info_t info;
+    nvs_entry_info(it, &info);
+    if (strcmp(info.key, key) != 0) continue;
+    if (info.type == NVS_TYPE_STR) ++texts;
+    if (info.type == NVS_TYPE_U8) ++numbers;
+  }
+  bool text = texts && !numbers ? true : numbers && !texts ? false : asText;
+  const char * wanted = value ? "true" : "false";
+  nvs_handle_t h;
+  if (nvs_open_from_partition("nvs", space, NVS_READWRITE, &h) == ESP_OK) {
+    bool there = false;  // what is written already says so
+    if (texts + numbers == 1) {
+      char old[8] = "";
+      size_t len = sizeof(old);
+      uint8_t number = !value;
+      there = text ? nvs_get_str(h, key, old, &len) == ESP_OK && strcmp(old, wanted) == 0
+                   : nvs_get_u8(h, key, &number) == ESP_OK && (number != 0) == value;
+    }
+    if (!there) {
+      // every copy goes (nvs_erase_key takes one of any type each time), then the one of its type
+      for (int i = 0; i < 8 && nvs_erase_key(h, key) == ESP_OK; ++i) continue;
+      esp_err_t e = text ? nvs_set_str(h, key, wanted) : nvs_set_u8(h, key, value);
+      if (e == ESP_OK) e = nvs_commit(h);
+      LOG("%s %s: %d as text and %d as number before, now %s as %s, %s", emulator.c_str(), key, texts, numbers, wanted,
+          text ? "text" : "number", errName(e).c_str());
+    }
+    nvs_close(h);
+  }
+  nvsEnd();
+}
+
 // The start message of the emulators (logo, Patreon link and a countdown of some seconds), shown until
 // it is seen once: StartMsg off. ESPectrum has it from 1.2, CPCESP and MSPX in all their versions. Each
 // version keeps it its own way: ESPectrum 1.2 to 1.5.pr3 as the text "true"/"false" (in "storage" up
@@ -870,47 +911,39 @@ static void syncStartMsg(Version const & version) {
   std::string emulator = emulatorKey(version.id);
   bool espectrum = emulator == "espectrum";
   if (espectrum && versionBefore(version.shown(), "1.2")) return;
+  bool text = espectrum ? versionBefore(version.shown(), "1.5.pr4") : emulator == "cpcesp";
+  syncFlag(version, "StartMsg", false, text);
+}
+
+// The audio input of the emulators (tapes from a player): its GPIO (AudioInGPIO, 0 none), and with
+// audio_on that they listen to it from their start (AudioInMode); without it, that is left as it is
+// (Shift+F2 in them). On a board with the socket its GPIO, where the emulator has none; on the others the
+// one chosen (audio_in). Not over a pin the emulator uses: its reset button, or its second PS/2 device.
+static void syncAudioInput(Version const & version, LaunchSettings const & s) {
+  std::string emulator = emulatorKey(version.id);
+  AudioInput kind = emulatorAudioInput(emulator.c_str(), version.shown());
+  int fixed = audioInputPin(hostBoard.board), pin = fixed ? (s.boardSync || s.audioOn ? fixed : 0) : s.audioIn;
   const char * space = videoSpace(emulator, version.shown());
-  if (!space || nvsBegin() != ESP_OK) return;
-  int texts = 0, numbers = 0;
-  bool off = true;  // what is written already says off
-  for (nvs_iterator_t it = nvs_entry_find("nvs", space, NVS_TYPE_ANY); it; it = nvs_entry_next(it)) {
-    nvs_entry_info_t info;
-    nvs_entry_info(it, &info);
-    if (strcmp(info.key, "StartMsg") != 0) continue;
-    if (info.type == NVS_TYPE_STR) ++texts;
-    if (info.type == NVS_TYPE_U8) ++numbers;
-  }
-  bool text;
-  if (texts && !numbers)
-    text = true;
-  else if (numbers && !texts)
-    text = false;
-  else if (espectrum)  // none written, or both (as earlier loaders left 1.5.pr3)
-    text = versionBefore(version.shown(), "1.5.pr4");
-  else
-    text = emulator == "cpcesp";  // CPCESP as text, MSPX as a number
+  if (kind == AUDIO_INPUT_NONE || !pin || !space || nvsBegin() != ESP_OK) return;
+  bool busy = false;
   nvs_handle_t h;
   if (nvs_open_from_partition("nvs", space, NVS_READWRITE, &h) == ESP_OK) {
-    if (texts + numbers == 1) {
-      char value[8] = "";
-      size_t len = sizeof(value);
-      uint8_t number = 1;
-      off = text ? nvs_get_str(h, "StartMsg", value, &len) == ESP_OK && strcmp(value, "false") == 0
-                 : nvs_get_u8(h, "StartMsg", &number) == ESP_OK && number == 0;
-    } else
-      off = false;
-    if (!off) {
-      // every copy goes (nvs_erase_key takes one of any type each time), then the one of its type
-      for (int i = 0; i < 8 && nvs_erase_key(h, "StartMsg") == ESP_OK; ++i) continue;
-      esp_err_t e = text ? nvs_set_str(h, "StartMsg", "false") : nvs_set_u8(h, "StartMsg", 0);
+    uint8_t old = 0, button = 0, second = 0;
+    nvs_get_u8(h, "AudioInGPIO", &old);
+    nvs_get_u8(h, "rst_button", &button);
+    nvs_get_u8(h, "PS2Dev2", &second);
+    busy = !fixed && (button == pin || (second && (pin == 26 || pin == 27)));
+    if (busy)
+      LOG("audio input %s: GPIO %d is in use (rst_button %d, PS2Dev2 %d)", emulator.c_str(), pin, button, second);
+    else if (fixed ? old == 0 : old != pin) {
+      esp_err_t e = nvs_set_u8(h, "AudioInGPIO", pin);
       if (e == ESP_OK) e = nvs_commit(h);
-      LOG("%s StartMsg: %d as text and %d as number before, now %s, %s", emulator.c_str(), texts, numbers,
-          text ? "\"false\"" : "0", errName(e).c_str());
+      LOG("audio input %s: AudioInGPIO %d -> %d, %s", emulator.c_str(), old, pin, errName(e).c_str());
     }
     nvs_close(h);
   }
   nvsEnd();
+  if (s.audioOn && !busy) syncFlag(version, "AudioInMode", true, kind == AUDIO_INPUT_TEXT);
 }
 
 // csync: the sync of the emulator in its CRT modes, both pulses on the HSync pin (SCART)
@@ -1019,6 +1052,7 @@ static void writeSettings(Version const & version, SwapUi & ui, LaunchSettings c
   if (s.resetButtonOff) syncResetButton(version);
   if (s.easterEggs) syncEasterEgg(version);
   if (s.startMsgOff) syncStartMsg(version);
+  syncAudioInput(version, s);  // after the pins of the board, the second PS/2 device and the reset button
   // without PSRAM always: the Bluetooth of the emulator goes off there, whatever the options say
   if (s.bluetooth || hostBoard.psramKB == 0)
     syncBluetooth(version);

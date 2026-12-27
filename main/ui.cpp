@@ -12,6 +12,7 @@
 #include "freertos/task.h"
 
 #include "bigstack.h"
+#include "board.h"
 #include "bt.h"
 #include "customrom.h"
 #include "demo.h"
@@ -1087,13 +1088,17 @@ void Ui::options(Config & c) {
     CSYNC,
     CENTER_X,
     CENTER_Y,
-    BLUETOOTH,
+    BT_ON_OFF,
+    BT_DEVICES,
     FTP_ACCESS,
     FTP_USER,
     FTP_PASSWORD,
     BOARD_SYNC,
+    BT_SHARE,
     WIFI_START,
     STARTMSG,
+    AUDIO_IN,
+    AUDIO_ON,
     ROMS,
     HELP,
     SLOTS
@@ -1104,8 +1109,11 @@ void Ui::options(Config & c) {
     Str label, help;  // short, in the list; what it does, in the box below
     Id id;
     bool * flag;  // CHECK: the setting it turns on and off
+    Str group;    // the name over it, in a section with groups
+    Line(int section, Kind kind, Str label, Str help, Id id, bool * flag, Str group = S_COUNT)
+        : section(section), kind(kind), label(label), help(help), id(id), flag(flag), group(group) {}
   };
-  static const Str SECTIONS[] = { S_SEC_GENERAL,   S_SEC_LOOK, S_SEC_VIDEO,  S_SEC_EMULATORS,
+  static const Str SECTIONS[] = { S_SEC_GENERAL,   S_SEC_LOOK, S_SEC_VIDEO,  S_SEC_INTEGRATIONS,
                                   S_SEC_BLUETOOTH, S_SEC_FTP,  S_SEC_UPDATES };
   const int SECTION_COUNT = sizeof(SECTIONS) / sizeof(SECTIONS[0]);
   const Line LINES[] = {
@@ -1118,17 +1126,22 @@ void Ui::options(Config & c) {
     { 1, VALUE, S_OPT_MENU, S_HELP_MENU, MENU, nullptr },
     { 1, VALUE, S_OPT_SAVER, S_HELP_SAVER, SAVER, nullptr },
     { 2, VALUE, S_SHORT_SCAN, S_HELP_SCAN, SCAN, nullptr },
-    { 2, CHECK, S_SHORT_SYNC, S_HELP_SYNC, NONE, &c.videoSync },
     { 2, CHECK, S_SHORT_CSYNC, S_HELP_CSYNC, CSYNC, &c.compositeSync },
     { 2, VALUE, S_SHORT_CENTER_X, S_HELP_CENTER, CENTER_X, nullptr },
     { 2, VALUE, S_SHORT_CENTER_Y, S_HELP_CENTER, CENTER_Y, nullptr },
-    { 3, CHECK, S_SHORT_VERIFY, S_HELP_VERIFY, NONE, &c.verify },
-    { 3, CHECK, S_SHORT_JOYSYNC, S_HELP_JOYSYNC, NONE, &c.joystickSync },
-    { 3, CHECK, S_SHORT_RSTOFF, S_HELP_RSTOFF, NONE, &c.resetButtonOff },
-    { 3, CHECK, S_SHORT_BOARD_SYNC, S_HELP_BOARD_SYNC, BOARD_SYNC, &c.boardSync },
-    { 3, CHECK, S_SHORT_STARTMSG, S_HELP_STARTMSG, STARTMSG, &c.startMsgOff },
-    { 3, LINK, S_H_ROMS, S_HELP_ROMS, ROMS, nullptr },
-    { 4, LINK, S_H_BLUETOOTH, S_HELP_BLUETOOTH, BLUETOOTH, nullptr },
+    // what the loader sets up in ESPectrum, CPCESP and MSPX: their settings (swap.cpp, writeSettings), and the ROMs
+    // that ESPectrum is flashed with. In groups, each one under its name
+    { 3, CHECK, S_SHORT_SYNC, S_HELP_SYNC, NONE, &c.videoSync, S_SEC_VIDEO },
+    { 3, VALUE, S_SHORT_AUDIO_IN, S_HELP_AUDIO_IN, AUDIO_IN, nullptr, S_GROUP_AUDIO },
+    { 3, CHECK, S_SHORT_AUDIO_ON, S_HELP_AUDIO_ON, AUDIO_ON, &c.audioOn, S_GROUP_AUDIO },
+    { 3, CHECK, S_SHORT_JOYSYNC, S_HELP_JOYSYNC, NONE, &c.joystickSync, S_GROUP_PADS },
+    { 3, CHECK, S_SHORT_BOARD_SYNC, S_HELP_BOARD_SYNC, BOARD_SYNC, &c.boardSync, S_GROUP_BOARD },
+    { 3, CHECK, S_SHORT_STARTMSG, S_HELP_STARTMSG, STARTMSG, &c.startMsgOff, S_GROUP_BOARD },
+    { 3, CHECK, S_SHORT_RSTOFF, S_HELP_RSTOFF, NONE, &c.resetButtonOff, S_GROUP_BOARD },
+    { 3, LINK, S_H_ROMS, S_HELP_ROMS, ROMS, nullptr, S_GROUP_ROMS },
+    { 4, CHECK, S_SEC_BLUETOOTH, S_HELP_BT_ON, BT_ON_OFF, &c.bluetooth },
+    { 4, CHECK, S_BT_SHARE, S_HELP_BT_SHARE, BT_SHARE, &c.bluetoothShare },
+    { 4, LINK, S_H_BLUETOOTH, S_HELP_BLUETOOTH, BT_DEVICES, nullptr },
     { 5, CHECK, S_WIFI_START, S_HELP_WIFI_START, WIFI_START, &c.wifiStart },
     { 5, CHECK, S_SHORT_FTP, S_HELP_FTP, NONE, &c.ftp },
     { 5, VALUE, S_FTP_ACCESS, S_HELP_FTP_ACCESS, FTP_ACCESS, nullptr },
@@ -1136,10 +1149,13 @@ void Ui::options(Config & c) {
     { 5, VALUE, S_FTP_PASSWORD, S_HELP_FTP_PASSWORD, FTP_PASSWORD, nullptr },
     { 6, CHECK, S_SHORT_LOADER_OFFER, S_HELP_LOADER_OFFER, NONE, &c.loaderOffer },
     { 6, CHECK, S_SHORT_UPDATE_CHECK, S_HELP_UPDATE_CHECK, NONE, &c.updateCheck },
-    { 6, CHECK, S_SHORT_DB_UPDATE, S_HELP_DB_UPDATE, NONE, &c.dbUpdate },
     { 6, CHECK, S_SHORT_PRERELEASES, S_HELP_PRERELEASES, NONE, &c.updatePrereleases },
+    { 6, CHECK, S_SHORT_DB_UPDATE, S_HELP_DB_UPDATE, NONE, &c.dbUpdate },
+    { 6, CHECK, S_SHORT_VERIFY, S_HELP_VERIFY, NONE, &c.verify },
   };
   const int COUNT = sizeof(LINES) / sizeof(LINES[0]), TOP = 30, STEP = 18, RX = 106;
+  const int GROUPS = 3;  // the section with groups: more lines than fit, so it scrolls
+  int first = 0;         // its first line on the screen
   static const int AUTOBOOT_STEPS[] = { 0, 1, 2, 3, 5, 10, 15, 30 };
   static const int SAVER_STEPS[] = { 0, 1, 2, 5, 10, 15, 30, 60 };
   bool crt = VIDEO_SIGNAL[mode].w > 320;  // the position only moves the picture in the CRT modes
@@ -1175,9 +1191,15 @@ void Ui::options(Config & c) {
     }
     c.save();  // both at once: the password is in the flash already
   };
+  const int boardAudio = audioInputPin(hostBoard.board);
   auto usable = [&](Line const & l) {
     if (l.id == CENTER_X || l.id == CENTER_Y) return crt;
     if (l.id == STARTMSG) return c.boardSync;
+    if (l.id == AUDIO_IN) return !boardAudio;  // the socket of the board: nothing to choose
+    if (l.id == AUDIO_ON) return boardAudio || c.audioIn;
+    // not without PSRAM: every emulator with Bluetooth needs it (swap.cpp)
+    if (l.id == BT_SHARE) return c.bluetooth && hostBoard.psramKB != 0;
+    if (l.id == BT_DEVICES) return c.bluetooth;
     if (l.id == WIFI_START) return bigStacksInPsram();
     if (l.id == FTP_USER || l.id == FTP_PASSWORD) return ftpWithUser();
     return true;
@@ -1194,13 +1216,23 @@ void Ui::options(Config & c) {
     for (auto const & l : LINES) n += l.section == section && shown(l);
     return n;
   };
+  // in the section with groups: where a line goes, from the first one on the screen, -1 when it does not fit.
+  // The name of its group goes over the first line of each one, and over the first on the screen
+  auto named = [&](int i) { return i == first || LINES[i].group != LINES[i - 1].group; };
+  auto place = [&](int i) {
+    int y = TOP - 4;
+    for (int j = first; j <= i; ++j) y += 17 + (named(j) ? 14 : 0);
+    return i < first || y > 153 ? -1 : y - 17 + 4;
+  };
   // one line of the right side, over its own background
   auto row = [&](int i) {
     Line const & l = LINES[i];
-    int y = TOP + (i - firstOf(l.section)) * STEP;
+    bool groups = l.section == GROUPS;
+    int y = groups ? place(i) : TOP + (i - firstOf(l.section)) * STEP, right = groups ? 302 : 312;
+    if (y < 0) return;
     bool position = l.id == CENTER_X || l.id == CENTER_Y;
     bool on = inside && (moving ? position : i == sel), can = usable(l);
-    box(RX - 4, y - 4, 320 - RX, 17, on ? DARK : BLACK, on ? SELLINE : BLACK, on ? 1 : 0);
+    box(RX - 4, y - 4, right + 8 - RX, 17, on ? DARK : BLACK, on ? SELLINE : BLACK, on ? 1 : 0);
     RGB888 fg = on ? SELTEXT : can ? WHITE : DIM;
     if (l.kind == CHECK) {
       checkbox(RX, y, *l.flag && can, can);
@@ -1209,7 +1241,7 @@ void Ui::options(Config & c) {
     }
     if (l.kind == LINK) {
       text(RX, y + 1, tr(l.label), fg, true);
-      triangle(306, y + 5, 1, on ? SELTEXT : CYAN);
+      triangle(right - 6, y + 5, 1, on ? SELTEXT : can ? CYAN : DIM);
       return;
     }
     int lx = RX;
@@ -1231,6 +1263,8 @@ void Ui::options(Config & c) {
       v = c.screensaver ? format(tr(S_MINUTES), c.screensaver) : tr(S_OFF);
     else if (l.id == SCAN)
       v = format("%d s", c.scanSeconds);
+    else if (l.id == AUDIO_IN)
+      v = boardAudio || c.audioIn ? format("GPIO %d", boardAudio ? boardAudio : c.audioIn) : tr(S_OFF);
     else if (l.id == FTP_ACCESS)
       v = tr(ftpWithUser() ? S_FTP_WITH_USER : S_FTP_ANONYMOUS);
     else if (l.id == FTP_USER)
@@ -1240,7 +1274,7 @@ void Ui::options(Config & c) {
     else
       v = format("%+d", l.id == CENTER_X ? c.centerX : c.centerY);
     if (moving && position) v = "< " + v + " >";
-    text(312 - (int)latin1(v).size() * 6, y + 1, v, on ? SELTEXT : can ? CYAN : DIM, true);
+    text(right - (int)latin1(v).size() * 6, y + 1, v, on ? SELTEXT : can ? CYAN : DIM, true);
   };
   // the sections, the one in use lit; less so while the arrows are on its options
   auto sections = [&]() {
@@ -1253,16 +1287,17 @@ void Ui::options(Config & c) {
   };
   // what the selected option does, in the box below the options
   auto helpBox = [&]() {
-    if (!inside) {
-      box(RX - 4, 146, 320 - RX - 2, 62, BLACK, BLACK, 0);
+    // on the name of the integrations: which emulators have them
+    bool note = !inside && SECTIONS[section] == S_SEC_INTEGRATIONS;
+    if (!inside && !note) {
+      box(RX - 4, 155, 320 - RX - 2, 53, BLACK, BLACK, 0);
       return;
     }
-    Line const & l = LINES[sel];
-    box(RX - 4, 146, 320 - RX - 2, 62, PANEL, DIM);
-    std::string h = tr(l.help);
+    box(RX - 4, 155, 320 - RX - 2, 53, PANEL, DIM);
+    std::string h = tr(note ? S_HELP_INTEGRATIONS : LINES[sel].help);
     // up to four lines of 34 small characters, cut between words
     std::string all = latin1(h), cut;
-    int y = 151;
+    int y = 160;
     while (!all.empty() && y < 200) {
       size_t n = all.size() <= 34 ? all.size() : all.rfind(' ', 34);
       if (n == std::string::npos || n == 0) n = std::min<size_t>(34, all.size());
@@ -1274,7 +1309,22 @@ void Ui::options(Config & c) {
     }
   };
   auto side = [&]() {
-    box(RX - 4, TOP - 4, 320 - RX, 6 * STEP, BLACK, BLACK, 0);
+    box(RX - 4, TOP - 4, 320 - RX, 127, BLACK, BLACK, 0);
+    if (section == GROUPS) {
+      int from = firstOf(section), count = sizeOf(section), last = from;
+      if (first < from || sel < first) first = std::max(from, sel);
+      while (place(sel) < 0) ++first;
+      for (int i = first; i < from + count && place(i) >= 0; ++i) {
+        last = i;
+        if (!named(i)) continue;
+        int y = place(i) - 14, x = RX + (int)latin1(tr(LINES[i].group)).size() * 6 + 5;
+        text(RX, y, tr(LINES[i].group), CYAN, true);
+        box(x, y + 4, 304 - x, 1, DIM, DIM, 0);
+      }
+      // where the lines on the screen are in the list
+      box(312, TOP - 2, 2, 122, DIM, DIM, 0);
+      box(311, TOP - 2 + 122 * (first - from) / count, 4, 122 * (last - first + 1) / count, CYAN, CYAN, 0);
+    }
     for (int i = 0; i < COUNT; ++i)
       if (LINES[i].section == section && shown(LINES[i])) row(i);
     helpBox();
@@ -1342,14 +1392,28 @@ void Ui::options(Config & c) {
       int n = sizeOf(section);
       used[section] = (used[section] + n + vertical) % n;  // round, in the same section
       sel = firstOf(section) + used[section];
+      if (section == GROUPS && !full && (sel < first || place(sel) < 0)) {
+        side();  // it scrolls
+        continue;
+      }
     } else if (!enter || !usable(LINES[sel]))
       continue;
     else {
       Line const & l = LINES[sel];
-      if (l.kind == CHECK) {
+      if (l.id == BT_ON_OFF) {
+        // on or off for good needs its memory back, or kept: saved, and the menu starts again
+        if (confirm(S_BT_Q_RESTART)) {
+          c.bluetooth = !c.bluetooth;
+          c.save();
+          restartToMenu();
+        }
+        full = true;
+      } else if (l.kind == CHECK) {
         *l.flag = !*l.flag;
         if (l.id == BOARD_SYNC && !c.boardSync) c.startMsgOff = false;
-        if (l.id == BOARD_SYNC) row(sel + 1);  // the start message, below: usable or greyed
+        if (l.id == BOARD_SYNC)  // the start message: usable or greyed
+          for (int i = 0; i < COUNT; ++i)
+            if (LINES[i].id == STARTMSG) row(i);
         if (l.id == CSYNC) {
           // the picture of the menu with it at once (only the CRT modes use it)
           videoCompositeSync(c.compositeSync);
@@ -1359,8 +1423,8 @@ void Ui::options(Config & c) {
       } else if (l.id == HELP) {
         Ui::help();  // the help screen (the box of the options is helpBox)
         full = true;
-      } else if (l.id == BLUETOOTH) {
-        bluetooth(c);
+      } else if (l.id == BT_DEVICES) {
+        bluetooth();
         full = true;
       } else if (l.id == SLOTS) {
         openSlots = true;
@@ -1375,6 +1439,15 @@ void Ui::options(Config & c) {
         c.theme = (c.theme + 1) % THEME_COUNT;
         setTheme(c.theme);  // seen at once
         full = true;
+      } else if (l.id == AUDIO_IN) {
+        // the next one, but those of the second PS/2 port when something is on it
+        int at = 0;
+        while (AUDIO_PINS[at] != c.audioIn) ++at;
+        do at = (at + 1) % AUDIO_PIN_COUNT;
+        while (inputPort1Used() && (AUDIO_PINS[at] == 26 || AUDIO_PINS[at] == 27));
+        c.audioIn = AUDIO_PINS[at];
+        for (int i = 0; i < COUNT; ++i)
+          if (LINES[i].id == AUDIO_ON) row(i);  // usable or greyed
       } else if (l.id == MENU)
         c.menu = (c.menu + 1) % MENU_LAYOUT_COUNT;
       else if (l.id == AUTOBOOT)
@@ -1464,28 +1537,19 @@ void Ui::firstLanguage(Config & c) {
   c.lang = lang = (Lang)sel;
 }
 
-void Ui::bluetooth(Config & c) {
-  enum { ENABLE, SHARE, PAIR, FIRST_PAD };
+void Ui::bluetooth() {
+  enum { PAIR, FIRST_PAD };
   BtPad list[BT_PADS_MAX];
   int count = 0, sel = 0, revision = -1, left = -1;
   BtStatus status = bluetoothStatus();
-  auto rowY = [](int i) { return i < FIRST_PAD ? 34 + i * 16 : 112 + (i - FIRST_PAD) * 16; };
+  auto rowY = [](int i) { return i < FIRST_PAD ? 40 : 88 + (i - FIRST_PAD) * 16; };
   auto row = [&](int i) {
     int y = rowY(i);
     if (i == sel)
       box(12, y - 4, 296, 16, DARK, SELLINE);
     else
       box(12, y - 4, 296, 16, BLACK, BLACK, 0);
-    if (i == ENABLE) {
-      checkbox(26, y, c.bluetooth);
-      text(44, y + 1, "Bluetooth", c.bluetooth ? WHITE : GREY, true);
-      if (status == BT_STARTING) text(300 - textChars(tr(S_BT_STARTING)) * 6, y + 1, tr(S_BT_STARTING), AMBER, true);
-    } else if (i == SHARE) {
-      // not without PSRAM: every emulator with Bluetooth needs it (swap.cpp)
-      bool psram = hostBoard.psramKB != 0, usable = c.bluetooth && psram;
-      checkbox(26, y, usable && c.bluetoothShare);
-      text(44, y + 1, tr(S_BT_SHARE), usable && c.bluetoothShare ? WHITE : GREY, true);
-    } else if (i == PAIR) {
+    if (i == PAIR) {
       text(44, y + 1, tr(S_BT_PAIR), status == BT_ON ? WHITE : GREY, true);
       if (left > 0) {
         std::string t = format("%d s", left);
@@ -1521,8 +1585,8 @@ void Ui::bluetooth(Config & c) {
     box(0, 188, 320, 14, BLACK, BLACK, 0);
     if (status == BT_FAILED)
       centered(160, 190, tr(S_BT_FAILED), RED, true);
-    else if (sel == SHARE && hostBoard.psramKB == 0)
-      centered(160, 190, tr(S_NEEDS_PSRAM), AMBER, true);
+    else if (status != BT_ON)
+      centered(160, 190, tr(status == BT_STARTING ? S_BT_STARTING : S_BT_OFF), AMBER, true);
     else if (left > 0)
       centered(160, 190, tr(S_BT_PAIR_HINT), AMBER, true);
     box(0, 210, 320, 12, BLACK, BLACK, 0);
@@ -1531,7 +1595,7 @@ void Ui::bluetooth(Config & c) {
   auto draw = [&]() {
     clear();
     header(tr(S_H_BLUETOOTH), WHITE);
-    text(26, 92, tr(S_BT_PAIRED), CYAN, true);
+    text(26, 68, tr(S_BT_PAIRED), CYAN, true);
     if (!count) text(44, rowY(FIRST_PAD) + 1, tr(S_BT_NONE), GREY, true);
     for (int i = 0; i < FIRST_PAD + count; ++i) row(i);
     foot();
@@ -1566,21 +1630,9 @@ void Ui::bluetooth(Config & c) {
     else if (k == fabgl::VK_ESCAPE || k == fabgl::VK_b || k == fabgl::VK_B)
       return;
     else if (k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER || k == fabgl::VK_SPACE) {
-      if (sel == ENABLE) {
-        // on or off for good needs its memory back, or kept: saved, and the menu starts again
-        if (confirm(S_BT_Q_RESTART)) {
-          c.bluetooth = !c.bluetooth;
-          c.save();
-          restartToMenu();
-        }
-        revision = -1;  // everything again, over the question
-      } else if (sel == SHARE && c.bluetooth && hostBoard.psramKB != 0) {
-        c.bluetoothShare = !c.bluetoothShare;
-        c.save();
-        row(SHARE);
-      } else if (sel == PAIR && status == BT_ON)
-        bluetoothPair(left <= 0);
-      else if (sel >= FIRST_PAD) {
+      if (sel == PAIR) {
+        if (status == BT_ON) bluetoothPair(left <= 0);
+      } else {
         bool yes = confirm(S_BT_Q_FORGET);
         if (yes) {
           bluetoothForget(list[sel - FIRST_PAD].addr);

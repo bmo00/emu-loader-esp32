@@ -148,6 +148,12 @@ void Config::load() {
         boardSync = atoi(value.c_str()) != 0;
       } else if (key == "start_msg_off") {
         startMsgOff = atoi(value.c_str()) != 0;
+      } else if (key == "audio_in") {
+        audioIn = 0;
+        for (int pin : AUDIO_PINS)
+          if (atoi(value.c_str()) == pin) audioIn = pin;
+      } else if (key == "audio_on") {
+        audioOn = atoi(value.c_str()) != 0;
       } else if (key == "loader_offer") {
         loaderOffer = atoi(value.c_str()) != 0;
       } else if (key == "wifi_start") {
@@ -235,6 +241,7 @@ void Config::load() {
   }
   if (!boardSync) startMsgOff = false;  // without the board, some emulators find it at their start message
   setExtraEmulators(extraEmulators);
+  if (audioIn == 26 || audioIn == 27) ps2Port2 = false;  // its circuit is on that port
   if (otherWeb) {
     std::string().swap(text);  // its room, for the save
     save();
@@ -281,7 +288,7 @@ void Config::readFtpPassword() {
 }
 
 bool Config::save() const {
-  const int KEYS = 35 + WEB_COUNT;
+  const int KEYS = 37 + WEB_COUNT;
   const char * keys[KEYS] = { "autoboot",
                               "video",
                               "video_try",
@@ -311,6 +318,8 @@ bool Config::save() const {
                               "menu",
                               "board_sync",
                               "start_msg_off",
+                              "audio_in",
+                              "audio_on",
                               "loader_offer",
                               "update_check",
                               "db_update",
@@ -320,7 +329,8 @@ bool Config::save() const {
                               WEB_KEY[0],
                               WEB_KEY[1],
                               WEB_KEY[2] };
-  char number[12], scan[12], cx[12], cy[12], saver[12];
+  char number[12], scan[12], cx[12], cy[12], saver[12], audio[12];
+  snprintf(audio, sizeof(audio), "%d", audioIn);
   snprintf(saver, sizeof(saver), "%d", screensaver);
   snprintf(number, sizeof(number), "%d", autoboot);
   snprintf(scan, sizeof(scan), "%d", scanSeconds);
@@ -355,6 +365,8 @@ bool Config::save() const {
                                 MENU_KEYS[menu],
                                 boardSync ? "1" : "0",
                                 startMsgOff ? "1" : "0",
+                                audio,
+                                audioOn ? "1" : "0",
                                 loaderOffer ? "1" : "0",
                                 updateCheck ? "1" : "0",
                                 dbUpdate ? "1" : "0",

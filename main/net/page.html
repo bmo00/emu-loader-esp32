@@ -647,6 +647,11 @@
         border-bottom: 1px solid #555;
         padding-bottom: 2px;
       }
+      .setgroup {
+        color: #aaa;
+        margin: 12px 0 2px;
+        font-size: 1em;
+      }
       #loadernotice {
         display: flex;
         gap: 12px;
@@ -1645,18 +1650,32 @@
         theme_amstrad: ['Amstrad', 'Amstrad', 'Amstrad', 'Amstrad', 'Amstrad'],
         theme_msx: ['MSX', 'MSX', 'MSX', 'MSX', 'MSX'],
         s_board_sync: [
-          'Tell the emulator the board (and its PSRAM), so it does not ask',
-          'Indicar la placa al emulador (y su PSRAM), para que no la pregunte',
-          'Indicar a placa ao emulador (e a sua PSRAM), para que não a pergunte',
-          'Indica la scheda all’emulatore (e la sua PSRAM), così non la chiede',
-          'Indiquer la carte à l’émulateur (et sa PSRAM), pour qu’il ne la demande pas',
+          'Detect the board: the emulator starts with it, its PSRAM, its keyboard and its pins already set, without asking',
+          'Detectar la placa: el emulador arranca con ella, la PSRAM, el teclado y los pines ya configurados, sin preguntar',
+          'Detetar a placa: o emulador arranca com ela, a PSRAM, o teclado e os pinos já configurados, sem perguntar',
+          'Rileva la scheda: l’emulatore parte con scheda, PSRAM, tastiera e pin già configurati, senza chiedere',
+          'Détecter la carte : l’émulateur démarre avec la carte, la PSRAM, le clavier et les broches déjà réglés, sans question',
         ],
         s_start_msg_off: [
-          'Remove the start message and its countdown (ESPectrum 1.2 on, CPCESP, MSPX; with the board told)',
-          'Quitar el mensaje de inicio y su cuenta atrás (ESPectrum desde la 1.2, CPCESP, MSPX; con la placa indicada)',
-          'Tirar a mensagem inicial e a contagem decrescente (ESPectrum desde a 1.2, CPCESP, MSPX; com a placa indicada)',
-          'Togli il messaggio iniziale e il conto alla rovescia (ESPectrum dalla 1.2, CPCESP, MSPX; con la scheda indicata)',
-          'Retirer le message de départ et le compte à rebours (ESPectrum depuis la 1.2, CPCESP, MSPX ; avec la carte indiquée)',
+          'Remove the start message and its countdown (ESPectrum 1.2 on, CPCESP, MSPX). It needs “Detect the board”',
+          'Quitar el mensaje de inicio y su cuenta atrás (ESPectrum desde la 1.2, CPCESP, MSPX). Requiere «Detectar la placa»',
+          'Tirar a mensagem inicial e a contagem decrescente (ESPectrum desde a 1.2, CPCESP, MSPX). Requer «Detetar a placa»',
+          'Togli il messaggio iniziale e il conto alla rovescia (ESPectrum dalla 1.2, CPCESP, MSPX). Richiede «Rileva la scheda»',
+          'Retirer le message de départ et le compte à rebours (ESPectrum depuis la 1.2, CPCESP, MSPX). Nécessite « Détecter la carte »',
+        ],
+        s_audio_in: [
+          'Audio input, to load tapes from a player: the GPIO its circuit is connected to (ESPectrum 1.4.pr6 on, CPCESP 1.0 on)',
+          'Entrada de audio, para cargar cintas desde un reproductor: el GPIO al que está conectado su circuito (ESPectrum desde la 1.4.pr6, CPCESP desde la 1.0)',
+          'Entrada de áudio, para carregar cassetes de um leitor: o GPIO a que está ligado o circuito (ESPectrum desde a 1.4.pr6, CPCESP desde a 1.0)',
+          'Ingresso audio, per caricare cassette da un lettore: il GPIO a cui è collegato il circuito (ESPectrum dalla 1.4.pr6, CPCESP dalla 1.0)',
+          'Entrée audio, pour charger des cassettes : le GPIO où est branché le circuit (ESPectrum depuis la 1.4.pr6, CPCESP depuis la 1.0)',
+        ],
+        s_audio_on: [
+          'Listen to the audio input from the start; no turbo meanwhile. Without it, Shift+F2 turns it on in the emulator',
+          'Activar la entrada de audio al arrancar; mientras, no hay turbo. Sin marcar, se activa con Mayús+F2 en el emulador',
+          'Ativar a entrada de áudio ao arrancar; entretanto, sem turbo. Sem isto, ativa-se com Shift+F2 no emulador',
+          'Attiva l’ingresso audio all’avvio; intanto, niente turbo. Senza, si attiva con Maiusc+F2 nell’emulatore',
+          'Activer l’entrée audio au démarrage ; pas de turbo pendant ce temps. Sinon, Maj+F2 l’active dans l’émulateur',
         ],
         s_bluetooth: [
           'Bluetooth in the menu',
@@ -1666,11 +1685,11 @@
           'Bluetooth dans le menu',
         ],
         s_bluetooth_share: [
-          'Share the Bluetooth pairings with the emulators (ESPectrum 1.5, MSPX 0.1)',
-          'Compartir los emparejamientos Bluetooth con los emuladores (ESPectrum 1.5, MSPX 0.1)',
-          'Partilhar os emparelhamentos Bluetooth com os emuladores (ESPectrum 1.5, MSPX 0.1)',
-          'Condividi le associazioni Bluetooth con gli emulatori (ESPectrum 1.5, MSPX 0.1)',
-          'Partager les associations Bluetooth avec les émulateurs (ESPectrum 1.5, MSPX 0.1)',
+          'Share Bluetooth devices: the pads, keyboards and mice already paired (ESPectrum 1.5, MSPX 0.1)',
+          'Compartir mandos Bluetooth, teclados y ratones ya emparejados (ESPectrum 1.5, MSPX 0.1)',
+          'Partilhar comandos Bluetooth, teclados e ratos já emparelhados (ESPectrum 1.5, MSPX 0.1)',
+          'Condividi controller Bluetooth, tastiere e mouse già associati (ESPectrum 1.5, MSPX 0.1)',
+          'Partager manettes Bluetooth, claviers et souris déjà associés (ESPectrum 1.5, MSPX 0.1)',
         ],
         s_log: [
           'Log file (/loader.log)',
@@ -1743,7 +1762,29 @@
           'Trois cartes, sans touches',
         ],
         sec_video: ['Video', 'Vídeo', 'Vídeo', 'Video', 'Vidéo'],
-        sec_emulators: ['Emulators', 'Emuladores', 'Emuladores', 'Emulatori', 'Émulateurs'],
+        sec_integrations: ['Integrations', 'Integraciones', 'Integrações', 'Integrazioni', 'Intégrations'],
+        group_audio: ['Audio', 'Audio', 'Áudio', 'Audio', 'Audio'],
+        group_pads: [
+          'Controllers and mouse',
+          'Mandos y ratón',
+          'Comandos e rato',
+          'Controller e mouse',
+          'Manettes et souris',
+        ],
+        group_board: [
+          'Board and start',
+          'Placa y arranque',
+          'Placa e arranque',
+          'Scheda e avvio',
+          'Carte et démarrage',
+        ],
+        integnote: [
+          'What the loader sets up in ESPectrum, CPCESP and MSPX before starting them. It does not set up anything in the extra emulators: it only saves and restores their settings.',
+          'Lo que el loader configura en ESPectrum, CPCESP y MSPX antes de arrancarlos. En los emuladores extra no configura nada automáticamente: solo guarda y restaura sus ajustes.',
+          'O que o loader configura no ESPectrum, CPCESP e MSPX antes de os arrancar. Nos emuladores extra não configura nada automaticamente: só guarda e restaura as suas definições.',
+          'Ciò che il loader configura in ESPectrum, CPCESP e MSPX prima di avviarli. Negli emulatori extra non configura nulla automaticamente: salva e ripristina solo le loro impostazioni.',
+          'Ce que le loader configure dans ESPectrum, CPCESP et MSPX avant de les démarrer. Il ne configure rien dans les émulateurs supplémentaires : il ne fait que garder et rétablir leurs réglages.',
+        ],
         sec_bluetooth: ['Bluetooth', 'Bluetooth', 'Bluetooth', 'Bluetooth', 'Bluetooth'],
         sec_updates: ['Updates', 'Actualizaciones', 'Atualizações', 'Aggiornamenti', 'Mises à jour'],
         off: ['off', 'no', 'não', 'no', 'non'],
@@ -3914,16 +3955,27 @@
             ['screensaver', [0, 1, 2, 5, 10, 15, 30, 60].map(n => [String(n), n ? n + ' min' : tr('off')])],
           ],
         ],
+        ['sec_video', [['scan_seconds', [2, 3, 4, 5, 6, 8, 10].map(n => [String(n), n + ' s'])], ['csync']]],
         [
-          'sec_video',
-          [['scan_seconds', [2, 3, 4, 5, 6, 8, 10].map(n => [String(n), n + ' s'])], ['video_sync'], ['csync']],
-        ],
-        [
-          'sec_emulators',
-          [['verify'], ['joystick_sync'], ['reset_button_off'], ['easter_eggs'], ['board_sync'], ['start_msg_off']],
+          'sec_integrations',
+          [
+            // a text alone: the name of a group
+            'sec_video',
+            ['video_sync'],
+            'group_audio',
+            ['audio_in', (settings.audio_pins || [0]).map(n => [String(n), n ? 'GPIO ' + n : tr('off')])],
+            ['audio_on'],
+            'group_pads',
+            ['joystick_sync'],
+            'group_board',
+            ['board_sync'],
+            ['start_msg_off'],
+            ['reset_button_off'],
+            ['easter_eggs'],
+          ],
         ],
         ['sec_bluetooth', [['bluetooth'], ['bluetooth_share']]],
-        ['sec_updates', [['loader_offer'], ['update_check'], ['prereleases'], ['db_update']]],
+        ['sec_updates', [['loader_offer'], ['update_check'], ['prereleases'], ['db_update'], ['verify']]],
         ['sec_ftp', [['wifi_start'], ['ftp'], ['ftp_user', 'text'], ['ftp_password', 'password']]],
       ];
       // ---- settings of the emulators (/api/nvs): one source, or the differences between two
@@ -4305,7 +4357,13 @@
         if (settings)
           for (const [section, keys] of settingsList()) {
             box.append(el('h4', tr(section), 'setsec'));
-            for (const [key, options] of keys) {
+            if (section === 'sec_integrations') box.append(el('p', tr('integnote'), 'hint'));
+            for (const line of keys) {
+              if (typeof line === 'string') {
+                box.append(el('h5', tr(line), 'setgroup'));
+                continue;
+              }
+              const [key, options] = line;
               const r = el('div', null, 'set'),
                 id = 'set_' + key,
                 label = el('label', tr('s_' + key), null, { htmlFor: id });
@@ -4329,7 +4387,11 @@
               const noMenuWifi = key === 'wifi_start' && settings.wifi_menu !== 1;
               // the start message can only be left out where the emulators are told the board
               const noBoard = key === 'start_msg_off' && settings.board_sync !== 1;
-              if (noPsram || noMenuWifi || noBoard) {
+              // the socket of the board has its pin; without a pin there is nothing to listen to
+              const fixed = key === 'audio_in' && settings.audio_pins && settings.audio_pins.length === 1;
+              const noPin = key === 'audio_on' && !settings.audio_in;
+              if (fixed) input.disabled = true;
+              if (noPsram || noMenuWifi || noBoard || noPin) {
                 input.checked = false;
                 input.disabled = true;
                 r.classList.add('off');
@@ -4339,7 +4401,7 @@
                 try {
                   settings = await api('POST', '/api/settings?' + key + '=' + enc(v));
                   toast(tr('setsaved'));
-                  if (key === 'board_sync') loaderPage();
+                  if (key === 'board_sync' || key === 'audio_in') loaderPage();
                   if (key === 'language') {
                     await info();
                     texts();

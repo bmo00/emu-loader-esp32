@@ -44,5 +44,11 @@ const char * boardName(BoardInfo const & b);  // as ESPectrum names it; nullptr 
 const char * boardShortName(BoardInfo const & b);
 std::string boardSummary(BoardInfo const & b);  // for the log: every value read
 
+// The GPIO of the audio input (tapes from a player), on the boards that have the socket; 0 on the others,
+// where it is the one its circuit was wired to (audio_in, config.h)
+inline int audioInputPin(int board) {
+  return board == BOARD_ESPECTRUM ? 3 : board == BOARD_ESPECTRUM_PLUS ? 36 : board == BOARD_ROBGO_RG_PLUS ? 34 : 0;
+}
+
 // An audio output (GPIO 25, and GPIO 26 on the ESPectrum+) silent and held, not floating
 void audioQuiet(gpio_num_t pin, ledc_channel_t channel);

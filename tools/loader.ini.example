@@ -108,17 +108,6 @@ video=auto
 ; Default: 3
 scan_seconds=3
 
-; Also set this video mode in the emulator before booting it, so it starts with
-; the same kind of signal:
-;   CPCESP           the same mode
-;   ESPectrum, MSPX  VGA 60 Hz modes -> their VGA 60 Hz, VGA 50 Hz -> VGA 50 Hz,
-;                    CRT -> CRT (each one keeps its own resolution)
-; This replaces the mode chosen inside the emulator every time it is booted.
-; Also the checkbox of the V screen (A or SPACE key) and of the O screen.
-;   0 = leave the emulator settings alone, 1 = set the mode
-; Default: 1
-video_sync=1
-
 ; Composite sync in the CRT modes, for SCART cables that need it: both sync pulses on
 ; the HSync pin (H xor V, active low) and VSync held high. Also given to the emulators
 ; that have the setting (ESPectrum 1.5 on, CPCESP 1.0 on) when video_sync is on.
@@ -133,7 +122,46 @@ csync=0
 center_x=0
 center_y=0
 
-; --- Emulators ----------------------------------------------------------------
+; --- Integrations -------------------------------------------------------------
+
+; What the loader sets up in ESPectrum, CPCESP and MSPX before booting them (see
+; docs/en/emulator-settings.md). It sets up nothing in the extra emulators.
+
+; Also set this video mode in the emulator before booting it, so it starts with
+; the same kind of signal:
+;   CPCESP           the same mode
+;   ESPectrum, MSPX  VGA 60 Hz modes -> their VGA 60 Hz, VGA 50 Hz -> VGA 50 Hz,
+;                    CRT -> CRT (each one keeps its own resolution)
+; This replaces the mode chosen inside the emulator every time it is booted.
+; Also the checkbox of the V screen (A or SPACE key) and of the O screen.
+;   0 = leave the emulator settings alone, 1 = set the mode
+; Default: 1
+video_sync=1
+
+; Tell the emulators the board they run on, as they find it at their first start: the board, its
+; PSRAM and what goes with the board (second PS/2 device, reset button, audio input, AY chip). Some
+; versions only look at the board while they show their start message (ESPectrum 1.4.11 to 1.4.15,
+; MSPX) or ask for it (ESPectrum 1.5, CPCESP 1.0): without this, the picture or the keyboard can be
+; wrong when they start without it. Also a checkbox of the O screen.
+;   0 = leave it to the emulators, 1 = tell them
+; Default: 1
+board_sync=1
+
+; Audio input of the emulators, to load tapes from a player: the GPIO its circuit is connected to
+; (docs/en/boards.md, Audio input circuit). ESPectrum from 1.4.pr6 and CPCESP from 1.0.rc1. The
+; ESPectrum, ESPectrum+ and RobGo-RG+ have the socket: its GPIO is used there, whatever is here.
+; 26 and 27 are the second PS/2 port, which the loader then leaves alone. Not written over a GPIO
+; the emulator uses for its reset button or its second PS/2 device. Also in the O screen.
+;   0 = none (the emulators keep theirs), 34, 39, 26, 27
+; Default: 0
+audio_in=0
+
+; The emulators listen to that input from their start. There is no turbo meanwhile, and a tape
+; inserted in the emulator goes first; on an ESPectrum board, a column of its keyboard does not
+; work meanwhile. Also a checkbox of the O screen.
+;   0 = leave it as it is (Shift+F2 in the emulator), 1 = on
+; Default: 0
+audio_on=0
 
 ; When the loader found a DB9 adapter (joysticks) or a PS/2 mouse where the emulators read their
 ; "second PS/2 device" (see docs/en/controllers.md), turn it on in the emulator before booting it:
@@ -145,22 +173,14 @@ center_y=0
 ; Default: 1
 joystick_sync=1
 
-; The emulators with a hardware reset button (ESPectrum 1.4.11 on, CPCESP 1.0.rc1 on, MSPX) reset the
-; ESP32 when it is held down. Set to a pin with nothing on it, it reads as held and the board
-; restarts again and again. 1 puts that setting back to "no button" (rst_button=0) in the next one
-; booted that has it, and then goes back to 0 by itself. Also a checkbox of the O screen.
-;   0 = nothing to do, 1 = turn the button off once
-; Default: 0
-reset_button_off=0
-
-; Tell the emulators the board they run on, as they find it at their first start: the board, its
-; PSRAM and what goes with the board (second PS/2 device, reset button, audio input, AY chip). Some
-; versions only look at the board while they show their start message (ESPectrum 1.4.11 to 1.4.15,
-; MSPX) or ask for it (ESPectrum 1.5, CPCESP 1.0): without this, the picture or the keyboard can be
-; wrong when they start without it. Also a checkbox of the O screen.
-;   0 = leave it to the emulators, 1 = tell them
+; Share the Bluetooth pairings with the emulators that have Bluetooth (ESPectrum 1.5, MSPX 0.1
+; and any other built with Bluepad32, found in its image): it gets the devices paired here when it
+; is booted (ESPectrum and MSPX also their free joystick and keyboard slots, ESPectrum 1.5 its
+; mouse slot, with its mouse on), and the loader
+; takes the ones paired in it when it comes back. Also in the options.
+;   0 = each one keeps its own, 1 = shared
 ; Default: 1
-board_sync=1
+bluetooth_share=1
 
 ; The emulators start without their start message and its countdown, as after
 ; seeing it once: ESPectrum 1.2 on, CPCESP and MSPX (these two once they have
@@ -169,13 +189,13 @@ board_sync=1
 ; Default: 0
 start_msg_off=0
 
-; Show next to each version whether its SHA-256 fingerprint is in the database
-; built into the loader: green tick verified, amber tick known, red cross not
-; verified. The fingerprints are always computed (they also tell what an image
-; needs); this only shows them. Also a checkbox of the O screen.
-;   0 = off, 1 = on
-; Default: 1
-verify=1
+; The emulators with a hardware reset button (ESPectrum 1.4.11 on, CPCESP 1.0.rc1 on, MSPX) reset the
+; ESP32 when it is held down. Set to a pin with nothing on it, it reads as held and the board
+; restarts again and again. 1 puts that setting back to "no button" (rst_button=0) in the next one
+; booted that has it, and then goes back to 0 by itself. Also a checkbox of the O screen.
+;   0 = nothing to do, 1 = turn the button off once
+; Default: 0
+reset_button_off=0
 
 ; --- Controllers and Bluetooth ------------------------------------------------
 
@@ -192,15 +212,6 @@ wifi_start=0
 ;   0 = Bluetooth never starts, 1 = on
 ; Default: 1
 bluetooth=1
-
-; Share the Bluetooth pairings with the emulators that have Bluetooth (ESPectrum 1.5, MSPX 0.1
-; and any other built with Bluepad32, found in its image): it gets the devices paired here when it
-; is booted (ESPectrum and MSPX also their free joystick and keyboard slots, ESPectrum 1.5 its
-; mouse slot, with its mouse on), and the loader
-; takes the ones paired in it when it comes back. Also in the Bluetooth screen.
-;   0 = each one keeps its own, 1 = shared
-; Default: 1
-bluetooth_share=1
 
 ; Second PS/2 port (GPIO 26/27, the mouse port of the TTGO VGA32): a joystick adapter or a second
 ; keyboard. Only used on boards where those pins are free (not ESPectrum or ESPectrum+, where the
@@ -317,6 +328,14 @@ update_check=0
 ;   0 = only the list built into the loader, 1 = get the newer ones
 ; Default: 1
 db_update=1
+
+; Show next to each version whether its SHA-256 fingerprint is in the database
+; built into the loader: green tick verified, amber tick known, red cross not
+; verified. The fingerprints are always computed (they also tell what an image
+; needs); this only shows them. Also a checkbox of the O screen.
+;   0 = off, 1 = on
+; Default: 1
+verify=1
 
 ; --- Extra emulators ----------------------------------------------------------
 

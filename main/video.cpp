@@ -53,6 +53,15 @@ bool emulatorHasCompositeSync(const char * emulator, std::string const & version
   return emulatorHasEasterEgg(emulator, version);  // the same versions so far
 }
 
+AudioInput emulatorAudioInput(const char * emulator, std::string const & version) {
+  if (strcmp(emulator, "espectrum") == 0)
+    return versionBefore(version, "1.4.pr6")   ? AUDIO_INPUT_NONE
+           : versionBefore(version, "1.5.pr4") ? AUDIO_INPUT_TEXT
+                                               : AUDIO_INPUT_NUMBER;
+  if (strcmp(emulator, "cpcesp") == 0) return versionBefore(version, "1.0.rc1") ? AUDIO_INPUT_NONE : AUDIO_INPUT_NUMBER;
+  return AUDIO_INPUT_NONE;
+}
+
 bool emulatorBootKeys(const char * emulator, std::string const & version, BootKeys keys, int & videomode,
                       int & aspect) {
   aspect = -1;

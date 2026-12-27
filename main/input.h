@@ -49,6 +49,8 @@ int inputPadPorts();
 int inputMousePorts();
 // Whether a PS/2 keyboard is on that port
 bool inputPortKeyboard(int port);
+// Whether a joystick or a mouse was seen on port 1: its pins (GPIO 26 and 27) are not free
+inline bool inputPort1Used() { return ((inputPadPorts() | inputMousePorts()) & 2) != 0; }
 // Whether what answered on port 0 is a mouse; once, after the boot keys (asking a keyboard what it is
 // could make it forget the keys held). True when it is one: it is no longer taken for a keyboard.
 // From then on the ports are asked now and then what is there: keyboards and mice come and go
