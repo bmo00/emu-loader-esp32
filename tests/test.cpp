@@ -2000,8 +2000,8 @@ static void testTextWidths() {
   for (int li = 0; li < LANG_COUNT; ++li) {
     Lang l = (Lang)li;
     // keys grid of the menu: 316 pixels, at least 4 between columns
-    for (int k = 0; k < 6; ++k) {
-      KeysGrid g = keysGrid(l, k & 1, (PadKind)(k / 2));
+    for (int k = 0; k < 18; ++k) {
+      KeysGrid g = keysGrid(l, k & 1, (PadKind)(k / 2 % 3), (ListColumn)(k / 6));
       if (g.width + 3 * 4 > 316) {
         printf("  keys grid too wide (%d) [%s] keyboard %d\n", g.width, LANG_CODE[l], k);
         ++bad;
@@ -2062,6 +2062,8 @@ static void testTextWidths() {
       bool button = r == 0 || r == 1 || r == 4 || r == 9 || r == 11;
       fits("help row", l, STRINGS[S_H_EMULATOR + r][l], button ? (280 - 96) / 6 : (318 - 96) / 6);
     }
+    for (int r = 0; r < 4; ++r)
+      fits("help row of the list", l, STRINGS[S_HL_COLUMN + r][l], r < 2 ? 23 : (318 - 118) / 6);
     // Bluetooth screen: rows from x 44 to 300, a pad with its name (24) and its state at the right
     fits("title", l, STRINGS[S_H_BLUETOOTH][l], 40);
     fits("title", l, STRINGS[S_FIRST_LANG_TITLE][l], 40);

@@ -79,7 +79,8 @@ void Ui::message(Str s) {
 // Keys and what they do, two rows of four columns above the foot (layout.h): keys in cyan, then
 // the function. The filter is shown in its cell, amber when on.
 void Ui::keysGrid() {
-  KeysGrid g = ::keysGrid(lang, membrane, pad ? padKind : PADKIND_NONE);
+  KeysGrid g = ::keysGrid(lang, membrane, pad ? padKind : PADKIND_NONE, column());
+  columnShown = column();
   box(0, 186, 320, 27, BLACK, BLACK, 0);
   for (int cell = 0; cell < CELLS; ++cell) {
     int c = cell % 4, y = cell >= 4 ? 202 : 190, x = g.keyX[c];
@@ -245,9 +246,11 @@ static RGB888 checkColor(int c) {
   return COLOR[c];
 }
 
+static const int NAME_CHARS = 14;  // of a version in the list
+
 // One version in a row of the menu (list and carousel): its name, where it is published and the
 // fingerprint mark (with marks), its kind and its date. x0: the left of the row. Without the marks
-// (the list, which shows them in the line under its table) the name takes their place.
+// (the list) the name takes their place.
 Ui::Held Ui::held(Version const & v, std::string const & loaded) const {
   if (v.id == loaded) return LOADED;
   return std::find(flashed.begin(), flashed.end(), v.id) != flashed.end() ? FLASHED : ON_CARD;
@@ -255,11 +258,14 @@ Ui::Held Ui::held(Version const & v, std::string const & loaded) const {
 static const Str HELD_TEXT[] = { S_COUNT, S_FLASHED, S_LOADED };
 static RGB888 heldColor(int held) { return held == 2 ? GREEN : CYAN; }
 
-void Ui::versionRow(int x0, int y, int w, Version const & v, bool on, Held where, bool marks) {
-  box(x0, y - 3, w, 15, on ? DARK : PANEL, on ? SELLINE : PANEL, on ? 1 : 0);
+// lit: the arrows are on the versions; otherwise the selected one only has a line around it
+void Ui::versionRow(int x0, int y, int w, Version const & v, bool on, Held where, bool marks, bool lit) {
+  box(x0, y - 3, w, 15, on && lit ? DARK : PANEL, !on ? PANEL : lit ? SELLINE : DIM, on ? 1 : 0);
+  bool selected = on;
+  on = on && lit;
   std::string name = latin1(v.shown());
-  size_t room = marks ? 10 : 14;
-  text(x0 + 6, y, utf8(shorten(name, room)), on ? SELTEXT : where ? heldColor(where) : GREY, true);
+  size_t room = marks ? 10 : NAME_CHARS;
+  text(x0 + 6, y, utf8(shorten(name, room)), on ? SELTEXT : where ? heldColor(where) : selected ? WHITE : GREY, true);
   if (!marks) {
     // nothing else: the kind and the date below
   } else if (v.origin > ORIGIN_NONE && v.origin < ORIGIN_COUNT)
@@ -275,80 +281,20 @@ void Ui::versionRow(int x0, int y, int w, Version const & v, bool on, Held where
   }
 }
 
-// The line under the versions of the list: where the version is among them on the left, always in
-// the same place; centred in the rest, the marks of where it is published and of its fingerprint, its
-// whole name, what keeps it from starting (or that it is an update file) and "loaded" or "flashed". Each
-// cell is written over the old line, nothing cleared first: it does not blink.
-void Ui::versionLine(int x0, int y, int chars, Emulator const & e, Version const & v, int at, int count,
-                     std::string const & loaded) {
+// The line under the versions of the list, each part always in the same place: on the left where the
+// version is among them; against the right edge, what keeps it from starting, if something does
+void Ui::versionLine(int x0, int y, int chars, Emulator const & e, Version const & v, int at, int count) {
   char pos[40];
   if (count < (int)e.versions.size())
     snprintf(pos, sizeof(pos), "%d/%d (%d)", at + 1, count, (int)e.versions.size());
   else
     snprintf(pos, sizeof(pos), "%d/%d", at + 1, count);
-  std::string cells(chars, ' ');  // in the codepage of the fonts, a character a cell
-  std::vector<RGB888> color(chars, GREY);
-  auto put = [&](int c, std::string const & t, RGB888 colour) {
-    for (char ch : latin1(t)) {
-      if (c >= chars) break;
-      cells[c] = ch;
-      color[c++] = colour;
-    }
-    return c;
-  };
-  int posEnd = put(0, pos, GREY);
-  bool origin = v.origin > ORIGIN_NONE && v.origin < ORIGIN_COUNT;
-  std::string name = latin1(v.shown()), extra;
-  RGB888 extraColor = GREY;
   static const Str PROBLEM_TEXT[] = { S_COUNT, S_OLD_LAYOUT, S_NEEDS_PSRAM, S_NO_ZX_KEYBOARD };
   Problem p = problem(v);
-  if (p != PROBLEM_NONE) {
-    extra = latin1(tr(PROBLEM_TEXT[p]));
-    extraColor = p == PROBLEM_KEYBOARD ? AMBER : RED;
-  } else if (v.app()) {
-    extra = "(upg)";
-    extraColor = CYAN;
-  }
-  Held where = held(v, loaded);
-  std::string whereText = where ? latin1(tr(HELD_TEXT[where])) : "";
-  // the centred part, in cells: a mark takes two (8 px and a gap), " · " three between texts
-  auto width = [&]() {
-    return (origin ? 2 : 0) + (verify ? 2 : 0) + (int)name.size() + (extra.empty() ? 0 : 3 + (int)extra.size()) +
-           (where ? 3 + (int)whereText.size() : 0);
-  };
-  int room = chars - posEnd - 2;
-  std::string whole = name;
-  // a long name scrolls in the place the rest leaves; "loaded" goes first, the row says it with its colour
-  if (width() > room && where && (int)name.size() - (width() - room) < 12) where = ON_CARD;
-  if (width() > room) name.resize(std::max<int>(1, name.size() - (width() - room)));
-  int c = std::max(posEnd + 2, (chars - width()) / 2);
-  int markCell[2] = { -1, -1 };
-  if (origin) {
-    markCell[0] = c;
-    c += 2;
-  }
-  if (verify) {
-    markCell[1] = c;
-    c += 2;
-  }
-  int nameCell = c;
-  c = put(c, utf8(name), WHITE);
-  if (!extra.empty()) c = put(put(c, " · ", GREY), utf8(extra), extraColor);
-  if (where) put(put(c, " · ", GREY), utf8(whereText), heldColor(where));
-  // runs of one colour, then the marks over their cells
-  auto same = [](RGB888 a, RGB888 b) { return a.R == b.R && a.G == b.G && a.B == b.B; };
-  for (int i = 0; i < chars;) {
-    int j = i;
-    while (j < chars && same(color[j], color[i])) ++j;
-    line(x0 + i * 6, y, j - i, utf8(cells.substr(i, j - i)), color[i], true);
-    i = j;
-  }
-  if (markCell[0] >= 0) icon(x0 + markCell[0] * 6 + 2, y + 1, 10 + v.origin, WHITE);
-  if (markCell[1] >= 0) icon(x0 + markCell[1] * 6 + 2, y + 1, CHECK_ICON[(int)v.check], checkColor(v.check));
-  if (name.size() < whole.size())
-    longName({ utf8(whole), x0 + nameCell * 6, y, (int)name.size(), true, WHITE, BLACK });
-  else
-    this->name.text.clear();
+  std::string why = p == PROBLEM_NONE ? "" : tr(PROBLEM_TEXT[p]);
+  int width = textChars(why);
+  line(x0, y, chars - width, pos, GREY, true);
+  if (width) line(x0 + (chars - width) * 6, y, width, why, p == PROBLEM_KEYBOARD ? AMBER : RED, true);
 }
 
 // Under the versions: where the selected one is among them, its whole name, and what keeps it from
@@ -580,6 +526,15 @@ void Ui::menuCards(std::vector<Emulator> const & list, std::vector<int> const & 
   if (x < END) line(x, g.line2, (END - x) / 6, "", GREY, true);
 }
 
+// A thin bar, h high: where the item `at` is among `count`, of which `shown` are on the screen
+void Ui::scrollBar(int x, int y, int h, int shown, int at, int count) {
+  int thumb = std::min(h, std::max(4, h * shown / count));
+  int top = y + (h - thumb) * at / (count - 1);
+  if (top > y) box(x, y, 2, top - y, DIM, DIM, 0);
+  box(x, top, 2, thumb, CYAN, CYAN, 0);
+  if (top + thumb < y + h) box(x, top + thumb, 2, y + h - top - thumb, DIM, DIM, 0);
+}
+
 // The list: the emulators in a column on the left, the versions of the selected one in a table
 void Ui::menuList(std::vector<Emulator> const & list, std::vector<int> const & ver, int sel,
                   std::string const & loaded) {
@@ -592,23 +547,27 @@ void Ui::menuList(std::vector<Emulator> const & list, std::vector<int> const & v
     bool on = n == sel;
     Emulator const & e = list[n];
     int nv = visibleVersions(e, filter, loaded, pinned).size();  // what the filter lets through
-    int key = ((n * 2 + on) * FILTER_COUNT + filter) * 1000 + nv;
+    bool lit = on && !onVersions;
+    int key = ((n * 3 + on + lit) * FILTER_COUNT + filter) * 1000 + nv;
     if (cardKey[i] == key) continue;
     cardKey[i] = key;
-    box(4, y, 104, 46, on ? DARK : PANEL, on ? SELLINE : DIM, on ? 2 : 1);
-    box(8, y + 3, 96, 29, INK, INK, 0);
+    box(2, y, 104, 46, lit ? DARK : PANEL, on ? SELLINE : DIM, lit ? 2 : 1);
+    box(6, y + 3, 96, 29, INK, INK, 0);
     if (logo(n).data)
-      image(8 + (96 - logo(n).w) / 2, y + 3 + (29 - logo(n).h) / 2, logo(n));
+      image(6 + (96 - logo(n).w) / 2, y + 3 + (29 - logo(n).h) / 2, logo(n));
     else
-      centered(56, y + 11, e.title.substr(0, 11), PURE_WHITE);
+      centered(54, y + 11, e.title.substr(0, 11), PURE_WHITE);
     std::string sys = latin1(e.system);
     std::string num = std::to_string(nv);
     if (sys.size() + num.size() > 15) sys = sys.substr(0, 14 - num.size());
-    text(10, y + 34, utf8(sys), on ? SELTEXT : GREY, true);
-    text(102 - (int)num.size() * 6, y + 34, num, on ? SELTEXT : CYAN, true);
+    text(8, y + 34, utf8(sys), lit ? SELTEXT : on ? WHITE : GREY, true);
+    text(100 - (int)num.size() * 6, y + 34, num, lit ? SELTEXT : CYAN, true);
   }
+  // more than fit: where the selected one is among them, as in the versions
+  if (count > 3) scrollBar(108, 28, 142, 3, sel, count);
   models.clear();
   modelsX = -1;
+  if (columnShown != column()) keysGrid();  // what the arrows do
 
   // the table of versions, seven rows, the selected one in view. Its frame and headings only when
   // the emulator or the filter change; each row only when what it shows changes (no blinking)
@@ -652,22 +611,25 @@ void Ui::menuList(std::vector<Emulator> const & list, std::vector<int> const & v
     Version const & v = e.versions[visible[top + r]];
     bool on = top + r == at;
     Held where = held(v, loaded);
-    int key = ((visible[top + r] * 2 + on) * 3 + where) * 8 + (int)v.check;
+    int key = ((visible[top + r] * 3 + on + (on && onVersions)) * 3 + where) * 8 + (int)v.check;
     if (rowKey[r] == key) continue;
     rowKey[r] = key;
-    versionRow(114, 50 + r * 16, 192, v, on, where, false);
+    versionRow(114, 50 + r * 16, 192, v, on, where, false, onVersions);
   }
   // where the version is among them: a thin bar on the right
-  if (visible.size() > 1) {
-    const int X = 310, Y = 47, H = 118;
-    int thumb = std::max(4, H * ROWS / (int)visible.size());
-    if (thumb > H) thumb = H;
-    int y = Y + (H - thumb) * at / ((int)visible.size() - 1);
-    box(X, Y, 2, y - Y, DIM, DIM, 0);
-    box(X, y, 2, thumb, CYAN, CYAN, 0);
-    box(X, y + thumb, 2, Y + H - y - thumb, DIM, DIM, 0);
-  }
-  versionLine(112, 174, 34, e, e.versions[ver[sel]], at, visible.size(), loaded);
+  if (visible.size() > 1) scrollBar(310, 47, 118, ROWS, at, visible.size());
+  // a name too long for its row scrolls in it
+  Version const & v = e.versions[ver[sel]];
+  if (textChars(v.shown()) > NAME_CHARS) {
+    Held where = held(v, loaded);
+    longName({ v.shown(), 120, 50 + (at - top) * 16, NAME_CHARS, true,
+               onVersions ? SELTEXT
+               : where    ? heldColor(where)
+                          : WHITE,
+               onVersions ? DARK : PANEL });
+  } else
+    name.text.clear();
+  versionLine(112, 174, 34, e, v, at, visible.size());
 }
 
 // The carousel: one big card, the ones next to it at the edges, and three versions under it
@@ -870,7 +832,7 @@ void Ui::help() {
         triangle(RX + 16, y + 5, i == 0 ? 1 : 3, CYAN);
       } else
         text(RX, y, KEY[i], CYAN, true);
-      Str what = (Str)(S_H_EMULATOR + i);
+      Str what = (Str)((layout == MENU_LIST && i < 4 ? S_HL_COLUMN : S_H_EMULATOR) + i);
       text(RX + 78, y, std::string(tr(what)) + (what == S_H_ROMS ? " (ESPectrum)" : ""), i % 2 ? GREY : WHITE, true);
     }
     if (slotList().empty()) return;  // the last row, only on the boards that have them
@@ -898,7 +860,8 @@ void Ui::help() {
                 { S_HP_BACK, PADKEY_ESCAPE, PADSCREEN_OTHER } };
     int y = TOP + 18;
     for (auto const & r : ROW) {
-      std::string label = latin1(tr(r.label));
+      bool list = layout == MENU_LIST && (r.key == PADKEY_LEFT || r.key == PADKEY_UP);
+      std::string label = latin1(tr(!list ? r.label : r.key == PADKEY_UP ? S_HL_MOVE : S_HL_COLUMN));
       if (label.size() > 23) label = label.substr(0, 22) + "~";
       text(RX, y, utf8(label), WHITE, true);
       for (int k = 0; k < 3; ++k) {
