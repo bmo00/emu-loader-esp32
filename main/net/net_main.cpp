@@ -1,7 +1,8 @@
 // WiFi mode of the loader: firmware files over WiFi, without taking the card out, and versions
-// from GitHub. The same app as the menu, which starts it with the W key through a restart (restart.h),
-// so it has all the memory; ESC, F12 or CTRL+ALT+DEL restart into the menu. It never touches the NVS
-// partition, which holds the emulator settings.
+// from GitHub. With PSRAM and a chip of revision 3 (bigstack.h) the menu opens it as one more screen, with
+// Bluetooth going on, and closes it with the WiFi off (networkPage). The other boards have not the memory: the
+// same app starts again for it (networkMain, restart.h), without Bluetooth, and ESC restarts into the menu; so
+// it is on every board after an update. It never touches the NVS partition, which holds the emulator settings.
 #include <stdio.h>
 
 #include "esp_heap_caps.h"
@@ -11,6 +12,7 @@
 #include "esp_timer.h"
 #include "fabgl.h"
 
+#include "bigstack.h"
 #include "board.h"
 #include "bt.h"
 #include "capture.h"
@@ -25,7 +27,9 @@
 #include "github.h"
 #include "input.h"
 #include "logger.h"
+#include "netmem.h"
 #include "netui.h"
+#include "network.h"
 #include "restart.h"
 #include "sdcard.h"
 #include "stats.h"
@@ -49,6 +53,8 @@ struct NetState {
 };
 static NetState * net;
 static int keyboard = 0;
+static int menuKHz = 0;             // the clock of the card in the menu
+static SemaphoreHandle_t menuCard;  // held by the menu while it may be using the card (behind the menu only)
 
 // The steps of the menu's work (swap.h) on the screen of the WiFi mode; nobody needs to answer
 struct NetSteps : SwapUi {
@@ -223,9 +229,44 @@ static void versionsScreen() {
   }
 }
 
+// Bluetooth pads and keyboards that connect or leave, logged and for the foot of the screen; true if it changed
+static bool followBluetooth() {
+  static int revision = -1;
+  bool first = net->ui.btMark < 0;
+  if (!first && bluetoothRevision() == revision) return false;
+  revision = bluetoothRevision();
+  BtPad pads[BT_PADS_MAX];
+  int count = bluetoothPads(pads), connected = 0;
+  bool keyboardOn = false;
+  for (int i = 0; i < count; ++i) {
+    connected += pads[i].seat >= 0;
+    keyboardOn = keyboardOn || (pads[i].keyboard && pads[i].seat >= 0);
+  }
+  int mark = bluetoothStatus() == BT_ON;
+  if (mark == net->ui.btMark && connected == net->ui.btConnected && keyboardOn == net->ui.btKeyboard) return false;
+  net->ui.btMark = mark;
+  net->ui.btConnected = connected;
+  net->ui.btKeyboard = keyboardOn;
+  for (int i = 0; i < count; ++i)
+    if (pads[i].seat >= 0)
+      LOG("WiFi mode: Bluetooth %s %d: %s", pads[i].keyboard ? "keyboard" : "pad", pads[i].seat + 1, pads[i].name);
+  LOG("WiFi mode: Bluetooth %s, %d paired, %d connected", mark ? "on" : "off", count, connected);
+  return true;
+}
+
+// The card with the clock of the WiFi mode or of the menu, while the other tasks are kept off it
+static bool cardClock(int kHz) {
+  cardLock();
+  ftpCardGone();
+  sdUnmount();
+  bool ok = sdMount(kHz);
+  cardUnlock();
+  return ok;
+}
+
 [[noreturn]] static void backToMenu() {
   net->ui.message(N_BACK);
-  LOG("WiFi mode: back to the menu");
+  LOG("WiFi mode: back to the menu with a restart");
   ftpStop();
   webStop();  // waits for a transfer in progress
   // nothing may write the log while the card is unmounted: WiFi events would, from their own task
@@ -235,13 +276,38 @@ static void versionsScreen() {
   sdUnmount();
   zxStop();
   fabgl::PS2Controller::end();
+  net->ui.keep(net->config);  // the menu goes on with the picture
   restartToMenu();
 }
 
+// Closes the WiFi mode without a restart; a search that does not end in time needs one
+static void closeNetwork() {
+  if (!updatesCancel(9000)) backToMenu();
+  LOG("WiFi mode closed");
+  ftpStop();
+  webStop();  // waits for a transfer in progress
+  wifiEnd();
+  wifiRelease();
+  if (!cardClock(menuKHz)) restartToMenu();
+  delete net;
+  net = nullptr;
+  logMemory("WiFi mode closed");
+}
+
+static bool run(BoardInfo const & board, bool running = false);
+
+// The WiFi mode as an app of its own
 void networkMain() {
-  // no Bluetooth in the WiFi mode: its memory back to the heap, before anything asks for some
-  bluetoothBegin(false, nullptr, "");
-  net = new NetState;               // never freed: the WiFi mode ends with a restart
+  bool radios = bigStacksInPsram();  // Bluetooth too
+  // no Bluetooth: its memory back to the heap, before anything asks for some
+  if (!radios) bluetoothBegin(false, nullptr, "");
+  net = new NetState;  // never freed: it ends with a restart
+  // the page of the start, before anything that takes time
+  bool resumed = net->ui.resume(&PS2);
+  if (resumed) {
+    net->ui.wifi.state[Screen::WifiSteps::CARD] = STEP_WORKING;
+    net->ui.wifiPage(true);
+  }
   BoardInfo board = detectBoard();  // before PS/2: it uses GPIO 26 and 27 for a moment
   inputBegin(PS2, board);           // keyboard and joysticks (DB9 adapter)
   if (board.zxKeyboard || board.mcpKeyboard)
@@ -251,22 +317,237 @@ void networkMain() {
   net->config.movePasswords();
   net->config.readPasswords();
   logToCard(net->config.log);
-  if (net->config.ps2Port2) inputStartPort1();         // second PS/2 port, unless ps2_port2=off
+  if (net->config.ps2Port2) inputStartPort1();  // second PS/2 port, unless ps2_port2=off
+  board.sdMiso = sdMisoPin();
+  classifyBoard(board);
+  net->ui.membrane = board.zxKeyboard || board.mcpKeyboard;
+  net->ui.board = boardShortName(board) ? boardShortName(board) : "";
+  net->ui.keyboard = inputKeyboard();
+  net->ui.lang = net->config.lang;
+  setTheme(net->config.theme);
+  net->ui.wifiFor(net->config);
+  net->ui.wifi.state[Screen::WifiSteps::CARD] = STEP_WORKING;
+  if (!resumed) {
+    videoCompositeSync(net->config.compositeSync);
+    net->ui.begin(&PS2, net->config.video, net->config.centerX, net->config.centerY);
+    net->ui.wifiPage(true);
+  }
   if (inputCheckMouse()) LOG("PS/2 mouse on port 0");  // no boot keys here: at once
   // reset reason (esp_system.h): 1 power on, 3 software, 4 panic, 5-7 watchdogs, 9 brownout
   LOG("WiFi mode %s, %u bytes free, reset reason %d", esp_ota_get_app_description()->version,
       (unsigned)esp_get_free_heap_size(), (int)esp_reset_reason());
+  if (resumed) LOG("from the menu: %d ms without a picture", Screen::blackMs());
   faultAtStart("wifi");  // the fault that restarted it, to the log and to the card (faultlog.h)
-  board.sdMiso = sdMisoPin();
-  classifyBoard(board);
   LOG("%s", boardSummary(board).c_str());
-  webSetBoard(boardName(board) ? boardName(board) : "");
-  webSetPsram(board.psramKB);
+  logMemoryStep("picture, keyboard and card");
+  smallToPsram();
   hostBoard.psramKB = board.psramKB;  // for the versions found: whether each one suits this board
   dbStart();                          // the list of known images of the card, when newer
   hostBoard.board = board.board;
   hostBoard.espectrumPlus = board.board == BOARD_ESPECTRUM_PLUS;
   hostBoard.zxBoard = board.zxKeyboard || board.mcpKeyboard;
+  remove(LOADER_DIR "/update" UPLOAD_SUFFIX);
+  // after an update: the emulator that was loaded goes back to its place (the menu does it without PSRAM)
+  if (flashWorkHere() && restoreAfterUpdatePending()) {
+    NetSteps steps;
+    Failure f = restoreAfterUpdate(steps, LaunchSettings());
+    if (failed(f)) {
+      net->ui.message(std::string(steps.translate(f.message)) + " " + f.detail, RED);
+      vTaskDelay(pdMS_TO_TICKS(4000));
+    }
+    net->ui.wifiPage(true);  // the steps of that were over it
+  }
+  if (radios) {
+    bluetoothBegin(net->config.bluetooth, nullptr, "");
+    for (int i = 0; i < 60 && bluetoothStatus() == BT_STARTING; ++i) vTaskDelay(pdMS_TO_TICKS(50));
+    logMemoryStep("Bluetooth");
+  }
+  if (run(board)) loaderMode = LOADER_MODE_PAGE;
+  backToMenu();
+}
+
+// ---- behind the menu
+
+// The menu lets go of the card while it waits for a key: only then it can be mounted again (webHoldMenu). What
+// else the menu and the servers do at once with the card, FatFs puts in order
+static void menuWaits(bool waiting) {
+  if (!waiting) {
+    xSemaphoreTake(menuCard, portMAX_DELAY);
+    return;
+  }
+  static int64_t spaceAt = 0;
+  int64_t now = esp_timer_get_time() / 1000;
+  ftpPoll();
+  if (now >= spaceAt) {
+    logMemoryPeak("WiFi behind the menu");
+    webCardSpace();
+    spaceAt = now + 2000;
+  }
+  xSemaphoreGive(menuCard);
+}
+
+static bool holdMenu(bool hold) {
+  if (hold) return xSemaphoreTake(menuCard, pdMS_TO_TICKS(10000)) == pdTRUE;
+  xSemaphoreGive(menuCard);
+  return true;
+}
+
+// A restart with the servers on: no file half written, and nothing in the log with the card gone
+static void quit() {
+  beforeRestart = nullptr;
+  if (!net) return;
+  keyWaitHook = nullptr;
+  webHoldMenu(nullptr);
+  ftpStop();
+  webStop();
+  logToCard(false);
+  wifiEnd();
+}
+
+static void behindMenu(bool on) {
+  if (on == (keyWaitHook != nullptr)) return;
+  if (!menuCard) menuCard = xSemaphoreCreateMutex();
+  if (on) xSemaphoreTake(menuCard, portMAX_DELAY);
+  webHoldMenu(on ? holdMenu : nullptr);
+  keyWaitHook = on ? menuWaits : nullptr;
+  beforeRestart = on ? quit : nullptr;
+  if (!on) xSemaphoreGive(menuCard);
+}
+
+static bool start(BoardInfo const & board, bool screen);
+
+bool networkRunning() { return net != nullptr; }
+
+bool networkStart(Screen const & menu, Config const & config, BoardInfo const & board) {
+  if (net) return true;
+  if (config.wifiSsid.empty() && !config.wifiAccessPoint) return false;
+  int64_t t = esp_timer_get_time();
+  net = new NetState;
+  static_cast<Screen &>(net->ui) = menu;
+  net->config = config;
+  net->config.readPasswords();
+  menuKHz = sdClockKHz();
+  webShareCard();
+  if (!cardClock(CARD_KHZ)) restartToMenu();
+  if (!start(board, false)) {
+    LOG("WiFi behind the menu: no memory for it");
+    closeNetwork();
+    return false;
+  }
+  behindMenu(true);
+  LOG("WiFi behind the menu, started in %d ms", (int)((esp_timer_get_time() - t) / 1000));
+  logMemory("WiFi behind the menu");
+  return true;
+}
+
+void networkStop() {
+  if (!net) return;
+  behindMenu(false);
+  closeNetwork();
+}
+
+bool networkBusy() {
+  if (!net) return false;
+  Activity a = webActivity();
+  return a.restart || (a.doing != N_COUNT && a.doing != N_SENDING);
+}
+
+void networkSettings(Config const & config) {
+  if (!net) return;
+  cardLock();
+  net->config = config;
+  net->config.readPasswords();
+  net->config.readFtpPassword();
+  cardUnlock();
+  ftpConfigure(FtpSettings(net->config.ftp, net->config.ftpUser, net->config.ftpPassword));
+}
+
+// What the menu has seen of Activity::images and settings
+static uint32_t images = 0, settings = 0;
+static NetState * of = nullptr;
+
+bool networkAsks() {
+  if (!net) return false;
+  Activity a = webActivity();
+  return a.restart || a.again;
+}
+
+int networkNews(int & mark) {
+  static int64_t changedAt = 0;
+  int news = 0, m = 0;
+  if (net) {
+    Activity a = webActivity();
+    if (of != net) images = settings = 0;  // of this start (webStart)
+    int64_t now = esp_timer_get_time() / 1000;
+    WifiState w = wifiStatus().state;
+    m = w == WIFI_CONNECTED || w == WIFI_ACCESS_POINT ? 2 : 1;
+    if (a.restart || a.again) news |= NETWORK_PAGE;
+    // several files one after another: once, when they end
+    if (a.images == images && a.settings == settings)
+      changedAt = 0;
+    else if (!changedAt || a.doing != N_COUNT)
+      changedAt = now;
+    else if (now - changedAt >= 1500) {
+      if (a.images != images) news |= NETWORK_IMAGES;
+      if (a.settings != settings) news |= NETWORK_SETTINGS;
+      images = a.images;
+      settings = a.settings;
+    }
+  }
+  of = net;
+  if (m != mark) news |= NETWORK_MARK;
+  mark = m;
+  return news;
+}
+
+// ---- as a screen of the menu
+
+// The picture, keyboard and Bluetooth of the menu go on
+bool networkPage(Screen const & menu, BoardInfo const & board) {
+  bool running = net != nullptr;
+  if (!running) {
+    net = new NetState;
+    menuKHz = sdClockKHz();
+  }
+  static_cast<Screen &>(net->ui) = menu;
+  if (running)
+    behindMenu(false);
+  else {
+    webShareCard();
+    net->config.load();
+    net->config.readPasswords();
+    net->ui.wifiFor(net->config);
+    net->ui.wifi.state[Screen::WifiSteps::CARD] = STEP_WORKING;
+    net->ui.wifiPage(true);
+    logMemory("WiFi mode opened from the menu");
+    if (!cardClock(CARD_KHZ)) restartToMenu();
+  }
+  fabgl::KeyboardLayout const * layout = PS2.keyboard()->getLayout();
+  bool again = run(board, running);
+  PS2.keyboard()->setLayout(layout);
+  PS2.keyboard()->emptyVirtualKeyQueue();
+  // it goes on behind the menu, if so set and there is a network for it
+  bool stays = net->config.wifiStart && (net->config.wifiAccessPoint || !net->config.wifiSsid.empty());
+  if (!again && stays) {
+    behindMenu(true);
+    Activity a = webActivity();  // the menu reads the card and the settings again now
+    images = a.images;
+    settings = a.settings;
+    of = net;
+    return false;
+  }
+  net->ui.message(N_BACK);
+  closeNetwork();
+  return again;
+}
+
+// The servers and the network; false if there is no memory for them. screen: with its steps on it
+static bool start(BoardInfo const & board, bool screen) {
+  auto step = [screen](int row, StepState state) {
+    if (screen) net->ui.wifiStep(row, state);
+  };
+  webSetBoard(boardName(board) ? boardName(board) : "");
+  webSetPsram(board.psramKB);
   webSetConfig(&net->config);
   webSetUpdateRepo(net->config.updateRepo);
   UpdateSettings us;
@@ -285,66 +566,77 @@ void networkMain() {
       us.listUrl = "https://" + repo.substr(0, slash) + ".github.io/" + repo.substr(slash + 1) + "/";
   }
   updatesConfigure(us);
+  ftpStart();
   ftpConfigure(FtpSettings(net->config.ftp, net->config.ftpUser, net->config.ftpPassword));
-  net->ui.lang = net->config.lang;
-  setTheme(net->config.theme);
-  net->ui.membrane = board.zxKeyboard || board.mcpKeyboard;
-  net->ui.board = boardShortName(board) ? boardShortName(board) : "";
-  net->ui.keyboard = inputKeyboard();
-  videoCompositeSync(net->config.compositeSync);
-  net->ui.begin(&PS2, net->config.video, net->config.centerX, net->config.centerY);
   captureLock(cardLock, cardUnlock);  // screenshots share the card with the web server
   keyboard = keyboardFor(net->config.keyboard, net->config.lang);
   PS2.keyboard()->setLayout(KEYBOARDS[keyboard].layout);
-  for (auto const & e : emulators()) removePartial(e.key);  // left by an interrupted transfer
-  remove(LOADER_DIR "/update" UPLOAD_SUFFIX);
-  // after an update: the emulator that was loaded goes back to its place (the menu does it without PSRAM)
-  if (flashWorkHere()) {
-    NetSteps steps;
-    Failure f = restoreAfterUpdate(steps, LaunchSettings());
-    if (failed(f)) {
-      net->ui.message(std::string(steps.translate(f.message)) + " " + f.detail, RED);
-      vTaskDelay(pdMS_TO_TICKS(4000));
-    }
-  }
-
+  static bool cleaned = false;  // once: a transfer that does not end takes its file away (web.cpp)
+  if (!cleaned)
+    for (auto const & e : emulators()) removePartial(e.key);  // left by a transfer that a power cut interrupted
+  cleaned = true;
+  step(Screen::WifiSteps::CARD, STEP_DONE);
   githubReserve();
-  if (!wifiBegin(net->config.hostname) || !webStart(net->config.lang, CARD_KHZ)) {
+  logMemoryStep("settings");
+  step(Screen::WifiSteps::RADIO, STEP_WORKING);
+  bool started = wifiBegin(net->config.hostname);
+  if (started) {
+    step(Screen::WifiSteps::RADIO, STEP_DONE);
+    step(Screen::WifiSteps::WEB, STEP_WORKING);
+    started = webStart(net->config.lang, CARD_KHZ);
+    logMemoryStep("web server");
+  }
+  if (!started) {
     LOG("WiFi mode: wifi or web server failed, %u bytes free, internal %u", (unsigned)esp_get_free_heap_size(),
         (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
-    net->ui.message(N_NO_MEMORY, RED);
-    waitKey();
-    backToMenu();
+    return false;
   }
+  step(Screen::WifiSteps::WEB, STEP_DONE);
+  step(Screen::WifiSteps::NETWORK, STEP_WORKING);
   if (net->config.wifiAccessPoint)
     startAccessPoint();
   else if (!net->config.wifiSsid.empty())
     wifiJoin(net->config.wifiSsid, net->config.wifiPassword);
-  else
+  return true;
+}
+
+// The screen of the WiFi mode, until it is left; true to open it again (a test). running: its servers are on
+static bool run(BoardInfo const & board, bool running) {
+  if (!running && !start(board, true)) {
+    net->ui.message(N_NO_MEMORY, RED);
+    waitKey();
+    backToMenu();
+  }
+  if (running) {
+    PS2.keyboard()->setLayout(KEYBOARDS[keyboard].layout);
+  } else if (!net->config.wifiAccessPoint && net->config.wifiSsid.empty())
     chooseNetwork();
   LOG("WiFi mode ready, %u bytes free", (unsigned)esp_get_free_heap_size());
   restartsComeBack();
   logMemory("WiFi mode");
 
-  bool full = true;
+  // the page of the start stays until the network is joined, or cannot be
+  bool starting = !running;
+  bool full = running;
+  if (starting) {
+    net->ui.keysOn = PADSCREEN_WIFI;
+    net->ui.wifiPage(false, true);
+    net->ui.keysOn = PADSCREEN_OTHER;
+  }
   uint32_t serial = ~0u;
   WifiStatus last;
-  int64_t redraw = 0, statsAt = 0;
+  int64_t redraw = 0, statsAt = 0, spaceAt = 0;
   PS2.keyboard()->emptyVirtualKeyQueue();
   for (;;) {
     WifiStatus w = wifiStatus();
     Activity a = webActivity();
-    if (inputPads() != net->ui.pads || inputPadTypes() != net->ui.padTypes ||
-        (inputMousePorts() != 0) != net->ui.ps2Mouse) {
-      net->ui.pads = inputPads();
-      net->ui.padTypes = inputPadTypes();
-      net->ui.ps2Mouse = inputMousePorts() != 0;
-      full = true;
+    if (esp_timer_get_time() / 1000 >= spaceAt) {
+      logMemoryPeak("WiFi mode running");
+      webCardSpace();
+      spaceAt = esp_timer_get_time() / 1000 + 2000;
     }
-    if (inputKeyboard() != net->ui.keyboard) {
-      net->ui.keyboard = inputKeyboard();
-      full = true;
-    }
+    if (followBluetooth()) full = true;
+    if (net->ui.followMarks()) full = true;
     if (inputPadLast() != net->ui.pad || inputPadKind() != net->ui.padKind) {
       net->ui.pad = inputPadLast();
       net->ui.padKind = inputPadKind();
@@ -360,12 +652,28 @@ void networkMain() {
     // once the network is joined: everything with update_check, else the loader alone with
     // loader_offer (quick). Without a network nothing is looked for.
     static bool searched = false, offered = false;
+    if (updatesState() == SCAN_NONE) searched = false;  // or it was left before it ended
+    if (changed && w.state == WIFI_CONNECTED) logMemoryStep("network joined");
     static int emptyCard = -1;  // no emulator images: the first search is of everything, to offer them
     if (emptyCard < 0) emptyCard = catalogEmpty();
-    if (!searched && (net->config.updateCheck || net->config.loaderOffer || emptyCard) && w.state == WIFI_CONNECTED) {
+    static int failures = 0;  // of this search: the network is lost now and then, or the clock does not answer
+    static int64_t searchAt = 0;
+    if (!searched && now >= searchAt && (net->config.updateCheck || net->config.loaderOffer || emptyCard) &&
+        w.state == WIFI_CONNECTED) {
       searched = updatesScan(!net->config.updateCheck && !emptyCard);  // not yet: a file goes over FTP
     }
     ScanState vs = updatesState();
+    if (!offered && searched && vs == SCAN_DONE && failures < 2) {
+      bool failed = false;
+      updatesVisit(
+          [&](ScanResult const & r) { failed = !r.loaderRead && (r.partial || net->config.updateCheck || emptyCard); });
+      if (failed) {
+        ++failures;
+        searched = false;
+        searchAt = now + 10000;
+        LOG("WiFi mode: the search for a new loader failed, again in 10 s");
+      }
+    }
     // a newer loader found: asked once, on the screen (the web page shows it too)
     if (!offered && searched && emptyCard == 1 && vs == SCAN_DONE) {
       emptyCard = 0;
@@ -373,10 +681,10 @@ void networkMain() {
       full = true;
     }
     if (!offered && searched && net->config.loaderOffer && vs == SCAN_DONE) {
-      offered = true;
       int loader = -1;
       std::string version;
       updatesVisit([&](ScanResult const & r) {
+        offered = r.loaderRead;  // not after a search that failed
         for (size_t i = 0; i < r.offers.size() && loader < 0; ++i)
           if (r.offers[i].target == TARGET_LOADER && r.offers[i].state == OFFER_NEW) {
             loader = i;
@@ -398,7 +706,21 @@ void networkMain() {
       shownVersions = vserial;
       changed = true;
     }
-    if (full || changed || (a.serial != serial && now >= redraw)) {
+    if (starting) {
+      if (ftpState() != FTP_OFF) net->ui.wifi.state[Screen::WifiSteps::FTP] = STEP_DONE;
+      if (w.state == WIFI_CONNECTING) {
+        net->ui.keysOn = PADSCREEN_WIFI;
+        net->ui.wifiPage(full, full);
+        net->ui.keysOn = PADSCREEN_OTHER;
+        if (full) {
+          net->ui.statsFramed = false;
+          statsAt = 0;
+        }
+        full = false;
+      } else
+        starting = false, full = true;
+    }
+    if (!starting && (full || changed || (a.serial != serial && now >= redraw))) {
       net->ui.keysOn = PADSCREEN_WIFI;  // its texts name the buttons of this screen (U is A, N is MODE)
       net->ui.status(w, net->config.apPassword, net->config.hostname, a, full,
                      updatesPartial() ? "" : net->ui.versionsLine(vs, fresh));
@@ -414,7 +736,13 @@ void networkMain() {
       net->ui.statsPanel();
       statsAt = now + 500;
     }
+    if (a.again) return true;
+    if (a.leave) {
+      webLeft();
+      return false;
+    }
     if (a.restart) {
+      bluetoothStop();                  // the flash is written with nothing else running
       vTaskDelay(pdMS_TO_TICKS(1500));  // the page gets its answer
       if (flashWorkHere()) {
         // step 1 of the update here, without going through the menu: it restarts into the new
@@ -440,20 +768,21 @@ void networkMain() {
     auto kb = PS2.keyboard();
     bool ctrlAlt = (kb->isVKDown(fabgl::VK_LCTRL) || kb->isVKDown(fabgl::VK_RCTRL)) &&
                    (kb->isVKDown(fabgl::VK_LALT) || kb->isVKDown(fabgl::VK_RALT));
-    bool leave =
+    bool leaves =
         k == fabgl::VK_ESCAPE || k == fabgl::VK_F12 || (ctrlAlt && (k == fabgl::VK_DELETE || k == fabgl::VK_KP_DELETE));
     bool other = k == fabgl::VK_u || k == fabgl::VK_U || k == fabgl::VK_n || k == fabgl::VK_N;
     // while a file comes in, is written to the card or a new loader is installed, the keys that leave
     // this screen do nothing: a restart or the menu there would leave the file or the flash half done
     // (sending a file to the browser only reads the card)
     Activity busy = webActivity();
-    if ((leave || other) && (busy.restart || (busy.doing != N_COUNT && busy.doing != N_SENDING))) {
+    if ((leaves || other) && (busy.restart || (busy.doing != N_COUNT && busy.doing != N_SENDING))) {
       LOG("WiFi mode: key ignored while busy (%d)", (int)busy.doing);
       continue;
     }
-    if (leave) backToMenu();
+    if (leaves) return false;
     if (k == fabgl::VK_u || k == fabgl::VK_U) {
       versionsScreen();
+      starting = false;
       full = true;
       PS2.keyboard()->emptyVirtualKeyQueue();
     }
@@ -463,6 +792,7 @@ void networkMain() {
     }
     if (k == fabgl::VK_n || k == fabgl::VK_N) {
       chooseNetwork();
+      starting = false;
       PS2.keyboard()->setLayout(KEYBOARDS[keyboard].layout);
       full = true;
       PS2.keyboard()->emptyVirtualKeyQueue();

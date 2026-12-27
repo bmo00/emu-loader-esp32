@@ -10,3 +10,14 @@
 size_t netMemoryRelease();
 // The same for the static memory of BTstack and Bluepad32, where Bluetooth does not start (bt.cpp)
 size_t btHostMemoryRelease();
+
+// With PSRAM, the small allocations (names, lists, the structures of the web server) go there as well:
+// ESP-IDF keeps those of up to 4 KB in the internal memory, which WiFi and Bluetooth need. Called once
+// the picture, the keyboard and the card run: what their interrupts read stays in the internal memory.
+void smallToPsram();
+// While one exists, small allocations are internal again: for drivers whose interrupts may run while
+// the flash is written, with the PSRAM out of reach (the card, the Bluetooth controller)
+struct SmallInternal {
+  SmallInternal();
+  ~SmallInternal();
+};

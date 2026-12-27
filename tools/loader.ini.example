@@ -179,6 +179,15 @@ verify=1
 
 ; --- Controllers and Bluetooth ------------------------------------------------
 
+; The web page and the FTP server work while the menu is on the screen, without
+; opening the WiFi mode: they start a moment after the menu and close before an
+; emulator starts. On boards with PSRAM and a chip of revision 3, with a network
+; already chosen in the WiFi mode. The card works slower meanwhile.
+; Also in the options.
+;   0 = only in the WiFi mode (W key), 1 = also in the menu
+; Default: 0
+wifi_start=0
+
 ; Bluetooth pads in the menu, on boards with PSRAM (B key, or the options): pair them there.
 ;   0 = Bluetooth never starts, 1 = on
 ; Default: 1

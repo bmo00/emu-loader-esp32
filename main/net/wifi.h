@@ -26,6 +26,7 @@ void wifiAccessPoint(std::string const & password);  // name from the MAC addres
 std::vector<Network> wifiScan();                     // strongest first, one entry per name
 WifiStatus wifiStatus();
 void wifiEnd();
+void wifiRelease();  // after it, without a restart: its memory back to the heap
 
 // Boards without PSRAM: the name on the network (mDNS) off while a download needs its RAM, then on
 void wifiPauseName(bool pause);

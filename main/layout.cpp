@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <ctype.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "config.h"
@@ -115,4 +116,28 @@ KeysGrid keysGrid(Lang lang, bool membrane, PadKind pad) {
     x += cellW[c] + gap;
   }
   return g;
+}
+
+std::string sizeText(uint64_t bytes) {
+  char t[24];
+  const uint32_t KB = 1024, MB = 1024 * KB, GB = 1024 * MB;
+  if (bytes >= GB)
+    snprintf(t, sizeof(t), "%u.%u GB", (unsigned)(bytes / GB), (unsigned)(bytes % GB * 10 / GB));
+  else if (bytes >= 10 * MB)
+    snprintf(t, sizeof(t), "%u MB", (unsigned)(bytes / MB));
+  else if (bytes >= MB)
+    snprintf(t, sizeof(t), "%u.%u MB", (unsigned)(bytes / MB), (unsigned)(bytes % MB * 10 / MB));
+  else
+    snprintf(t, sizeof(t), "%u KB", (unsigned)((bytes + KB - 1) / KB));
+  return t;
+}
+
+SpaceMark spaceMark(uint64_t freeBytes, uint64_t total, int height) {
+  if (!total) return { "", 0, SpaceMark::ENOUGH };
+  uint64_t used = freeBytes < total ? total - freeBytes : 0;
+  int rows = (int)((used * height + total / 2) / total);
+  return { sizeText(freeBytes), rows < 1 ? 1 : rows,
+           freeBytes < 50 * 1048576 ? SpaceMark::FULL
+           : freeBytes < total / 10 ? SpaceMark::SHORT
+                                    : SpaceMark::ENOUGH };
 }

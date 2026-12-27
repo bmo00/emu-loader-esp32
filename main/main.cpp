@@ -15,6 +15,7 @@
 #include "esp_timer.h"
 #include "fabgl.h"
 
+#include "bigstack.h"
 #include "board.h"
 #include "bt.h"
 #include "catalog.h"
@@ -27,6 +28,7 @@
 #include "input.h"
 #include "logger.h"
 #include "menu.h"
+#include "net/network.h"
 #include "netmem.h"
 #include "restart.h"
 #include "sdcard.h"
@@ -44,15 +46,20 @@ static constexpr int STATS_MS = 500;            // the diagnosis panel (X) is up
 static constexpr int ARROW_LIT_MS = 150;        // an arrow of the version box lit after a key
 static constexpr int SLOTS_ANSWER_MS = 20000;   // the question about the slots, with the auto boot on
 static constexpr int MAX_WAIT_MS = 5000;        // longest wait for a key in the menu loop
+static constexpr int WIFI_LOOK_MS = 300;        // the same, with the servers of the WiFi mode behind the menu
+static constexpr int WIFI_START_MS = 1500;      // without a key, before they start: it takes a moment
 static constexpr int BOOT_ERROR_MS = 10000;     // a failure of a boot asked by the web page stays on screen
 static constexpr int RADIO_RESTART_MS = 20000;  // after a failed boot that stopped Bluetooth
 
 static fabgl::PS2Controller PS2;
 static Ui ui;
 static Config config;
+// The picture goes on from the WiFi mode (Screen::resume): the bar of the menu is there from the beginning
+static bool resumed = false;
 
 RTC_NOINIT_ATTR uint32_t loaderMode;
-void networkMain();  // net/net_main.cpp: the WiFi mode, never returns
+void (*beforeRestart)() = nullptr;  // restart.h
+static BoardInfo board;
 
 static int64_t nowMs() { return esp_timer_get_time() / 1000; }
 
@@ -73,12 +80,21 @@ struct MenuState {
   void draw(bool full = true) const { ui.menu(list, ver, sel, loaded, countdown, full); }
 };
 
+// loader.ini, shared with the servers of the WiFi mode when they go on behind the menu
+static bool saveSettings() {
+  cardLock();
+  bool ok = config.save();
+  cardUnlock();
+  networkSettings(config);
+  return ok;
+}
+
 // ---- Keyboard ----
 
 static void waitKey() {
   bool down = false;
   PS2.keyboard()->emptyVirtualKeyQueue();
-  do PS2.keyboard()->getNextVirtualKey(&down, -1);
+  do waitKeyOf(PS2.keyboard(), &down, -1);
   while (!down);
 }
 
@@ -86,7 +102,7 @@ static void waitKey() {
 static bool waitKeyFor(int ms) {
   bool down = false;
   for (int64_t until = nowMs() + ms; ms < 0 || nowMs() < until;)
-    if (PS2.keyboard()->getNextVirtualKey(&down, 200) != fabgl::VK_NONE && down) return true;
+    if (waitKeyOf(PS2.keyboard(), &down, 200) != fabgl::VK_NONE && down) return true;
   return false;
 }
 
@@ -107,6 +123,9 @@ static bool isDownKey(fabgl::VirtualKey k) {
 }
 
 // ---- Start-up ----
+
+// After the last key, before asking for the space of the card: it may take some seconds
+static const int SPACE_WAIT_MS = 1000;
 
 static bool mountCard() { return sdMount(SAFE_CARD_KHZ); }
 
@@ -133,7 +152,7 @@ static void startVideo(VideoMode mode) {
 // Without a card the settings are unknown: the message in VGA until a card answers, then a restart.
 static void mountCardOrWait() {
   if (mountCard()) return;
-  startVideo(VIDEO_VGA);
+  if (!resumed) startVideo(VIDEO_VGA);
   ui.message(S_INSERT_SD);
   do vTaskDelay(pdMS_TO_TICKS(1000));
   while (!mountCard());
@@ -142,8 +161,10 @@ static void mountCardOrWait() {
 
 // The board, the keyboards and joysticks, and the card. Returns when the keyboard started to be read;
 // netFreed: the static memory of the WiFi code given to the heap (the menu does not use it).
-static int64_t startBoard(BoardInfo & board, size_t & netFreed) {
-  netFreed = netMemoryRelease();
+static int64_t startBoard(size_t & netFreed) {
+  // not where the WiFi mode is a screen of the menu: it is used then
+  netFreed = bigStacksInPsram() ? 0 : netMemoryRelease();
+  if ((resumed = ui.resume(&PS2))) ui.opening();
   board = detectBoard();   // before PS/2: it uses GPIO 26 and 27 for a moment
   inputBegin(PS2, board);  // keyboard and joysticks (DB9 adapter)
   if (board.zxKeyboard || board.mcpKeyboard)
@@ -153,10 +174,7 @@ static int64_t startBoard(BoardInfo & board, size_t & netFreed) {
   return keyboardStart;
 }
 
-// loader.ini, and what the board found, given to the screens and to the rest of the loader.
-static void applySettings(BoardInfo & board, size_t netFreed) {
-  config.load();
-  config.movePasswords();
+static void showSettings() {
   ui.lang = config.lang;
   setTheme(config.theme);
   ui.layout = config.menu;
@@ -164,6 +182,13 @@ static void applySettings(BoardInfo & board, size_t netFreed) {
   ui.videoSync = config.videoSync;
   ui.verify = config.verify;
   logToCard(config.log);
+}
+
+// loader.ini, and what the board found, given to the screens and to the rest of the loader.
+static void applySettings(size_t netFreed) {
+  config.load();
+  config.movePasswords();
+  showSettings();
   if (config.ps2Port2) inputStartPort1();  // the second PS/2 port, unless ps2_port2=off
   setCardClock(config.sdKHz);
   // reset reason (esp_system.h): 1 power on, 3 software, 4 panic, 5-7 watchdogs, 9 brownout
@@ -173,6 +198,7 @@ static void applySettings(BoardInfo & board, size_t netFreed) {
   if (reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT || reason == ESP_RST_TASK_WDT || reason == ESP_RST_WDT ||
       reason == ESP_RST_BROWNOUT)
     LOG("the loader was restarted by a fault (reason %d)", (int)reason);
+  if (resumed) LOG("back from the WiFi mode: %d ms without a picture", Screen::blackMs());
   faultAtStart("menu");  // the fault that restarted it, to the log and to the card (faultlog.h)
   LOG("memory: %u bytes of the WiFi code given to the heap, %u free", (unsigned)netFreed,
       (unsigned)esp_get_free_heap_size());
@@ -254,7 +280,7 @@ static VideoMode scanVideo() {
       if (left <= 0) break;
       if (left != shown) ui.scanScreen(shown = left);
       bool down = false;
-      auto k = PS2.keyboard()->getNextVirtualKey(&down, 100);
+      auto k = waitKeyOf(PS2.keyboard(), &down, 100);
       if (down && k != fabgl::VK_NONE) return ORDER[i];
     }
   }
@@ -278,6 +304,11 @@ static void saveVideoMode(VideoMode mode) {
 // no confirmation: they are the way back to a picture), a mode being tried after the V key, a search
 // of the modes, or the one of loader.ini. trying: the mode must be confirmed in the menu.
 static VideoMode startVideoMode(int64_t keyboardStart, bool & trying) {
+  trying = false;
+  if (resumed) {  // the picture is there, and nobody holds keys to choose another
+    if (config.video == ui.shown() && !config.videoAuto && config.videoTry < 0 && !config.created) return config.video;
+    restartToMenu();
+  }
   int forced = bootKeys(keyboardStart + BOOT_KEYS_MS);
   bool scan = forced == SCAN_VIDEO || (forced < 0 && config.videoTry < 0 && (config.created || config.videoAuto));
   if (forced >= 0) {
@@ -337,27 +368,32 @@ static void readFlash(MenuState & m) {
 
 // The emulators on the card, with the start-up screen telling what is ready. Everything is read
 // before asking about the video mode, so the menu appears right after the answer.
-static void readCard(MenuState & m, VideoMode mode) {
-  ui.splash();
-  ui.splashRow(0, S_SPLASH_CARD, cardSize());
-  ui.splashRow(1, S_SPLASH_BOARD, ui.board.empty() ? STRINGS[S_BOARD_SHORT_UNKNOWN][ui.lang] : ui.board, CYAN);
-  ui.splashRow(2, S_SPLASH_VIDEO, VIDEO_INFO[mode].name, CYAN);
-  ui.splashRow(3, S_SPLASH_EMULATORS, "");
+// quiet: without that screen, for a change of the card while the menu is on it
+static void readCard(MenuState & m, VideoMode mode, bool quiet = false) {
+  if (!quiet) {
+    ui.splash();
+    ui.splashRow(0, S_SPLASH_CARD, cardSize());
+    ui.splashRow(1, S_SPLASH_BOARD, ui.board.empty() ? STRINGS[S_BOARD_SHORT_UNKNOWN][ui.lang] : ui.board, CYAN);
+    ui.splashRow(2, S_SPLASH_VIDEO, VIDEO_INFO[mode].name, CYAN);
+    ui.splashRow(3, S_SPLASH_EMULATORS, "");
+  }
 
   int64_t t = nowMs();
-  ui.splashStep(S_STEP_CARD);
+  if (!quiet) ui.splashStep(S_STEP_CARD);
   createFolders();
   m.list = scanCatalog();  // the emulators with at least one image: one card each
   LOG("%d emulators found in %d ms", (int)m.list.size(), (int)(nowMs() - t));
-  int versions = 0;
-  for (auto const & e : m.list) versions += e.versions.size();
-  ui.splashRow(3, S_SPLASH_EMULATORS, std::to_string(m.list.size()));
-  ui.splashRow(4, S_SPLASH_VERSIONS, std::to_string(versions));
-  ui.splashStep(S_STEP_LOGOS);
+  if (!quiet) {
+    int versions = 0;
+    for (auto const & e : m.list) versions += e.versions.size();
+    ui.splashRow(3, S_SPLASH_EMULATORS, std::to_string(m.list.size()));
+    ui.splashRow(4, S_SPLASH_VERSIONS, std::to_string(versions));
+    ui.splashStep(S_STEP_LOGOS);
+  }
   ui.loadImages(m.list);
   // fingerprints and what each image needs, with the dates that put the versions in order: before
   // any version is chosen by its place
-  ui.splashStep(S_STEP_FINGERPRINTS);
+  if (!quiet) ui.splashStep(S_STEP_FINGERPRINTS);
   loadFingerprints(m.list);
 
   // the version shown first: the loaded one, else the last booted or the default of each emulator;
@@ -450,6 +486,14 @@ static Failure launchVersion(Version const & v, SwapUi & answers, bool shareBlue
   return failure;
 }
 
+// The WiFi mode: the same app, started again with all the memory for WiFi. Its page is not drawn here: seen
+// before the moment without a picture and again after it, it seemed to come twice.
+[[noreturn]] static void toNetwork() {
+  ui.wifiFor(config);
+  ui.keep(config);
+  restartToNetwork();
+}
+
 // A version chosen on the web page of the WiFi mode (/api/boot): "<id>" boots it, "<id>\tflash"
 // flashes it and goes back to the WiFi mode. After it, "\t<slot>" if one was chosen.
 static void webRequest(MenuState & m) {
@@ -469,7 +513,7 @@ static void webRequest(MenuState & m) {
       if (v.id == id) version = &v;
   LOG("web: %s %s%s", stay ? "flash" : "boot", id.c_str(), version ? "" : " (not found)");
   if (!version) {
-    if (stay) restartToNetwork();
+    if (stay) toNetwork();
     return;
   }
   m.draw();
@@ -479,7 +523,7 @@ static void webRequest(MenuState & m) {
     ui.error(failure);
     waitKeyFor(BOOT_ERROR_MS);
   }
-  if (stay) restartToNetwork();  // flashed (or not, as the screen and the log say): back to the page
+  if (stay) toNetwork();  // flashed (or not, as the screen and the log say): back to the page
   readFlash(m);
 }
 
@@ -534,6 +578,16 @@ static void stopRadio() {
 // Flashes and boots the selected version; on failure says why and comes back to the menu.
 static void bootSelected(MenuState & m, FingerprintWorker & fingerprints, int slot = -1) {
   fingerprints.stop();  // the card is needed for flashing
+  if (networkRunning()) {
+    if (networkBusy()) {  // chosen with its number, or in its slot
+      ui.notice(S_NET_BUSY);
+      m.draw();
+      return;
+    }
+    ui.step(S_WAIT, m.selected().shown());
+    networkStop();  // all the memory, and the card at its clock
+    ui.wifiMark = 0;
+  }
   rememberVersion(m.selected().id);
   BtStatus bt = bluetoothStatus();
   bool radio = bt == BT_ON || bt == BT_STARTING;
@@ -621,6 +675,7 @@ struct Watch {
   // A joystick shows itself with its first button: logged and marked at the foot of the menu, whose
   // texts name the keys of what was used last, joystick or keyboard.
   void inputs(MenuState const & m) {
+    if (ui.followSpace()) ui.foot();
     bool mouse = inputMousePorts() != 0;
     if (inputPads() == ui.pads && inputPadTypes() == ui.padTypes && inputPadLast() == ui.pad &&
         inputPadKind() == ui.padKind && inputKeyboard() == ui.keyboard && mouse == ui.ps2Mouse)
@@ -653,7 +708,7 @@ static void showOptions() {
   ui.verify = config.verify;
   ui.videoSync = config.videoSync;
   logToCard(config.log);
-  if (!config.save()) {
+  if (!saveSettings()) {
     ui.error({ S_ERR_SAVE, "loader.ini" });
     waitKey();
   }
@@ -671,6 +726,7 @@ static void showOptions() {
 // and no slots yet is asked about them again: after a restart, with nothing else running.
 static bool openSlots(MenuState & m) {
   ui.openSlots = false;
+  networkStop();  // the flash is written; the menu starts it again
   if (canExpand()) {
     askSlots();
     restartToMenu();
@@ -699,6 +755,49 @@ static void deleteSettings(MenuState & m) {
     waitKey();
   } else
     ui.notice(S_RESET_DONE);
+}
+
+// The card read again with the version selected kept
+static void readAgain(MenuState & m, bool quiet) {
+  std::string shown = m.empty() ? "" : m.selected().id;
+  m.sel = 0;
+  readCard(m, ui.shown(), quiet);
+  for (int i = 0; i < (int)m.list.size(); ++i)
+    for (int j = 0; j < (int)m.list[i].versions.size(); ++j)
+      if (m.list[i].versions[j].id == shown) {
+        m.sel = i;
+        m.ver[i] = j;
+      }
+  applyFilter(m);
+}
+
+// loader.ini read again after the web page may have changed it. True if something needs a restart: it is only
+// looked at when the loader starts
+static bool readSettingsAgain() {
+  Config was = config;
+  cardLock();  // the servers use the list of emulators it gives
+  config = Config();
+  config.load();
+  cardUnlock();
+  if (config.centerX != was.centerX || config.centerY != was.centerY) ui.setOrigin(config.centerX, config.centerY);
+  showSettings();
+  networkSettings(config);
+  return config.video != was.video || config.videoAuto != was.videoAuto || config.videoTry != was.videoTry ||
+         config.compositeSync != was.compositeSync || config.bluetooth != was.bluetooth ||
+         config.bluetoothShare != was.bluetoothShare || config.ps2Port2 != was.ps2Port2 || config.sdKHz != was.sdKHz;
+}
+
+// With the servers behind the menu a restart would leave the page without an answer: when the WiFi mode is left
+static bool restartDue = false;
+
+// The WiFi mode as one more screen, and what it may have changed: the settings and the card
+static void openNetwork(MenuState & m) {
+  while (networkPage(ui, board)) {}
+  if (readSettingsAgain() || restartDue) {
+    LOG("settings changed in the WiFi mode that need a restart");
+    restartToMenu();
+  }
+  readAgain(m, false);
 }
 
 // A key pressed in the menu. Returns true if the selected version must boot; partial: only what
@@ -765,6 +864,15 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
   auto move = [&](int delta, bool wrap) {
     if (count > 0) m.ver[m.sel] = stepVersion(visible, m.ver[m.sel], delta, wrap);
   };
+  // what ends in a restart or writes the flash waits for a file on its way
+  bool closes = k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER || k == fabgl::VK_F12 || k == fabgl::VK_s ||
+                k == fabgl::VK_S || k == fabgl::VK_v || k == fabgl::VK_V ||
+                ((k == fabgl::VK_DELETE || k == fabgl::VK_KP_DELETE) && ctrlAltDown());
+  if (closes && networkBusy()) {
+    ui.notice(S_NET_BUSY);
+    partial = false;
+    return false;
+  }
   partial = true;
   switch (k) {
   // up to three cards, all on the screen, go round; a longer row that scrolls stops at its ends
@@ -791,7 +899,7 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
   case fabgl::VK_f:
   case fabgl::VK_F:
     ui.filter = config.filter = (Filter)((ui.filter + 1) % FILTER_COUNT);
-    config.save();
+    saveSettings();
     applyFilter(m);
     break;
   case fabgl::VK_F12: restartToMenu();  // ESP32 reset, as in ESPectrum
@@ -800,7 +908,7 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
     int chosen = ui.chooseVideo();
     if (ui.videoSync != config.videoSync) {
       config.videoSync = ui.videoSync;
-      config.save();
+      saveSettings();
     }
     tryVideoMode(chosen);
     partial = false;
@@ -813,10 +921,12 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
   case fabgl::VK_w:
   case fabgl::VK_W:
     fingerprints.stop();
-    ui.step(S_NET_START);
     LOG("WiFi mode");
     logMemory("leaving the menu");
-    restartToNetwork();  // the same app, started again with all the memory for WiFi
+    if (!bigStacksInPsram()) toNetwork();
+    openNetwork(m);
+    partial = false;
+    break;
   case fabgl::VK_x:
   case fabgl::VK_X:
     // the diagnosis panel on or off; off, the screen is drawn again under it
@@ -847,6 +957,7 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
   case fabgl::VK_o:
   case fabgl::VK_O:
     showOptions();
+    if (!config.wifiStart) networkStop();
     partial = false;
     if (ui.openSlots) return openSlots(m);
     break;
@@ -883,7 +994,9 @@ static void runMenu(MenuState & m) {
   int64_t arrowUntil = 0;       // an arrow of the version box is lit until then
   int64_t lastKey = nowMs();    // for the screen saver
   int64_t scrollAt = nowMs();
-  int64_t statsAt = 0;  // the diagnosis panel is updated then
+  int64_t statsAt = 0;     // the diagnosis panel is updated then
+  bool wifiTried = false;  // the servers behind the menu could not start: not again
+  bool spaceDue = true;    // the space of the card is asked for once nothing else waits
   for (;;) {
     // fingerprints are computed in small steps while no key is waiting
     bool working = !fingerprints.idle(m.list);
@@ -892,20 +1005,43 @@ static void runMenu(MenuState & m) {
     // the screen saver after screensaver= minutes without a key (not while counting down to a boot)
     int64_t saverAt = config.screensaver && m.countdown <= 0 ? lastKey + config.screensaver * 60000LL : 0;
     if (saverAt) wait = std::max<int>(0, std::min<int64_t>(wait < 0 ? saverAt - nowMs() : wait, saverAt - nowMs()));
-    wait = wait < 0 ? MAX_WAIT_MS : std::min(wait, MAX_WAIT_MS);
+    bool wifiWanted = config.wifiStart && bigStacksInPsram() && !networkRunning() && !wifiTried && m.countdown <= 0;
+    wait = wait < 0 ? MAX_WAIT_MS : std::min(wait, networkRunning() || wifiWanted ? WIFI_LOOK_MS : MAX_WAIT_MS);
     wait = std::max<int>(0, std::min<int64_t>(wait, scrollAt - nowMs()));
     if (ui.statsShown) wait = std::max<int>(0, std::min<int64_t>(wait, statsAt - nowMs()));
 
     bool down = false;
     // the buttons of the pads do what they do in the menu while it waits, and answer in what it opens
     inputPadScreen(PADSCREEN_MENU);
-    fabgl::VirtualKey k = PS2.keyboard()->getNextVirtualKey(&down, wait);
+    fabgl::VirtualKey k = waitKeyOf(PS2.keyboard(), &down, wait);
     inputPadScreen(PADSCREEN_OTHER);
     if (nowMs() >= scrollAt) {
       ui.scroll();
       scrollAt = nowMs() + SCROLL_STEP_MS;
     }
     watch.bluetooth(m);
+    if (k == fabgl::VK_NONE && wifiWanted && nowMs() - lastKey >= WIFI_START_MS) {
+      fingerprints.stop();  // the card changes its clock
+      wifiTried = !networkStart(ui, config, board);
+    }
+    if (int news = networkNews(ui.wifiMark)) {
+      if (news & NETWORK_PAGE) {
+        // a new loader to install, or a version to boot: as in the WiFi mode, which does it
+        fingerprints.stop();
+        openNetwork(m);
+        m.draw();
+      } else if (news & (NETWORK_IMAGES | NETWORK_SETTINGS)) {
+        fingerprints.stop();
+        LOG("changed from the web page or by FTP:%s%s", news & NETWORK_IMAGES ? " images" : "",
+            news & NETWORK_SETTINGS ? " settings" : "");
+        if (news & NETWORK_SETTINGS) restartDue = readSettingsAgain() || restartDue;
+        if (!config.wifiStart) networkStop();
+        readAgain(m, true);
+        m.draw();
+        spaceDue = true;
+      } else
+        ui.foot();
+    }
     if (arrowUntil && nowMs() >= arrowUntil) {
       arrowUntil = 0;
       ui.versionArrows(-1);
@@ -914,7 +1050,7 @@ static void runMenu(MenuState & m) {
       lastKey = nowMs();
     else if (saverAt && nowMs() >= saverAt) {
       LOG("screen saver");
-      ui.screensaver();
+      ui.screensaver(networkAsks);
       lastKey = nowMs();
       numbers.ignore(digitHeld());  // the key that ended it
       m.draw();
@@ -929,6 +1065,13 @@ static void runMenu(MenuState & m) {
             finished->dbVersion ? finished->dbVersion : "");
         if (finished == &shown) m.draw(false);
       }
+    }
+    if (spaceDue && !working && k == fabgl::VK_NONE && m.countdown <= 0 && nowMs() - lastKey >= SPACE_WAIT_MS) {
+      spaceDue = false;
+      int64_t t = nowMs();
+      SdSpace s = sdSpace();
+      if (nowMs() - t > 200) LOG("space of the card counted in %d ms", (int)(nowMs() - t));
+      if (s.total) LOG("SD card: %s free of %s", sizeText(s.free).c_str(), sizeText(s.total).c_str());
     }
     watch.inputs(m);
     if (ui.statsShown && nowMs() >= statsAt) {
@@ -954,6 +1097,7 @@ static void runMenu(MenuState & m) {
       } else if (!boot) {
         PS2.keyboard()->emptyVirtualKeyQueue();
         if (!partial) numbers.ignore(digitHeld());  // the key that closed a screen
+        spaceDue = spaceDue || !partial;            // something may have been written or deleted
         m.draw(!partial);
         ui.statsFramed = false;  // the panel goes over what was drawn, at once
         statsAt = 0;
@@ -982,6 +1126,7 @@ static void runMenu(MenuState & m) {
     if (boot) {
       bootSelected(m, fingerprints, m.slot);
       m.slot = -1;
+      spaceDue = true;
       numbers.ignore(digitHeld());  // it failed: the key that closed the message
     }
   }
@@ -994,16 +1139,18 @@ extern "C" void app_main() {
     loaderMode = 0;  // a reset from there comes back to the menu
     networkMain();
   }
+  bool openPage = loaderMode == LOADER_MODE_PAGE;
   loaderMode = 0;
 
-  BoardInfo board;
   size_t netFreed = 0;
-  int64_t keyboardStart = startBoard(board, netFreed);
-  applySettings(board, netFreed);
+  int64_t keyboardStart = startBoard(netFreed);
+  applySettings(netFreed);
   bool trying = false;
   videoCompositeSync(config.compositeSync);
   VideoMode mode = startVideoMode(keyboardStart, trying);
   if (inputCheckMouse()) LOG("PS/2 mouse on port 0");
+  logMemoryStep("picture and keyboard");
+  smallToPsram();
 
   // a loader update goes on at once, on a black screen: reading the card and the menu are for later
   if (loaderUpdatePending()) {
@@ -1073,5 +1220,9 @@ extern "C" void app_main() {
   PS2.keyboard()->emptyVirtualKeyQueue();  // keys pressed while the screen was busy do nothing
   logMemory("menu");
   restartsComeBack();
+  if (openPage) {  // a test
+    openNetwork(m);
+    m.draw();
+  }
   runMenu(m);
 }

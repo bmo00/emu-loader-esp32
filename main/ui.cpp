@@ -11,6 +11,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include "bigstack.h"
 #include "bt.h"
 #include "customrom.h"
 #include "demo.h"
@@ -45,6 +46,11 @@ void Ui::loadImages(std::vector<Emulator> const & list) {
       img = loadImage(e.key);
     art.push_back(img);
   }
+}
+
+void Ui::opening() {
+  clear();
+  header();
 }
 
 void Ui::message(Str s) {
@@ -131,7 +137,7 @@ void Ui::longName(LongName const & n) {
 fabgl::VirtualKey Ui::keyWhileScrolling(bool * down) {
   static constexpr int STEP_MS = 20;
   for (;;) {
-    auto k = ps2->keyboard()->getNextVirtualKey(down, name.text.empty() ? -1 : STEP_MS);
+    auto k = waitKeyOf(ps2->keyboard(), down, name.text.empty() ? -1 : STEP_MS);
     if (k != fabgl::VK_NONE) return k;
     scrollName();
   }
@@ -185,7 +191,7 @@ void Ui::versionArrows(int lit) {
   triangle(14, g.boxY + g.boxH / 2 + 6, 3, lit == 3 ? WHITE : base);
 }
 
-void Ui::screensaver() {
+void Ui::screensaver(bool (*wake)()) {
   int lw, lh;
   std::vector<uint8_t> px = bigLogo(lw, lh);  // in the colours of the theme
   fabgl::Canvas cv(&vga);
@@ -199,8 +205,8 @@ void Ui::screensaver() {
   for (;;) {
     pixels(x - ox, y - oy, lw, lh, px.data(), true);
     bool down = false;
-    auto k = ps2->keyboard()->getNextVirtualKey(&down, 40);
-    if (k != fabgl::VK_NONE && down) break;
+    auto k = waitKeyOf(ps2->keyboard(), &down, 40);
+    if ((k != fabgl::VK_NONE && down) || wake()) break;
     // one pixel a step; the opaque logo covers its old place but for the line it leaves
     if (x + dx < 0 || x + dx + lw > w) dx = -dx;
     if (y + dy < 0 || y + dy + lh > h) dy = -dy;
@@ -827,7 +833,7 @@ void Ui::credits() {
       }
     }
     bool down = false;
-    auto k = ps2->keyboard()->getNextVirtualKey(&down, 0);
+    auto k = waitKeyOf(ps2->keyboard(), &down, 0);
     if (k != fabgl::VK_NONE && down) break;
     vTaskDelay(1);  // lets the idle task run
   }
@@ -981,7 +987,7 @@ void Ui::help() {
       full = false;
     }
     bool down = false;
-    auto k = ps2->keyboard()->getNextVirtualKey(&down, -1);
+    auto k = waitKeyOf(ps2->keyboard(), &down, -1);
     if (!down) continue;
     if (followKeys()) full = true;
     if (k == fabgl::VK_UP || k == fabgl::VK_LEFT) {
@@ -1028,7 +1034,7 @@ bool Ui::yesNo() {
   int64_t until = esp_timer_get_time() / 1000 + answerWithin;
   for (;;) {
     bool down = false;
-    auto k = ps2->keyboard()->getNextVirtualKey(&down, answerWithin ? 100 : -1);
+    auto k = waitKeyOf(ps2->keyboard(), &down, answerWithin ? 100 : -1);
     if (answerWithin && esp_timer_get_time() / 1000 >= until) return false;
     if (!down) continue;
     if (followKeys()) yesNoLine();
@@ -1084,7 +1090,7 @@ bool Ui::confirmVideoMode() {
       printf("loader: confirm video mode, %d s left\n", left);
     }
     bool down = false;
-    auto k = ps2->keyboard()->getNextVirtualKey(&down, 100);
+    auto k = waitKeyOf(ps2->keyboard(), &down, 100);
     if (k == fabgl::VK_NONE || !down) continue;
     if (followKeys()) yesNoLine();
     if (k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER) return true;
@@ -1112,6 +1118,7 @@ void Ui::options(Config & c) {
     FTP_USER,
     FTP_PASSWORD,
     BOARD_SYNC,
+    WIFI_START,
     STARTMSG,
     ROMS,
     HELP,
@@ -1148,6 +1155,7 @@ void Ui::options(Config & c) {
     { 3, CHECK, S_SHORT_STARTMSG, S_HELP_STARTMSG, STARTMSG, &c.startMsgOff },
     { 3, LINK, S_H_ROMS, S_HELP_ROMS, ROMS, nullptr },
     { 4, LINK, S_H_BLUETOOTH, S_HELP_BLUETOOTH, BLUETOOTH, nullptr },
+    { 5, CHECK, S_WIFI_START, S_HELP_WIFI_START, WIFI_START, &c.wifiStart },
     { 5, CHECK, S_SHORT_FTP, S_HELP_FTP, NONE, &c.ftp },
     { 5, VALUE, S_FTP_ACCESS, S_HELP_FTP_ACCESS, FTP_ACCESS, nullptr },
     { 5, VALUE, S_FTP_USER, S_HELP_FTP_USER, FTP_USER, nullptr },
@@ -1196,6 +1204,7 @@ void Ui::options(Config & c) {
   auto usable = [&](Line const & l) {
     if (l.id == CENTER_X || l.id == CENTER_Y) return crt;
     if (l.id == STARTMSG) return c.boardSync;
+    if (l.id == WIFI_START) return bigStacksInPsram();
     if (l.id == FTP_USER || l.id == FTP_PASSWORD) return ftpWithUser();
     return true;
   };
@@ -1313,7 +1322,7 @@ void Ui::options(Config & c) {
       full = false;
     }
     bool down = false;
-    auto k = ps2->keyboard()->getNextVirtualKey(&down, -1);
+    auto k = waitKeyOf(ps2->keyboard(), &down, -1);
     if (!down) continue;
     if (followKeys()) full = true;  // the help names the keys of what was used
     bool enter = k == fabgl::VK_SPACE || k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER;
@@ -1463,7 +1472,7 @@ void Ui::firstLanguage(Config & c) {
       centered(160, 208, format(tr(S_FIRST_LANG_LEFT), left), AMBER, true);
     }
     bool down = false;
-    auto k = ps2->keyboard()->getNextVirtualKey(&down, 100);
+    auto k = waitKeyOf(ps2->keyboard(), &down, 100);
     if (!down) continue;
     if (followKeys()) {  // its help, as the device used names the keys
       box(0, 172, 320, 14, BLACK, BLACK, 0);
@@ -1571,7 +1580,7 @@ void Ui::bluetooth(Config & c) {
       if (hint) foot();
     }
     bool down = false;
-    auto k = ps2->keyboard()->getNextVirtualKey(&down, 250);
+    auto k = waitKeyOf(ps2->keyboard(), &down, 250);
     if (k == fabgl::VK_NONE || !down) continue;
     if (followKeys()) draw();  // the help names the keys of what was used
     int was = sel, rows = FIRST_PAD + count;
@@ -1791,7 +1800,7 @@ bool Ui::slots(std::vector<Emulator> const & list, Version const * chosen, std::
         text(50, y, utf8(shorten(latin1(actionText(actions[i])), 37)), i == at ? SELTEXT : WHITE, true);
       }
       bool down = false;
-      auto k = ps2->keyboard()->getNextVirtualKey(&down, -1);
+      auto k = waitKeyOf(ps2->keyboard(), &down, -1);
       if (!down) continue;
       if (k == fabgl::VK_ESCAPE) return -1;
       if (k == fabgl::VK_UP) at = (at + n - 1) % n;
@@ -1802,7 +1811,7 @@ bool Ui::slots(std::vector<Emulator> const & list, Version const * chosen, std::
   draw();
   for (;;) {
     bool down = false;
-    auto k = ps2->keyboard()->getNextVirtualKey(&down, -1);
+    auto k = waitKeyOf(ps2->keyboard(), &down, -1);
     if (!down) continue;
     if (followKeys()) foot();
     int was = sel;
@@ -1825,7 +1834,7 @@ bool Ui::slots(std::vector<Emulator> const & list, Version const * chosen, std::
         Failure f = freeSlot(all[sel].n, *this);
         if (failed(f)) {
           error(f);
-          ps2->keyboard()->getNextVirtualKey(&down, 5000);
+          waitKeyOf(ps2->keyboard(), &down, 5000);
         }
         all = slotList();  // two halves can be one slot again
         count = all.size();
@@ -1971,7 +1980,7 @@ void Ui::chooseRom(int slot) {
         return;
       }
       error({ result == ROM_NO_BASIC ? S_ROM_NO_BASIC : S_ERR_SAVE, name });
-      do ps2->keyboard()->getNextVirtualKey(&down, -1);
+      do waitKeyOf(ps2->keyboard(), &down, -1);
       while (!down);
       draw();
       continue;
@@ -2024,7 +2033,7 @@ int Ui::chooseVideo() {
   draw();
   for (;;) {
     bool down = false;
-    auto k = ps2->keyboard()->getNextVirtualKey(&down, -1);
+    auto k = waitKeyOf(ps2->keyboard(), &down, -1);
     if (!down) continue;
     if (followKeys()) draw();  // the help names the keys of what was used
     if (sel == V_CRT384_2E) sel = V_CRT384;

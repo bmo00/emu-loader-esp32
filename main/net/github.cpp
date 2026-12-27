@@ -14,7 +14,9 @@
 #include "freertos/task.h"
 #include "mbedtls/platform.h"
 
+#include "bigstack.h"
 #include "logger.h"
+#include "stats.h"
 
 #define USER_AGENT "emu-loader-esp32"
 
@@ -123,6 +125,7 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
   for (int hops = 0; hops < 5; ++hops) {
     esp_err_t e = esp_http_client_open(h, 0);
     sample(stats);
+    logMemoryPeak("TLS connection");
     if (e != ESP_OK) {
       error = hexError("connect", e);
       // what failed: the memory of TLS (and whether the reserved buffer was free), or the network
@@ -175,6 +178,7 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
     }
     break;
   }
+  logMemoryPeak("TLS answer");
   esp_http_client_close(h);
   esp_http_client_cleanup(h);
   heap_caps_free(piece);
@@ -210,7 +214,7 @@ static void jobTask(void * arg) {
   Job * j = (Job *)arg;
   (*j->work)();
   xSemaphoreGive(j->done);
-  vTaskDelete(nullptr);
+  bigStackEnd();
 }
 
 void runWithTlsStack(std::function<void()> const & job) {
@@ -218,7 +222,7 @@ void runWithTlsStack(std::function<void()> const & job) {
   if (!j.done) return;
   // on core 0, with WiFi: core 1 generates the picture in an interrupt (FabGL), which TLS
   // work there could delay (flicker)
-  if (xTaskCreatePinnedToCore(jobTask, "github", TLS_STACK, &j, 5, nullptr, 0) == pdPASS)
+  if (bigStackTask(jobTask, "github", TLS_STACK, &j, 5))
     xSemaphoreTake(j.done, portMAX_DELAY);
   else
     LOG("github: no memory for the task, internal RAM %u free, largest block %u",

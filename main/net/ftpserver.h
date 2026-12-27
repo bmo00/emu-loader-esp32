@@ -15,4 +15,5 @@ FtpState ftpState();
 bool ftpHold();  // false: a file is on its way, not now. True: until ftpRelease() no client is taken
 void ftpRelease();
 void ftpCardGone();  // before the card is mounted again, with it locked
+void ftpStart();     // after ftpStop(): clients are taken again
 void ftpStop();      // lets the client go and waits for it; no more are taken

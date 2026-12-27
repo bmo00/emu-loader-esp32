@@ -1,6 +1,7 @@
 // Texts and their places on the screen that do not need the screen itself, so the PC tests can
 // check that every text fits in every language and with every keyboard (tests/test.cpp).
 #pragma once
+#include <stdint.h>
 #include <string>
 
 #include "i18n.h"
@@ -32,3 +33,19 @@ struct KeysGrid {
 // pad: what sent the last key, a DB9 joystick or a Bluetooth pad (its buttons named), or PADKIND_NONE: a
 // keyboard (the membrane of the ZX Spectrum with membrane)
 KeysGrid keysGrid(Lang lang, bool membrane, PadKind pad);
+
+// "640 KB", "32 MB", "4.2 GB": the units of the web page
+std::string sizeText(uint64_t bytes);
+
+// What is being done of a list of steps on the screen (the search of versions, the start of the WiFi mode)
+enum StepState { STEP_WAITING, STEP_WORKING, STEP_DONE, STEP_FAILED };
+
+// The space of the card at the foot of the screens: what is free, how much of the icon is filled (0 to
+// `height` rows: what is used, one at least) and whether it runs short. No text: not known
+struct SpaceMark {
+  std::string text;
+  int rows;
+  enum Level { ENOUGH, SHORT, FULL } level;  // SHORT: less than 10 % free; FULL: less than 50 MB
+  bool operator==(SpaceMark const & o) const { return text == o.text && rows == o.rows && level == o.level; }
+};
+SpaceMark spaceMark(uint64_t freeBytes, uint64_t total, int height);

@@ -9,6 +9,7 @@
 #endif
 #include <atomic>
 #include <deque>
+#include <mutex>
 #include <new>
 #include <stdio.h>
 #include <stdlib.h>
@@ -502,6 +503,8 @@ static void remember(Version const & v, const uint8_t sha[32], int features) {
   if (!stamp(v.path, size, mtime)) return;
   mkdir(LOADER_DIR, 0777);
   mkdir(CACHE_DIR, 0777);
+  static std::mutex writing;  // the menu and the server of the WiFi mode may both add a line
+  std::lock_guard<std::mutex> g(writing);
   FILE * f = fopen(CACHE, "ab");
   if (!f) return;
   fprintf(f, "%lu %lu ", size, mtime);

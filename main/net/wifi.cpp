@@ -13,7 +13,9 @@
 #include "esp_wifi.h"
 #include "mdns.h"
 
+#include "bt.h"
 #include "logger.h"
+#include "stats.h"
 
 static std::mutex lock;
 static WifiStatus status;
@@ -91,15 +93,18 @@ static bool mdnsStart() {
 }
 
 bool wifiBegin(std::string const & hostname) {
-  if (esp_netif_init() != ESP_OK || esp_event_loop_create_default() != ESP_OK) return false;
+  // these two stay when the WiFi goes: ESP-IDF cannot end the first
+  static bool ready = false;
+  if (!ready && (esp_netif_init() != ESP_OK || esp_event_loop_create_default() != ESP_OK)) return false;
+  ready = true;
   sta = esp_netif_create_default_wifi_sta();
-  ap = esp_netif_create_default_wifi_ap();
   esp_netif_set_hostname(sta, hostname.c_str());
   wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
   cfg.nvs_enable = 0;  // the NVS partition belongs to the emulator
   // The static TX buffers are internal RAM with PSRAM too, 1.6 KB each: 4 instead of 16, which gave
   // the same transfer speed (measured with 16, 8 and 4: about 125 KB/s down and 60 to 90 up)
   cfg.static_tx_buf_num = 4;
+  cfg.mgmt_sbuf_num = 10;
   // Without PSRAM every other buffer of the WiFi is internal RAM as well, where the picture already
   // takes 77 KB: fewer of them
   if (!heap_caps_get_total_size(MALLOC_CAP_SPIRAM)) {
@@ -110,8 +115,8 @@ bool wifiBegin(std::string const & hostname) {
     cfg.cache_tx_buf_num = 4;
     cfg.dynamic_rx_buf_num = 6;
     cfg.ampdu_rx_enable = 0;
-    cfg.mgmt_sbuf_num = 10;
   }
+  logMemoryStep("network interface");
   size_t before = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
   esp_err_t e = esp_wifi_init(&cfg);
   LOG("wifi: init %s, internal RAM %u -> %u free, largest block %u", e == ESP_OK ? "ok" : "failed", (unsigned)before,
@@ -126,6 +131,7 @@ bool wifiBegin(std::string const & hostname) {
   esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, onEvent, nullptr);
   mdnsHost = hostname;
   mdnsStart();
+  logMemoryStep("name on the network");
   return true;
 }
 
@@ -159,15 +165,19 @@ static void join(std::string const & ssid, std::string const & password, bool wi
   esp_wifi_set_mode(WIFI_MODE_STA);
   esp_wifi_set_config(WIFI_IF_STA, &c);
   if (!withProtectedFrames) esp_wifi_disable_pmf_config(WIFI_IF_STA);  // after the settings, before the start
-  esp_wifi_set_ps(WIFI_PS_NONE);                                       // faster transfers
+  // the driver stops the board without it when Bluetooth is on: they take turns with the antenna
+  bool both = bluetoothStatus() == BT_ON;
+  esp_wifi_set_ps(both ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE);  // faster transfers
   LOG("wifi: joining %s%s", ssid.c_str(), withProtectedFrames ? " with protected management frames" : "");
   esp_wifi_start();  // connects on WIFI_EVENT_STA_START
+  logMemoryStep("WiFi started");
 }
 
 void wifiJoin(std::string const & ssid, std::string const & password) { join(ssid, password, false); }
 
 void wifiAccessPoint(std::string const & password) {
   esp_wifi_stop();
+  if (!ap) ap = esp_netif_create_default_wifi_ap();  // only for who uses it: its address server takes memory
   uint8_t mac[6];
   esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
   char name[33];
@@ -266,4 +276,14 @@ void wifiEnd() {
   esp_event_handler_unregister(IP_EVENT, IP_EVENT_STA_GOT_IP, onEvent);
   wifiPauseName(true);
   esp_wifi_stop();
+}
+
+void wifiRelease() {
+  esp_wifi_deinit();
+  if (sta) esp_netif_destroy_default_wifi(sta);
+  if (ap) esp_netif_destroy_default_wifi(ap);
+  sta = ap = nullptr;
+  std::lock_guard<std::mutex> g(lock);
+  status = WifiStatus();
+  pending.clear();
 }

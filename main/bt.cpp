@@ -426,7 +426,11 @@ static void release(int idx) {
 
 static void onInit(int, const char **) {}
 
+static SmallInternal * startHold = nullptr;  // while the controller starts
+
 static void onInitComplete() {
+  delete startHold;
+  startHold = nullptr;
   uni_virtual_device_set_enabled(false);  // the mouse some pads carry would take the place of a pad
   scanFor(SCAN_MS);
   uni_bt_allow_incoming_connections(true);
@@ -638,6 +642,8 @@ static void stopNow(void *) {
 static unsigned internalFree() { return heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT); }
 
 static void task(void *) {
+  // the controller allocates while it starts, in its own task: until onInitComplete
+  startHold = new SmallInternal;
   unsigned before = internalFree();
   btstack_init();
   unsigned controller = internalFree();

@@ -150,6 +150,8 @@ void Config::load() {
         startMsgOff = atoi(value.c_str()) != 0;
       } else if (key == "loader_offer") {
         loaderOffer = atoi(value.c_str()) != 0;
+      } else if (key == "wifi_start") {
+        wifiStart = atoi(value.c_str()) != 0;
       } else if (key == "bluetooth") {
         bluetooth = atoi(value.c_str()) != 0;
       } else if (key == "bluetooth_share") {
@@ -279,7 +281,7 @@ void Config::readFtpPassword() {
 }
 
 bool Config::save() const {
-  const int KEYS = 34 + WEB_COUNT;
+  const int KEYS = 35 + WEB_COUNT;
   const char * keys[KEYS] = { "autoboot",
                               "video",
                               "video_try",
@@ -299,6 +301,7 @@ bool Config::save() const {
                               "update_channel",
                               "joystick_sync",
                               "screensaver",
+                              "wifi_start",
                               "bluetooth",
                               "bluetooth_share",
                               "reset_button_off",
@@ -342,6 +345,7 @@ bool Config::save() const {
                                 updatePrereleases ? "prerelease" : "release",
                                 joystickSync ? "1" : "0",
                                 saver,
+                                wifiStart ? "1" : "0",
                                 bluetooth ? "1" : "0",
                                 bluetoothShare ? "1" : "0",
                                 resetButtonOff ? "1" : "0",

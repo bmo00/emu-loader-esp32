@@ -13,7 +13,9 @@
 bool NetUi::nextKey(fabgl::VirtualKeyItem & item) {
   for (;;) {
     if (webActivity().restart) return false;
-    if (ps2->keyboard()->getNextVirtualKey(&item, 200) && item.down) {
+    bool got = ps2->keyboard()->getNextVirtualKey(&item, 200);
+    if (followMarks()) footer();  // a joystick that turned out to be a pad: its mark
+    if (got && item.down) {
       // the texts drawn next name the keys of what was pressed: a keyboard, a joystick or a pad
       keysChanged = followKeys();
       return true;
@@ -22,6 +24,16 @@ bool NetUi::nextKey(fabgl::VirtualKeyItem & item) {
 }
 
 bool NetUi::inputEnds() { return webActivity().restart; }
+
+void NetUi::footer() {
+  footLeft = sumKeys ? 200 : 108;
+  foot();
+  footLeft = 108;
+  if (!sumKeys) return;
+  box(0, 214, 200, 26, theme->bar, theme->bar, 0);  // the keys over the board, as in the other screens
+  box(0, 214, 320, 1, theme->barLine, theme->barLine, 0);
+  text(4, 222, t(N_SUM_KEYS), GREY, true);
+}
 
 const char * NetUi::t(NStr s) { return keyed(NSTRINGS[s][lang]); }
 
@@ -396,29 +408,9 @@ std::string NetUi::groupTitle(int kind) {
   return kind == TARGET_CLOCK ? t(N_SCAN_CLOCK) : kind == TARGET_LIST ? t(N_SCAN_LIST) : targetTitle((Target)kind);
 }
 
-// 8x8 marks of a state: tick (done), dots (under way), clock (waiting), cross (failed)
-void NetUi::stateMark(int x, int y, int state) {
-  if (state == STEP_DONE) {
-    static const int TICK[][2] = { { 0, 4 }, { 1, 5 }, { 2, 6 }, { 3, 5 }, { 4, 4 }, { 5, 3 }, { 6, 2 }, { 7, 1 } };
-    for (auto const & p : TICK) box(x + p[0], y + p[1], 1, 2, GREEN, GREEN, 0);
-  } else if (state == STEP_WORKING) {
-    box(x, y + 3, 2, 2, PURE_AMBER, PURE_AMBER, 0);
-    box(x + 3, y + 3, 2, 2, PURE_AMBER, PURE_AMBER, 0);
-    box(x + 6, y + 3, 2, 2, DIM, DIM, 0);
-  } else if (state == STEP_FAILED) {
-    for (int i = 0; i < 7; ++i) {
-      box(x + i, y + i, 2, 1, RED, RED, 0);
-      box(x + 6 - i, y + i, 2, 1, RED, RED, 0);
-    }
-  } else {
-    box(x, y, 8, 8, PANEL, DIM);
-    box(x + 3, y + 2, 1, 3, DIM, DIM, 0);
-    box(x + 4, y + 4, 2, 1, DIM, DIM, 0);
-  }
-}
-
 void NetUi::searching(std::vector<ScanStep> const & steps, bool full) {
   std::vector<SearchGroup> groups = searchGroups(steps);
+  bool marks = followMarks();
   const int ROWS = 7, TOP = 51, STEP = 22;
   if (full) {
     clear();
@@ -426,7 +418,8 @@ void NetUi::searching(std::vector<ScanStep> const & steps, bool full) {
     foot();
     box(4, 44, 312, 164, PANEL, DIM);
     searchRows.assign(ROWS, std::string());
-  }
+  } else if (marks)
+    foot();
   // how far it is: the groups ended, and a bar
   int ended = 0, at = 0;
   for (size_t i = 0; i < groups.size(); ++i) {
@@ -509,10 +502,9 @@ bool NetUi::searchSummary(std::vector<ScanStep> const & steps) {
   std::vector<SearchGroup> groups = searchGroups(steps);
   clear();
   header(t(N_SEARCHING), WHITE);
-  foot();
-  box(0, 214, 200, 26, theme->bar, theme->bar, 0);  // the keys over the board, as in the other screens
-  box(0, 214, 320, 1, theme->barLine, theme->barLine, 0);
-  text(4, 222, t(N_SUM_KEYS), GREY, true);
+  followKeys();
+  sumKeys = true;
+  footer();
   centered(160, 28, t(N_SUM_TITLE), GREEN);
   // one line a group, eight at most (the clock and what is left over go first)
   int skip = std::max(0, (int)groups.size() - 8);
@@ -542,12 +534,15 @@ bool NetUi::searchSummary(std::vector<ScanStep> const & steps) {
     box(10, y + 16, 298, 1, DIM, DIM, 0);
     y += 20;
   }
-  for (;;) {
-    fabgl::VirtualKeyItem item;
-    if (!nextKey(item) || !item.down) continue;
-    if (item.vk == fabgl::VK_RETURN || item.vk == fabgl::VK_KP_ENTER || item.vk == fabgl::VK_SPACE) return true;
-    if (item.vk == fabgl::VK_ESCAPE) return false;
+  bool versions = false;
+  fabgl::VirtualKeyItem item;
+  while (nextKey(item)) {  // false: the app has to restart
+    if (keysChanged) footer();
+    versions = item.vk == fabgl::VK_RETURN || item.vk == fabgl::VK_KP_ENTER || item.vk == fabgl::VK_SPACE;
+    if (versions || item.vk == fabgl::VK_ESCAPE) break;
   }
+  sumKeys = false;
+  return versions;
 }
 
 // Signal strength as four bars

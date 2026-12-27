@@ -38,6 +38,7 @@ struct Config {
                                // with boardSync, as some find the board only while they show it
   bool easterEggs = false;     // unlock the easter eggs of the emulators that keep them in their settings
   int screensaver = 5;         // minutes without a key before the screen saver, 0 off
+  bool wifiStart = false;      // the servers of the WiFi mode go on behind the menu, where the board can
   bool bluetooth = true;       // Bluetooth pads in the menu, where the board has PSRAM
   bool bluetoothShare = true;  // the pairings go to ESPectrum and come back (btshare.h)
   bool ps2Port2 = true;        // ps2_port2=auto: listen on the second PS/2 port where it is free

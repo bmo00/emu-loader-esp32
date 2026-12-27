@@ -1,5 +1,6 @@
 #include "stats.h"
 
+#include <atomic>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -141,4 +142,22 @@ void logMemory(const char * where) {
     }
   }
   free(tasks);
+}
+
+static std::atomic<uint32_t> lowestSeen(UINT32_MAX);
+
+void logMemoryStep(const char * where) {
+  const uint32_t INTERNAL = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+  uint32_t lowest = heap_caps_get_minimum_free_size(INTERNAL);
+  lowestSeen = lowest;
+  LOG("memory step, %s: %u free, largest %u, lowest %u", where, (unsigned)heap_caps_get_free_size(INTERNAL),
+      (unsigned)heap_caps_get_largest_free_block(INTERNAL), (unsigned)lowest);
+}
+
+void logMemoryPeak(const char * where) {
+  const uint32_t INTERNAL = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+  uint32_t lowest = heap_caps_get_minimum_free_size(INTERNAL), seen = lowestSeen;
+  if (seen != UINT32_MAX && lowest + 2048 > seen) return;
+  lowestSeen = lowest;
+  LOG("memory peak, %s: lowest %u, %u free now", where, (unsigned)lowest, (unsigned)heap_caps_get_free_size(INTERNAL));
 }

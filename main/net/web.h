@@ -37,6 +37,10 @@ struct Activity {
   std::string name;      // of the file
   uint32_t done = 0, total = 0;
   int64_t startedMs = 0;      // when this transfer started, for its speed
+  bool again = false;         // a test: the WiFi mode closed and opened again (net_main.cpp)
+  bool leave = false;         // a test: as ESC on the board
+  uint32_t images = 0;        // changes with the images of the card or of the slots, for the menu
+  uint32_t settings = 0;      // changes with loader.ini
   bool restart = false;       // a new loader is on the card: back to the menu to install it
   std::vector<Event> events;  // newest last, a few
   uint32_t serial = 0;        // changes with every update
@@ -51,11 +55,17 @@ void webSetConfig(Config * c);                    // the settings the page can c
 void webSetUpdateRepo(std::string const & repo);  // default of /api/github/test
 void webStop();                                   // waits for the request in progress
 Activity webActivity();
+void webLeft();  // `leave` was done
 // The card is shared with the screen task (loader.ini)
+void webShareCard();  // the log shares the card with the other tasks from now on
 void cardLock();
 void cardUnlock();
 // For the FTP server, which shares the card and the screen with the page. The first two, with the card locked
 void webCardCheck();     // mounts it again if it stopped answering
 uint64_t webCardFree();  // bytes
+// For the screen: asks for the space of the card, unless something is using it (sdSpaceKnown)
+void webCardSpace();
+// With the menu using the card too: called before (true) and after the card is mounted again; false if it cannot be
+void webHoldMenu(bool (*hold)(bool));
 void webEvent(NStr what, std::string const & name);
 void webWorking(NStr doing, std::string const & name, uint32_t done, uint32_t total);

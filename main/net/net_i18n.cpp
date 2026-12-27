@@ -147,4 +147,11 @@ const char * const NSTRINGS[N_COUNT][LANG_COUNT] = {
     "FTP : client connecté" },
   { "A file is being transferred over FTP", "Hay una transferencia por FTP en curso",
     "Há uma transferência por FTP em curso", "Un trasferimento FTP è in corso", "Un transfert FTP est en cours" },
+  { "Starting the WiFi mode", "Iniciando el modo WiFi", "A iniciar o modo WiFi", "Avvio della modalità WiFi",
+    "Démarrage du mode WiFi" },
+  { "SD card", "Tarjeta SD", "Cartão SD", "Scheda SD", "Carte SD" },
+  { "WiFi", "WiFi", "WiFi", "WiFi", "WiFi" },
+  { "Web page", "Página web", "Página web", "Pagina web", "Page web" },
+  { "FTP", "FTP", "FTP", "FTP", "FTP" },
+  { "Network", "Red", "Rede", "Rete", "Réseau" },
 };

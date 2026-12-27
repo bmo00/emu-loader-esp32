@@ -9,8 +9,9 @@ static constexpr uint32_t LOADER_MENU_MAGIC = 0x4C445231;
 // low byte and goes back to the loader partition after a few (a new loader that does not start)
 static constexpr uint32_t LOADER_UPDATE_MAGIC = 0x55504400;
 
-void inputStop();  // input.h
-void videoStop();  // screen.h: the picture goes black instead of showing memory being reused
+extern void (*beforeRestart)();  // main.cpp: what runs behind the menu is closed first; null if nothing
+void inputStop();                // input.h
+void videoStop();                // screen.h: the picture goes black instead of showing memory being reused
 
 // Starts the firmware selected in otadata (an emulator, or a new loader being installed) with a restart
 // of the CPU, which the bootloader follows to otadata. The PS/2 coprocessor of the loader is stopped
@@ -20,6 +21,7 @@ void videoStop();  // screen.h: the picture goes black instead of showing memory
 // ("VDDSDIO is not 3.3V": the PSRAM is not found and the flash misbehaves).
 // mark: 0, or LOADER_UPDATE_MAGIC for a new loader (not the mark that brings the loader back)
 [[noreturn]] static inline void restartIntoFirmware(uint32_t mark = 0) {
+  if (beforeRestart) beforeRestart();
   videoStop();
   inputStop();
   REG_WRITE(RTC_CNTL_STORE0_REG, mark);
@@ -38,8 +40,9 @@ static inline void restartsComeBack() {
 bool bluetoothStop();  // bt.h: the pads are told before the radio goes away
 
 [[noreturn]] static inline void restartToMenu() {
+  if (beforeRestart) beforeRestart();
+  bluetoothStop();  // it takes some tenths of a second: still with the picture
   videoStop();
-  bluetoothStop();
   REG_WRITE(RTC_CNTL_STORE0_REG, LOADER_MENU_MAGIC);
   esp_restart();
 }
@@ -49,6 +52,7 @@ bool bluetoothStop();  // bt.h: the pads are told before the radio goes away
 // (main.cpp reads it; anything else, as after power on, is the menu).
 static constexpr uint32_t LOADER_MODE_NETWORK = 0x4E455431;
 extern uint32_t loaderMode;
+static constexpr uint32_t LOADER_MODE_PAGE = 0x50414745;  // a test: the menu, which opens the WiFi mode by itself
 [[noreturn]] static inline void restartToNetwork() {
   loaderMode = LOADER_MODE_NETWORK;
   restartToMenu();

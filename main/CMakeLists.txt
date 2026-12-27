@@ -4,7 +4,7 @@
 # the ROM one.
 set(miniz_dir ${IDF_PATH}/components/esptool_py/esptool/flasher_stub)
 
-idf_component_register(SRCS "${miniz_dir}/miniz.c" "main.cpp" "i18n.cpp" "catalog.cpp" "emulators.cpp" "text.cpp" "charset.cpp" "nvsread.cpp" "logos.cpp" "versions.cpp" "config.cpp" "secret.cpp" "logger.cpp" "menu.cpp" "store.cpp" "flashsync.cpp" "slots.cpp" "slotstate.cpp" "expand.cpp" "customrom.cpp" "video.cpp" "fingerprint.cpp" "sha256.cpp" "demo.cpp" "sdcard.cpp" "board.cpp" "zxkeyboard.cpp" "input.cpp" "capture.cpp" "layout.cpp" "pad.cpp" "hid.cpp" "bt.cpp" "btshare.cpp" "netmem.cpp" "binfile.cpp" "swap.cpp" "screen.cpp" "textinput.cpp" "ui.cpp" "vddsdio.cpp" "nvsedit.cpp" "stats.cpp" "fault.c" "faultlog.cpp" "themes.cpp"
+idf_component_register(SRCS "${miniz_dir}/miniz.c" "main.cpp" "i18n.cpp" "catalog.cpp" "emulators.cpp" "text.cpp" "charset.cpp" "nvsread.cpp" "logos.cpp" "versions.cpp" "config.cpp" "secret.cpp" "logger.cpp" "menu.cpp" "store.cpp" "flashsync.cpp" "slots.cpp" "slotstate.cpp" "expand.cpp" "customrom.cpp" "video.cpp" "fingerprint.cpp" "sha256.cpp" "demo.cpp" "sdcard.cpp" "board.cpp" "zxkeyboard.cpp" "input.cpp" "capture.cpp" "layout.cpp" "pad.cpp" "hid.cpp" "bt.cpp" "btshare.cpp" "netmem.cpp" "bigstack.cpp" "binfile.cpp" "swap.cpp" "screen.cpp" "textinput.cpp" "ui.cpp" "vddsdio.cpp" "nvsedit.cpp" "stats.cpp" "fault.c" "faultlog.cpp" "themes.cpp"
                        "net/net_main.cpp" "net/net_i18n.cpp" "net/netui.cpp" "net/wifi.cpp" "net/web.cpp" "net/files.cpp" "net/ftp.cpp" "net/ftpserver.cpp" "net/update.cpp" "net/zipedit.cpp" "net/releases.cpp" "net/github.cpp" "net/offers.cpp" "net/manifest.cpp" "net/updates.cpp" "net/osk.cpp" "net/qrcodegen.c" INCLUDE_DIRS "." "net" "${miniz_dir}/include"
                        LDFRAGMENTS "linker.lf"
                        REQUIRES ulp esp_wifi esp_netif esp_http_server esp_http_client esp-tls mbedtls mdns driver nvs_flash sdmmc fatfs arduino fabgl app_update bootloader_support spi_flash fatfs bt btstack bluepad32)
@@ -48,3 +48,10 @@ endif()
 
 # The panic handler of ESP-IDF, with fault.c before it: where a fault happened goes to the log
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")
+
+# The flash, for the tasks with their stack in PSRAM, and the task of the web server (bigstack.cpp)
+foreach(name esp_flash_read esp_flash_write esp_flash_erase_region esp_flash_read_id spi_flash_read spi_flash_write
+             spi_flash_erase_range spi_flash_mmap spi_flash_mmap_pages spi_flash_munmap spi_flash_cache2phys
+             spi_flash_mmap_get_free_pages xTaskCreatePinnedToCore)
+  target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=${name}")
+endforeach()
