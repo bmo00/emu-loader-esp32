@@ -312,6 +312,36 @@ static void port1Task(void * p) {
   vTaskDelete(nullptr);
 }
 
+// Port 0 of a board with a keyboard of its own: the wait and the three tries of Keyboard::reset(), with the
+// port kept for them until the first one, short, tells an empty port
+static std::atomic<bool> port0Asking(false);
+static std::atomic<uint32_t> port0At(0);
+static bool checkPort0();
+static void port0Task(void *) {
+  static constexpr int PORT0_KEYS_MS = 1500;
+  static constexpr int POWER_ON_MS = 350, FIRST_ACK_MS = 100, ACK_MS = 500;
+  port0->lock(-1);
+  vTaskDelay(pdMS_TO_TICKS(POWER_ON_MS));
+  port0Answered = port0->resetOnce(FIRST_ACK_MS);
+  port0->unlock();
+  for (int i = 0; i < 2 && !port0Answered; ++i) {
+    vTaskDelay(pdMS_TO_TICKS(POWER_ON_MS));
+    port0Answered = port0->resetOnce(ACK_MS);
+  }
+  if (port0Answered) {
+    port0At = (uint32_t)(esp_timer_get_time() / 1000);
+    vTaskDelay(pdMS_TO_TICKS(PORT0_KEYS_MS));  // the keys held at power on, before it is asked what it is
+    keyboard = true;
+  }
+  if (checkPort0()) LOG("PS/2 mouse on port 0");
+  port0Asking = false;
+  vTaskDelete(nullptr);
+}
+int64_t inputPort0At() { return port0At; }
+void inputSettle() {
+  while (port0Asking) vTaskDelay(pdMS_TO_TICKS(10));
+}
+
 void inputBegin(fabgl::PS2Controller & ps2, BoardInfo const & board) {
   // GPIO 26/27 hold the membrane on ESPectrum boards and the MCP23017 (27) on ESPectrum+
   bool port1 = port1Free = !board.zxKeyboard && !board.mcpKeyboard;
@@ -330,7 +360,12 @@ void inputBegin(fabgl::PS2Controller & ps2, BoardInfo const & board) {
     }
     *vk = translate(*vk, down);
   };
-  port0->begin(true, true, 0);
+  port0->begin(true, true, 0, port1);
+  if (!port1) {
+    port0Asking = true;
+    xTaskCreate(port0Task, "port0", 3072, nullptr, 5, nullptr);
+    return;
+  }
   // a mouse answers the reset too: told apart later (inputCheckMouse), not to touch the boot keys
   if ((port0Answered = port0->isKeyboardAvailable())) keyboard = true;
 }
@@ -408,7 +443,9 @@ static void watchTask(void *) {
   vTaskDelete(nullptr);
 }
 
-bool inputCheckMouse() {
+bool inputCheckMouse() { return !port0Asking && checkPort0(); }
+
+static bool checkPort0() {
   if (port0Checked) return false;
   port0Checked = true;
   bool mouse = port0Answered && port0->isMouse();

@@ -17,6 +17,7 @@
 #include "freertos/task.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "nvsopen.h"
 
 #include "btshare.h"
 #include "logger.h"
@@ -256,7 +257,7 @@ static bool espectrumSlots(const char * space, uint8_t addr[BT_SLOTS][6], bool h
 }
 
 void bluetoothOffInEmulator(const char * space) {
-  if (!space || nvs_flash_init_partition("nvs") != ESP_OK) return;
+  if (!space || nvsBegin() != ESP_OK) return;
   nvs_handle_t h;
   if (nvs_open_from_partition("nvs", space, NVS_READWRITE, &h) == ESP_OK) {
     std::string off;
@@ -269,11 +270,11 @@ void bluetoothOffInEmulator(const char * space) {
     LOG("Bluetooth of the emulator: board without PSRAM, nothing shared%s",
         off.empty() ? "" : (", turned off:" + off).c_str());
   }
-  nvs_flash_deinit_partition("nvs");
+  nvsEnd();
 }
 
 void bluetoothShareToEmulator(const char * space, bool slots, bool scanOnBoot, std::string const & id) {
-  if (nvs_flash_init_partition(BT_PARTITION) != ESP_OK || nvs_flash_init_partition("nvs") != ESP_OK) return;
+  if (nvs_flash_init_partition(BT_PARTITION) != ESP_OK || nvsBegin() != ESP_OK) return;
   // a version flashed before Bluetooth starts (chosen on the web page, or a zip without PSRAM): the
   // list of this boot was not read yet, and its pads would lose their slots
   if (!listLoaded) load();
@@ -287,7 +288,7 @@ void bluetoothShareToEmulator(const char * space, bool slots, bool scanOnBoot, s
     if (!slots) {
       LOG("Bluetooth pairings to the emulator: %d records", (int)out.records.size());
       setShared(id);
-      nvs_flash_deinit_partition("nvs");
+      nvsEnd();
       return;
     }
     // its slots (Joystick 1, Joystick 2, Keyboard, Mouse) take the pads, the keyboard and the mouse
@@ -339,17 +340,17 @@ void bluetoothShareToEmulator(const char * space, bool slots, bool scanOnBoot, s
     }
     setShared(id);
   }
-  nvs_flash_deinit_partition("nvs");
+  nvsEnd();
 }
 
 static void shareFromEmulator(const char * space) {
-  if (nvs_flash_init_partition("nvs") != ESP_OK) return;
+  if (nvsBegin() != ESP_OK) return;
   Side esp, mine;
   readSide("nvs", esp);
   uint8_t slot[BT_SLOTS][6];
   bool inSlot[BT_SLOTS];
   espectrumSlots(space, slot, inSlot);
-  nvs_flash_deinit_partition("nvs");
+  nvsEnd();
   readSide(BT_PARTITION, mine);  // before it changes: which devices of the list had a record here
   esp.records = btKeep(esp.records, BT_ROOM);
   if (!writeSide(BT_PARTITION, esp)) return;
@@ -630,12 +631,16 @@ static void forgetNow(void *) {
   ++revision;
 }
 
+static std::atomic<bool> stopAsked{ false };
+static std::atomic<uint32_t> stoppedAt{ 0 };  // ms
+
 static void stopNow(void *) {
   btstack_run_loop_remove_timer(&scanTimer);
   scanning = false;
   uni_bt_stop_scanning_unsafe();
   uni_bt_allow_incoming_connections(false);
   hci_power_control(HCI_POWER_OFF);  // closes the connections first
+  stoppedAt = esp_timer_get_time() / 1000;
   stopped = true;
 }
 
@@ -757,14 +762,21 @@ void bluetoothForget(const uint8_t addr[6]) {
   ++revision;
 }
 
+void bluetoothStopSoon() {
+  if ((status != BT_ON && status != BT_STARTING) || !loopReady || stopAsked.exchange(true)) return;
+  stopCall.callback = stopNow;
+  btstack_run_loop_execute_on_main_thread(&stopCall);
+}
+
 bool bluetoothStop() {
   if (status != BT_ON && status != BT_STARTING) return false;
   for (int i = 0; i < 200 && !loopReady; ++i) vTaskDelay(pdMS_TO_TICKS(10));
   if (loopReady) {
-    stopCall.callback = stopNow;
-    btstack_run_loop_execute_on_main_thread(&stopCall);
+    static constexpr int GOODBYE_MS = 300;  // the pads are told and the radio stops
+    bluetoothStopSoon();
     for (int i = 0; i < 100 && !stopped; ++i) vTaskDelay(pdMS_TO_TICKS(10));
-    vTaskDelay(pdMS_TO_TICKS(300));  // the pads are told and the radio stops
+    int since = stopped ? (int)((uint32_t)(esp_timer_get_time() / 1000) - stoppedAt) : 0;
+    if (since < GOODBYE_MS) vTaskDelay(pdMS_TO_TICKS(GOODBYE_MS - since));
   }
   pairUntil = 0;
   status = BT_OFF;

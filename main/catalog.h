@@ -64,6 +64,7 @@ struct Version {
   mutable short features;          // FEATURE_* of the image, from the database or found in it; -1 not read yet
   mutable signed char origin;      // Origin (fingerprint.h): where the database says it is published
   mutable uint32_t date;           // when the database says it was published, yyyymmdd; 0 if not known
+  uint32_t fileSize, fileTime;     // of the file, as stat() gives them; 0 if not known
   // An app alone (.upg, the update file of the emulators), without bootloader nor partition table:
   // its version is the one of the database (dbVersion); booting one it does not know asks first
   bool app() const;

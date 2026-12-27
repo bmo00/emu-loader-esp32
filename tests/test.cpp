@@ -23,6 +23,7 @@
 #include "config.h"
 #include "customrom.h"
 #include "emulators.h"
+#include "fatfree.h"
 #include "faultlog.h"
 #include "files.h"
 #include "fingerprint.h"
@@ -2300,6 +2301,40 @@ static void testSortByDate() {
 }
 
 // A version on the card known by the fingerprint the cache has of its file, whatever its name
+// The free clusters of a table of 1000 (8 sectors: two pieces of 4)
+static void testFatFree() {
+  std::vector<uint32_t> fat(1024, 0x0FFFFFFF);
+  int reads = 0;
+  auto find = [&](uint32_t first, uint32_t run) {
+    uint8_t buffer[4 * 512];
+    reads = 0;
+    return fatFindFree<4>(first, 1000, run, buffer, [&](uint32_t sector, uint8_t * to) {
+      ++reads;
+      for (uint32_t i = 0; i < 512; ++i) {  // past the end of the table there is something else
+        uint32_t at = sector * 128 + i, e = at < fat.size() ? fat[at] : 0;
+        memcpy(to + i * 4, &e, 4);
+      }
+      return true;
+    });
+  };
+  CHECK(find(2, 4) == 0);
+  fat[300] = 0;
+  CHECK(find(2, 4) == 300);    // only one: better than nothing
+  CHECK(find(301, 4) == 300);  // before where it starts
+  for (int c = 700; c < 720; ++c) fat[c] = 0;
+  CHECK(find(2, 4) == 700);
+  CHECK(find(705, 4) == 705 && reads == 1);
+  CHECK(find(718, 4) == 700);  // two left there, and the whole run from the beginning
+  CHECK(find(718, 2) == 718);
+  fat[700] = 0xF0000000;  // the 4 high bits are not of the entry
+  CHECK(find(690, 20) == 700);
+  for (int c = 0; c < 2; ++c) fat[c] = 0;  // these two are not clusters
+  for (int c = 998; c < 1024; ++c) fat[c] = 0;
+  CHECK(find(998, 4) == 700);  // a run does not go over the end
+  CHECK(find(5000, 4) == 700 && find(0, 4) == 700);
+  CHECK(fatFindFree<4>(2, 1000, 4, (uint8_t *)&fat[0], [](uint32_t, uint8_t *) { return false; }) == 0);
+}
+
 static void testFileFit() {
   std::string dir = std::string(SD_ROOT) + "/.loader", cache = dir + "/cache";
   mkdir(dir.c_str(), 0777);
@@ -2555,6 +2590,7 @@ int main() {
     { "menu", testMenu },
     { "store", testStore },
     { "flashSync", testFlashSync },
+    { "fatFree", testFatFree },
     { "slots", testSlots },
     { "slotChoice", testSlotChoice },
     { "customRoms", testCustomRoms },

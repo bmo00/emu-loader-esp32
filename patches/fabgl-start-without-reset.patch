@@ -1,0 +1,96 @@
+diff --git a/src/comdrivers/ps2device.cpp b/src/comdrivers/ps2device.cpp
+index 58dfd5d..3cd3b84 100644
+--- a/src/comdrivers/ps2device.cpp
++++ b/src/comdrivers/ps2device.cpp
+@@ -164,7 +164,7 @@ int PS2Device::getData(int timeOutMS)
+ }
+ 
+ 
+-bool PS2Device::sendCommand(uint8_t cmd, uint8_t expectedReply)
++bool PS2Device::sendCommand(uint8_t cmd, uint8_t expectedReply, int timeOutMS)
+ {
+   constexpr int INTER_WAITREPLY_TIMEOUT_MS = 10;
+ 
+@@ -178,7 +178,7 @@ bool PS2Device::sendCommand(uint8_t cmd, uint8_t expectedReply)
+   do {
+     if (PS2Controller::getData(m_PS2Port, INTER_WAITREPLY_TIMEOUT_MS) == expectedReply)
+       return true;
+-  } while (!timeout.expired(m_cmdTimeOut));
++  } while (!timeout.expired(timeOutMS ? timeOutMS : m_cmdTimeOut));
+   return false;
+ }
+ 
+diff --git a/src/comdrivers/ps2device.h b/src/comdrivers/ps2device.h
+index 711a953..f956b1f 100644
+--- a/src/comdrivers/ps2device.h
++++ b/src/comdrivers/ps2device.h
+@@ -126,7 +126,7 @@ public:
+    *
+    * @return True on success
+    */
+-  bool sendCommand(uint8_t cmd, uint8_t expectedReply);
++  bool sendCommand(uint8_t cmd, uint8_t expectedReply, int timeOutMS = 0);  // Loader: timeOutMS, 0 the usual one
+ 
+   /**
+    * @brief Sends a raw command to the PS/2 device
+diff --git a/src/devdrivers/keyboard.cpp b/src/devdrivers/keyboard.cpp
+index ea7b1ec..73bf210 100644
+--- a/src/devdrivers/keyboard.cpp
++++ b/src/devdrivers/keyboard.cpp
+@@ -65,7 +65,7 @@ Keyboard::~Keyboard()
+ }
+ 
+ 
+-void Keyboard::begin(bool generateVirtualKeys, bool createVKQueue, int PS2Port)
++void Keyboard::begin(bool generateVirtualKeys, bool createVKQueue, int PS2Port, bool resetNow)
+ {
+   PS2Device::begin(PS2Port);
+ 
+@@ -84,7 +84,13 @@ void Keyboard::begin(bool generateVirtualKeys, bool createVKQueue, int PS2Port)
+ 
+   m_uiApp = nullptr;
+ 
+-  reset();
++  if (resetNow)
++    reset();
++  else {
++    // Loader: see resetOnce
++    memset(m_VKMap, 0, sizeof(m_VKMap));
++    setLayout(&USLayout);
++  }
+ 
+   enableVirtualKeys(generateVirtualKeys, createVKQueue);
+ }
+@@ -153,6 +159,15 @@ bool Keyboard::reset()
+ }
+ 
+ 
++// Loader: see keyboard.h
++bool Keyboard::resetOnce(int ackMS)
++{
++  PS2DeviceLock lock(this);
++  m_keyboardAvailable = sendCommand(0xFF, 0xFA, ackMS) && getData(500) == 0xAA;
++  return m_keyboardAvailable;
++}
++
++
+ bool Keyboard::setScancodeSet(int value)
+ {
+   if (m_SCodeToVKConverterTask) {
+diff --git a/src/devdrivers/keyboard.h b/src/devdrivers/keyboard.h
+index 4fba7ec..ad5eb95 100644
+--- a/src/devdrivers/keyboard.h
++++ b/src/devdrivers/keyboard.h
+@@ -124,7 +124,11 @@ public:
+    *     PS2Controller.begin(GPIO_NUM_33, GPIO_NUM_32); // clk, dat
+    *     Keyboard.begin(true, true, 0); // port 0
+    */
+-  void begin(bool generateVirtualKeys, bool createVKQueue, int PS2Port);
++  void begin(bool generateVirtualKeys, bool createVKQueue, int PS2Port, bool resetNow = true);
++
++  // Loader: one reset, for a keyboard begun without it (resetNow false): the keys of others (injectVirtualKey)
++  // are taken from the start, and an empty port keeps nobody waiting. ackMS: how long for its first answer.
++  bool resetOnce(int ackMS);
+ 
+   /**
+    * @brief Dynamically enables or disables Virtual Keys generation

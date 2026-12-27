@@ -9,6 +9,11 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <time.h>
+
+#ifdef ESP_PLATFORM
+#include "ff.h"
+#endif
 
 #include "binfile.h"
 #include "charset.h"
@@ -207,6 +212,49 @@ static std::string versionId(std::string const & key, std::string const & stem) 
   return utf8Cut(id, MAX_ID - MARK) + mark;
 }
 
+// The names in a folder, with what stat() would tell of each one: FatFs has it in the same entry, and asked
+// for apart it looks for the name from the root of the card again
+struct CardEntry {
+  std::string name;
+  bool folder;
+  uint32_t size, time;
+};
+#ifdef ESP_PLATFORM
+static std::vector<CardEntry> cardEntries(std::string const & dir) {
+  std::vector<CardEntry> list;
+  FF_DIR d;
+  FILINFO f;
+  if (f_opendir(&d, ("0:" + dir.substr(sizeof(SD_ROOT) - 1)).c_str()) != FR_OK) return list;
+  while (f_readdir(&d, &f) == FR_OK && f.fname[0]) {
+    if (f.fname[0] == '.') continue;
+    struct tm t = {};
+    t.tm_mday = f.fdate & 31;
+    t.tm_mon = (f.fdate >> 5 & 15) - 1;
+    t.tm_year = (f.fdate >> 9) + 80;
+    t.tm_sec = (f.ftime & 31) * 2;
+    t.tm_min = f.ftime >> 5 & 63;
+    t.tm_hour = f.ftime >> 11;
+    t.tm_isdst = -1;
+    list.push_back({ f.fname, (f.fattrib & AM_DIR) != 0, (uint32_t)f.fsize, (uint32_t)mktime(&t) });
+  }
+  f_closedir(&d);
+  return list;
+}
+#else
+static std::vector<CardEntry> cardEntries(std::string const & dir) {
+  std::vector<CardEntry> list;
+  DIR * d = opendir(dir.c_str());
+  if (!d) return list;
+  while (dirent * e = readdir(d)) {
+    struct stat st;
+    if (e->d_name[0] == '.' || stat((dir + "/" + e->d_name).c_str(), &st) != 0) continue;
+    list.push_back({ e->d_name, S_ISDIR(st.st_mode), (uint32_t)st.st_size, (uint32_t)st.st_mtime });
+  }
+  closedir(d);
+  return list;
+}
+#endif
+
 // name: file name of the .bin or .upg; entry: its name inside the zip, empty for a plain file
 static void addVersion(Emulator & m, std::string const & path, std::string const & entry, std::string const & name,
                        bool readable) {
@@ -237,10 +285,11 @@ static void addVersion(Emulator & m, std::string const & path, std::string const
   for (auto const & v : m.versions)
     if (strcasecmp(v.id.c_str(), id.c_str()) == 0) return;
   m.versions.push_back({ id, version, path, (signed char)versionKind(version),
-                         (signed char)(readable ? -1 : COMPAT_UNREADABLE), CHECK_PENDING, nullptr, entry, -1, 0, 0 });
+                         (signed char)(readable ? -1 : COMPAT_UNREADABLE), CHECK_PENDING, nullptr, entry, -1, 0, 0, 0,
+                         0 });
 }
 
-static void addFile(Emulator & m, std::string const & path, std::string const & name) {
+static void addNames(Emulator & m, std::string const & path, std::string const & name) {
   if (endsWithNoCase(name, ".bin") || endsWithNoCase(name, ".upg")) {
     addVersion(m, path, "", name, true);
     return;
@@ -256,20 +305,22 @@ static void addFile(Emulator & m, std::string const & path, std::string const & 
   }
 }
 
-static void scanDir(Emulator & m, std::string const & dir, int depth) {
-  DIR * d = opendir(dir.c_str());
-  if (!d) return;
-  std::vector<std::string> subdirs;
-  while (dirent * e = readdir(d)) {
-    if (e->d_name[0] == '.') continue;
-    if (e->d_type == DT_DIR)
-      subdirs.push_back(dir + "/" + e->d_name);
-    else
-      addFile(m, dir + "/" + e->d_name, e->d_name);
+static void addFile(Emulator & m, std::string const & path, std::string const & name, uint32_t size = 0,
+                    uint32_t time = 0) {
+  size_t first = m.versions.size();
+  addNames(m, path, name);
+  for (size_t i = first; i < m.versions.size(); ++i) {
+    m.versions[i].fileSize = size;
+    m.versions[i].fileTime = time;
   }
-  closedir(d);  // closed before recursing: few files can be open at once
-  if (depth > 0)
-    for (auto const & s : subdirs) scanDir(m, s, depth - 1);
+}
+
+static void scanDir(Emulator & m, std::string const & dir, int depth) {
+  std::vector<CardEntry> entries = cardEntries(dir);
+  for (auto const & e : entries)
+    if (!e.folder) addFile(m, dir + "/" + e.name, e.name, e.size, e.time);
+  for (auto const & e : entries)
+    if (e.folder && depth > 0) scanDir(m, dir + "/" + e.name, depth - 1);
 }
 
 int defaultVersion(Emulator const & e) {
@@ -308,13 +359,9 @@ Emulator scanFile(std::string const & key, std::string const & path) {
 std::vector<Emulator> scanCatalog(std::string const & only) {
   std::vector<Emulator> list;
   for (const char * base : BASES) {
-    std::vector<std::string> folders;
-    DIR * d = opendir(base);
-    if (!d) continue;
-    while (dirent * e = readdir(d))
-      if (e->d_name[0] != '.' && e->d_type == DT_DIR) folders.push_back(e->d_name);
-    closedir(d);
-    for (auto const & name : folders) {
+    for (auto const & folder : cardEntries(base)) {
+      if (!folder.folder) continue;
+      std::string const & name = folder.name;
       const EmulatorInfo * k = findEmulator(name);
       std::string key = k ? k->key : name;
       if (!only.empty() && key != only) continue;

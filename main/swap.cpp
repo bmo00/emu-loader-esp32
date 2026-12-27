@@ -12,8 +12,8 @@
 #include "esp_timer.h"
 #include "fabgl.h"
 #include "nvs.h"
-#include "nvs_flash.h"
 #include "nvsedit.h"
+#include "nvsopen.h"
 
 #include "binfile.h"
 #include "bt.h"
@@ -27,6 +27,7 @@
 #include "input.h"
 #include "logger.h"
 #include "restart.h"
+#include "sdcard.h"
 #include "slotstate.h"
 #include "store.h"
 #include "versions.h"
@@ -286,11 +287,11 @@ static Failure fileToStore(std::string const & from, uint32_t len, std::string c
 }
 
 static bool namespaceUsed(const char * space) {
-  if (nvs_flash_init_partition("nvs") != ESP_OK) return false;
+  if (nvsBegin() != ESP_OK) return false;
   nvs_iterator_t it = nvs_entry_find("nvs", space, NVS_TYPE_ANY);
   bool used = it != nullptr;
   if (it) nvs_release_iterator(it);
-  nvs_flash_deinit_partition("nvs");
+  nvsEnd();
   return used;
 }
 
@@ -306,7 +307,7 @@ static const char * videoSpace(std::string const & emulator, std::string const &
 
 // Reads "videomode" from the emulator settings now in the NVS partition; -1 if missing, -2 on error.
 static int readVideo(const char * space, nvs_type_t * typeOut = nullptr) {
-  esp_err_t e = nvs_flash_init_partition("nvs");
+  esp_err_t e = nvsBegin();
   if (e != ESP_OK) {
     LOG("video: NVS not usable (%s)", errName(e).c_str());
     return -2;
@@ -334,7 +335,7 @@ static int readVideo(const char * space, nvs_type_t * typeOut = nullptr) {
       value = -2;
     nvs_close(h);
   }
-  nvs_flash_deinit_partition("nvs");
+  nvsEnd();
   if (typeOut) *typeOut = type;
   return value;
 }
@@ -342,7 +343,7 @@ static int readVideo(const char * space, nvs_type_t * typeOut = nullptr) {
 // A string from the emulator settings now in the NVS partition, empty if missing.
 static std::string readNvsString(const char * space, const char * key) {
   std::string value;
-  if (nvs_flash_init_partition("nvs") != ESP_OK) return value;
+  if (nvsBegin() != ESP_OK) return value;
   nvs_handle_t h;
   if (nvs_open_from_partition("nvs", space, NVS_READONLY, &h) == ESP_OK) {
     char text[32];
@@ -350,7 +351,7 @@ static std::string readNvsString(const char * space, const char * key) {
     if (nvs_get_str(h, key, text, &len) == ESP_OK) value = text;
     nvs_close(h);
   }
-  nvs_flash_deinit_partition("nvs");
+  nvsEnd();
   return value;
 }
 
@@ -377,8 +378,9 @@ static Failure saveCurrent(State const & s, SwapUi & ui) {
   if (failed(f)) return f;
   if (!writeText(lastPath(s.name), s.name)) return fail(S_ERR_SAVE, lastPath(s.name));
   // shows in the log whether the emulator kept or changed the video mode it was given
-  const char * space = videoSpace(emulatorKey(s.name), versionOfId(s.name));
-  if (space) {
+  if (emulatorNamespace(emulatorKey(s.name).c_str(), versionOfId(s.name))) {
+    NvsOpen open;
+    const char * space = videoSpace(emulatorKey(s.name), versionOfId(s.name));
     nvs_type_t type = NVS_TYPE_ANY;
     int left = readVideo(space, &type);
     LOG("%s left videomode %d (type %d) in %s", s.name, left, (int)type, space);
@@ -695,7 +697,7 @@ static bool syncVideo(Version const & version, int mode, BootKeys keys) {
   }
   if (old == value && seed.empty() && !aspectText) return true;
   if (type != NVS_TYPE_ANY && type != NVS_TYPE_U8 && type != NVS_TYPE_I8) return false;
-  esp_err_t e = nvs_flash_init_partition("nvs");
+  esp_err_t e = nvsBegin();
   nvs_handle_t h;
   if (e == ESP_OK) {
     e = nvs_open_from_partition("nvs", space, NVS_READWRITE, &h);
@@ -706,7 +708,7 @@ static bool syncVideo(Version const & version, int mode, BootKeys keys) {
       if (e == ESP_OK) e = nvs_commit(h);
       nvs_close(h);
     }
-    nvs_flash_deinit_partition("nvs");
+    nvsEnd();
   }
   int now = readVideo(space);
   LOG("video sync %s: %s, read back %d", emulator.c_str(), errName(e).c_str(), now);
@@ -727,7 +729,7 @@ static bool syncVideo(Version const & version, int mode, BootKeys keys) {
 static void syncResetButton(Version const & version) {
   std::string emulator = emulatorKey(version.id);
   const char * space = videoSpace(emulator, version.shown());
-  if (!space || nvs_flash_init_partition("nvs") != ESP_OK) return;
+  if (!space || nvsBegin() != ESP_OK) return;
   nvs_handle_t h;
   esp_err_t e = nvs_open_from_partition("nvs", space, NVS_READWRITE, &h);
   if (e == ESP_OK) {
@@ -743,7 +745,7 @@ static void syncResetButton(Version const & version) {
     nvs_close(h);
   } else
     LOG("reset button %s: %s", emulator.c_str(), errName(e).c_str());
-  nvs_flash_deinit_partition("nvs");
+  nvsEnd();
 }
 
 // What the emulators find at their first start after they are flashed: the board they run on (Board,
@@ -791,7 +793,7 @@ static void syncBoard(Version const & version) {
   default: break;  // RobGo-RG+ and boards not known: the emulator finds or asks
   }
   const char * space = videoSpace(emulator, shown);
-  if (!space || nvs_flash_init_partition("nvs") != ESP_OK) return;
+  if (!space || nvsBegin() != ESP_OK) return;
   nvs_handle_t h;
   if (nvs_open_from_partition("nvs", space, NVS_READWRITE, &h) == ESP_OK) {
     bool changed = false;
@@ -826,7 +828,7 @@ static void syncBoard(Version const & version) {
     if (changed) nvs_commit(h);
     nvs_close(h);
   }
-  nvs_flash_deinit_partition("nvs");
+  nvsEnd();
 }
 
 // The easter egg of ESPectrum 1.5 and CPCESP 1.0 (typing a word at the end of their credits) is kept as
@@ -837,7 +839,7 @@ static void syncBoard(Version const & version) {
 static void syncU8(Version const & version, const char * key, uint8_t value, bool known) {
   std::string emulator = emulatorKey(version.id);
   const char * space = videoSpace(emulator, version.shown());
-  if (!space || nvs_flash_init_partition("nvs") != ESP_OK) return;
+  if (!space || nvsBegin() != ESP_OK) return;
   nvs_handle_t h;
   if (nvs_open_from_partition("nvs", space, NVS_READWRITE, &h) == ESP_OK) {
     uint8_t old = 0;
@@ -849,7 +851,7 @@ static void syncU8(Version const & version, const char * key, uint8_t value, boo
     }
     nvs_close(h);
   }
-  nvs_flash_deinit_partition("nvs");
+  nvsEnd();
 }
 
 static void syncEasterEgg(Version const & version) {
@@ -869,7 +871,7 @@ static void syncStartMsg(Version const & version) {
   bool espectrum = emulator == "espectrum";
   if (espectrum && versionBefore(version.shown(), "1.2")) return;
   const char * space = videoSpace(emulator, version.shown());
-  if (!space || nvs_flash_init_partition("nvs") != ESP_OK) return;
+  if (!space || nvsBegin() != ESP_OK) return;
   int texts = 0, numbers = 0;
   bool off = true;  // what is written already says off
   for (nvs_iterator_t it = nvs_entry_find("nvs", space, NVS_TYPE_ANY); it; it = nvs_entry_next(it)) {
@@ -908,7 +910,7 @@ static void syncStartMsg(Version const & version) {
     }
     nvs_close(h);
   }
-  nvs_flash_deinit_partition("nvs");
+  nvsEnd();
 }
 
 // csync: the sync of the emulator in its CRT modes, both pulses on the HSync pin (SCART)
@@ -934,7 +936,7 @@ static void syncSecondPs2(Version const & version) {
   if (!mouse && !joystick) return;
   uint8_t wanted = mouse ? 2 : 1;
   const char * space = videoSpace(emulator, version.shown());
-  if (!space || nvs_flash_init_partition("nvs") != ESP_OK) return;
+  if (!space || nvsBegin() != ESP_OK) return;
   nvs_handle_t h;
   esp_err_t e = nvs_open_from_partition("nvs", space, NVS_READWRITE, &h);
   if (e == ESP_OK) {
@@ -958,7 +960,7 @@ static void syncSecondPs2(Version const & version) {
     }
     nvs_close(h);
   }
-  nvs_flash_deinit_partition("nvs");
+  nvsEnd();
 }
 
 Failure resetSettings(Version const & version) {
@@ -1007,6 +1009,8 @@ static void syncBluetooth(Version const & version) {
 static void applyPendingEdits(Version const & version);
 
 static void writeSettings(Version const & version, SwapUi & ui, LaunchSettings const & s) {
+  int64_t t = nowMs();
+  std::unique_ptr<NvsOpen> open(new NvsOpen);
   applyPendingEdits(version);  // the NVS editor first: the options of the loader go over them
   if ((s.videoMode >= 0 || s.keys) && !syncVideo(version, s.videoMode, s.keys)) ui.notice(S_VIDEO_SYNC_FAIL);
   if (s.compositeSync >= 0) syncCompositeSync(version, s.compositeSync);
@@ -1020,6 +1024,8 @@ static void writeSettings(Version const & version, SwapUi & ui, LaunchSettings c
     syncBluetooth(version);
   else
     bluetoothShareCleared();
+  open.reset();
+  LOG("settings for the emulator in %d ms", (int)(nowMs() - t));
 }
 
 // ESPectrum before 1.4.11 may find a ZX membrane keyboard that is not there (GPIO 34, 35 and 39 high
@@ -1037,7 +1043,9 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
   std::string const & name = version.id;
   int64_t started = nowMs();
   LOG("boot %s", name.c_str());
+  inputSettle();                     // what is on the PS/2 port is one of the settings
   ui.step(S_WAIT, shortName(name));  // checks and card access below take a moment
+  sdFindFree();                      // the settings, the log
   Info src;
   if (!srcInfo(version.path, src)) return fail(S_ERR_MISSING, name);
   if (problem(version) == PROBLEM_PSRAM) return fail(S_ERR_PSRAM, shortName(name));
@@ -1093,16 +1101,22 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
     warnCrtBootKeys(version, ui, settings);
     startFirmware();
   }
-  // if saving fails nothing else is touched
-  if (have) {
-    f = saveCurrent(s, ui);
-    if (failed(f)) return f;
-  }
-
   const uint32_t nvsSize = nvsPart()->size;
   std::string nvs = dataDir(name) + "/nvs.bin", chosen;
   Sum sum = { 0, 0 };
-  Found found = storeFind(nvs, nvsSize, chosen, sum);
+  Found found = FOUND_NONE;
+  // with good settings of its own there is nothing left to ask: Bluetooth stops while the others are saved
+  bool early = have && name != s.name && (found = storeFind(nvs, nvsSize, chosen, sum)) == FOUND_CURRENT;
+  if (early && settings.quietSoon) settings.quietSoon();
+  // if saving fails nothing else is touched
+  if (have) {
+    f = saveCurrent(s, ui);
+    if (failed(f)) {
+      if (early && settings.quiet) settings.quiet();
+      return f;
+    }
+  }
+  if (!early) found = storeFind(nvs, nvsSize, chosen, sum);
 
   // first run of this version: offer the settings of the last one used of the same emulator
   std::string last = readText(lastPath(name)), from;
@@ -1526,11 +1540,11 @@ static esp_err_t writeEdit(NvsEdit const & e) {
 
 esp_err_t nvsWriteEdits(std::vector<NvsEdit> const & edits) {
   if (!nvsUndoSave()) return ESP_FAIL;
-  esp_err_t err = nvs_flash_init_partition("nvs");
+  esp_err_t err = nvsBegin();
   if (err != ESP_OK) return err;
   for (auto const & e : edits)
     if (err == ESP_OK) err = writeEdit(e);
-  nvs_flash_deinit_partition("nvs");
+  nvsEnd();
   return err;
 }
 
@@ -1539,9 +1553,9 @@ static void applyPendingEdits(Version const & version) {
   std::string path = nvsEditsPath(version.id);
   std::vector<NvsEdit> edits = nvsEditsRead(path);
   if (edits.empty()) return;
-  if (nvs_flash_init_partition("nvs") == ESP_OK) {
+  if (nvsBegin() == ESP_OK) {
     for (auto const & e : edits) writeEdit(e);
-    nvs_flash_deinit_partition("nvs");
+    nvsEnd();
   }
   remove(path.c_str());
 }

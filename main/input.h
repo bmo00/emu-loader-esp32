@@ -25,8 +25,13 @@ struct KeyWait {
 // getNextVirtualKey() for the screens of the menu
 fabgl::VirtualKey waitKeyOf(fabgl::Keyboard * keyboard, bool * down, int ms);
 
-// Port 0 at once (the boot keys need it); port 1 is only prepared
+// Port 0 at once (the boot keys need it); port 1 is only prepared. On a board with a keyboard of its own
+// port 0 is asked in a task: an empty port took 2.2 s, and the membrane has the boot keys too
 void inputBegin(fabgl::PS2Controller & ps2, BoardInfo const & board);
+// When a keyboard answered on port 0 in that task (esp_timer, ms), 0 if none did yet
+int64_t inputPort0At();
+// Waits until port 0 has been asked: what is there is known from then on
+void inputSettle();
 // Listens on port 1 too, if the board has it free (ps2_port2 in loader.ini, known later)
 void inputStartPort1();
 // Stops the PS/2 coprocessor (the ULP program of FabGL) and gives its pins back as they are at power

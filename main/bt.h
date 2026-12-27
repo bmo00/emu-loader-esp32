@@ -61,3 +61,5 @@ void bluetoothForget(const uint8_t addr[6]);
 // Disconnects the pads and turns the radio off, before flashing or restarting; Bluetooth stays off
 // until the next start. Returns whether it was running.
 bool bluetoothStop();
+// The same, without waiting: bluetoothStop() then waits only for what is left
+void bluetoothStopSoon();
