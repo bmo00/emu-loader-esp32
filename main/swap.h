@@ -106,6 +106,8 @@ struct LaunchSettings {
   // Called once every question is answered, before the flash and the settings are written: the menu
   // stops Bluetooth then, not before (a question could not be answered with a Bluetooth pad)
   void (*quiet)() = nullptr;
+  // the same, only asked for: quiet() comes later and waits for what is left of it
+  void (*quietSoon)() = nullptr;
 };
 
 // Boots the given firmware. Only returns on failure. start: false flashes it (and writes its

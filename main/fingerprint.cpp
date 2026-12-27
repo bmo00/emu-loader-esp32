@@ -438,7 +438,11 @@ void loadFingerprints(std::vector<Emulator> & list) {
     for (auto & v : m.versions) {
       if (v.path != file) {
         file = v.path;
-        there = stamp(file, fileSize, fileTime);
+        if ((there = v.fileTime != 0)) {
+          fileSize = v.fileSize;
+          fileTime = v.fileTime;
+        } else
+          there = stamp(file, fileSize, fileTime);
       }
       if (there) refs.push_back({ &v, v.key(), fileSize, fileTime });
     }
@@ -636,7 +640,7 @@ void fingerprintFile(std::string const & emulator, std::string const & path) {
   std::vector<Emulator> list(1);
   list[0].key = emulator;
   std::string name = path.substr(path.rfind('/') + 1), stem = name.substr(0, name.rfind('.'));
-  Version v = { emulator + "/" + stem, stem, path, STAGE_RELEASE, -1, CHECK_PENDING, nullptr, "", -1, 0, 0 };
+  Version v = { emulator + "/" + stem, stem, path, STAGE_RELEASE, -1, CHECK_PENDING, nullptr, "", -1, 0, 0, 0, 0 };
   list[0].versions.push_back(v);
   FingerprintWorker worker;
   // a few hundred steps of 64 KB at most; a step without memory is tried again a few times

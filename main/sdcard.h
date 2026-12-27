@@ -19,4 +19,9 @@ SdSpace sdSpace();
 SdSpace sdSpaceKnown();
 void sdSpaceKnow(SdSpace const & s);  // known from before a restart (Screen::resume)
 
+// Leaves FatFs next to free clusters, so the next file written does not wait for it to read the table: at once
+// if it already is, under 1 s if not. From then on, writing over a file does not send it back to the clusters
+// that file had, which may be in the middle of a full zone.
+void sdFindFree();
+
 uint64_t sdCapacity();  // bytes of the card mounted, 0 if none   // GPIO the card answered on, -1 if it never did

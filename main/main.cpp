@@ -14,6 +14,7 @@
 #include "esp_ota_ops.h"
 #include "esp_timer.h"
 #include "fabgl.h"
+#include "nvsopen.h"
 
 #include "bigstack.h"
 #include "board.h"
@@ -256,6 +257,8 @@ static int bootKeys(int64_t until) {
       return videoFromKeys(digit, letter);
     }
     vTaskDelay(pdMS_TO_TICKS(10));
+    // a PS/2 keyboard next to one of the board answers later (inputBegin): its keys count too
+    if (inputPort0At()) until = std::max(until, inputPort0At() + BOOT_KEYS_MS);
   } while (nowMs() < until);
   LOG("boot keys: none complete, keyboard %s, keys seen: %s", kb->isKeyboardAvailable() ? "ok" : "not answering",
       seen.empty() ? "none" : seen.c_str());
@@ -297,6 +300,7 @@ static void tryVideoMode(int mode) {
 static void saveVideoMode(VideoMode mode) {
   config.video = mode;
   config.videoAuto = false;
+  sdFindFree();
   config.save();
 }
 
@@ -366,10 +370,21 @@ static void readFlash(MenuState & m) {
   ui.flashed = flashedIds();
 }
 
-// The emulators on the card, with the start-up screen telling what is ready. Everything is read
-// before asking about the video mode, so the menu appears right after the answer.
-// quiet: without that screen, for a change of the card while the menu is on it
-static void readCard(MenuState & m, VideoMode mode, bool quiet = false) {
+// The emulators with at least one image, one card each, with the fingerprints, what each image needs and the
+// dates that put the versions in order: before any version is chosen by its place
+static void listCard(MenuState & m) {
+  int64_t t = nowMs();
+  createFolders();
+  m.list = scanCatalog();
+  int64_t scanned = nowMs();
+  loadFingerprints(m.list);
+  LOG("%d emulators found in %d ms, fingerprints in %d ms", (int)m.list.size(), (int)(scanned - t),
+      (int)(nowMs() - scanned));
+}
+
+// The emulators on the card, in the selection of the menu, with the start-up screen telling what is ready.
+// quiet: without that screen, for a change of the card while the menu is on it. listed: m.list is there
+static void readCard(MenuState & m, VideoMode mode, bool quiet = false, bool listed = false) {
   if (!quiet) {
     ui.splash();
     ui.splashRow(0, S_SPLASH_CARD, cardSize());
@@ -377,12 +392,9 @@ static void readCard(MenuState & m, VideoMode mode, bool quiet = false) {
     ui.splashRow(2, S_SPLASH_VIDEO, VIDEO_INFO[mode].name, CYAN);
     ui.splashRow(3, S_SPLASH_EMULATORS, "");
   }
-
   int64_t t = nowMs();
-  if (!quiet) ui.splashStep(S_STEP_CARD);
-  createFolders();
-  m.list = scanCatalog();  // the emulators with at least one image: one card each
-  LOG("%d emulators found in %d ms", (int)m.list.size(), (int)(nowMs() - t));
+  if (!quiet && !listed) ui.splashStep(S_STEP_CARD);
+  if (!listed) listCard(m);
   if (!quiet) {
     int versions = 0;
     for (auto const & e : m.list) versions += e.versions.size();
@@ -391,10 +403,6 @@ static void readCard(MenuState & m, VideoMode mode, bool quiet = false) {
     ui.splashStep(S_STEP_LOGOS);
   }
   ui.loadImages(m.list);
-  // fingerprints and what each image needs, with the dates that put the versions in order: before
-  // any version is chosen by its place
-  if (!quiet) ui.splashStep(S_STEP_FINGERPRINTS);
-  loadFingerprints(m.list);
 
   // the version shown first: the loaded one, else the last booted or the default of each emulator;
   // default= in loader.ini wins over both
@@ -471,6 +479,7 @@ static Failure launchVersion(Version const & v, SwapUi & answers, bool shareBlue
   LaunchSettings s;
   s.slot = slot;
   s.quiet = quiet;
+  if (quiet) s.quietSoon = bluetoothStopSoon;
   s.videoMode = config.videoSync ? config.video : -1;
   s.keys = keys;
   s.compositeSync = config.videoSync && isCrtMode(config.video) ? config.compositeSync : -1;
@@ -1070,6 +1079,7 @@ static void runMenu(MenuState & m) {
       spaceDue = false;
       int64_t t = nowMs();
       SdSpace s = sdSpace();
+      sdFindFree();
       if (nowMs() - t > 200) LOG("space of the card counted in %d ms", (int)(nowMs() - t));
       if (s.total) LOG("SD card: %s free of %s", sizeText(s.free).c_str(), sizeText(s.total).c_str());
     }
@@ -1147,7 +1157,19 @@ extern "C" void app_main() {
   applySettings(netFreed);
   bool trying = false;
   videoCompositeSync(config.compositeSync);
-  VideoMode mode = startVideoMode(keyboardStart, trying);
+  MenuState m;
+  // with memory for it, the card is read while the keys held at power on are waited for: they stay in the
+  // queue of the keyboard
+  bool listed = board.psramKB > 0 && !resumed;
+  if (listed) {
+    smallToPsram();
+    listCard(m);
+  }
+  VideoMode mode;
+  {
+    SmallInternal hold;  // the drivers of the picture
+    mode = startVideoMode(keyboardStart, trying);
+  }
   if (inputCheckMouse()) LOG("PS/2 mouse on port 0");
   logMemoryStep("picture and keyboard");
   smallToPsram();
@@ -1174,8 +1196,7 @@ extern "C" void app_main() {
     }
   }
 
-  MenuState m;
-  readCard(m, mode);
+  readCard(m, mode, false, listed);
   logMemory("card read");
   installLoaderUpdate(m);
 #ifdef LOADER_TEST_BLUETOOTH
@@ -1203,9 +1224,13 @@ extern "C" void app_main() {
       }
   }
   if (config.bluetooth) ui.splashStep(S_STEP_BLUETOOTH);
-  bluetoothBegin(config.bluetooth, config.bluetoothShare ? emulatorSpace(m.loaded) : nullptr, m.loaded);
-  // the start-up screen says so until it is on (half a second; 3 at most), then the menu
-  for (int i = 0; i < 60 && bluetoothStatus() == BT_STARTING; ++i) vTaskDelay(pdMS_TO_TICKS(50));
+  {
+    NvsOpen open;  // the pairings may come from the settings of the emulator
+    bluetoothBegin(config.bluetooth, config.bluetoothShare ? emulatorSpace(m.loaded) : nullptr, m.loaded);
+  }
+  // with PSRAM the menu comes at once, and its icon tells when it is on; without it the menu waits
+  // (half a second; 3 at most), as the menu needs the memory it leaves
+  for (int i = 0; board.psramKB <= 0 && i < 60 && bluetoothStatus() == BT_STARTING; ++i) vTaskDelay(pdMS_TO_TICKS(50));
 #endif
 
   if (trying) {
