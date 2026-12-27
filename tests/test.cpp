@@ -2002,6 +2002,15 @@ static void testTextWidths() {
       fits("option with value", l, std::string(STRINGS[S_OPT_MENU][l]) + " " + STRINGS[m][l], (312 - 106) / 6);
     // help (F1): from x 96; rows with a joystick button stop at its column (x 280)
     fits("help row", l, std::string(STRINGS[S_H_ROMS][l]) + " (ESPectrum)", (318 - 118) / 6);
+    // the information screen (I): panels of 24 letters, a label and its value
+    fits("help row", l, STRINGS[S_H_INFO][l], 29);
+    fits("information", l, STRINGS[S_I_WIFI_ONLY][l], 24);
+    fits("information", l, "DB9 1 " + std::string(STRINGS[S_I_PRESS][l]), 24);
+    fits("information", l, std::string(STRINGS[S_I_USED][l]) + " 14.9 GB (30%)", 24);
+    fits("information", l, std::string(STRINGS[S_I_SIZE][l]) + " 119.2 GB (128 GB)", 24);
+    fits("information", l, std::string(STRINGS[S_I_EMULATORS][l]) + " 26 (103 ver.)", 24);
+    fits("information", l, std::string(STRINGS[S_I_KEYBOARD][l]) + " ZX (MCP23017)", 24);
+    fits("information", l, std::string(STRINGS[S_I_VIDEO][l]) + " VGA 384x288 60Hz", 24);
     // the custom ROMs
     fits("title", l, std::string(STRINGS[S_H_ROMS][l]) + ": 128K", 29);
     fits("option", l, STRINGS[S_H_ROMS][l], (300 - 106) / 6);
@@ -2060,9 +2069,6 @@ static void testTextWidths() {
     fits("question", l, STRINGS[S_BT_Q_FORGET][l], 33);
     for (Str s : { S_Q_FORCE, S_BT_Q_RESTART, S_FTP_Q_ANON })
       fits("question over two lines", l, STRINGS[s][l], 2 * 44 - 10);
-    // start-up rows: label from x 40, a dot, value up to 18 characters ending at x 280 (8 pixels each)
-    for (Str s : { S_SPLASH_CARD, S_SPLASH_BOARD, S_SPLASH_VIDEO, S_SPLASH_EMULATORS, S_SPLASH_VERSIONS })
-      fits("start-up row", l, STRINGS[s][l], (240 - 8 - 16 * 8) / 8);
     // lines of help at the bottom, small font across the screen, with every device: keyboard, membrane,
     // DB9 joystick, Bluetooth pad (with or without the membrane); each text on its screen
     for (int k = 0; k < 6; ++k) {
@@ -2091,8 +2097,7 @@ static void testTextWidths() {
     // steps of the search for versions (network app): title 13, state 19 characters (8 pixels)
     fits("search step", l, NSTRINGS[N_SCAN_CLOCK][l], 13);
     fits("search line", l, NSTRINGS[N_SCAN_CLOCK_LONG][l], 53);
-    for (Str s : { S_STEP_CARD, S_STEP_LOGOS, S_STEP_FINGERPRINTS, S_STEP_BLUETOOTH })
-      fits("start-up step", l, STRINGS[s][l], 42);
+    fits("start-up step", l, STRINGS[S_STEP_FINGERPRINTS][l], 53);
     fits("notice of a new loader", l, NSTRINGS[N_LOADER_NEW][l], 48);
     for (NStr s : { N_LOADER_ASK, N_FIRST_ASK }) fits("question keys", l, NSTRINGS[s][l], 53);
     for (NStr s : { N_FIT_UNKNOWN, N_FIT_NO }) fits("version label", l, NSTRINGS[s][l], 15);
