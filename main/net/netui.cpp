@@ -222,7 +222,7 @@ void NetUi::status(WifiStatus const & w, std::string const & apPassword, std::st
     clear();
     header(t(N_TITLE), WHITE);
     foot();
-    centered(160, 203, t(N_HELP), GREY, true);
+    keysRow(keysOf(t(N_HELP)));
   }
   const int CHARS = 53;  // small font, whole width
   std::string first, second, state;

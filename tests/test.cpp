@@ -1890,9 +1890,9 @@ static void testPads() {
     for (PadScreen s : { MENU, WIFI, OTHER })
       CHECK(padKey(PAD_UP, kind, s) == PADKEY_UP && padKey(PAD_DOWN, kind, s) == PADKEY_DOWN &&
             padKey(PAD_LEFT, kind, s) == PADKEY_LEFT && padKey(PAD_RIGHT, kind, s) == PADKEY_RIGHT);
-  // a DB9 joystick (Mega Drive) in the menu: A boot, B video, MODE WiFi, C screenshot, Z filter, Y Bluetooth,
-  // START options; X (over A) nothing
-  CHECK(padKey(PAD_A, DB9, MENU) == PADKEY_ENTER && padKey(PAD_B, DB9, MENU) == PADKEY_VIDEO &&
+  // a DB9 joystick (Mega Drive) in the menu: A boot, B nothing (back on the others), MODE WiFi, C screenshot,
+  // Z filter, Y Bluetooth, START options; X (over A) nothing
+  CHECK(padKey(PAD_A, DB9, MENU) == PADKEY_ENTER && padKey(PAD_B, DB9, MENU) == PADKEY_NONE &&
         padKey(PAD_MODE, DB9, MENU) == PADKEY_WIFI && padKey(PAD_C, DB9, MENU) == PADKEY_SCREENSHOT &&
         padKey(PAD_Z, DB9, MENU) == PADKEY_FILTER && padKey(PAD_Y, DB9, MENU) == PADKEY_BLUETOOTH &&
         padKey(PAD_START, DB9, MENU) == PADKEY_OPTIONS && padKey(PAD_X, DB9, MENU) == PADKEY_NONE);
@@ -1918,6 +1918,17 @@ static void testPads() {
         std::string(padButtonFor(PADKEY_SCREENSHOT, DB9, MENU)) == "C" &&
         padButtonFor(PADKEY_FILTER, DB9, WIFI) == nullptr);
   CHECK(std::string(padButtonName(PAD_A)) == "A");
+  CHECK(padKey(PAD_B, BT, MENU) == PADKEY_NONE && padKey(PAD_B, BT, OTHER) == PADKEY_ESCAPE);
+  // the row of keys: what the menu shows, and the keys of a text
+  std::vector<KeyCell> row = menuKeys(LANG_EN, true, PADKIND_NONE);
+  CHECK(row.size() == 4 && row[0].key == "ENTER" && row[1].key == "O" && row[2].key == "W" && row[3].key == "EDIT");
+  row = menuKeys(LANG_EN, false, BT);
+  CHECK(row[0].key == "A" && row[1].key == "START" && row[2].key == "SELECT" && row[3].key == "Y" &&
+        row[3].label == "Bluetooth");
+  row = keysOf("N Networks   U Check versions   ESC Back to menu");
+  CHECK(row.size() == 3 && row[1].key == "U" && row[1].label == "Check versions" && row[2].label == "Back to menu");
+  placeKeys(row);
+  CHECK(row[0].x >= 2 && row[0].labelX == row[0].x + 11 && row[2].labelX + 12 * 6 <= 318);
   // the keys a text names, as the buttons that do them on its screen
   CHECK(keyNames("N Networks   U Check versions   ESC Back", false, DB9, WIFI) ==
         "MODE Networks   A Check versions   B Back");
@@ -1999,11 +2010,15 @@ static void testTextWidths() {
   };
   for (int li = 0; li < LANG_COUNT; ++li) {
     Lang l = (Lang)li;
-    // keys grid of the menu: 316 pixels, at least 4 between columns
-    for (int k = 0; k < 18; ++k) {
-      KeysGrid g = keysGrid(l, k & 1, (PadKind)(k / 2 % 3), (ListColumn)(k / 6));
-      if (g.width + 3 * 4 > 316) {
-        printf("  keys grid too wide (%d) [%s] keyboard %d\n", g.width, LANG_CODE[l], k);
+    // rows of keys, of the menu and of the WiFi mode, with every device
+    for (int k = 0; k < 8; ++k) {
+      PadKind pad = (PadKind)(k / 2);
+      std::vector<KeyCell> rows[] = { menuKeys(l, k & 1, pad),
+                                      keysOf(keyNames(NSTRINGS[N_HELP][l], k & 1, pad, PADSCREEN_WIFI)) };
+      for (auto & row : rows) {
+        int width = placeKeys(row) + KEYS_GAP * ((int)row.size() - 1);
+        if (width <= KEYS_ROOM) continue;
+        printf("  row of keys too wide (%d) [%s] keyboard %d\n", width, LANG_CODE[l], k);
         ++bad;
       }
     }
@@ -2036,6 +2051,12 @@ static void testTextWidths() {
                  { S_SHORT_CENTER_Y, "< -16 >" } };
     for (auto const & r : rows)
       fits("option with value", l, std::string(STRINGS[r.label][l]) + " " + r.value, (312 - 106) / 6);
+    for (int f = 0; f < FILTER_COUNT; ++f)
+      fits("option with value", l, std::string(STRINGS[S_OPT_VERSIONS][l]) + " " + filterName(l, f), (312 - 106) / 6);
+    for (auto const & v : VIDEO_INFO)
+      fits("option with value", l, std::string(STRINGS[S_H_VIDEO][l]) + " " + v.name, (312 - 106) / 6);
+    for (Str s : { S_H_INFO, S_H_CREDITS, S_H_SLOTS }) fits("option", l, STRINGS[s][l], (300 - 106) / 6);
+    fits("option", l, STRINGS[S_H_STATS][l], (318 - 122) / 6);
     for (int m = S_MENU_LIST; m <= S_MENU_MINIMAL; ++m)
       fits("option with value", l, std::string(STRINGS[S_OPT_MENU][l]) + " " + STRINGS[m][l], (312 - 106) / 6);
     // help (F1): from x 96; rows with a joystick button stop at its column (x 280)
@@ -2069,8 +2090,9 @@ static void testTextWidths() {
     fits("title", l, STRINGS[S_FIRST_LANG_TITLE][l], 40);
     fits("first language help", l, STRINGS[S_FIRST_LANG_HELP][l], 53);
     fits("first language time", l, fill(STRINGS[S_FIRST_LANG_LEFT][l], "10"), 46);
-    for (Str s : { S_SEC_GENERAL, S_SEC_VIDEO, S_SEC_INTEGRATIONS, S_SEC_UPDATES, S_SEC_BLUETOOTH, S_SEC_FTP })
-      fits("section", l, STRINGS[s][l], 40);
+    for (Str s :
+         { S_SEC_GENERAL, S_SEC_VIDEO, S_SEC_INTEGRATIONS, S_SEC_UPDATES, S_SEC_BLUETOOTH, S_SEC_FTP, S_SEC_SYSTEM })
+      fits("section", l, STRINGS[s][l], 15);
     fits("option", l, STRINGS[S_H_BLUETOOTH][l], (288 - 26) / 6);
     // the options of the FTP server: the label and its value, from x 106 to 312
     for (Str s : { S_FTP_WITH_USER, S_FTP_ANONYMOUS })
@@ -2085,7 +2107,8 @@ static void testTextWidths() {
                    S_HELP_STARTMSG,    S_HELP_ROMS,         S_HELP_BLUETOOTH,    S_HELP_FTP,          S_HELP_FTP_ACCESS,
                    S_HELP_FTP_USER,    S_HELP_FTP_PASSWORD, S_HELP_LOADER_OFFER, S_HELP_UPDATE_CHECK, S_HELP_DB_UPDATE,
                    S_HELP_PRERELEASES, S_HELP_BT_ON,        S_HELP_BT_SHARE,     S_HELP_INTEGRATIONS, S_HELP_AUDIO_IN,
-                   S_HELP_AUDIO_ON }) {
+                   S_HELP_AUDIO_ON,    S_HELP_VERSIONS,     S_HELP_VIDEO_MODE,   S_HELP_INFO,         S_HELP_STATS,
+                   S_HELP_CREDITS,     S_HELP_SLOTS }) {
       std::string all = latin1(STRINGS[s][l]);
       int lines = 0;
       for (; !all.empty(); ++lines) {

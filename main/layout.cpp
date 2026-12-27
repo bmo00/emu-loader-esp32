@@ -61,7 +61,7 @@ std::string keyNames(const char * text, bool membrane, PadKind pad, PadScreen sc
 
 const char * filterName(Lang lang, int f) {
   switch (f) {
-  case FILTER_ALL: return STRINGS[S_F_FILTER][lang];
+  case FILTER_ALL: return STRINGS[S_F_ALL][lang];
   case FILTER_RELEASE: return STRINGS[S_STAGE_RELEASE][lang];
   case FILTER_RC: return "RC";
   case FILTER_PRERELEASE: return "PR";
@@ -70,53 +70,47 @@ const char * filterName(Lang lang, int f) {
   }
 }
 
-KeysGrid keysGrid(Lang lang, bool membrane, PadKind pad, ListColumn column) {
-  KeysGrid g;
+std::vector<KeyCell> menuKeys(Lang lang, bool membrane, PadKind pad) {
   // with a pad, the button that does each in the menu (pad.h); the help has none, Bluetooth goes there
   auto button = [&](PadKey k, const char * key) {
     const char * b = pad ? padButtonFor(k, pad, PADSCREEN_MENU) : nullptr;
-    return b ? b : key;
+    return std::string(b ? b : key);
   };
-  const char * key[CELLS] = { "",
-                              "",
-                              button(PADKEY_ENTER, lang == LANG_FR ? "ENTRÉE" : "ENTER"),
-                              pad        ? button(PADKEY_BLUETOOTH, "B")
-                              : membrane ? "EDIT"
-                                         : "F1",
-                              button(PADKEY_VIDEO, "V"),
-                              button(PADKEY_OPTIONS, "O"),
-                              button(PADKEY_WIFI, "W"),
-                              button(PADKEY_FILTER, "F") };
-  const char * label[CELLS] = { STRINGS[S_H_EMULATOR][lang],
-                                STRINGS[S_H_VERSION][lang],
-                                STRINGS[S_H_BOOT][lang],
-                                pad ? "Bluetooth" : STRINGS[S_F_HELP][lang],
-                                STRINGS[S_F_VIDEO][lang],
-                                STRINGS[S_H_OPTIONS][lang],
-                                "WiFi",
-                                "" };
-  if (column == COLUMN_EMULATORS) std::swap(label[CELL_EMULATOR], label[CELL_VERSION]);
-  std::copy(key, key + CELLS, g.key);
-  std::copy(label, label + CELLS, g.label);
-  auto keyWidth = [&](int c) { return c == CELL_EMULATOR || c == CELL_VERSION ? 14 : textChars(key[c]) * 6; };
-  g.filterChars = 0;  // the grid does not move when the filter changes
-  for (int f = 0; f < FILTER_COUNT; ++f) g.filterChars = std::max(g.filterChars, textChars(filterName(lang, f)));
-  int keyW[4], cellW[4];
-  g.width = 0;
-  for (int c = 0; c < 4; ++c) {
-    int top = c, bottom = c + 4;
-    keyW[c] = std::max(keyWidth(top), keyWidth(bottom));
-    int labels = std::max(textChars(label[top]), bottom == CELL_FILTER ? g.filterChars : textChars(label[bottom]));
-    cellW[c] = keyW[c] + 4 + labels * 6;
-    g.width += cellW[c];
+  std::vector<KeyCell> cells = { { button(PADKEY_ENTER, lang == LANG_FR ? "ENTRÉE" : "ENTER"), STRINGS[S_H_BOOT][lang],
+                                   0, 0 },
+                                 { button(PADKEY_OPTIONS, "O"), STRINGS[S_H_OPTIONS][lang], 0, 0 },
+                                 { button(PADKEY_WIFI, "W"), "WiFi", 0, 0 } };
+  if (pad)
+    cells.push_back({ button(PADKEY_BLUETOOTH, "B"), "Bluetooth", 0, 0 });
+  else
+    cells.push_back({ membrane ? "EDIT" : "F1", STRINGS[S_F_HELP][lang], 0, 0 });
+  return cells;
+}
+
+std::vector<KeyCell> keysOf(std::string const & text) {
+  std::vector<KeyCell> cells;
+  for (size_t at = 0; at < text.size();) {
+    size_t end = std::min(text.find("  ", at), text.size()), cut = text.find(' ', at);
+    if (cut < end)
+      cells.push_back({ text.substr(at, cut - at), text.substr(cut + 1, end - cut - 1), 0, 0 });
+    else
+      cells.push_back({ "", text.substr(at, end - at), 0, 0 });
+    at = std::min(text.find_first_not_of(' ', end), text.size());
   }
-  int gap = std::max(4, (316 - g.width) / 3), x = 2 + std::max(0, (316 - g.width - 3 * gap) / 2);
-  for (int c = 0; c < 4; ++c) {
-    g.keyX[c] = x;
-    g.labelX[c] = x + keyW[c] + 4;
-    x += cellW[c] + gap;
+  return cells;
+}
+
+int placeKeys(std::vector<KeyCell> & cells) {
+  int width = 0, count = cells.size();
+  for (auto const & c : cells) width += (textChars(c.key) + textChars(c.label)) * 6 + 5;
+  int gap = count > 1 ? std::max<int>(KEYS_GAP, std::min(48, (KEYS_ROOM - width) / (count - 1))) : 0;
+  int x = std::max(2, (320 - width - (count - 1) * gap) / 2);
+  for (auto & c : cells) {
+    c.x = x;
+    c.labelX = x + textChars(c.key) * 6 + 5;
+    x = c.labelX + textChars(c.label) * 6 + gap;
   }
-  return g;
+  return width;
 }
 
 std::string sizeText(uint64_t bytes) {

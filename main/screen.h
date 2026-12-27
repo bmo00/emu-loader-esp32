@@ -89,7 +89,8 @@ public:
   bool btKeyboard = false;                         // a Bluetooth keyboard connected: its own mark at the foot
   SpaceMark space = { "", 0, SpaceMark::ENOUGH };  // of the card (sdcard.h), before the marks
   int footLeft = 108;                              // what is written on the left of the foot ends there
-  // The diagnosis panel (X): four lines at the top right, over whatever is shown (stats.h)
+  // The diagnosis panel (from the options, or X in the WiFi mode): four lines at the top right, over whatever
+  // is shown (stats.h)
   bool statsShown = false;
   bool statsFramed = false;  // its frame is drawn: later updates only rewrite the lines
   void statsPanel();
@@ -159,6 +160,8 @@ protected:
   int wrapped(int y, std::string const & utf8, RGB888 color, int lines = 2, int chars = 44);
   void text(int x, int y, std::string const & utf8, RGB888 color, bool small = false);
   void arrows(int x, int y, std::string const & latin1, RGB888 color, bool small);  // see screen.cpp
+  // The row of keys above the foot (layout.h): the keys lit, over what was there
+  void keysRow(std::vector<KeyCell> cells);
   // A strip `w` pixels wide of text (the small font, or the big one) repeated without end, moved `shift` pixels to the left,
   // written straight into the frame: nothing is cleared first, so a scroller does not flicker
   void strip(int x, int y, int w, std::string const & utf8, int shift, RGB888 color, RGB888 background,

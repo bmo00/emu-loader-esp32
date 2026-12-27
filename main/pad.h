@@ -3,8 +3,9 @@
 // port (input.h) and Bluetooth pads (bt.h). A button becomes the key of what it does on the screen shown
 // (padKey), so the screens get the keys they already know:
 //                  DB9 (Mega Drive)                      Bluetooth
-//   menu           A boot  B video  START options        A boot  B video  START options  SELECT WiFi
-//                  MODE WiFi  Y Bluetooth  Z filter      Y Bluetooth  X filter
+//   menu           A boot  START options  MODE WiFi      A boot  START options  SELECT WiFi
+//                  Y Bluetooth  Z filter                 Y Bluetooth  X filter
+//                  B nothing: it goes back on every other screen, and once too often would do it here
 //   WiFi mode      A versions  B back  MODE networks     A versions  B back  SELECT networks
 //   other screens  A yes  B back  START, MODE as keys    A, X yes  B, Y back  START, SELECT as keys
 //   everywhere     D-pad: arrows  C: screenshot          D-pad or stick: arrows  CAPTURE: screenshot

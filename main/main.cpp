@@ -43,7 +43,7 @@ static constexpr int SAFE_CARD_KHZ = 19000;     // the SD clock ESPectrum uses o
 static constexpr int BOOT_KEYS_MS = 1500;       // how long the keys held at power on are read
 static constexpr int SCAN_VIDEO = -2;           // bootKeys(): V alone, look for a mode
 static constexpr int SCROLL_STEP_MS = 20;       // the computers on the selected card, and a long name
-static constexpr int STATS_MS = 500;            // the diagnosis panel (X) is updated twice a second
+static constexpr int STATS_MS = 500;            // the diagnosis panel is updated twice a second
 static constexpr int ARROW_LIT_MS = 150;        // an arrow of the version box lit after a key
 static constexpr int SLOTS_ANSWER_MS = 20000;   // the question about the slots, with the auto boot on
 static constexpr int MAX_WAIT_MS = 5000;        // longest wait for a key in the menu loop
@@ -691,6 +691,7 @@ static void showOptions() {
   ui.layout = config.menu;
   ui.verify = config.verify;
   ui.videoSync = config.videoSync;
+  ui.filter = config.filter;
   logToCard(config.log);
   if (!saveSettings()) {
     ui.error({ S_ERR_SAVE, "loader.ini" });
@@ -706,10 +707,9 @@ static void showOptions() {
       config.centerX, config.centerY);
 }
 
-// The slots of the flash (S, or the options). True to boot the selected version. A board with more flash
+// The slots of the flash (from the options). True to boot the selected version. A board with more flash
 // and no slots yet is asked about them again: after a restart, with nothing else running.
 static bool openSlots(MenuState & m) {
-  ui.openSlots = false;
   networkStop();  // the flash is written; the menu starts it again
   if (canExpand()) {
     askSlots();
@@ -739,6 +739,22 @@ static void deleteSettings(MenuState & m) {
     waitKey();
   } else
     ui.notice(S_RESET_DONE);
+}
+
+// The video modes (V, or the options): the one chosen is tried after a restart
+static void openVideo() {
+  int chosen = ui.chooseVideo();
+  if (ui.videoSync != config.videoSync) {
+    config.videoSync = ui.videoSync;
+    saveSettings();
+  }
+  tryVideoMode(chosen);
+}
+
+static void openInfo(MenuState const & m) {
+  int versions = 0;
+  for (auto const & e : m.list) versions += e.versions.size();
+  ui.info(board, m.list.size(), versions);
 }
 
 // The card read again with the version selected kept
@@ -859,9 +875,8 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
   bool columns = ui.layout == MENU_LIST;
   if (visible.empty()) ui.onVersions = false;
   // what ends in a restart or writes the flash waits for a file on its way
-  bool closes = k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER || k == fabgl::VK_F12 || k == fabgl::VK_s ||
-                k == fabgl::VK_S || k == fabgl::VK_v || k == fabgl::VK_V ||
-                ((k == fabgl::VK_DELETE || k == fabgl::VK_KP_DELETE) && ctrlAltDown());
+  bool closes = k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER || k == fabgl::VK_F12 || k == fabgl::VK_v ||
+                k == fabgl::VK_V || ((k == fabgl::VK_DELETE || k == fabgl::VK_KP_DELETE) && ctrlAltDown());
   if (closes && networkBusy()) {
     ui.notice(S_NET_BUSY);
     partial = false;
@@ -900,16 +915,10 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
     break;
   case fabgl::VK_F12: restartToMenu();  // ESP32 reset, as in ESPectrum
   case fabgl::VK_v:
-  case fabgl::VK_V: {
-    int chosen = ui.chooseVideo();
-    if (ui.videoSync != config.videoSync) {
-      config.videoSync = ui.videoSync;
-      saveSettings();
-    }
-    tryVideoMode(chosen);
+  case fabgl::VK_V:
+    openVideo();
     partial = false;
     break;
-  }
   case fabgl::VK_F1:
     ui.help();  // until a key that is not an arrow
     partial = false;
@@ -923,56 +932,33 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
     openNetwork(m);
     partial = false;
     break;
-  case fabgl::VK_x:
-  case fabgl::VK_X:
-    // the diagnosis panel on or off; off, the screen is drawn again under it
-    ui.statsShown = !ui.statsShown;
-    LOG("diagnosis panel %s", ui.statsShown ? "on" : "off");
-    partial = ui.statsShown;
-    break;
-  case fabgl::VK_c:
-  case fabgl::VK_C:
-    ui.credits();
-    partial = false;
-    break;
   case fabgl::VK_b:
   case fabgl::VK_B:
     ui.bluetooth();
     partial = false;
     break;
   case fabgl::VK_i:
-  case fabgl::VK_I: {
-    int versions = 0;
-    for (auto const & e : m.list) versions += e.versions.size();
-    ui.info(board, m.list.size(), versions);
-    partial = false;
-    break;
-  }
-  case fabgl::VK_r:
-  case fabgl::VK_R:
-    // only on the emulator that has them
-    if (m.empty() || !hasCustomRoms(m.list[m.sel].key)) {
-      nothing = true;
-      break;
-    }
-    ui.customRoms();
+  case fabgl::VK_I:
+    openInfo(m);
     partial = false;
     break;
   case fabgl::VK_o:
   case fabgl::VK_O:
-    showOptions();
-    if (!config.wifiStart) networkStop();
     partial = false;
-    if (ui.openSlots) return openSlots(m);
-    break;
-  case fabgl::VK_s:
-  case fabgl::VK_S:
-    if (!hasSlots()) {
-      nothing = true;
+    do {  // the information goes back to the options
+      showOptions();
+      if (ui.open == Ui::OPEN_INFO) openInfo(m);
+    } while (ui.open == Ui::OPEN_INFO);
+    applyFilter(m);
+    if (!config.wifiStart) networkStop();
+    if (ui.open == Ui::OPEN_NOTHING) break;
+    if (networkBusy()) {
+      ui.notice(S_NET_BUSY);
       break;
     }
-    partial = false;
-    return openSlots(m);
+    if (ui.open == Ui::OPEN_SLOTS) return openSlots(m);
+    openVideo();
+    break;
   case fabgl::VK_DELETE:
   case fabgl::VK_KP_DELETE:
   case fabgl::VK_BACKSPACE:  // DELETE on the membrane
