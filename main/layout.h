@@ -31,8 +31,10 @@ struct KeysGrid {
   int width;                  // pixels the columns take, without the space between them
 };
 // pad: what sent the last key, a DB9 joystick or a Bluetooth pad (its buttons named), or PADKIND_NONE: a
-// keyboard (the membrane of the ZX Spectrum with membrane)
-KeysGrid keysGrid(Lang lang, bool membrane, PadKind pad);
+// keyboard (the membrane of the ZX Spectrum with membrane). column: the one of the list the arrows are on;
+// there Left and Right (CELL_EMULATOR) go to the other one, and Up and Down (CELL_VERSION) move in it
+enum ListColumn { COLUMN_NONE, COLUMN_EMULATORS, COLUMN_VERSIONS };
+KeysGrid keysGrid(Lang lang, bool membrane, PadKind pad, ListColumn column = COLUMN_NONE);
 
 // "640 KB", "32 MB", "4.2 GB": the units of the web page
 std::string sizeText(uint64_t bytes);

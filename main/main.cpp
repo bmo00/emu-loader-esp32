@@ -848,6 +848,16 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
   auto move = [&](int delta, bool wrap) {
     if (count > 0) m.ver[m.sel] = stepVersion(visible, m.ver[m.sel], delta, wrap);
   };
+  // up to three cards, all on the screen, go round; a longer row that scrolls stops at its ends
+  auto jump = [&](int to) {
+    if (count == 0) return;
+    m.sel = std::max(0, std::min(count - 1, to));
+    applyFilter(m);
+  };
+  auto change = [&](int delta) { jump(count > 3 || count == 0 ? m.sel + delta : (m.sel + count + delta) % count); };
+  // the list: Left and Right go to the other column, and the other arrows and keys move in it
+  bool columns = ui.layout == MENU_LIST;
+  if (visible.empty()) ui.onVersions = false;
   // what ends in a restart or writes the flash waits for a file on its way
   bool closes = k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER || k == fabgl::VK_F12 || k == fabgl::VK_s ||
                 k == fabgl::VK_S || k == fabgl::VK_v || k == fabgl::VK_V ||
@@ -857,29 +867,31 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
     partial = false;
     return false;
   }
+  bool emulators = columns && !ui.onVersions;
   partial = true;
   switch (k) {
-  // up to three cards, all on the screen, go round; a longer row that scrolls stops at its ends
   case fabgl::VK_LEFT:
-    if (count > 3 && m.sel == 0) break;
-    if (count > 0) m.sel = (m.sel + count - 1) % count;
-    applyFilter(m);
+    if (columns)
+      ui.onVersions = false;
+    else
+      change(-1);
     break;
   case fabgl::VK_RIGHT:
-    if (count > 3 && m.sel == count - 1) break;
-    if (count > 0) m.sel = (m.sel + 1) % count;
-    applyFilter(m);
+    if (columns)
+      ui.onVersions = !visible.empty();
+    else
+      change(1);
     break;
-  case fabgl::VK_UP: move(-1, true); break;
-  case fabgl::VK_DOWN: move(1, true); break;
+  case fabgl::VK_UP: emulators ? change(-1) : move(-1, true); break;
+  case fabgl::VK_DOWN: emulators ? change(1) : move(1, true); break;
   case fabgl::VK_PAGEUP:
-  case fabgl::VK_KP_PAGEUP: move(-10, false); break;
+  case fabgl::VK_KP_PAGEUP: emulators ? jump(m.sel - 3) : move(-10, false); break;
   case fabgl::VK_PAGEDOWN:
-  case fabgl::VK_KP_PAGEDOWN: move(10, false); break;
+  case fabgl::VK_KP_PAGEDOWN: emulators ? jump(m.sel + 3) : move(10, false); break;
   case fabgl::VK_HOME:
-  case fabgl::VK_KP_HOME: move(-(int)visible.size(), false); break;
+  case fabgl::VK_KP_HOME: emulators ? jump(0) : move(-(int)visible.size(), false); break;
   case fabgl::VK_END:
-  case fabgl::VK_KP_END: move(visible.size(), false); break;
+  case fabgl::VK_KP_END: emulators ? jump(count - 1) : move(visible.size(), false); break;
   case fabgl::VK_f:
   case fabgl::VK_F:
     ui.filter = config.filter = (Filter)((ui.filter + 1) % FILTER_COUNT);

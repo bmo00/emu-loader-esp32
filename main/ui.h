@@ -5,6 +5,7 @@
 
 #include "catalog.h"
 #include "config.h"
+#include "layout.h"
 #include "screen.h"
 #include "swap.h"
 
@@ -35,6 +36,7 @@ public:
   int answerWithin = 0;              // ms to answer a question, then it is no; 0: no limit
   bool openSlots = false;            // chosen in the options: the menu opens them
   std::vector<std::string> flashed;  // the versions that start without flashing (ids)
+  bool onVersions = false;           // the list (MENU_LIST): the arrows are on the versions, not on the emulators
   void loadImages(std::vector<Emulator> const & list);
   void message(Str s);
   void opening();  // the bar of the menu alone, while the card is read
@@ -100,7 +102,12 @@ private:
   int filterX = -1, filterChars_ = 0, filterShown = -1;  // the filter cell of the grid
   bool arrowsShown = false;                              // the version box has arrows (more than one version)
   void keysGrid();
+  ListColumn column() const {
+    return layout != MENU_LIST ? COLUMN_NONE : onVersions ? COLUMN_VERSIONS : COLUMN_EMULATORS;
+  }
+  int columnShown = -1;  // the column the keys of the grid are for
   void filterCell();
+  void scrollBar(int x, int y, int h, int shown, int at, int count);
   void menuList(std::vector<Emulator> const & list, std::vector<int> const & ver, int sel, std::string const & loaded);
   bool cardsFrame = false;  // the cards: their subtitle and version box still to draw
   void menuCards(std::vector<Emulator> const & list, std::vector<int> const & ver, int sel, std::string const & loaded);
@@ -109,9 +116,8 @@ private:
                     std::string const & loaded);
   enum Held { ON_CARD, FLASHED, LOADED };  // where a version is: "flashed" and "loaded" in the menu
   Held held(Version const & v, std::string const & loaded) const;
-  void versionRow(int x0, int y, int w, Version const & v, bool on, Held where, bool marks = true);
-  void versionLine(int x0, int y, int chars, Emulator const & e, Version const & v, int at, int count,
-                   std::string const & loaded);
+  void versionRow(int x0, int y, int w, Version const & v, bool on, Held where, bool marks = true, bool lit = true);
+  void versionLine(int x0, int y, int chars, Emulator const & e, Version const & v, int at, int count);
   void versionDetail(int x, int y, int chars, Emulator const & e, Version const & v, int at, int count,
                      std::string const & loaded);
 

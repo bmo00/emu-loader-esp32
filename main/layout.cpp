@@ -70,7 +70,7 @@ const char * filterName(Lang lang, int f) {
   }
 }
 
-KeysGrid keysGrid(Lang lang, bool membrane, PadKind pad) {
+KeysGrid keysGrid(Lang lang, bool membrane, PadKind pad, ListColumn column) {
   KeysGrid g;
   // with a pad, the button that does each in the menu (pad.h); the help has none, Bluetooth goes there
   auto button = [&](PadKey k, const char * key) {
@@ -95,6 +95,7 @@ KeysGrid keysGrid(Lang lang, bool membrane, PadKind pad) {
                                 STRINGS[S_H_OPTIONS][lang],
                                 "WiFi",
                                 "" };
+  if (column == COLUMN_EMULATORS) std::swap(label[CELL_EMULATOR], label[CELL_VERSION]);
   std::copy(key, key + CELLS, g.key);
   std::copy(label, label + CELLS, g.label);
   auto keyWidth = [&](int c) { return c == CELL_EMULATOR || c == CELL_VERSION ? 14 : textChars(key[c]) * 6; };
