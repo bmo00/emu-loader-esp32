@@ -353,6 +353,15 @@ void Screen::arrows(int x, int y, std::string const & t, RGB888 color, bool smal
   }
 }
 
+void Screen::keysRow(std::vector<KeyCell> cells) {
+  placeKeys(cells);
+  box(0, 199, 320, 14, BLACK, BLACK, 0);
+  for (auto const & c : cells) {
+    text(c.x, 201, c.key, CYAN, true);
+    text(c.labelX, 201, c.label, GREY, true);
+  }
+}
+
 void Screen::text(int x, int y, std::string const & s, RGB888 color, bool small) {
   std::string t = latin1(s);
   bool marks = false;

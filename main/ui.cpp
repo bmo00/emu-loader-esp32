@@ -76,42 +76,11 @@ void Ui::message(Str s) {
   version();
 }
 
-// Keys and what they do, two rows of four columns above the foot (layout.h): keys in cyan, then
-// the function. The filter is shown in its cell, amber when on.
-void Ui::keysGrid() {
-  KeysGrid g = ::keysGrid(lang, membrane, pad ? padKind : PADKIND_NONE, column());
-  columnShown = column();
-  box(0, 186, 320, 27, BLACK, BLACK, 0);
-  for (int cell = 0; cell < CELLS; ++cell) {
-    int c = cell % 4, y = cell >= 4 ? 202 : 190, x = g.keyX[c];
-    if (cell == CELL_EMULATOR) {
-      triangle(x + 3, y + 4, 0, CYAN);
-      triangle(x + 11, y + 4, 1, CYAN);
-    } else if (cell == CELL_VERSION) {
-      triangle(x + 3, y + 4, 2, CYAN);
-      triangle(x + 11, y + 4, 3, CYAN);
-    } else
-      text(x, y, g.key[cell], CYAN, true);
-    if (cell != CELL_FILTER) text(g.labelX[c], y, g.label[cell], GREY, true);
-  }
-  filterX = g.labelX[3];
-  filterChars_ = g.filterChars;
-  filterShown = -1;
-}
-
-// The filter cell, when the filter changes
-void Ui::filterCell() {
-  if (filterShown == filter || filterX < 0) return;
-  filterShown = filter;
-  line(filterX, 202, filterChars_, "", GREY, true);
-  text(filterX, 202, filterName(lang, filter), filter == FILTER_ALL ? GREY : AMBER, true);
-}
-
 // Where the cards and the version box go: the minimal view has no "Select an emulator" nor keys, so
 // its cards and its box are taller
 Ui::CardsGeometry Ui::cardsGeometry() const {
   if (layout == MENU_MINIMAL) return { 32, 118, 160, 46, 14, 60, 80, 98, 168, 186 };
-  return { 66, 80, 151, 34, 6, 44, 54, 66, 155, 171 };
+  return { 69, 82, 157, 36, 6, 44, 54, 66, 161, 177 };
 }
 
 // The computers of the selected card, from right to left: where they are comes from the clock, so a
@@ -293,7 +262,7 @@ void Ui::versionLine(int x0, int y, int chars, Emulator const & e, Version const
   Problem p = problem(v);
   std::string why = p == PROBLEM_NONE ? "" : tr(PROBLEM_TEXT[p]);
   int width = textChars(why);
-  line(x0, y, chars - width, pos, GREY, true);
+  line(x0, y, chars - width, pos, filter == FILTER_ALL ? GREY : AMBER, true);
   if (width) line(x0 + (chars - width) * 6, y, width, why, p == PROBLEM_KEYBOARD ? AMBER : RED, true);
 }
 
@@ -318,9 +287,12 @@ void Ui::versionDetail(int x, int y, int chars, Emulator const & e, Version cons
   if ((int)latin1(v.shown()).size() <= room) {
     name.text.clear();
     line(x, y, chars, before + v.shown() + d, WHITE, true);
+    // over its first letters, centred as line() does
+    if (filter != FILTER_ALL)
+      text(x + (chars - left - right - (int)latin1(v.shown()).size()) / 2 * 6, y, pos, AMBER, true);
     return;
   }
-  line(x, y, left, before, WHITE, true);
+  line(x, y, left, before, filter == FILTER_ALL ? WHITE : AMBER, true);
   line(x + (chars - right) * 6, y, right, d, WHITE, true);
   longName({ v.shown(), x + left * 6, y, room, true, WHITE, BLACK });
 }
@@ -331,10 +303,8 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
     clear();
     header();
     subtitle = -1;  // the countdown, in the bar at the top
-    if (layout == MENU_MINIMAL)
-      filterX = -1;  // no keys: the filter shows in the count of the versions, "1/3 (16)"
-    else
-      keysGrid();
+    // a filter in use shows in the count of the versions, "1/3 (16)", in amber
+    if (layout != MENU_MINIMAL) keysRow(menuKeys(lang, membrane, pad ? padKind : PADKIND_NONE));
     foot();
     for (auto & k : cardKey) k = -1;
     tableKey = -1;
@@ -362,7 +332,6 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
   else
     menuList(list, ver, sel, loaded);
   countdown(seconds);
-  filterCell();
 }
 
 // The cards: three emulators side by side (more scroll), and the version in a box under them
@@ -371,7 +340,7 @@ void Ui::menuCards(std::vector<Emulator> const & list, std::vector<int> const & 
   CardsGeometry g = cardsGeometry();
   if (cardsFrame) {
     cardsFrame = false;
-    if (layout != MENU_MINIMAL) centered(160, 40, tr(S_SELECT), GREY);
+    if (layout != MENU_MINIMAL) centered(160, 41, tr(S_SELECT), GREY);
     box(4, g.boxY, 312, g.boxH, BLACK, AMBER);
   }
   // three cards, scrolling if there are more emulators; only the ones that changed are drawn
@@ -495,7 +464,7 @@ void Ui::menuCards(std::vector<Emulator> const & list, std::vector<int> const & 
   // small font (6 px), inside the box and right of the arrows (x 10-18), which it would cover
   const int X0 = 22, CHARS = 47, END = X0 + CHARS * 6;
   int posChars = latin1(pos).size();
-  line(X0, g.line2, posChars, pos, GREY, true);
+  line(X0, g.line2, posChars, pos, filter == FILTER_ALL ? GREY : AMBER, true);
   int x = X0 + posChars * 6;
   // the centred part: " - " between texts (18 px), one space before the mark
   auto gap = [&](size_t i) { return i == 0 ? 0 : pieces[i].icon ? 6 : 18; };
@@ -541,9 +510,9 @@ void Ui::menuList(std::vector<Emulator> const & list, std::vector<int> const & v
   int count = list.size();
   int first = std::max(0, std::min(sel - 1, count - 3));
   int shown = std::min(count, 3);
-  // three cards of 46 rows, as high as the table beside them (y 28 to 170)
+  // three cards of 51 rows, as high as the table beside them (y 28 to 185)
   for (int i = 0; i < shown; ++i) {
-    int n = first + i, y = 28 + i * 48;
+    int n = first + i, y = 28 + i * 53;
     bool on = n == sel;
     Emulator const & e = list[n];
     int nv = visibleVersions(e, filter, loaded, pinned).size();  // what the filter lets through
@@ -551,34 +520,33 @@ void Ui::menuList(std::vector<Emulator> const & list, std::vector<int> const & v
     int key = ((n * 3 + on + lit) * FILTER_COUNT + filter) * 1000 + nv;
     if (cardKey[i] == key) continue;
     cardKey[i] = key;
-    box(2, y, 104, 46, lit ? DARK : PANEL, on ? SELLINE : DIM, lit ? 2 : 1);
-    box(6, y + 3, 96, 29, INK, INK, 0);
+    box(2, y, 104, 51, lit ? DARK : PANEL, on ? SELLINE : DIM, lit ? 2 : 1);
+    box(6, y + 3, 96, 33, INK, INK, 0);
     if (logo(n).data)
-      image(6 + (96 - logo(n).w) / 2, y + 3 + (29 - logo(n).h) / 2, logo(n));
+      image(6 + (96 - logo(n).w) / 2, y + 3 + (33 - logo(n).h) / 2, logo(n));
     else
-      centered(54, y + 11, e.title.substr(0, 11), PURE_WHITE);
+      centered(54, y + 13, e.title.substr(0, 11), PURE_WHITE);
     std::string sys = latin1(e.system);
     std::string num = std::to_string(nv);
     if (sys.size() + num.size() > 15) sys = sys.substr(0, 14 - num.size());
-    text(8, y + 34, utf8(sys), lit ? SELTEXT : on ? WHITE : GREY, true);
-    text(100 - (int)num.size() * 6, y + 34, num, lit ? SELTEXT : CYAN, true);
+    text(8, y + 38, utf8(sys), lit ? SELTEXT : on ? WHITE : GREY, true);
+    text(100 - (int)num.size() * 6, y + 38, num, lit ? SELTEXT : CYAN, true);
   }
   // more than fit: where the selected one is among them, as in the versions
-  if (count > 3) scrollBar(108, 28, 142, 3, sel, count);
+  if (count > 3) scrollBar(108, 28, 157, 3, sel, count);
   models.clear();
   modelsX = -1;
-  if (columnShown != column()) keysGrid();  // what the arrows do
 
-  // the table of versions, seven rows, the selected one in view. Its frame and headings only when
+  // the table of versions, eight rows, the selected one in view. Its frame and headings only when
   // the emulator or the filter change; each row only when what it shows changes (no blinking)
   Emulator const & e = list[sel];
   std::vector<int> visible = visibleVersions(e, filter, loaded, pinned);
-  const int ROWS = 7;
+  const int ROWS = LIST_ROWS;
   int tkey = (sel * FILTER_COUNT + filter) * 1000 + (int)visible.size();
   if (tableKey != tkey) {
     tableKey = tkey;
     for (auto & r : rowKey) r = -1;
-    box(112, 28, 204, 142, PANEL, DIM);
+    box(112, 28, 204, 157, PANEL, DIM);
     text(118, 32, tr(S_COL_VERSION), CYAN, true);
     text(204, 32, tr(S_COL_TYPE), CYAN, true);
     text(254, 32, tr(S_COL_DATE), CYAN, true);
@@ -602,7 +570,7 @@ void Ui::menuList(std::vector<Emulator> const & list, std::vector<int> const & v
     }
     text(214 - (int)how.size() * 3, y + 4, utf8(how), GREY, true);
     name.text.clear();
-    line(112, 174, 34, "", GREY, true);
+    line(112, 188, 34, "", GREY, true);
     return;
   }
   int at = std::find(visible.begin(), visible.end(), ver[sel]) - visible.begin();
@@ -617,7 +585,7 @@ void Ui::menuList(std::vector<Emulator> const & list, std::vector<int> const & v
     versionRow(114, 50 + r * 16, 192, v, on, where, false, onVersions);
   }
   // where the version is among them: a thin bar on the right
-  if (visible.size() > 1) scrollBar(310, 47, 118, ROWS, at, visible.size());
+  if (visible.size() > 1) scrollBar(310, 47, 133, ROWS, at, visible.size());
   // a name too long for its row scrolls in it
   Version const & v = e.versions[ver[sel]];
   if (textChars(v.shown()) > NAME_CHARS) {
@@ -629,7 +597,7 @@ void Ui::menuList(std::vector<Emulator> const & list, std::vector<int> const & v
                onVersions ? DARK : PANEL });
   } else
     name.text.clear();
-  versionLine(112, 174, 34, e, v, at, visible.size());
+  versionLine(112, 188, 34, e, v, at, visible.size());
 }
 
 // The carousel: one big card, the ones next to it at the edges, and three versions under it
@@ -815,29 +783,40 @@ void Ui::help() {
     }
   };
   auto keysSection = [&]() {
-    static const char * const KEY[] = {
-      "",  "",  "PgUp PgDn", "Home End", "ENTER", "1-9",       "DEL", "F", "Ctrl+Alt+Del", "V",
-      "O", "C", "W",         "B",        "R",     "1-4+Q/W/E", "X",   "I", "PrtScr"
-    };
-    // the membrane of the ZX Spectrum (zxkeyboard.cpp): the arrows and DELETE with CAPS SHIFT (CS); the
-    // keys it does not have, a dash
-    static const char * const ZX[] = { "CS+5 CS+8", "CS+6 CS+7", "-", "-", "ENTER", "1-9",       "CS+0", "F", "-", "V",
-                                       "O",         "C",         "W", "B", "R",     "1-4+Q/W/E", "X",    "I", "-" };
-    for (int i = 0; i < 19; ++i) {
-      int y = TOP - 1 + i * 9;
+    // the keys, and on the membrane of the ZX Spectrum (zxkeyboard.cpp): the arrows and DELETE with CAPS SHIFT
+    // (CS); the ones it does not have, a dash. What is only in the options is not here
+    static const struct {
+      const char *key, *zx;
+      Str what;
+    } ROW[] = { { "", "CS+5 CS+8", S_H_EMULATOR },
+                { "", "CS+6 CS+7", S_H_VERSION },
+                { "PgUp PgDn", "-", S_H_JUMP },
+                { "Home End", "-", S_H_ENDS },
+                { "ENTER", "ENTER", S_H_BOOT },
+                { "1-9", "1-9", S_H_NUMBER },
+                { "1-4+Q/W/E", "1-4+Q/W/E", S_H_BOOT_KEYS },
+                { "O", "O", S_H_OPTIONS },
+                { "W", "W", S_H_WIFI },
+                { "V", "V", S_H_VIDEO },
+                { "F", "F", S_H_FILTER },
+                { "B", "B", S_H_BLUETOOTH },
+                { "I", "I", S_H_INFO },
+                { "DEL", "CS+0", S_H_RESET },
+                { "PrtScr", "-", S_H_CAPTURE },
+                { "Ctrl+Alt+Del", "-", S_H_RESTART } };
+    int i = 0;
+    for (auto const & r : ROW) {
+      int y = TOP - 1 + i * 11;
       if (membrane)
-        text(RX, y, ZX[i], ZX[i][0] == '-' ? GREY : CYAN, true);
+        text(RX, y, r.zx, r.zx[0] == '-' ? GREY : CYAN, true);
       else if (i < 2) {
         triangle(RX + 4, y + 5, i == 0 ? 0 : 2, CYAN);
         triangle(RX + 16, y + 5, i == 0 ? 1 : 3, CYAN);
       } else
-        text(RX, y, KEY[i], CYAN, true);
-      Str what = (Str)((layout == MENU_LIST && i < 4 ? S_HL_COLUMN : S_H_EMULATOR) + i);
-      text(RX + 78, y, std::string(tr(what)) + (what == S_H_ROMS ? " (ESPectrum)" : ""), i % 2 ? GREY : WHITE, true);
+        text(RX, y, r.key, CYAN, true);
+      text(RX + 78, y, tr(layout == MENU_LIST && i < 4 ? (Str)(S_HL_COLUMN + i) : r.what), i % 2 ? GREY : WHITE, true);
+      ++i;
     }
-    if (slotList().empty()) return;  // the last row, only on the boards that have them
-    text(RX, TOP - 1 + 19 * 9, "S", CYAN, true);
-    text(RX + 78, TOP - 1 + 19 * 9, tr(S_H_SLOTS), WHITE, true);
   };
   auto padsSection = [&]() {
     // what each button does, for each kind of pad: a Mega Drive pad and an Atari joystick on a DB9
@@ -1079,7 +1058,11 @@ void Ui::options(Config & c) {
     AUDIO_ON,
     ROMS,
     HELP,
-    SLOTS
+    SLOTS,
+    VIDEO_MODE,
+    VERSIONS,
+    INFO,
+    CREDITS
   };
   struct Line {
     int section;
@@ -1091,18 +1074,19 @@ void Ui::options(Config & c) {
     Line(int section, Kind kind, Str label, Str help, Id id, bool * flag, Str group = S_COUNT)
         : section(section), kind(kind), label(label), help(help), id(id), flag(flag), group(group) {}
   };
-  static const Str SECTIONS[] = { S_SEC_GENERAL,   S_SEC_LOOK, S_SEC_VIDEO,  S_SEC_INTEGRATIONS,
-                                  S_SEC_BLUETOOTH, S_SEC_FTP,  S_SEC_UPDATES };
+  static const Str SECTIONS[] = { S_SEC_GENERAL,   S_SEC_LOOK, S_SEC_VIDEO,   S_SEC_INTEGRATIONS,
+                                  S_SEC_BLUETOOTH, S_SEC_FTP,  S_SEC_UPDATES, S_SEC_SYSTEM };
   const int SECTION_COUNT = sizeof(SECTIONS) / sizeof(SECTIONS[0]);
   const Line LINES[] = {
     { 0, VALUE, S_OPT_LANGUAGE, S_HELP_LANGUAGE, LANGUAGE, nullptr },
     { 0, VALUE, S_OPT_AUTOBOOT, S_HELP_AUTOBOOT, AUTOBOOT, nullptr },
     { 0, CHECK, S_SHORT_LOG, S_HELP_LOG, NONE, &c.log },
     { 0, LINK, S_OPT_HELP_LINK, S_HELP_HELP_LINK, HELP, nullptr },
-    { 0, LINK, S_H_SLOTS, S_HELP_SLOTS, SLOTS, nullptr },  // the last: not on a board of 4 MB
     { 1, VALUE, S_OPT_THEME, S_HELP_THEME, THEME, nullptr },
     { 1, VALUE, S_OPT_MENU, S_HELP_MENU, MENU, nullptr },
+    { 1, VALUE, S_OPT_VERSIONS, S_HELP_VERSIONS, VERSIONS, nullptr },
     { 1, VALUE, S_OPT_SAVER, S_HELP_SAVER, SAVER, nullptr },
+    { 2, VALUE, S_H_VIDEO, S_HELP_VIDEO_MODE, VIDEO_MODE, nullptr },
     { 2, VALUE, S_SHORT_SCAN, S_HELP_SCAN, SCAN, nullptr },
     { 2, CHECK, S_SHORT_CSYNC, S_HELP_CSYNC, CSYNC, &c.compositeSync },
     { 2, VALUE, S_SHORT_CENTER_X, S_HELP_CENTER, CENTER_X, nullptr },
@@ -1130,6 +1114,10 @@ void Ui::options(Config & c) {
     { 6, CHECK, S_SHORT_PRERELEASES, S_HELP_PRERELEASES, NONE, &c.updatePrereleases },
     { 6, CHECK, S_SHORT_DB_UPDATE, S_HELP_DB_UPDATE, NONE, &c.dbUpdate },
     { 6, CHECK, S_SHORT_VERIFY, S_HELP_VERIFY, NONE, &c.verify },
+    { 7, LINK, S_H_INFO, S_HELP_INFO, INFO, nullptr },
+    { 7, CHECK, S_H_STATS, S_HELP_STATS, NONE, &statsShown },
+    { 7, LINK, S_H_CREDITS, S_HELP_CREDITS, CREDITS, nullptr },
+    { 7, LINK, S_H_SLOTS, S_HELP_SLOTS, SLOTS, nullptr },  // the last: not on a board of 4 MB
   };
   const int COUNT = sizeof(LINES) / sizeof(LINES[0]), TOP = 30, STEP = 18, RX = 106;
   const int GROUPS = 3;  // the section with groups: more lines than fit, so it scrolls
@@ -1194,6 +1182,13 @@ void Ui::options(Config & c) {
     for (auto const & l : LINES) n += l.section == section && shown(l);
     return n;
   };
+  if (open == OPEN_INFO) {  // back from what they opened, where they were
+    while (LINES[sel].id != INFO) ++sel;
+    section = LINES[sel].section;
+    used[section] = sel - firstOf(section);
+    inside = true;
+  }
+  open = OPEN_NOTHING;
   // in the section with groups: where a line goes, from the first one on the screen, -1 when it does not fit.
   // The name of its group goes over the first line of each one, and over the first on the screen
   auto named = [&](int i) { return i == first || LINES[i].group != LINES[i - 1].group; };
@@ -1235,6 +1230,11 @@ void Ui::options(Config & c) {
       v = tr(THEMES[c.theme].name);
     else if (l.id == MENU)
       v = tr((Str)(S_MENU_LIST + c.menu));
+    else if (l.id == VERSIONS) {
+      v = filterName(c.lang, c.filter);
+      if (v[0] >= 'a' && v[0] <= 'z') v[0] += 'A' - 'a';
+    } else if (l.id == VIDEO_MODE)
+      v = VIDEO_INFO[mode].name;
     else if (l.id == AUTOBOOT)
       v = c.autoboot ? format("%d s", c.autoboot) : tr(S_OFF);
     else if (l.id == SAVER)
@@ -1404,9 +1404,12 @@ void Ui::options(Config & c) {
       } else if (l.id == BT_DEVICES) {
         bluetooth();
         full = true;
-      } else if (l.id == SLOTS) {
-        openSlots = true;
+      } else if (l.id == SLOTS || l.id == VIDEO_MODE || l.id == INFO) {
+        open = l.id == SLOTS ? OPEN_SLOTS : l.id == INFO ? OPEN_INFO : OPEN_VIDEO;
         return;
+      } else if (l.id == CREDITS) {
+        credits();
+        full = true;
       } else if (l.id == ROMS) {
         customRoms();
         full = true;
@@ -1428,6 +1431,8 @@ void Ui::options(Config & c) {
           if (LINES[i].id == AUDIO_ON) row(i);  // usable or greyed
       } else if (l.id == MENU)
         c.menu = (c.menu + 1) % MENU_LAYOUT_COUNT;
+      else if (l.id == VERSIONS)
+        c.filter = (Filter)((c.filter + 1) % FILTER_COUNT);
       else if (l.id == AUTOBOOT)
         c.autoboot = step(c.autoboot, AUTOBOOT_STEPS, 8);
       else if (l.id == SAVER)

@@ -30,11 +30,12 @@ public:
   // The custom ROMs of ESPectrum (customrom.h): one per place, chosen on the card; from the options or
   // with R
   void customRoms();
-  // The slots of the flash (swap.h), with S or from the options. chosen: the version of the menu, which can
+  // The slots of the flash (swap.h), from the options. chosen: the version of the menu, which can
   // be flashed in the slot pointed at; nullptr if none. True to boot `id`, in `slot` if it is not -1
   bool slots(std::vector<Emulator> const & list, Version const * chosen, std::string & id, int & slot);
-  int answerWithin = 0;              // ms to answer a question, then it is no; 0: no limit
-  bool openSlots = false;            // chosen in the options: the menu opens them
+  int answerWithin = 0;  // ms to answer a question, then it is no; 0: no limit
+  // Chosen in the options, which close for it: the menu opens it
+  enum Open { OPEN_NOTHING, OPEN_SLOTS, OPEN_VIDEO, OPEN_INFO } open = OPEN_NOTHING;
   std::vector<std::string> flashed;  // the versions that start without flashing (ids)
   bool onVersions = false;           // the list (MENU_LIST): the arrows are on the versions, not on the emulators
   void loadImages(std::vector<Emulator> const & list);
@@ -74,10 +75,11 @@ private:
   void chooseRom(int slot);  // the explorer of the card
   bool yesNo();
   void icon(int x, int y, int kind, RGB888 color);
-  int cardKey[3] = { -1, -1, -1 };                 // what each card slot shows, to redraw only changes
-  int tableKey = -1;                               // the list: the emulator and filter its table of versions shows
-  int rowKey[7] = { -1, -1, -1, -1, -1, -1, -1 };  // and what each of its rows shows
-  std::string models;                              // scroller of the selected card: its text, x of the card
+  int cardKey[3] = { -1, -1, -1 };  // what each card slot shows, to redraw only changes
+  int tableKey = -1;                // the list: the emulator and filter its table of versions shows
+  static const int LIST_ROWS = 8;   // the versions of the list on the screen
+  int rowKey[LIST_ROWS] = {};       // and what each of its rows shows (menu() sets them)
+  std::string models;               // scroller of the selected card: its text, x of the card
   int modelsX = -1;
   int64_t modelsStart = 0;  // ms when they started scrolling
   // The name of the selected version when it does not fit in its line: its text (empty: it fits), where,
@@ -97,16 +99,9 @@ private:
   // The name of a ROM in its row, in `chars` letters: the selected one scrolls if it does not fit, the
   // others lose their middle
   void romName(int x, int y, int chars, std::string const & file, RGB888 color, bool selected);
-  int barDrawn = -1;                                     // progress bar (Screen::bar)
-  int subtitle = -1;                                     // countdown shown in place of the subtitle (0: the subtitle)
-  int filterX = -1, filterChars_ = 0, filterShown = -1;  // the filter cell of the grid
-  bool arrowsShown = false;                              // the version box has arrows (more than one version)
-  void keysGrid();
-  ListColumn column() const {
-    return layout != MENU_LIST ? COLUMN_NONE : onVersions ? COLUMN_VERSIONS : COLUMN_EMULATORS;
-  }
-  int columnShown = -1;  // the column the keys of the grid are for
-  void filterCell();
+  int barDrawn = -1;         // progress bar (Screen::bar)
+  int subtitle = -1;         // countdown shown in place of the subtitle (0: the subtitle)
+  bool arrowsShown = false;  // the version box has arrows (more than one version)
   void scrollBar(int x, int y, int h, int shown, int at, int count);
   void menuList(std::vector<Emulator> const & list, std::vector<int> const & ver, int sel, std::string const & loaded);
   bool cardsFrame = false;  // the cards: their subtitle and version box still to draw

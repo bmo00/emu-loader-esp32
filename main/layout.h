@@ -3,6 +3,7 @@
 #pragma once
 #include <stdint.h>
 #include <string>
+#include <vector>
 
 #include "i18n.h"
 #include "pad.h"
@@ -17,24 +18,23 @@ inline int textChars(std::string const & s) { return textChars(s.c_str()); }
 // membrane of the ZX Spectrum (BREAK, EDIT, EXT), or the buttons of a pad (pad.h)
 std::string keyNames(const char * text, bool membrane, PadKind pad, PadScreen screen);
 
-// Short name of a filter of the menu (Filter, release, RC, PR, beta, alpha)
+// Name of a filter of the menu, in the options (Filter: all, release, RC, PR, beta, alpha)
 const char * filterName(Lang lang, int filter);
 
-// The keys grid of the menu: two rows of four cells, key then what it does, each column as wide as
-// its longest key and text, the space left shared between the columns.
-enum { CELL_EMULATOR, CELL_VERSION, CELL_BOOT, CELL_HELP, CELL_VIDEO, CELL_OPTIONS, CELL_WIFI, CELL_FILTER, CELLS };
-struct KeysGrid {
-  const char * key[CELLS];    // "" for the arrows (drawn, 14 pixels)
-  const char * label[CELLS];  // "" for the filter: filterName()
-  int keyX[4], labelX[4];     // per column, in pixels
-  int filterChars;            // room for the longest filter name
-  int width;                  // pixels the columns take, without the space between them
+// A row of keys above the foot: each key and what it does, in a line of the small font, spread over the screen.
+struct KeyCell {
+  std::string key, label;
+  int x, labelX;  // set by placeKeys()
 };
-// pad: what sent the last key, a DB9 joystick or a Bluetooth pad (its buttons named), or PADKIND_NONE: a
-// keyboard (the membrane of the ZX Spectrum with membrane). column: the one of the list the arrows are on;
-// there Left and Right (CELL_EMULATOR) go to the other one, and Up and Down (CELL_VERSION) move in it
-enum ListColumn { COLUMN_NONE, COLUMN_EMULATORS, COLUMN_VERSIONS };
-KeysGrid keysGrid(Lang lang, bool membrane, PadKind pad, ListColumn column = COLUMN_NONE);
+// Sets where they go; returns the pixels the cells take, without the space between them (KEYS_ROOM at most,
+// with KEYS_GAP between two)
+int placeKeys(std::vector<KeyCell> & cells);
+enum { KEYS_ROOM = 316, KEYS_GAP = 6 };
+// The ones of the menu. pad: what sent the last key, a DB9 joystick or a Bluetooth pad (its buttons named),
+// or PADKIND_NONE: a keyboard (the membrane of the ZX Spectrum with membrane)
+std::vector<KeyCell> menuKeys(Lang lang, bool membrane, PadKind pad);
+// The ones of a text, "N Networks   U Check versions": parted by two spaces or more, the key goes first
+std::vector<KeyCell> keysOf(std::string const & text);
 
 // "640 KB", "32 MB", "4.2 GB": the units of the web page
 std::string sizeText(uint64_t bytes);

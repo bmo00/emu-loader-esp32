@@ -21,7 +21,6 @@ PadKey padKey(PadButton b, PadKind kind, PadScreen screen) {
   case PADSCREEN_MENU:
     switch (b) {
     case PAD_A: return PADKEY_ENTER;
-    case PAD_B: return PADKEY_VIDEO;
     case PAD_START: return PADKEY_OPTIONS;
     case PAD_MODE: return PADKEY_WIFI;
     case PAD_Y: return PADKEY_BLUETOOTH;
