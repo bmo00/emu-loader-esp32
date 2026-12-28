@@ -152,8 +152,14 @@ int NetUi::chooseOffer(ScanResult const & r, int sel) {
     clear();
     header(t(N_VERSIONS), WHITE);
     if (!count) centered(160, 60, t(N_VERSIONS_EMPTY), GREY, true);
-    for (size_t e = 0; e < r.errors.size() && e < 2; ++e)
-      centered(160, 25 + e * 10, r.errors[e].substr(0, 52), RED, true);
+    for (size_t e = 0; e < r.errors.size() && e < 2; ++e) {
+      std::string const & what = r.errors[e];
+      centered(160, 25 + e * 10,
+               what == ERROR_SEARCH_MEMORY  ? t(N_SEARCH_MEMORY)
+               : what == ERROR_SEARCH_CLOCK ? t(N_SEARCH_CLOCK)
+                                            : what.substr(0, 52),
+               RED, true);
+    }
     int first = std::max(0, std::min(sel - ROWS / 2, count - ROWS));
     for (int row = 0; row < ROWS && first + row < count; ++row) {
       int i = first + row, y = 46 + row * 15;

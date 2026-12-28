@@ -156,6 +156,12 @@ static const char * const NSTRINGS[N_COUNT] = {
   T("Web page", "Página web", "Página web", "Pagina web", "Page web"),
   T("FTP", "FTP", "FTP", "FTP", "FTP"),
   T("Network", "Red", "Rede", "Rete", "Réseau"),
+  T("Not enough memory to search. Restart and try again", "Sin memoria para buscar. Reinicia y prueba otra vez",
+    "Sem memória para procurar. Reinicie e tente de novo", "Memoria insufficiente. Riavvia e riprova",
+    "Mémoire insuffisante. Redémarrez et réessayez"),
+  T("No answer from the time server (pool.ntp.org)", "El servidor de hora no responde (pool.ntp.org)",
+    "O servidor da hora não responde (pool.ntp.org)", "Il server dell'ora non risponde (pool.ntp.org)",
+    "Le serveur de l'heure ne répond pas (pool.ntp.org)"),
 };
 
 const char * netTextOf(NStr s, Lang lang) { return textIn(NSTRINGS[s], lang); }

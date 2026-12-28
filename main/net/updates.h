@@ -32,9 +32,13 @@ bool updatesScan(bool loaderOnly = false);
 // Leaves the search running after the connection open now; false if it did not end in that time
 bool updatesCancel(int ms);
 ScanState updatesState();
+// Why there was no search at all: the screen and the page have a text of their own for them
+#define ERROR_SEARCH_MEMORY "search_memory"
+#define ERROR_SEARCH_CLOCK "search_clock"
+
 struct ScanResult {
   std::vector<Offer> offers;        // by target, newest first
-  std::vector<std::string> errors;  // "<repo>: <what failed>"
+  std::vector<std::string> errors;  // "<repo>: <what failed>", or one of the ERROR_ above
   int fresh = 0;                    // offers that are new
   uint32_t serial = 0;              // changes with each search
   bool loaderRead = false;  // the releases of the loader were read: only then is it known whether there is a newer one
