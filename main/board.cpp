@@ -17,6 +17,13 @@
 // An audio output held as a sound driver keeps it when silent: the PWM of LEDC (high speed, 8 bits,
 // 80 MHz / 256 = 312.5 kHz) at duty 0. Floating, the amplifier of the speaker hears the radio
 // (Bluetooth, WiFi) and the flash being written; held by the DAC it was worse.
+static uint64_t quietPins = 0;
+
+void audioHold() {
+  for (gpio_num_t pin : { GPIO_NUM_25, GPIO_NUM_26 })
+    if (quietPins >> pin & 1) gpio_hold_en(pin);
+}
+
 void audioQuiet(gpio_num_t pin, ledc_channel_t channel) {
   ledc_timer_config_t timer = {};
   timer.speed_mode = LEDC_HIGH_SPEED_MODE;
@@ -37,6 +44,8 @@ void audioQuiet(gpio_num_t pin, ledc_channel_t channel) {
     gpio_set_direction(pin, GPIO_MODE_OUTPUT);
     gpio_set_level(pin, 0);
   }
+  gpio_hold_dis(pin);  // audioHold(): silent all the time in between
+  quietPins |= 1ull << pin;
 }
 
 BoardInfo detectBoard() {
@@ -60,6 +69,7 @@ BoardInfo detectBoard() {
     return b;
   }
 
+  gpio_hold_dis(GPIO_NUM_26);
   zxSetup(ZX_SHIFT_REGISTER);
   uint8_t none[8];
   zxScan(none);  // leaves every row high

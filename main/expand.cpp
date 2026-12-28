@@ -222,7 +222,8 @@ static Failure makeSlots(SwapUi & ui, uint32_t size, std::function<Failure()> co
 
   SaveResult s = storeSave(
       FLASH_COPY, 0x9000, [](uint32_t o, uint8_t * d, uint32_t n) { return flashRead(o, d, n); }, false, [](int) {});
-  if (s != SAVE_OK && s != SAVE_UNCHANGED) return fail(S_ERR_SAVE, "flash-start.bin");
+  if (s != SAVE_OK && s != SAVE_UNCHANGED)
+    return fail(s == SAVE_NO_SPACE ? S_ERR_SPACE : S_ERR_SAVE, "flash-start.bin");
   Failure f = beforeWriting();
   if (failed(f)) return f;
 

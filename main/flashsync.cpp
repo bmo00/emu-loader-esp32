@@ -29,11 +29,11 @@ static SyncResult run(FlashIo const & flash, uint32_t len, Reader const & source
 SyncResult flashSync(FlashIo const & flash, uint32_t len, Reader const & source, Progress const & progress,
                      SyncStats & stats) {
   if (len > flash.size) return SYNC_FLASH_ERROR;
-  // two sectors, only while it runs
-  uint8_t *src = cardBuffer(2 * SECTOR), *cur = src + SECTOR;
-  if (!src) return SYNC_SOURCE_ERROR;
-  SyncResult r = run(flash, len, source, progress, stats, src, cur);
+  // two sectors, only while it runs; apart, for the memory left in the menu next to Bluetooth
+  uint8_t *src = cardBuffer(SECTOR), *cur = (uint8_t *)malloc(SECTOR);
+  SyncResult r = src && cur ? run(flash, len, source, progress, stats, src, cur) : SYNC_SOURCE_ERROR;
   free(src);
+  free(cur);
   return r;
 }
 

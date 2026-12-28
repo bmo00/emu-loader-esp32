@@ -11,7 +11,9 @@ static constexpr uint32_t LOADER_UPDATE_MAGIC = 0x55504400;
 
 extern void (*beforeRestart)();  // main.cpp: what runs behind the menu is closed first; null if nothing
 void inputStop();                // input.h
-void videoStop();                // screen.h: the picture goes black instead of showing memory being reused
+void zxStop();     // zxkeyboard.h: a restart in the middle of a scan leaves the expander of the keyboard deaf
+void audioHold();  // board.h: the outputs of the speaker stay silent through the restart
+void videoStop();  // screen.h: the picture goes black instead of showing memory being reused
 
 // Starts the firmware selected in otadata (an emulator, or a new loader being installed) with a restart
 // of the CPU, which the bootloader follows to otadata. The PS/2 coprocessor of the loader is stopped
@@ -23,6 +25,7 @@ void videoStop();                // screen.h: the picture goes black instead of 
 [[noreturn]] static inline void restartIntoFirmware(uint32_t mark = 0) {
   if (beforeRestart) beforeRestart();
   videoStop();
+  zxStop();
   inputStop();
   REG_WRITE(RTC_CNTL_STORE0_REG, mark);
   esp_restart();
@@ -42,7 +45,10 @@ bool bluetoothStop();  // bt.h: the pads are told before the radio goes away
 [[noreturn]] static inline void restartToMenu() {
   if (beforeRestart) beforeRestart();
   bluetoothStop();  // it takes some tenths of a second: still with the picture
+  zxStop();
   videoStop();
+  // only the loader lets go of them: not from a new version on trial, after which an older one may start
+  if ((REG_READ(RTC_CNTL_STORE0_REG) & 0xFFFFFF00u) != LOADER_UPDATE_MAGIC) audioHold();
   REG_WRITE(RTC_CNTL_STORE0_REG, LOADER_MENU_MAGIC);
   esp_restart();
 }

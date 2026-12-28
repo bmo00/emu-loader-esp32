@@ -130,6 +130,8 @@ jobs:
         run: |
           export CCACHE_DIR="$GITHUB_WORKSPACE/.ccache"
           . "$IDF_PATH/export.sh" > /dev/null
+          # the page of the WiFi mode compressed with Zopfli (tools/make_page.py): 2.5 KB less
+          python -m pip install --quiet zopfli
           if [ "$IDF_CCACHE_ENABLE" = 1 ]; then ccache -z > /dev/null; fi
           start=$SECONDS
           if [ "${{ matrix.variant }}" = loader ]; then idf.py build; else bash tools/build_nopsram.sh; fi

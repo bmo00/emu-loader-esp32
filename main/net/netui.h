@@ -21,7 +21,8 @@ public:
   void message(std::string const & text, RGB888 color = WHITE);
   // A step of a longer task, with what it works on under it (the progress goes under both)
   void step(std::string const & title, std::string const & detail);
-  // New versions found (GitHub, web installers): index of the chosen one, CHOOSE_SCAN or -1 (ESC)
+  // New versions found (GitHub, web installers), without those the board has already or older ones of
+  // the loader: index in r.offers of the chosen one, CHOOSE_SCAN or -1 (ESC)
   int chooseOffer(ScanResult const & r, int selected);
   // A newer loader found: true to install it (ENTER), false to leave it (ESC)
   bool askLoader(std::string const & version);

@@ -61,12 +61,12 @@ std::string keyNames(const char * text, bool membrane, PadKind pad, PadScreen sc
 
 const char * filterName(Lang lang, int f) {
   switch (f) {
-  case FILTER_ALL: return STRINGS[S_F_ALL][lang];
-  case FILTER_RELEASE: return STRINGS[S_STAGE_RELEASE][lang];
+  case FILTER_ALL: return textOf(S_F_ALL, lang);
+  case FILTER_RELEASE: return textOf(S_STAGE_RELEASE, lang);
   case FILTER_RC: return "RC";
   case FILTER_PRERELEASE: return "PR";
-  case FILTER_BETA: return STRINGS[S_STAGE_BETA][lang];
-  default: return STRINGS[S_STAGE_ALPHA][lang];
+  case FILTER_BETA: return textOf(S_STAGE_BETA, lang);
+  default: return textOf(S_STAGE_ALPHA, lang);
   }
 }
 
@@ -76,14 +76,14 @@ std::vector<KeyCell> menuKeys(Lang lang, bool membrane, PadKind pad) {
     const char * b = pad ? padButtonFor(k, pad, PADSCREEN_MENU) : nullptr;
     return std::string(b ? b : key);
   };
-  std::vector<KeyCell> cells = { { button(PADKEY_ENTER, lang == LANG_FR ? "ENTRÉE" : "ENTER"), STRINGS[S_H_BOOT][lang],
+  std::vector<KeyCell> cells = { { button(PADKEY_ENTER, lang == LANG_FR ? "ENTRÉE" : "ENTER"), textOf(S_H_BOOT, lang),
                                    0, 0 },
-                                 { button(PADKEY_OPTIONS, "O"), STRINGS[S_H_OPTIONS][lang], 0, 0 },
+                                 { button(PADKEY_OPTIONS, "O"), textOf(S_H_OPTIONS, lang), 0, 0 },
                                  { button(PADKEY_WIFI, "W"), "WiFi", 0, 0 } };
   if (pad)
     cells.push_back({ button(PADKEY_BLUETOOTH, "B"), "Bluetooth", 0, 0 });
   else
-    cells.push_back({ membrane ? "EDIT" : "F1", STRINGS[S_F_HELP][lang], 0, 0 });
+    cells.push_back({ membrane ? "EDIT" : "F1", textOf(S_F_HELP, lang), 0, 0 });
   return cells;
 }
 

@@ -3,6 +3,7 @@
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "catalog.h"
 
@@ -31,10 +32,15 @@ std::string readLogo(std::string const & key) {
   FILE * f = path.empty() ? nullptr : fopen(path.c_str(), "rb");
   if (!f) return data;
   char b[256];
+  // This big it is taken from the PSRAM; smaller ones go to the internal memory, which Bluetooth and the
+  // copies to the card need. Without PSRAM, just what the file has
+  struct stat st;
+  bool small = hostBoard.psramKB <= 0 && stat(path.c_str(), &st) == 0 && st.st_size <= (long)LOGO_MAX_SIZE;
+  data.reserve(small ? st.st_size : LOGO_MAX_SIZE + sizeof(b));
   size_t n;
   while ((n = fread(b, 1, sizeof(b), f)) > 0 && data.size() <= LOGO_MAX_SIZE) data.append(b, n);
   fclose(f);
   int w, h;
-  if (!checkLogo((const uint8_t *)data.data(), data.size(), w, h)) data.clear();
+  if (!checkLogo((const uint8_t *)data.data(), data.size(), w, h)) return "";
   return data;
 }

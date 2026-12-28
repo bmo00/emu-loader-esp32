@@ -12,7 +12,7 @@
 
 enum BtStatus {
   BT_OFF,     // turned off (bluetooth=off in loader.ini), or stopped to flash an emulator
-  BT_FAILED,  // the last start with Bluetooth ended in a crash: left off for this one
+  BT_FAILED,  // left off for this start: the last one ended in a crash, or there is no memory for it
   BT_STARTING,
   BT_ON
 };

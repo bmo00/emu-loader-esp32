@@ -48,8 +48,20 @@ static const char * const SCROLL[LANG_COUNT] = {
   "LA COMMUNAUTÉ RETROESPMACHINE ... WWW.RETROESPMACHINE.COM ... UNE TOUCHE POUR REVENIR ...",
 };
 
+// Sine and cosine near enough for a picture (off by 0.001 at most), without those of the C library: with the ones
+// FabGL no longer asks for, 12 KB of flash. A parabola through each half wave, then made rounder.
+static float sine(float radians) {
+  float t = radians * 0.15915494f;  // in turns
+  t -= (int)t;
+  if (t > 0.5f) t -= 1;
+  if (t < -0.5f) t += 1;
+  float y = 8 * t - 16 * t * (t < 0 ? -t : t);
+  return 0.225f * (y * (y < 0 ? -y : y) - y) + y;
+}
+static float cosine(float radians) { return sine(radians + 1.5707963f); }
+
 void Demo::tables() {
-  for (int i = 0; i < 256; ++i) SINE[i] = (uint8_t)(127.5f + 127.5f * sinf(i * 6.2831853f / 256));
+  for (int i = 0; i < 256; ++i) SINE[i] = (uint8_t)(127.5f + 127.5f * sine(i * 6.2831853f / 256));
   // hue wheel: six ramps of the two dominant channels, plus a dark dip for depth
   static const uint8_t KEYS[][3] = { { 3, 0, 0 }, { 3, 2, 0 }, { 3, 3, 0 }, { 1, 3, 0 }, { 0, 3, 1 },
                                      { 0, 3, 3 }, { 0, 1, 3 }, { 1, 0, 3 }, { 3, 0, 3 }, { 3, 0, 1 } };
@@ -59,7 +71,7 @@ void Demo::tables() {
     int a = (int)p, b = (a + 1) % n;
     float f = p - a;
     int c[3];
-    for (int k = 0; k < 3; ++k) c[k] = (int)lroundf(KEYS[a][k] + (KEYS[b][k] - KEYS[a][k]) * f);
+    for (int k = 0; k < 3; ++k) c[k] = (int)(KEYS[a][k] + (KEYS[b][k] - KEYS[a][k]) * f + 0.5f);  // never negative
     RAINBOW[i] = rgb(c[0], c[1], c[2]);
   }
 }
@@ -103,7 +115,8 @@ void Demo::stars(uint32_t ms) {
     // fixed pseudo random positions, moving towards the viewer
     uint32_t h = i * 2654435761u;
     float sx = (int)(h & 255) - 128.0f, sy = (int)((h >> 8) & 255) - 128.0f;
-    float z = fmodf((h >> 16) % 1000 - ms * 0.4f, 1000.0f);
+    float z = (h >> 16) % 1000 - ms * 0.4f;
+    z -= 1000.0f * (int)(z / 1000.0f);  // what is left of dividing by 1000, with the sign it had
     if (z < 0) z += 1000.0f;
     z += 1;
     int x = W / 2 + (int)(sx * 60 / z), y = H / 2 + (int)(sy * 60 / z);
@@ -171,18 +184,18 @@ void Demo::cube(uint32_t ms) {
     { rgb(1, 0, 1), rgb(2, 0, 2), rgb(3, 0, 3), rgb(3, 2, 3) },
   };
   float a = ms * 0.0011f, b = ms * 0.0007f, c = ms * 0.0005f;
-  float bob = sinf(ms * 0.002f) * 6;
+  float bob = sine(ms * 0.002f) * 6;
   float P[8][3], S[8][2];
   for (int i = 0; i < 8; ++i) {
     float x = V[i][0], y = V[i][1], z = V[i][2], t;
-    t = x * cosf(a) - z * sinf(a);
-    z = x * sinf(a) + z * cosf(a);
+    t = x * cosine(a) - z * sine(a);
+    z = x * sine(a) + z * cosine(a);
     x = t;
-    t = y * cosf(b) - z * sinf(b);
-    z = y * sinf(b) + z * cosf(b);
+    t = y * cosine(b) - z * sine(b);
+    z = y * sine(b) + z * cosine(b);
     y = t;
-    t = x * cosf(c) - y * sinf(c);
-    y = x * sinf(c) + y * cosf(c);
+    t = x * cosine(c) - y * sine(c);
+    y = x * sine(c) + y * cosine(c);
     x = t;
     P[i][0] = x;
     P[i][1] = y;
@@ -235,7 +248,7 @@ void Demo::copper(uint32_t ms) {
   static const uint8_t BAR[] = { rgb(1, 0, 1), rgb(2, 0, 2), rgb(3, 1, 3), rgb(3, 3, 3),
                                  rgb(3, 1, 3), rgb(2, 0, 2), rgb(1, 0, 1) };
   for (int b = 0; b < 3; ++b) {
-    int y0 = 92 + (int)(sinf(ms * 0.003f + b * 2.1f) * 7);
+    int y0 = 92 + (int)(sine(ms * 0.003f + b * 2.1f) * 7);
     for (int i = 0; i < 7; ++i) {
       int y = y0 + i;
       if (y < 0 || y >= H) continue;
@@ -255,7 +268,7 @@ void Demo::scroller(uint32_t ms) {
     int ch = first + col;
     unsigned char c = scrollText[((ch % scrollLen) + scrollLen) % scrollLen];
     int x = col * 8 - offset % 8;
-    int y = 94 + (int)(sinf((x + ms * 0.15f) * 0.05f) * 6);
+    int y = 94 + (int)(sine((x + ms * 0.15f) * 0.05f) * 6);
     uint8_t color = RAINBOW[(ch * 4 + ms / 40) & 63];
     // black outline, so the letters stand out over the bars
     for (int d = 0; d < 4; ++d) glyph(x + (d == 0) - (d == 1), y + (d == 2) - (d == 3), c, rgb(0, 0, 0), 1);
@@ -267,7 +280,7 @@ void Demo::bigText(const char * s, int y, uint32_t ms) {
   int n = strlen(s);
   int x = (W - n * 8) / 2;
   for (int i = 0; i < n; ++i) {
-    int dy = (int)(sinf(ms * 0.004f + i * 0.5f) * 3);
+    int dy = (int)(sine(ms * 0.004f + i * 0.5f) * 3);
     glyph(x + i * 8 + 1, y + dy + 1, (unsigned char)s[i], rgb(0, 0, 0), 1);
     glyph(x + i * 8, y + dy, (unsigned char)s[i], rgb(3, 3, 3), 1);
   }

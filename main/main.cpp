@@ -33,6 +33,9 @@
 #include "netmem.h"
 #include "restart.h"
 #include "sdcard.h"
+#ifdef LOADER_TEST_MEMORY
+#include "../tools/test_memory.h"
+#endif
 #include "stats.h"
 #include "swap.h"
 #include "ui.h"
@@ -190,21 +193,22 @@ static void applySettings(size_t netFreed) {
   config.load();
   config.movePasswords();
   showSettings();
-  if (config.ps2Port2) inputStartPort1();  // the second PS/2 port, unless ps2_port2=off
   setCardClock(config.sdKHz);
   // reset reason (esp_system.h): 1 power on, 3 software, 4 panic, 5-7 watchdogs, 9 brownout
   esp_reset_reason_t reason = esp_reset_reason();
   LOG("version %s, autoboot %d s, video %d, try %d, reset reason %d", esp_ota_get_app_description()->version,
       config.autoboot, config.video, config.videoTry, (int)reason);
-  if (reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT || reason == ESP_RST_TASK_WDT || reason == ESP_RST_WDT ||
-      reason == ESP_RST_BROWNOUT)
+  if (reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT || reason == ESP_RST_TASK_WDT || reason == ESP_RST_BROWNOUT)
     LOG("the loader was restarted by a fault (reason %d)", (int)reason);
+  else if (reason == ESP_RST_WDT)  // seen on the TTGO VGA32 each time it is switched on
+    LOG("restarted by the RTC watchdog: usual after switching on with a card in, a fault only if it was running");
   if (resumed) LOG("back from the WiFi mode: %d ms without a picture", Screen::blackMs());
   faultAtStart("menu");  // the fault that restarted it, to the log and to the card (faultlog.h)
   LOG("memory: %u bytes of the WiFi code given to the heap, %u free", (unsigned)netFreed,
       (unsigned)esp_get_free_heap_size());
   board.sdMiso = sdMisoPin();
   classifyBoard(board);
+  if (config.ps2Port2) inputStartPort1(board);  // the second PS/2 port, unless ps2_port2=off
   ui.board = boardShortName(board) ? boardShortName(board) : "";
   ui.membrane = board.zxKeyboard || board.mcpKeyboard;
   ui.keyboard = inputKeyboard();  // port 0 answered its reset (port 1 may tell later)
@@ -265,11 +269,13 @@ static int bootKeys(int64_t until) {
   return letter == 'V' || kb->isVKDown(fabgl::VK_v) || kb->isVKDown(fabgl::VK_V) ? SCAN_VIDEO : -1;
 }
 
-// Tries the modes one by one, the most compatible first, until a key is pressed: any key or button,
-// as the fire button of a joystick of one button is not ENTER, and whoever sees the picture keeps it.
+// Tries the modes one by one until a key is pressed: any key or button, as the fire button of a joystick of one button
+// is not ENTER, and whoever sees the picture keeps it. First the usual one of each kind of screen (a VGA monitor, a CRT
+// TV, an HDMI converter), so that none waits for all the modes of the others; then the rest, VGA at 60 Hz, at 50 Hz and
+// the other CRT one, which is the same signal for the TV.
 static VideoMode scanVideo() {
-  static const VideoMode ORDER[] = { V_VGA400_60, V_VGA720X576_50, V_VGA384_60, V_VGA384_50, V_VGA400_50,
-                                     V_VGA720_60, V_VGA720_50,     V_CRT384,    V_CRT768 };
+  static const VideoMode ORDER[] = { V_VGA400_60, V_CRT384,    V_VGA720X576_50, V_VGA384_60, V_VGA720_60,
+                                     V_VGA400_50, V_VGA384_50, V_VGA720_50,     V_CRT768 };
   const int count = sizeof(ORDER) / sizeof(ORDER[0]);
   ui.begin(&PS2, ORDER[0], config.centerX, config.centerY);
   ui.loadImages({});
@@ -1124,6 +1130,9 @@ static void runMenu(MenuState & m) {
 }
 
 extern "C" void app_main() {
+#ifdef LOADER_TEST_MEMORY
+  testMemoryStart();
+#endif
   fixFlashVoltage();                        // vddsdio.h: back to 3.3 V if the reset button left the PSRAM out
   audioQuiet(GPIO_NUM_25, LEDC_CHANNEL_7);  // board.h: the speaker silent
   if (loaderMode == LOADER_MODE_NETWORK) {
@@ -1132,6 +1141,9 @@ extern "C" void app_main() {
   }
   bool openPage = loaderMode == LOADER_MODE_PAGE;
   loaderMode = 0;
+  // from here on, not only in the menu: a fault while the card is read or Bluetooth starts went to the emulator
+  // at every power on, with no way to the loader
+  restartsComeBack();
 
   size_t netFreed = 0;
   int64_t keyboardStart = startBoard(netFreed);
@@ -1228,7 +1240,6 @@ extern "C" void app_main() {
   m.draw();
   PS2.keyboard()->emptyVirtualKeyQueue();  // keys pressed while the screen was busy do nothing
   logMemory("menu");
-  restartsComeBack();
   if (openPage) {  // a test
     openNetwork(m);
     m.draw();

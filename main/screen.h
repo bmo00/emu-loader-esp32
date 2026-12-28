@@ -182,6 +182,7 @@ protected:
   void header(std::string const & right = "", RGB888 color = PURE_AMBER);
   // The name of the loader, big, in the colours of the theme: the cartridge and EMU LOADER at twice
   // the size, and ESP32 (screen saver, credits). Pixels RGBA2222 as expandImage leaves them, w x h.
+  // empty without memory for it
   std::vector<uint8_t> bigLogo(int & w, int & h);
   // w x h pixels of bigLogo/expandImage; opaque: the transparent ones painted with the background
   void pixels(int x, int y, int w, int h, const uint8_t * px, bool opaque);

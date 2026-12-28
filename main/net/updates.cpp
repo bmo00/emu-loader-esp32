@@ -15,6 +15,7 @@
 
 #include "bigstack.h"
 #include "binfile.h"
+#include "cardfile.h"
 #include "catalog.h"
 #include "emulators.h"
 #include "files.h"
@@ -23,17 +24,20 @@
 #include "github.h"
 #include "logger.h"
 #include "manifest.h"
+#include "sdcard.h"
 #include "sha256.h"
 #include "stats.h"
+#include "store.h"
 #include "text.h"
 #include "update.h"
 #include "web.h"
 #include "wifi.h"
 
 static std::mutex lock;
-static UpdateSettings settings;
+static UpdateSettings settings;    // of the search running, or of the last one
+static UpdateSettings configured;  // the ones given: a search takes them when it starts
 static ScanResult result;
-static volatile ScanState state = SCAN_NONE;
+static std::atomic<ScanState> state(SCAN_NONE);
 static std::vector<ScanStep> steps;
 static HttpsStats * live = nullptr;  // of the request running, for its bytes
 
@@ -54,7 +58,11 @@ static void setStep(size_t i, StepState st, int offers = 0, int fresh = 0) {
   if (live) steps[i].bytes = live->bytes;
 }
 
-void updatesConfigure(UpdateSettings const & s) { settings = s; }
+void updatesConfigure(UpdateSettings const & s) {
+  std::lock_guard<std::mutex> g(lock);
+  configured = s;
+  if (state != SCAN_RUNNING) settings = s;  // a search running goes on with the ones it started with
+}
 
 ScanState updatesState() { return state; }
 
@@ -264,6 +272,18 @@ static void scan() {
   }
   setStep(0, STEP_WORKING);
   logMemoryStep("search");
+  // without PSRAM, TLS takes what is left: with less than this no connection opens, and meanwhile the rest of the
+  // loader has no memory either
+  const size_t SEARCH_MEMORY = 30 * 1024;
+  if (!heap_caps_get_total_size(MALLOC_CAP_SPIRAM) && heap_caps_get_free_size(MALLOC_CAP_8BIT) < SEARCH_MEMORY) {
+    LOG("versions: no memory for the search, %u bytes free", (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT));
+    setStep(0, STEP_FAILED);
+    std::lock_guard<std::mutex> g(lock);
+    r.errors.push_back("no memory for the search");
+    r.serial = result.serial + 1;
+    result = std::move(r);
+    return;
+  }
   Installed have = installed();
   logMemoryPeak("what is installed");
   if (!githubClock(15000)) {
@@ -370,7 +390,11 @@ bool updatesCancel(int ms) {
 }
 
 static void scanTask(void *) {
+  // the name on the network waits, as in a download: its memory is for TLS
+  bool noPsram = !heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
+  if (noPsram) wifiPauseName(true);
   scan();
+  if (noPsram) wifiPauseName(false);
   if (cancelled) LOG("versions: the search was left");
   logMemory("versions looked for");
   ftpRelease();
@@ -399,11 +423,19 @@ std::vector<size_t> updatesFirstInstall() {
 }
 
 bool updatesScan(bool loaderOnly) {
-  if (state == SCAN_RUNNING) return true;
-  if (!ftpHold()) return false;
+  // asked for twice at once (the page and the menu): only one starts it
+  ScanState before = state.exchange(SCAN_RUNNING);
+  if (before == SCAN_RUNNING) return true;
+  if (!ftpHold()) {
+    state = before;
+    return false;
+  }
+  {
+    std::lock_guard<std::mutex> g(lock);
+    settings = configured;
+  }
   loaderOnlyScan = loaderOnly;
   cancelled = false;
-  state = SCAN_RUNNING;
   // its own stack is the one of TLS (core 0, with WiFi: see runWithTlsStack)
   if (!bigStackTask(scanTask, "versions", TLS_STACK, nullptr, 5)) {
     state = SCAN_DONE;
@@ -413,7 +445,7 @@ bool updatesScan(bool loaderOnly) {
 }
 
 GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const & progress, std::string & error,
-                     std::function<void(NStr)> const & stage) {
+                     std::function<void(NStr)> const & stage, uint64_t * missing) {
   Offer o;
   {
     std::lock_guard<std::mutex> g(lock);
@@ -434,6 +466,24 @@ GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const
     error = "ftp";
     return GET_FAILED;
   }
+  // with the card locked
+  auto fits = [&](uint32_t size) {
+    uint64_t need = (uint64_t)size + STORE_MARGIN;
+    if (sdFits(need)) return true;
+    uint64_t left = sdSpaceKnown().free;
+    if (missing) *missing = need > left ? need - left : 0;
+    LOG("versions: %s does not fit in the card: %u bytes, %u KB free", o.asset.c_str(), (unsigned)size,
+        (unsigned)(left / 1024));
+    error = "space";
+    return false;
+  };
+  cardLock();
+  bool room = fits(o.size);
+  cardUnlock();
+  if (!room) {
+    ftpRelease();
+    return GET_FAILED;
+  }
   GetResult res = GET_FAILED;
   LOG("versions: getting %s, %u bytes free, largest block %u", o.asset.c_str(), (unsigned)esp_get_free_heap_size(),
       (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
@@ -447,28 +497,31 @@ GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const
   runWithTlsStack([&]() {
     cardLock();
     if (emulator) makeParents(dest);
-    FILE * f = fopen(part.c_str(), "wb");
+    CardWriter f(part);
     cardUnlock();
-    if (!f) {
+    if (!f.isOpen()) {
       error = "write";
       return;
     }
     Sha256 sha;
-    bool written = true;
+    bool written = true, asked = false;
     HttpsStats stats;
     bool got = httpsGet(
         offerUrl(o), "application/octet-stream",
         [&](const uint8_t * d, size_t n) {
           sha.update(d, n);
           cardLock();
-          written = fwrite(d, 1, n, f) == n && written;
+          // its size was not in the list: known now
+          if (!o.size && !asked && stats.length) written = fits(stats.length);
+          asked = true;
+          written = written && f.write(d, n);
           cardUnlock();
           progress(stats.bytes, o.size ? o.size : stats.length);
           return written;
         },
         stats, error);
     cardLock();
-    written = fclose(f) == 0 && written;
+    written = f.close() && written;
     cardUnlock();
     uint8_t digest[32];
     sha.final(digest);

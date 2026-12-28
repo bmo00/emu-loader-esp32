@@ -59,7 +59,7 @@ static SemaphoreHandle_t menuCard;  // held by the menu while it may be using th
 // The steps of the menu's work (swap.h) on the screen of the WiFi mode; nobody needs to answer
 struct NetSteps : SwapUi {
   void step(Str s, std::string const & detail) override { net->ui.step(translate(s), detail); }
-  const char * translate(Str s) override { return STRINGS[s][net->config.lang]; }
+  const char * translate(Str s) override { return textOf(s, net->config.lang); }
   void progress(int percent) override { net->ui.progress(percent); }
   bool confirmCopy(std::string const &) override { return true; }
   bool confirmReplace(std::vector<std::string> const &) override { return true; }
@@ -122,14 +122,14 @@ static bool chooseNetwork() {
     std::string ssid, password;
     bool open = false;
     if (c == NetUi::CHOOSE_HIDDEN) {
-      if (!net->ui.input(NSTRINGS[N_NAME_PROMPT][net->ui.lang], ssid, 32, false, keyboard) || ssid.empty()) continue;
+      if (!net->ui.input(netTextOf(N_NAME_PROMPT, net->ui.lang), ssid, 32, false, keyboard) || ssid.empty()) continue;
     } else {
       ssid = found[c].ssid;
       open = found[c].open;
     }
     if (ssid == net->config.wifiSsid) password = net->config.wifiPassword;
     if (!open &&
-        !net->ui.input(format(NSTRINGS[N_PASS_PROMPT][net->ui.lang], ssid.c_str()), password, 63, true, keyboard))
+        !net->ui.input(format(netTextOf(N_PASS_PROMPT, net->ui.lang), ssid.c_str()), password, 63, true, keyboard))
       continue;
     net->config.wifiSsid = ssid;
     net->config.wifiPassword = open ? "" : password;
@@ -148,8 +148,9 @@ static bool chooseNetwork() {
 static void getOffer(int c) {
   Offer o;
   if (!updatesOffer(c, o)) return;
-  net->ui.message(format(NSTRINGS[N_DOWNLOADING][net->ui.lang], o.file.c_str()));
+  net->ui.message(format(netTextOf(N_DOWNLOADING, net->ui.lang), o.file.c_str()));
   std::string err;
+  uint64_t missing = 0;
   int64_t start = esp_timer_get_time() / 1000, shown = 0;
   GetResult got = updatesGet(
       c,
@@ -159,13 +160,16 @@ static void getOffer(int c) {
         shown = now;
         net->ui.transfer(done, total, (int)(now - start));
       },
-      err, [&](NStr s) { net->ui.message(format(NSTRINGS[s][net->ui.lang], o.file.c_str())); });
+      err, [&](NStr s) { net->ui.message(format(netTextOf(s, net->ui.lang), o.file.c_str())); }, &missing);
   if (got == GET_UPDATE_SAVED) backToMenu();  // the menu installs it and comes back here
   if (got == GET_FAILED && err == "ftp") {
     net->ui.message(N_FTP_BUSY, AMBER);
     vTaskDelay(pdMS_TO_TICKS(3000));
+  } else if (got == GET_FAILED && err == "space") {
+    net->ui.message(format(netTextOf(N_NO_SPACE, net->ui.lang), sizeText(missing).c_str()), RED);
+    vTaskDelay(pdMS_TO_TICKS(4000));
   } else if (got == GET_FAILED) {
-    net->ui.message(format(NSTRINGS[N_GET_FAILED][net->ui.lang], (o.file + " (" + err + ")").c_str()), RED);
+    net->ui.message(format(netTextOf(N_GET_FAILED, net->ui.lang), (o.file + " (" + err + ")").c_str()), RED);
     vTaskDelay(pdMS_TO_TICKS(3000));
   }
 }
@@ -186,7 +190,7 @@ static void firstInstall() {
     getOffer(picks[k]);
     done += (done.empty() ? "" : ", ") + list[k];
   }
-  net->ui.message(format(NSTRINGS[N_FIRST_DONE][net->ui.lang], done.c_str()), GREEN);
+  net->ui.message(format(netTextOf(N_FIRST_DONE, net->ui.lang), done.c_str()), GREEN);
   vTaskDelay(pdMS_TO_TICKS(3000));
 }
 
@@ -317,9 +321,9 @@ void networkMain() {
   net->config.movePasswords();
   net->config.readPasswords();
   logToCard(net->config.log);
-  if (net->config.ps2Port2) inputStartPort1();  // second PS/2 port, unless ps2_port2=off
   board.sdMiso = sdMisoPin();
   classifyBoard(board);
+  if (net->config.ps2Port2) inputStartPort1(board);  // second PS/2 port, unless ps2_port2=off
   net->ui.membrane = board.zxKeyboard || board.mcpKeyboard;
   net->ui.board = boardShortName(board) ? boardShortName(board) : "";
   net->ui.keyboard = inputKeyboard();
@@ -745,7 +749,8 @@ static bool run(BoardInfo const & board, bool running) {
     if (a.restart) {
       bluetoothStop();                  // the flash is written with nothing else running
       vTaskDelay(pdMS_TO_TICKS(1500));  // the page gets its answer
-      if (flashWorkHere()) {
+      // nor a search, which uses the card too; one that does not end leaves the update to the menu
+      if (flashWorkHere() && (!loaderUpdatePending() || updatesCancel(9000))) {
         // step 1 of the update here, without going through the menu: it restarts into the new
         // loader, or comes back on failure
         ftpStop();

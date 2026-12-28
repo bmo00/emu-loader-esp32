@@ -100,17 +100,29 @@ void removeEmptyParents(std::string const & absolute) {
   }
 }
 
+// The folder of the loader, by any of the names the card answers to: FatFs also finds a folder by its
+// short name (LOADER~1)
+static bool loaderFolder(std::string const & first) {
+  if (strcasecmp(first.c_str(), ".loader") == 0) return true;
+#ifdef ESP_PLATFORM
+  std::unique_ptr<FILINFO> info(new FILINFO);
+  if (f_stat(("0:/" + first).c_str(), info.get()) == FR_OK && strcasecmp(info->fname, ".loader") == 0) return true;
+#endif
+  return false;
+}
+
 std::string sdPath(std::string const & relative, bool write) {
   if (relative.empty()) return write ? "" : SD_ROOT;
   std::vector<std::string> parts = split(relative, '/');
   if (parts.size() > 10) return "";
   for (auto const & p : parts) {
-    if (p.empty() || p == "." || p == ".." || p.size() > MAX_NAME || p.back() == ' ') return "";
+    // FAT drops the spaces and the dots a name ends with: ".loader." would be ".loader" ("." and ".." end with one)
+    if (p.empty() || p.size() > MAX_NAME || p.back() == ' ' || p.back() == '.') return "";
     for (unsigned char c : p)
       if (c < 32 || strchr("\\:*?\"<>|", c)) return "";
   }
   if (endsWithNoCase(parts.back(), UPLOAD_SUFFIX)) return "";
-  if (write && strcasecmp(parts[0].c_str(), ".loader") == 0) return "";
+  if (write && loaderFolder(parts[0])) return "";
   return SD_ROOT "/" + relative;
 }
 

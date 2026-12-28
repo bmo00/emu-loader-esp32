@@ -28,7 +28,7 @@ struct Config {
   int autoboot = 3;  // seconds before booting the loaded firmware, 0 disables it
   VideoMode video = VIDEO_VGA;
   bool videoAuto = true;     // video=auto (default): look for a mode at start-up
-  int scanSeconds = 3;       // time on each mode while looking for one, 2 to 10
+  int scanSeconds = 4;       // time on each mode while looking for one, 2 to 10
   bool created = false;      // loader.ini did not exist: first start
   bool videoSync = true;     // also set this video mode in the emulators
   bool joystickSync = true;  // turn on the joystick adapter in the emulators when one was found

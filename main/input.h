@@ -32,8 +32,9 @@ void inputBegin(fabgl::PS2Controller & ps2, BoardInfo const & board);
 int64_t inputPort0At();
 // Waits until port 0 has been asked: what is there is known from then on
 void inputSettle();
-// Listens on port 1 too, if the board has it free (ps2_port2 in loader.ini, known later)
-void inputStartPort1();
+// Listens on port 1 too, if the board has it free (ps2_port2 in loader.ini, known later). After classifyBoard(): its
+// pins depend on the board
+void inputStartPort1(BoardInfo const & board);
 // Stops the PS/2 coprocessor (the ULP program of FabGL) and gives its pins back as they are at power
 // on, before another firmware starts: a restart of the CPU leaves both running otherwise.
 void inputStop();
@@ -49,7 +50,7 @@ int inputPadPorts();
 int inputMousePorts();
 // Whether a PS/2 keyboard is on that port
 bool inputPortKeyboard(int port);
-// Whether a joystick or a mouse was seen on port 1: its pins (GPIO 26 and 27) are not free
+// Whether a joystick or a mouse was seen on port 1: its pins (GPIO 26 and 27; 2 and 27 on the RobGo-RG+) are not free
 inline bool inputPort1Used() { return ((inputPadPorts() | inputMousePorts()) & 2) != 0; }
 // Whether what answered on port 0 is a mouse; once, after the boot keys (asking a keyboard what it is
 // could make it forget the keys held). True when it is one: it is no longer taken for a keyboard.

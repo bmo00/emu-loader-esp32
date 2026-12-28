@@ -676,6 +676,11 @@ static void stopNow(void *) {
 
 static unsigned internalFree() { return heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT); }
 
+// What it takes without PSRAM, measured in an ESPectrum: 21 KB the controller, 25 Bluepad32 and 6 the buffers of
+// BTstack, and room for the menu. With 47 KB the controller did not find its blocks, nobody was told and the menu
+// waited 3 s for it. With PSRAM there are some 100 KB free here
+static constexpr unsigned START_MEMORY = 64 * 1024;
+
 static void task(void *) {
   // the controller allocates while it starts, in its own task: until onInitComplete
   startHold = new SmallInternal;
@@ -706,7 +711,10 @@ void bluetoothBegin(bool wanted, const char * emulator, std::string const & load
     status = BT_OFF;
   else if (crashed)
     status = BT_FAILED;
-  else
+  else if (internalFree() < START_MEMORY) {
+    LOG("Bluetooth: no memory for it, %u bytes free", internalFree());
+    status = BT_FAILED;
+  } else
     status = BT_STARTING;
   if (wanted) {
     load();  // the list for the screen, also after a crash
@@ -732,7 +740,7 @@ void bluetoothBegin(bool wanted, const char * emulator, std::string const & load
   platform.on_controller_data = onData;
   platform.get_property = onProperty;
   platform.on_oob_event = onOob;
-  xTaskCreate(task, "bt", 8192, nullptr, 5, nullptr);
+  xTaskCreate(task, "bt", 6144, nullptr, 5, nullptr);  // it uses 2.3 KB before a pad connects (logMemory)
 }
 
 BtStatus bluetoothStatus() { return (BtStatus)status.load(); }

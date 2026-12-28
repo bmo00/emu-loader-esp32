@@ -15,6 +15,7 @@
 #include "mbedtls/platform.h"
 
 #include "bigstack.h"
+#include "cardfile.h"
 #include "logger.h"
 #include "stats.h"
 
@@ -113,10 +114,10 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
   }
   if (accept) esp_http_client_set_header(h, "Accept", accept);
   bool ok = false;
-  // only while it runs, and in PSRAM where there is one: not 2 KB of static RAM for the whole WiFi mode
-  const size_t PIECE = 2048;
-  uint8_t * piece = (uint8_t *)heap_caps_malloc_prefer(PIECE, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT,
-                                                       MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  // only while it runs, and not in PSRAM: a download goes from here to the card, sector by sector from there
+  const size_t PIECE = heap_caps_get_total_size(MALLOC_CAP_SPIRAM) ? 4096 : 2048;
+  uint8_t * piece = cardBuffer(PIECE);
+  if (!piece) piece = (uint8_t *)heap_caps_malloc(PIECE, MALLOC_CAP_8BIT);
   if (!piece) {
     esp_http_client_cleanup(h);
     error = "no memory for the buffer";
@@ -153,6 +154,13 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
       // the body of a redirection is read and dropped, then the new address is opened
       while (esp_http_client_read(h, (char *)piece, PIECE) > 0) {}
       esp_http_client_set_redirection(h);
+      // an address asked for with TLS is never followed to one without it
+      char next[8] = "";
+      esp_http_client_get_url(h, next, sizeof(next));
+      if (strncasecmp(url.c_str(), "https:", 6) == 0 && strncasecmp(next, "https:", 6) != 0) {
+        error = "redirected out of HTTPS";
+        break;
+      }
       continue;
     }
     if (stats.status != 200) {

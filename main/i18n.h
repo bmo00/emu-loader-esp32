@@ -284,6 +284,7 @@ enum Str {
   S_HL_MOVE,
   S_HL_PAGE,
   S_HL_ENDS,
+  S_ERR_SPACE,
   S_WIFI_START,
   S_HELP_WIFI_START,
   S_NET_BUSY,
@@ -310,4 +311,7 @@ enum Str {
   S_COUNT
 };
 
-extern const char * const STRINGS[S_COUNT][LANG_COUNT];
+// A text of the loader in a language
+const char * textOf(Str s, Lang lang);
+// The one of a language in a text that holds them all, one after another (i18n.cpp)
+const char * textIn(const char * all, Lang lang);

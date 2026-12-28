@@ -42,9 +42,9 @@ static bool exists(std::string const & path) {
   return stat(path.c_str(), &st) == 0;
 }
 
-static bool sumFile(std::string const & path, Sum & sum, Progress const * progress, uint32_t expected, int from = 70) {
-  Block b;
-  uint8_t * block = b.data;
+// block: the memory of the caller (BLOCK bytes). In the menu, next to Bluetooth, there may be no room for two
+static bool sumFile(std::string const & path, uint8_t * block, Sum & sum, Progress const * progress, uint32_t expected,
+                    int from = 70) {
   CardFile f;
   if (!block || !f.open(path)) return false;
   sum.size = 0;
@@ -62,7 +62,10 @@ static bool sumFile(std::string const & path, Sum & sum, Progress const * progre
   return r == 0;
 }
 
-bool fileSum(std::string const & path, Sum & sum) { return sumFile(path, sum, nullptr, 0); }
+bool fileSum(std::string const & path, Sum & sum) {
+  Block b;
+  return sumFile(path, b.data, sum, nullptr, 0);
+}
 
 static bool readSum(std::string const & path, Sum & sum) {
   FILE * f = fopen((path + ".crc").c_str(), "rb");
@@ -82,8 +85,8 @@ static bool writeSum(std::string const & path, Sum const & sum) {
   return (fclose(f) == 0) && ok;
 }
 
-static bool valid(std::string const & path, uint32_t expectedSize, Sum & actual) {
-  if (!fileSum(path, actual) || actual.size == 0) return false;
+static bool valid(std::string const & path, uint8_t * block, uint32_t expectedSize, Sum & actual) {
+  if (!sumFile(path, block, actual, nullptr, 0) || actual.size == 0) return false;
   if (expectedSize && actual.size != expectedSize) return false;
   if (!exists(path + ".crc")) return true;  // written before checksums existed
   Sum stored;
@@ -99,6 +102,13 @@ static void removeCopy(std::string const & path) {
 static bool move(std::string const & from, std::string const & to) {
   remove(to.c_str());
   return rename(from.c_str(), to.c_str()) == 0;
+}
+
+bool (*storeFits)(uint64_t bytes) = nullptr;
+
+static uint32_t sizeOf(std::string const & path) {
+  struct stat st;
+  return stat(path.c_str(), &st) == 0 ? st.st_size : 0;
 }
 
 SaveResult storeSave(std::string const & path, uint32_t size, Reader const & read, bool keepPrevious,
@@ -119,9 +129,23 @@ SaveResult storeSave(std::string const & path, uint32_t size, Reader const & rea
     if (pc != shown) progress(shown = pc);
   }
   Sum stored, actual;
-  if (readSum(path, stored) && stored == wanted && sumFile(path, actual, &progress, size, 20) && actual == wanted) {
+  if (readSum(path, stored) && stored == wanted && sumFile(path, block, actual, &progress, size, 20) &&
+      actual == wanted) {
     progress(100);
     return SAVE_UNCHANGED;
+  }
+
+  // The new copy takes the place of the oldest one, which goes away anyway, when the current one is good:
+  // writing over a file, FatFs uses its clusters again. For a new file it may read the whole FAT to find
+  // a free one, 3 s with 1 GB used in clusters of 4 KB
+  Sum current;
+  bool there = exists(path), good = there && valid(path, block, 0, current);
+  bool recycled = keepPrevious && good && !(current == wanted) && exists(prev);
+  uint32_t reused = sizeOf(tmp) + (recycled ? sizeOf(prev) : 0);
+  if (storeFits && size > reused && !storeFits((uint64_t)size - reused + STORE_MARGIN)) return SAVE_NO_SPACE;
+  if (recycled) {
+    move(prev, tmp);
+    move(prev + ".crc", tmp + ".crc");
   }
 
   FILE * f = fopen(tmp.c_str(), "wb");
@@ -143,7 +167,7 @@ SaveResult storeSave(std::string const & path, uint32_t size, Reader const & rea
   if (result == SAVE_OK && !(again == wanted)) result = SAVE_SOURCE_ERROR;  // the source changed meanwhile
   // read back from the card
   Sum written;
-  if (result == SAVE_OK && (!sumFile(tmp, written, &progress, size) || !(written == wanted)))
+  if (result == SAVE_OK && (!sumFile(tmp, block, written, &progress, size) || !(written == wanted)))
     result = SAVE_VERIFY_ERROR;
   if (result == SAVE_OK && !writeSum(tmp, wanted)) result = SAVE_WRITE_ERROR;
   if (result != SAVE_OK) {
@@ -151,9 +175,8 @@ SaveResult storeSave(std::string const & path, uint32_t size, Reader const & rea
     return result;
   }
 
-  Sum current;
-  if (exists(path)) {
-    if (!valid(path, 0, current))
+  if (there) {
+    if (!good)
       removeCopy(path);            // never push a damaged copy over a good one
     else if (current == wanted) {  // unchanged: keep the previous copy as it is
       bool ok = move(tmp + ".crc", path + ".crc");
@@ -172,11 +195,12 @@ SaveResult storeSave(std::string const & path, uint32_t size, Reader const & rea
 
 Found storeFind(std::string const & path, uint32_t expectedSize, std::string & chosen, Sum & sum) {
   std::string prev = path + ".prev";
-  if (valid(path, expectedSize, sum)) {
+  Block b;
+  if (valid(path, b.data, expectedSize, sum)) {
     chosen = path;
     return FOUND_CURRENT;
   }
-  if (valid(prev, expectedSize, sum)) {
+  if (valid(prev, b.data, expectedSize, sum)) {
     chosen = prev;
     return FOUND_PREVIOUS;
   }

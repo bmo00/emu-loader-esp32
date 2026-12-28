@@ -1168,6 +1168,7 @@
         ],
         search: ['Search', 'Buscar', 'Procurar', 'Cerca', 'Chercher'],
         free: ['%1 free of %2', '%1 libres de %2', '%1 livres de %2', '%1 liberi su %2', '%1 libres sur %2'],
+        missing: ['%1 missing', 'faltan %1', 'faltam %1', 'mancano %1', 'il manque %1'],
         firstget: [
           'Install the latest version',
           'Instalar la última versión',
@@ -2267,6 +2268,13 @@
           'il file è arrivato danneggiato (CRC32) e deve essere inviato di nuovo',
           'le fichier est arrivé endommagé (CRC32) et doit être renvoyé',
         ],
+        e_memory: [
+          'the board has no memory left for this now, please try again in a moment',
+          'a la placa no le queda memoria para esto ahora, inténtelo de nuevo en un momento',
+          'a placa não tem memória para isto agora, tente novamente daqui a pouco',
+          'la scheda non ha memoria per questo ora, riprovare tra poco',
+          "la carte n'a plus de mémoire pour cela, veuillez réessayer dans un instant",
+        ],
         e_crc_card: [
           'the copy on the card does not match (CRC32): card error, please try again',
           'la copia en la tarjeta no coincide (CRC32): error de la tarjeta, inténtelo de nuevo',
@@ -2406,6 +2414,7 @@
       async function api(method, url, timeout = 10000, body) {
         const r = await fetch(url, { method, body, signal: AbortSignal.timeout(timeout) });
         const j = await r.json().catch(() => null);
+        if (!r.ok && j && j.missing) throw new Error(tr('e_' + j.error) + ' (' + tr('missing', size(j.missing)) + ')');
         if (!r.ok) throw new Error(j && j.error ? tr('e_' + j.error) : r.status);
         if (j === null) throw new Error('bad answer from ' + url);
         return j;
@@ -2854,7 +2863,7 @@
       async function romPick(s, dir) {
         let items;
         try {
-          items = await api('GET', '/api/sd?op=list&dir=' + enc(dir), 30000);
+          items = (await api('GET', '/api/sd?op=list&dir=' + enc(dir), 30000)).sort(sdOrder);
         } catch (e) {
           if (dir) return romPick(s, '');
           return toast(tr('error') + ': ' + e.message, true);
@@ -3519,6 +3528,8 @@
       // ---- explorer of the whole card
       let sdDir = '',
         sdItems = [];
+      // the card gives a folder in no order: folders first, then by name
+      const sdOrder = (a, b) => !!b.dir - !!a.dir || a.name.toLowerCase().localeCompare(b.name.toLowerCase());
       const sdReadOnly = dir => /^\.loader(\/|$)/i.test(dir);
       async function sdLoad(dir) {
         if (dir !== undefined) {
@@ -3526,7 +3537,7 @@
           $('sdsearch').value = '';
         }
         try {
-          sdItems = await api('GET', '/api/sd?op=list&dir=' + enc(sdDir), 30000);
+          sdItems = (await api('GET', '/api/sd?op=list&dir=' + enc(sdDir), 30000)).sort(sdOrder);
         } catch (e) {
           if (sdDir) {
             sdDir = sdDir.includes('/') ? sdDir.slice(0, sdDir.lastIndexOf('/')) : '';
