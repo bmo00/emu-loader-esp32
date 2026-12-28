@@ -42,8 +42,8 @@ std::string sizeText(uint64_t bytes);
 // What is being done of a list of steps on the screen (the search of versions, the start of the WiFi mode)
 enum StepState { STEP_WAITING, STEP_WORKING, STEP_DONE, STEP_FAILED };
 
-// The space of the card at the foot of the screens: what is free, how much of the icon is filled (0 to
-// `height` rows: what is used, one at least) and whether it runs short. No text: not known
+// The space of the card at the foot of the screens: what is free, how much of the icon is filled (one to
+// `height` rows: what is free too) and whether it runs short. No text: not known
 struct SpaceMark {
   std::string text;
   int rows;

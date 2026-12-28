@@ -308,6 +308,7 @@ enum Str {
   S_HELP_INFO,
   S_HELP_STATS,
   S_HELP_CREDITS,
+  S_FOOT_FREE,
   S_COUNT
 };
 

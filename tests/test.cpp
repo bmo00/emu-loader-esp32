@@ -768,14 +768,14 @@ static void testSpaceMark() {
   CHECK(sizeText(32 * MB) == "32 MB" && sizeText(1023 * MB) == "1023 MB" && sizeText(GB * 119) == "119.0 GB");
   CHECK(spaceMark(0, 0, 9).text.empty());
   SpaceMark m = spaceMark(8 * GB, 8 * GB, 9);
-  CHECK(m.text == "8.0 GB" && m.rows == 1 && m.level == SpaceMark::ENOUGH);
+  CHECK(m.text == "8.0 GB" && m.rows == 9 && m.level == SpaceMark::ENOUGH);
   m = spaceMark(4 * GB, 8 * GB, 9);
   CHECK(m.rows == 5 && m.level == SpaceMark::ENOUGH);
   m = spaceMark(700 * MB, 8 * GB, 9);
-  CHECK(m.text == "700 MB" && m.rows == 8 && m.level == SpaceMark::SHORT);
+  CHECK(m.text == "700 MB" && m.rows == 1 && m.level == SpaceMark::SHORT);
   m = spaceMark(49 * MB, 100 * MB, 9);
   CHECK(m.level == SpaceMark::FULL);
-  CHECK(spaceMark(0, 2000 * GB, 9).rows == 9);
+  CHECK(spaceMark(2000 * GB, 2000 * GB, 9).rows == 9 && spaceMark(0, 2000 * GB, 9).rows == 1);
 }
 
 // Simulated NOR flash: erase sets 0xFF, write can only clear bits

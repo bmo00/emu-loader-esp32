@@ -630,6 +630,7 @@ static const char * const STRINGS[S_COUNT] = {
     "Mémoire libre, charge du processeur et piles, sur le menu."),
   T("The demo with the thanks.", "La demo con los agradecimientos.", "A demo com os agradecimentos.",
     "La demo con i ringraziamenti.", "La démo avec les remerciements."),
+  T("free", "libres", "livres", "liberi", "libres"),
 };
 
 const char * textIn(const char * all, Lang lang) {

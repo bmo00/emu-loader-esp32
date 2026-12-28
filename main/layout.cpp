@@ -129,8 +129,7 @@ std::string sizeText(uint64_t bytes) {
 
 SpaceMark spaceMark(uint64_t freeBytes, uint64_t total, int height) {
   if (!total) return { "", 0, SpaceMark::ENOUGH };
-  uint64_t used = freeBytes < total ? total - freeBytes : 0;
-  int rows = (int)((used * height + total / 2) / total);
+  int rows = freeBytes < total ? (int)((freeBytes * height + total / 2) / total) : height;
   return { sizeText(freeBytes), rows < 1 ? 1 : rows,
            freeBytes < 50 * 1048576 ? SpaceMark::FULL
            : freeBytes < total / 10 ? SpaceMark::SHORT
