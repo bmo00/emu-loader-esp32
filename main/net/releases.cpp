@@ -5,7 +5,7 @@
 
 // Paths kept (depth counts containers: the array of releases is 1):
 //   [i].tag_name, [i].prerelease, [i].draft                     depth 2
-//   [i].assets[j].name, .size, .digest, .browser_download_url   depth 4, inside the key "assets"
+//   [i].assets[j].name, .size, .digest   depth 4, inside the key "assets"
 
 void ReleaseParser::open(char c) {
   bool array = c == '[';
@@ -58,8 +58,6 @@ void ReleaseParser::value(std::string const & text, bool isString) {
       a.size = strtoul(text.c_str(), nullptr, 10);
     else if (key == "digest" && isString && text.compare(0, 7, "sha256:") == 0)
       a.sha256 = text.substr(7);
-    else if (key == "browser_download_url" && isString)
-      a.url = text;
   }
 }
 

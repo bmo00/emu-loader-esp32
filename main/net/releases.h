@@ -10,7 +10,6 @@ struct ReleaseAsset {
   std::string name;
   uint32_t size = 0;
   std::string sha256;  // hex, from "digest": "sha256:..."; empty for older releases
-  std::string url;     // browser_download_url
 };
 
 struct Release {

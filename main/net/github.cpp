@@ -94,40 +94,126 @@ static std::string hexError(const char * what, esp_err_t e) {
   return t;
 }
 
+// See TlsMemory (github.h)
+static SemaphoreHandle_t tlsMemory() {
+  static SemaphoreHandle_t s = [] {
+    SemaphoreHandle_t made = xSemaphoreCreateBinary();
+    if (made) xSemaphoreGive(made);
+    return made;
+  }();
+  return s;
+}
+
+TlsMemory::TlsMemory(int timeoutMs) {
+  if (heap_caps_get_total_size(MALLOC_CAP_SPIRAM) || !tlsMemory()) {
+    ok = true;
+    return;
+  }
+  taken = ok = xSemaphoreTake(tlsMemory(), timeoutMs < 0 ? portMAX_DELAY : pdMS_TO_TICKS(timeoutMs)) == pdTRUE;
+}
+
+TlsMemory::~TlsMemory() {
+  if (taken) xSemaphoreGive(tlsMemory());
+}
+
+static std::atomic<bool> opening(false);
+bool tlsOpening() { return opening; }
+
+// A connection of httpsGet, and what goes with it
+struct Client {
+  esp_http_client_handle_t h = nullptr;
+  std::string location;  // the address of a redirection
+  std::string host;      // "https://host"
+  void close() {
+    if (h) {
+      esp_http_client_close(h);
+      esp_http_client_cleanup(h);
+    }
+    h = nullptr;
+    host.clear();
+    location.clear();
+  }
+};
+// The one left open for the next request of the same task to the same host (HttpsKeep)
+static Client kept;
+static TaskHandle_t keeper = nullptr;
+
+HttpsKeep::HttpsKeep() { keeper = xTaskGetCurrentTaskHandle(); }
+
+HttpsKeep::~HttpsKeep() {
+  TlsMemory alone(-1);
+  keeper = nullptr;
+  kept.close();
+}
+
+void httpsDrop() { kept.close(); }
+
+static std::string hostOf(std::string const & url) {
+  size_t at = url.find("://");
+  return url.substr(0, url.find('/', at == std::string::npos ? 0 : at + 3));
+}
+
+static esp_err_t keepLocation(esp_http_client_event_t * e) {
+  if (e->event_id == HTTP_EVENT_ON_HEADER && strcasecmp(e->header_key, "Location") == 0)
+    *(std::string *)e->user_data = e->header_value;
+  return ESP_OK;
+}
+
 bool httpsGet(std::string const & url, const char * accept, std::function<bool(const uint8_t *, size_t)> const & sink,
               HttpsStats & stats, std::string & error) {
+  const bool noPsram = !heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
+  TlsMemory alone(-1);
   int64_t start = esp_timer_get_time();
   sample(stats);
   tlsFailures = 0;
   tlsFailedBytes = 0;
-  esp_http_client_config_t c = {};
-  c.url = url.c_str();
-  c.crt_bundle_attach = esp_crt_bundle_attach;
-  c.user_agent = USER_AGENT;
-  c.timeout_ms = 15000;
-  c.buffer_size = 2048;
-  c.buffer_size_tx = 1024;
-  esp_http_client_handle_t h = esp_http_client_init(&c);
-  if (!h) {
-    error = "no memory for the client";
-    return false;
-  }
-  if (accept) esp_http_client_set_header(h, "Accept", accept);
-  bool ok = false;
-  // only while it runs, and not in PSRAM: a download goes from here to the card, sector by sector from there
-  const size_t PIECE = heap_caps_get_total_size(MALLOC_CAP_SPIRAM) ? 4096 : 2048;
-  uint8_t * piece = cardBuffer(PIECE);
-  if (!piece) piece = (uint8_t *)heap_caps_malloc(PIECE, MALLOC_CAP_8BIT);
-  if (!piece) {
-    esp_http_client_cleanup(h);
-    error = "no memory for the buffer";
-    return false;
-  }
+  bool ok = false, keeps = keeper == xTaskGetCurrentTaskHandle();
+  Client own;
+  Client & client = keeps ? kept : own;
+  esp_http_client_handle_t & h = client.h;
+  std::string & location = client.location;
+  const size_t PIECE = noPsram ? 2048 : 4096;
+  uint8_t * piece = nullptr;
+  std::string address = url;
   for (int hops = 0; hops < 5; ++hops) {
-    esp_err_t e = esp_http_client_open(h, 0);
+    // Another host gets a client of its own, the one before closed whole, and the buffer of the answer comes only once
+    // connected: without PSRAM, the certificates of the host of the downloads (RSA of 4096 bits) need what is left
+    std::string host = hostOf(address);
+    location.clear();
+    bool reused = h && client.host == host && esp_http_client_set_url(h, address.c_str()) == ESP_OK;
+    if (reused) {
+      esp_http_client_delete_header(h, "Accept");
+      if (accept) esp_http_client_set_header(h, "Accept", accept);
+      // the host may have closed it meanwhile: then, a new one
+      reused = esp_http_client_open(h, 0) == ESP_OK && esp_http_client_fetch_headers(h) >= 0 &&
+               esp_http_client_get_status_code(h) > 0;
+    }
+    esp_err_t e = ESP_OK;
+    if (!reused) {
+      client.close();
+      esp_http_client_config_t c = {};
+      c.url = address.c_str();
+      c.crt_bundle_attach = esp_crt_bundle_attach;
+      c.user_agent = USER_AGENT;
+      c.timeout_ms = 15000;
+      c.buffer_size = 2048;
+      c.buffer_size_tx = 1024;
+      c.event_handler = keepLocation;
+      c.user_data = &location;
+      h = esp_http_client_init(&c);
+      if (!h) {
+        error = "no memory for the client";
+        break;
+      }
+      client.host = host;
+      if (accept) esp_http_client_set_header(h, "Accept", accept);
+      opening = noPsram;
+      e = esp_http_client_open(h, 0);
+    }
     sample(stats);
     logMemoryPeak("TLS connection");
     if (e != ESP_OK) {
+      opening = false;
       error = hexError("connect", e);
       // what failed: the memory of TLS (and whether the reserved buffer was free), or the network
       // which host: github.com or the one of the redirection (release-assets.githubusercontent.com)
@@ -146,21 +232,43 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
       error += why;
       break;
     }
-    int64_t length = esp_http_client_fetch_headers(h);
+    // The headers of a connection used again are read already. The buffer after them: one header of github.com has 4 KB,
+    // which the client keeps whole for a moment, twice, and it stops the board when there is no room
+    int64_t length = reused ? esp_http_client_get_content_length(h) : esp_http_client_fetch_headers(h);
+    // only while it runs, and not in PSRAM: a download goes from here to the card, sector by sector from there
+    piece = cardBuffer(PIECE);
+    if (!piece) piece = (uint8_t *)heap_caps_malloc(PIECE, MALLOC_CAP_8BIT);
+    opening = false;  // the requests of the page that waited come now, all together
+    if (!piece) {
+      error = "no memory for the buffer";
+      break;
+    }
     stats.length = length > 0 ? (uint32_t)length : 0;
     stats.status = esp_http_client_get_status_code(h);
     if (stats.status == 301 || stats.status == 302 || stats.status == 303 || stats.status == 307 ||
         stats.status == 308) {
-      // the body of a redirection is read and dropped, then the new address is opened
-      while (esp_http_client_read(h, (char *)piece, PIECE) > 0) {}
-      esp_http_client_set_redirection(h);
+      // whole, with its parameters: esp_http_client_get_url leaves them out
+      if (location.empty()) {
+        error = "redirected nowhere";
+        break;
+      }
+      if (location[0] == '/') {
+        size_t host = address.find("://");
+        location.insert(0, address, 0, address.find('/', host == std::string::npos ? 0 : host + 3));
+      }
+      address = location;
       // an address asked for with TLS is never followed to one without it
-      char next[8] = "";
-      esp_http_client_get_url(h, next, sizeof(next));
-      if (strncasecmp(url.c_str(), "https:", 6) == 0 && strncasecmp(next, "https:", 6) != 0) {
+      if (strncasecmp(url.c_str(), "https:", 6) == 0 && strncasecmp(address.c_str(), "https:", 6) != 0) {
         error = "redirected out of HTTPS";
         break;
       }
+      // the text that comes with it, read to its end for the next request (esp_http_client_flush_response leaves it in
+      // front of the next answer)
+      int n = 1;
+      while (hostOf(address) == host && n > 0) n = esp_http_client_read(h, (char *)piece, PIECE);
+      if (n || !esp_http_client_is_complete_data_received(h)) client.close();
+      heap_caps_free(piece);
+      piece = nullptr;
       continue;
     }
     if (stats.status != 200) {
@@ -184,11 +292,16 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
         break;
       }
     }
+    // 0 is also what a connection gone quiet gives
+    if (ok && stats.length && stats.bytes < stats.length) {
+      error = "cut at " + std::to_string(stats.bytes) + " of " + std::to_string(stats.length);
+      ok = false;
+    }
     break;
   }
   logMemoryPeak("TLS answer");
-  esp_http_client_close(h);
-  esp_http_client_cleanup(h);
+  // read to its end, it takes another request
+  if (!keeps || !ok || !esp_http_client_is_complete_data_received(h)) client.close();
   heap_caps_free(piece);
   stats.ms = (esp_timer_get_time() - start) / 1000;
   return ok;
@@ -209,7 +322,7 @@ bool githubReleases(std::string const & repo, int count, std::vector<Release> & 
     ok = false;
     error = "unexpected answer";
   }
-  if (ok) out = p.releases;
+  if (ok) out = std::move(p.releases);  // not a copy: without PSRAM there is no room for two
   return ok;
 }
 

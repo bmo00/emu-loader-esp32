@@ -6,6 +6,7 @@
 #include <iterator>
 #include <mutex>
 #include <stdio.h>
+#include <string.h>
 
 #include "esp_heap_caps.h"
 #include "esp_ota_ops.h"
@@ -94,23 +95,23 @@ bool updatesPartial() {
   return result.partial;
 }
 
-// What the board has: versions running and emulator files on the card (zip entries too)
-static Installed installed() {
-  Installed h;
-  h.loader = esp_ota_get_app_description()->version;
+// Which of the offers of an emulator are on its card, in a file or inside a zip. The names go by one at a time: a list
+// of them (94 of ESPectrum) took 8 KB in one piece, and without PSRAM the board restarted when there was none
+static void findOnCard(std::vector<Offer> & offers, Target target) {
+  if (offers.empty() || target < 1 || target > (int)emulators().size()) return;
+  auto found = [&](std::string const & path) {
+    const char * name = path.c_str() + path.rfind('/') + 1;  // the whole of it without a folder: npos + 1 is 0
+    for (auto & o : offers)
+      if (strcasecmp(o.file.c_str(), name) == 0) o.state = OFFER_ON_CARD;
+  };
   cardLock();
-  for (int e = 0; e < (int)emulators().size(); ++e) {
-    std::set<std::string> & names = h.files[1 + e];
-    for (auto const & f : listFirmwares(emulators()[e].key)) {
-      std::string name = f.path.substr(f.path.rfind('/') + 1);
-      names.insert(toLower(name));
-      std::vector<ZipEntry> entries;
-      if (endsWithNoCase(name, ".zip") && zipEntries(FIRMWARES_DIR "/" + f.path, entries))
-        for (auto const & z : entries) names.insert(toLower(z.name.substr(z.name.rfind('/') + 1)));
-    }
-  }
+  eachFirmware(emulators()[target - 1].key, [&](std::string const & path) {
+    found(path);
+    std::vector<ZipEntry> entries;
+    if (endsWithNoCase(path, ".zip") && zipEntries(FIRMWARES_DIR "/" + path, entries))
+      for (auto const & z : entries) found(z.name);
+  });
   cardUnlock();
-  return h;
 }
 
 // The manifest of a web installer (manifest.h), read whole: it is small
@@ -230,7 +231,8 @@ static void updateList(size_t step, ScanResult & r) {
 static int releasesWanted = 10;
 
 static void scan() {
-  releasesWanted = hostBoard.psramKB == 0 ? 4 : 10;
+  const bool noPsram = !heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
+  releasesWanted = noPsram ? 4 : 10;
   bool withList = !loaderOnlyScan && settings.dbUpdate && !settings.listUrl.empty();
   ScanResult r;
   r.partial = loaderOnlyScan;
@@ -275,7 +277,15 @@ static void scan() {
   // without PSRAM, TLS takes what is left: with less than this no connection opens, and meanwhile the rest of the
   // loader has no memory either
   const size_t SEARCH_MEMORY = 30 * 1024;
-  if (!heap_caps_get_total_size(MALLOC_CAP_SPIRAM) && heap_caps_get_free_size(MALLOC_CAP_8BIT) < SEARCH_MEMORY) {
+  const size_t RETRY_MEMORY = 24 * 1024;  // with the offers of the sources before
+  const size_t FILES_MEMORY = 8 * 1024;
+  auto waitMemory = [&](size_t bytes, int ms) {
+    for (; ms > 0 && noPsram && heap_caps_get_free_size(MALLOC_CAP_8BIT) < bytes && !cancelled; ms -= 200)
+      vTaskDelay(pdMS_TO_TICKS(200));
+  };
+  // the memory of a list of files being sent comes back in a moment
+  waitMemory(SEARCH_MEMORY, 10000);
+  if (noPsram && heap_caps_get_free_size(MALLOC_CAP_8BIT) < SEARCH_MEMORY) {
     LOG("versions: no memory for the search, %u bytes free", (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT));
     setStep(0, STEP_FAILED);
     std::lock_guard<std::mutex> g(lock);
@@ -284,8 +294,6 @@ static void scan() {
     result = std::move(r);
     return;
   }
-  Installed have = installed();
-  logMemoryPeak("what is installed");
   if (!githubClock(15000)) {
     r.errors.push_back("clock: no answer from pool.ntp.org");
     LOG("versions: no search, pool.ntp.org did not answer");
@@ -295,10 +303,17 @@ static void scan() {
     size_t step = 0;
     if (withList) updateList(++step, r);
     logMemoryPeak("list of known images");
-    for (auto const & s : sources) {
+    // the step of each on the screen, and the ones of GitHub first: they share a connection
+    std::vector<std::pair<size_t, Source const *>> order;
+    for (auto const & s : sources)
+      if (!s.repo.empty()) order.push_back({ ++step, &s });
+    std::stable_partition(order.begin(), order.end(),
+                          [](std::pair<size_t, Source const *> const & x) { return !x.second->web; });
+    HttpsKeep connection;
+    for (auto const & x : order) {
       if (cancelled) break;
-      if (s.repo.empty()) continue;
-      ++step;
+      step = x.first;
+      Source const & s = *x.second;
       std::vector<Release> releases;
       HttpsStats stats;
       std::string err;
@@ -309,17 +324,21 @@ static void scan() {
       setStep(step, STEP_WORKING);
       // fewer releases of the extra emulators: the offers of every repository stay in memory
       bool extra = s.kind > 0 && s.kind <= (int)emulators().size() && emulators()[s.kind - 1].extra;
+      int wanted = extra ? EXTRA_RELEASES : releasesWanted;
+      if (noPsram && s.kind == TARGET_LOADER) wanted = 2;
       WebManifest manifest;
       auto read = [&]() {
         return s.web ? readManifest(s.repo, manifest, stats, err)
-                     : githubReleases(s.repo, extra ? EXTRA_RELEASES : releasesWanted, releases, stats, err);
+                     : githubReleases(s.repo, wanted, releases, stats, err);
       };
       bool ok = read();
-      // a connection that did not open (connect 0x7002) is tried once more: without PSRAM, a moment
+      // a connection that did not open (connect 0x7002) is tried once more, and twice without PSRAM: there, a moment
       // without memory for TLS made one source of six fail now and then
-      if (!ok && err.compare(0, 7, "connect") == 0) {
+      auto notOpened = [&]() { return err.compare(0, 7, "connect") == 0 || err.compare(0, 9, "no memory") == 0; };
+      for (int again = noPsram ? 2 : 1; !ok && again && !cancelled && notOpened(); --again) {
         LOG("versions: %s, %s, trying again", s.repo.c_str(), err.c_str());
         vTaskDelay(pdMS_TO_TICKS(1000));
+        waitMemory(RETRY_MEMORY, 15000);
         err.clear();
         releases.clear();
         manifest = WebManifest();
@@ -338,9 +357,15 @@ static void scan() {
       }
       if (s.kind == TARGET_LOADER) r.loaderRead = true;
       // prereleases too with update_channel=prerelease, or when the board runs one already (a beta)
+      Installed have;
+      have.loader = esp_ota_get_app_description()->version;
       bool pre = settings.prereleases || have.loader.find('-') != std::string::npos;
       std::vector<Offer> o =
           s.web ? offersOfManifest(s.repo, s.kind, manifest, have) : offersOf(s.repo, s.kind, releases, pre, have);
+      const int count = releases.size();
+      std::vector<Release>().swap(releases);
+      waitMemory(FILES_MEMORY, 5000);  // a file that opens without memory restarts the board
+      findOnCard(o, s.kind);
       int fresh = 0;
       for (auto const & x : o)
         if (x.state == OFFER_NEW) ++fresh;
@@ -353,10 +378,10 @@ static void scan() {
         LOG("versions: %s, %s %s, internal %u, block %u", s.repo.c_str(), manifest.name.c_str(),
             manifest.version.c_str(), (unsigned)stats.lowestInternal, (unsigned)stats.lowestBlock);
       else
-        LOG("versions: %s, %d releases, %d files, lowest free %u, internal %u, block %u", s.repo.c_str(),
-            (int)releases.size(), (int)o.size(), (unsigned)stats.lowestFree, (unsigned)stats.lowestInternal,
-            (unsigned)stats.lowestBlock);
+        LOG("versions: %s, %d releases, %d files, lowest free %u, internal %u, block %u", s.repo.c_str(), count,
+            (int)o.size(), (unsigned)stats.lowestFree, (unsigned)stats.lowestInternal, (unsigned)stats.lowestBlock);
       logMemoryPeak(s.repo.c_str());
+      r.offers.reserve(r.offers.size() + o.size());  // its room and no more
       r.offers.insert(r.offers.end(), std::make_move_iterator(o.begin()), std::make_move_iterator(o.end()));
     }
   }
@@ -444,6 +469,67 @@ bool updatesScan(bool loaderOnly) {
   return true;
 }
 
+// Without PSRAM the list found leaves its memory (some 9 KB) to a download, and waits on the card. With less, the WiFi
+// lost packets: 3 KB/s, and the download cut before its end
+static const char OFFERS_FILE[] = LOADER_DIR "/offers.tmp";
+
+static bool stashOffers(uint32_t & serial) {
+  cardLock();
+  bool ok = false;
+  {
+    CardWriter f(OFFERS_FILE);
+    std::lock_guard<std::mutex> g(lock);
+    serial = result.serial;
+    std::string one;
+    ok = f.isOpen();
+    for (Offer const & o : result.offers) {
+      one.clear();
+      packOffer(o, one);
+      uint32_t n = one.size();
+      ok = ok && f.write(&n, sizeof(n)) && f.write(one.data(), n);
+    }
+    ok = f.close() && ok;
+    if (ok) std::vector<Offer>().swap(result.offers);
+  }
+  if (!ok) remove(OFFERS_FILE);
+  cardUnlock();
+  return ok;
+}
+
+static void unstashOffers(uint32_t serial) {
+  cardLock();
+  std::vector<Offer> offers;
+  bool ok = false;
+  {
+    CardFile f(OFFERS_FILE);
+    long size = f.isOpen() ? f.size() : -1, at = 0;
+    std::string one;
+    uint32_t n = 0;
+    ok = size >= 0;
+    while (ok && at < size) {
+      ok = f.read(at, &n, sizeof(n)) && at + (long)sizeof(n) + (long)n <= size;
+      if (!ok) break;
+      one.resize(n);
+      offers.emplace_back();
+      ok = f.read(at + sizeof(n), &one[0], n) && unpackOffer(one, offers.back());
+      at += sizeof(n) + n;
+    }
+  }
+  remove(OFFERS_FILE);
+  cardUnlock();
+  std::lock_guard<std::mutex> g(lock);
+  if (state == SCAN_RUNNING || result.serial != serial) return;  // another search came
+  if (ok) {
+    offers.shrink_to_fit();
+    result.offers = std::move(offers);
+    return;
+  }
+  LOG("versions: the list could not be read back from the card");  // looked for again when asked
+  result = ScanResult();
+  result.serial = serial;
+  state = SCAN_NONE;
+}
+
 GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const & progress, std::string & error,
                      std::function<void(NStr)> const & stage, uint64_t * missing) {
   Offer o;
@@ -489,7 +575,10 @@ GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const
       (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
   // without PSRAM the handshake of TLS needs what is left: the name on the network waits meanwhile
   bool noPsram = !heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
+  uint32_t serial = 0;
+  bool stashed = false;
   if (noPsram) {
+    stashed = stashOffers(serial);
     wifiPauseName(true);
     LOG("versions: name on the network off for the download, %u bytes free, largest block %u",
         (unsigned)esp_get_free_heap_size(), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
@@ -565,6 +654,7 @@ GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const
     cardUnlock();
   });
   if (noPsram) wifiPauseName(false);
+  if (stashed) unstashOffers(serial);
   ftpRelease();
   if (res == GET_SAVED) {
     // its fingerprint now, so the page and the menu know what it is

@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.1] - Unreleased
+
+### Improvements
+
+- The search for new versions asks GitHub about every emulator through a single connection: it takes much less time.
+
+### Fixes
+
+- Boards without PSRAM: the search for new versions and the downloads from GitHub failed, and could restart the board
+  or leave it out of the network, for lack of memory.
+- A download cut before its end is told as such, and not as a wrong checksum.
+
 ## [1.1.0] - 2026-12-28
 
 ### Features

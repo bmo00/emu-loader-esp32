@@ -29,6 +29,18 @@ bool httpsGet(std::string const & url, const char * accept,
               std::function<bool(const uint8_t * data, size_t length)> const & sink, HttpsStats & stats,
               std::string & error);
 
+// While one of these lives, the requests of its task to the same host go through a single connection: opening one takes
+// 5 seconds and, without PSRAM, most of the memory (GitHub is asked once for each emulator)
+class HttpsKeep {
+public:
+  HttpsKeep();
+  ~HttpsKeep();
+  HttpsKeep(HttpsKeep const &) = delete;
+  HttpsKeep & operator=(HttpsKeep const &) = delete;
+};
+// Without PSRAM: closes that connection for its memory. Only with a TlsMemory in hand
+void httpsDrop();
+
 // The newest releases of "owner/repo"
 bool githubReleases(std::string const & repo, int count, std::vector<Release> & out, HttpsStats & stats,
                     std::string & error);
@@ -37,6 +49,25 @@ bool githubReleases(std::string const & repo, int count, std::vector<Release> & 
 // is one; without it, its input buffer is kept now, in one piece, before the rest of the WiFi mode
 // uses the memory
 void githubReserve();
+
+// Without PSRAM a TLS connection takes nearly all the memory: whoever needs a good piece of it (the list of files of
+// the page) holds one of these, and so does each connection, so they take turns. Nothing with PSRAM.
+class TlsMemory {
+public:
+  explicit TlsMemory(int timeoutMs);  // -1: waits for as long as it takes
+  ~TlsMemory();
+  TlsMemory(TlsMemory const &) = delete;
+  TlsMemory & operator=(TlsMemory const &) = delete;
+  bool ok = false;
+
+private:
+  bool taken = false;
+};
+
+// Without PSRAM, whether a TLS connection is being opened, which takes 15 KB for some 5 seconds. The web server answers
+// afterwards: what it sends waits in memory too, and with none left the WiFi receives nothing, neither the answer that
+// TLS waits for nor the news that the browser got its own
+bool tlsOpening();
 
 // Stack of a task that makes HTTPS requests (the TLS handshake)
 static constexpr uint32_t TLS_STACK = 9216;  // 6.6 KB used in a search of versions (logMemory)
