@@ -804,13 +804,18 @@ void Ui::help() {
                 { "V", "V", S_H_VIDEO },
                 { "F", "F", S_H_FILTER },
                 { "B", "B", S_H_BLUETOOTH },
+                { "R", "R", S_H_ROMS },
+                { "S", "S", S_H_SLOTS },
                 { "I", "I", S_H_INFO },
+                { "X", "X", S_H_STATS },
+                { "C", "C", S_H_CREDITS },
                 { "DEL", "CS+0", S_H_RESET },
                 { "PrtScr", "-", S_H_CAPTURE },
                 { "Ctrl+Alt+Del", "-", S_H_RESTART } };
     int i = 0;
     for (auto const & r : ROW) {
-      int y = TOP - 1 + i * 11;
+      if (r.what == S_H_SLOTS && !hasSlots() && !canExpand()) continue;  // a board of 4 MB
+      int y = TOP - 1 + i * 9;
       if (membrane)
         text(RX, y, r.zx, r.zx[0] == '-' ? GREY : CYAN, true);
       else if (i < 2) {
@@ -818,7 +823,9 @@ void Ui::help() {
         triangle(RX + 16, y + 5, i == 0 ? 1 : 3, CYAN);
       } else
         text(RX, y, r.key, CYAN, true);
-      text(RX + 78, y, tr(layout == MENU_LIST && i < 4 ? (Str)(S_HL_COLUMN + i) : r.what), i % 2 ? GREY : WHITE, true);
+      std::string what = tr(layout == MENU_LIST && i < 4 ? (Str)(S_HL_COLUMN + i) : r.what);
+      if (r.what == S_H_ROMS) what += " (ESPectrum)";
+      text(RX + 78, y, what, i % 2 ? GREY : WHITE, true);
       ++i;
     }
   };

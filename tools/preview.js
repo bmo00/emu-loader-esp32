@@ -780,17 +780,22 @@ function help(s, section = 0, list = false, brand = 'bt') {
       ['V', 'S_H_VIDEO'],
       ['F', 'S_H_FILTER'],
       ['B', 'S_H_BLUETOOTH'],
+      ['R', 'S_H_ROMS'],
+      ['S', 'S_H_SLOTS'],
       ['I', 'S_H_INFO'],
+      ['X', 'S_H_STATS'],
+      ['C', 'S_H_CREDITS'],
       ['DEL', 'S_H_RESET'],
       ['PrtScr', 'S_H_CAPTURE'],
       ['Ctrl+Alt+Del', 'S_H_RESTART'],
     ];
     keys.forEach(([k, what], i) => {
-      const y = TOP - 1 + i * 11;
+      const y = TOP - 1 + i * 9;
       if (i < 2) ARROWS(RX, y, i === 0 ? 0 : 2, i === 0 ? 1 : 3);
       else s.text(RX, y, k, CYAN, true);
       const label = list && i < 4 ? ['S_HL_COLUMN', 'S_HL_MOVE', 'S_HL_PAGE', 'S_HL_ENDS'][i] : what;
-      s.text(RX + 78, y, s.tr(label), i % 2 ? GREY : WHITE, true);
+      const of = what === 'S_H_ROMS' ? ' (ESPectrum)' : '';
+      s.text(RX + 78, y, s.tr(label) + of, i % 2 ? GREY : WHITE, true);
     });
   } else if (section === 1) {
     const COL = [186, 230, 274];
