@@ -38,6 +38,7 @@
 #include "osk.h"
 #include "pad.h"
 #include "releases.h"
+#include "resume.h"
 #include "secret.h"
 #include "sha256.h"
 #include "slots.h"
@@ -1743,6 +1744,30 @@ static void testReleases() {
   CHECK(!bad.ok());
 }
 
+static void testResume() {
+  uint32_t first = 0, total = 0;
+  CHECK(parseContentRange("bytes 1000-1079071/1079072", first, total) && first == 1000 && total == 1079072);
+  for (const char * bad : { "", "bytes */233", "bytes 5-4/10", "bytes 5-10/10", "bytes 5-9/*", "items 1-2/3" })
+    CHECK(!parseContentRange(bad, first, total));
+  CHECK(worthRetry("cut at 8214 of 1441216", 200) && worthRetry("connect 0x7002 (hop 1)", 0) &&
+        worthRetry("read", 206));
+  CHECK(worthRetry("HTTP -1", -1) && worthRetry("HTTP 503", 503) && worthRetry("not resumed at 5, HTTP 200", 200));
+  CHECK(!worthRetry("HTTP 404", 404) && !worthRetry("stopped", 200) && !worthRetry("redirected nowhere", 302));
+  // nothing comes: longer waits each time, and it gives up
+  Retries none;
+  for (int ms : { 1000, 2000, 4000, 8000, 15000, 15000 }) CHECK(none.wait(0, 0) == ms);
+  CHECK(none.wait(0, 0) == -1 && none.count == Retries::MOST);
+  // something comes each time: it goes on, until it takes too long
+  Retries slow;
+  for (uint32_t i = 1; i <= 20; ++i) CHECK(slow.wait(i * Retries::PROGRESS, i * 1000) == 1000);
+  CHECK(slow.wait(21 * Retries::PROGRESS, Retries::LONGEST) == -1 && slow.count == 20);
+  // a server that never gives the rest: the same bytes once more are not progress
+  Retries again;
+  int tries = 0;
+  while (tries < 100 && again.wait(tries % 2 ? 0 : 500000, 0) >= 0) ++tries;
+  CHECK(tries == Retries::MOST);
+}
+
 static void testOffers() {
   CHECK(compareVersions("v1.4.15", "1.4.11") > 0 && compareVersions("1.2.0-beta1", "1.2.0") < 0);
   // prereleases of a release candidate (Patreon, 2023), builds named by date, and versions such as 1.0.4
@@ -2798,6 +2823,7 @@ int main() {
     { "zip", testZip },
     { "files", testFiles },
     { "releases", testReleases },
+    { "resume", testResume },
     { "offers", testOffers },
     { "extraEmulators", testExtraEmulators },
     { "logos", testLogos },

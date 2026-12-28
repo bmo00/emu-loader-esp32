@@ -255,6 +255,11 @@ std::vector<Network> wifiScan() {
   return out;
 }
 
+int wifiSignal() {
+  wifi_ap_record_t ap;
+  return esp_wifi_sta_get_ap_info(&ap) == ESP_OK ? ap.rssi : 0;
+}
+
 WifiStatus wifiStatus() {
   std::vector<std::string> lines;
   WifiStatus now;

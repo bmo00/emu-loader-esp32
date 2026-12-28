@@ -4,6 +4,7 @@
 #include <atomic>
 #include <ctype.h>
 #include <iterator>
+#include <memory>
 #include <mutex>
 #include <stdio.h>
 #include <string.h>
@@ -11,6 +12,7 @@
 #include "esp_heap_caps.h"
 #include "esp_ota_ops.h"
 #include "esp_system.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -25,6 +27,7 @@
 #include "github.h"
 #include "logger.h"
 #include "manifest.h"
+#include "resume.h"
 #include "sdcard.h"
 #include "sha256.h"
 #include "stats.h"
@@ -586,31 +589,69 @@ GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const
   runWithTlsStack([&]() {
     cardLock();
     if (emulator) makeParents(dest);
-    CardWriter f(part);
+    std::unique_ptr<CardWriter> f(new CardWriter(part));
     cardUnlock();
-    if (!f.isOpen()) {
+    if (!f->isOpen()) {
       error = "write";
       return;
     }
     Sha256 sha;
     bool written = true, asked = false;
     HttpsStats stats;
-    bool got = httpsGet(
-        offerUrl(o), "application/octet-stream",
-        [&](const uint8_t * d, size_t n) {
-          sha.update(d, n);
-          cardLock();
-          // its size was not in the list: known now
-          if (!o.size && !asked && stats.length) written = fits(stats.length);
-          asked = true;
-          written = written && f.write(d, n);
-          cardUnlock();
-          progress(stats.bytes, o.size ? o.size : stats.length);
-          return written;
-        },
-        stats, error);
+    // for the log, to know why one was slow: the longest time without anything, and the weakest signal
+    int64_t start = esp_timer_get_time(), last = start, measured = 0;
+    int longest = 0, signal = 0;
+    uint32_t received = 0;
+    auto msSince = [](int64_t t) { return (int)((esp_timer_get_time() - t) / 1000); };
+    auto measure = [&]() {
+      int now = wifiSignal();
+      if (now && (!signal || now < signal)) signal = now;
+      measured = esp_timer_get_time();
+    };
+    auto sink = [&](const uint8_t * d, size_t n) {
+      longest = std::max(longest, msSince(last));
+      if (msSince(measured) >= 2000) measure();
+      sha.update(d, n);
+      received += n;
+      cardLock();
+      // its size was not in the list: known now
+      if (!o.size && !asked && stats.length) written = fits(stats.length);
+      asked = true;
+      written = written && f->write(d, n);
+      cardUnlock();
+      progress(stats.bytes, o.size ? o.size : stats.length);
+      last = esp_timer_get_time();
+      return written;
+    };
+    // a download cut goes on where it was, with a new connection
+    Retries retries;
+    bool got = false;
+    for (;;) {
+      last = esp_timer_get_time();
+      got = httpsGet(offerUrl(o), "application/octet-stream", sink, stats, error, true);
+      if (got || !written || !worthRetry(error, stats.status)) break;
+      longest = std::max(longest, msSince(last));
+      measure();
+      int wait = retries.wait(stats.bytes, msSince(start));
+      if (wait < 0) break;
+      LOG("versions: %s %s, signal %d dBm, trying again from %u in %d s", o.asset.c_str(), error.c_str(), wifiSignal(),
+          (unsigned)stats.bytes, wait / 1000);
+      vTaskDelay(pdMS_TO_TICKS(wait));
+      error.clear();
+      if (stats.bytes) continue;
+      // from the start: nothing had come, or the server does not give the rest
+      cardLock();
+      f.reset();
+      f.reset(new CardWriter(part));
+      written = f->isOpen();
+      cardUnlock();
+      sha.reset();
+      asked = false;
+      if (!written) break;
+    }
+    stats.ms = msSince(start);
     cardLock();
-    written = f.close() && written;
+    written = f->close() && written;
     cardUnlock();
     uint8_t digest[32];
     sha.final(digest);
@@ -618,10 +659,13 @@ GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const
     for (int i = 0; i < 32; ++i) snprintf(hex + i * 2, 3, "%02x", digest[i]);
     LOG("versions: %s %s, %u bytes in %d ms, sha256 %s, lowest free %u, lowest block %u", o.asset.c_str(),
         got ? "downloaded" : error.c_str(), (unsigned)stats.bytes, stats.ms,
-        o.sha256.empty()  ? "not given"
-        : o.sha256 == hex ? "ok"
-                          : "WRONG",
+        !got               ? "not checked"
+        : o.sha256.empty() ? "not given"
+        : o.sha256 == hex  ? "ok"
+                           : "WRONG",
         (unsigned)stats.lowestFree, (unsigned)stats.lowestBlock);
+    LOG("versions: %u KB/s, cut %d times, longest pause %d ms, weakest signal %d dBm",
+        stats.ms > 0 ? (unsigned)((uint64_t)received * 1000 / 1024 / stats.ms) : 0, retries.count, longest, signal);
     cardLock();
     if (!got || !written) {
       if (error.empty()) error = "write";
