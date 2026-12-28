@@ -24,11 +24,12 @@ std::string nvsEditCheck(NvsEdit & e);
 
 // Changes as text, one per line: "set" or "erase", namespace, key, type, value, separated by tabs
 // (the pending file, and the body of a save from the web page). False at the first line that is
-// wrong, with what is wrong in `bad` (as nvsEditCheck, or "line").
-bool nvsEditsParse(std::string const & text, std::vector<NvsEdit> & out, std::string & bad);
+// wrong, with what is wrong in `bad` (as nvsEditCheck, or "line"), or "memory" with no room for them.
+bool nvsEditsParse(const char * text, size_t size, std::vector<NvsEdit> & out, std::string & bad);
 
-// The pending changes of a saved copy (one per key, in the order made); empty if there are none.
-std::vector<NvsEdit> nvsEditsRead(std::string const & path);
+// The pending changes of a saved copy (one per key, in the order made); empty if there are none, or with no memory
+// for them (noRoom).
+std::vector<NvsEdit> nvsEditsRead(std::string const & path, bool * noRoom = nullptr);
 // Adds changes, replacing earlier ones of the same keys; false if the file cannot be written.
 bool nvsEditsAdd(std::string const & path, std::vector<NvsEdit> const & add);
 // Removes the pending change of a key, or all of them when key is empty (the file goes away).

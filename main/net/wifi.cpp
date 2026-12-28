@@ -159,8 +159,9 @@ static void join(std::string const & ssid, std::string const & password, bool wi
     joinPassword = password;
   }
   wifi_config_t c = {};
-  strlcpy((char *)c.sta.ssid, ssid.c_str(), sizeof(c.sta.ssid));
-  strlcpy((char *)c.sta.password, password.c_str(), sizeof(c.sta.password));
+  // a name of 32 bytes and a key of 64 hexadecimal digits fill their places, without a 0 at the end
+  memcpy(c.sta.ssid, ssid.data(), std::min(ssid.size(), sizeof(c.sta.ssid)));
+  memcpy(c.sta.password, password.data(), std::min(password.size(), sizeof(c.sta.password)));
   c.sta.threshold.authmode = WIFI_AUTH_OPEN;  // any security the network offers
   c.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;  // finds hidden networks too
   c.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;

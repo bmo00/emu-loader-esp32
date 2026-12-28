@@ -10,6 +10,12 @@
 // Bytes of a name: what FatFs takes (255), with room for that suffix
 constexpr size_t MAX_NAME = 255 - (sizeof(UPLOAD_SUFFIX) - 1);
 
+// Puts a file received (`part`, on the card) in the place of `path`, if there is one. The old one is kept aside
+// until the new one is in its place: a power cut in between is put right by replaceRecover() at the next start
+#define REPLACED_SUFFIX ".~old~"
+bool replaceFile(std::string const & part, std::string const & path);
+void replaceRecover();
+
 struct FileInfo {
   std::string path;
   uint32_t size;
@@ -21,8 +27,11 @@ struct FileInfo {
 // or hidden parts, more than 3 folders, characters FAT does not take. firmware: the name must
 // end in .bin or .zip.
 std::string firmwarePath(std::string const & relative, bool firmware);
+static_assert(sizeof(REPLACED_SUFFIX) <= sizeof(UPLOAD_SUFFIX), "MAX_NAME");
 // Files of an emulator, folders included, sorted by path; hidden and partial files are left out
-std::vector<FileInfo> listFirmwares(std::string const & emulator);
+// Up to MOST_FILES, and those that fit in memory: cut if there are more
+constexpr size_t MOST_FILES = 2000;
+std::vector<FileInfo> listFirmwares(std::string const & emulator, bool & cut);
 // The path of each of them, in the order of the card, with none kept in memory
 void eachFirmware(std::string const & emulator, std::function<void(std::string const &)> const & f);
 // Creates the folders of a path
@@ -62,6 +71,8 @@ private:
 };
 // What a folder holds, folders first, then by name (not case sensitive); false if it cannot be read
 bool sdList(std::string const & absolute, std::vector<SdEntry> & out);
+// Whether a path is a folder or something in it, by any of the names the card takes for it (capitals, short ones)
+bool sdInside(std::string const & path, std::string const & folder);
 // Deletes a file, or a folder with everything inside it; false if something stayed
 bool sdRemove(std::string const & absolute);
 // Creates the folders of a path on the card
@@ -70,6 +81,8 @@ bool sdMakeParents(std::string const & absolute);
 enum Content { CONTENT_OK, CONTENT_NOT_FIRMWARE, CONTENT_NO_BIN_IN_ZIP };
 // A .bin must be an app image (bare or merged); a .zip must hold a .bin the loader can read
 Content checkContent(std::string const & absolute, std::string const & name);
+// Whether a .bin, bare or merged, has the app it is for whole and undamaged: read to its end, a few seconds
+bool wholeImage(std::string const & path);
 
 // An app image as ESP-IDF builds it (header, segments, padding, SHA-256 appended), checked whole.
 struct AppInfo {

@@ -18,6 +18,7 @@
 #include "binfile.h"
 #include "charset.h"
 #include "emulators.h"
+#include "room.h"
 #include "store.h"
 #include "text.h"
 #include "versions.h"
@@ -103,8 +104,9 @@ static int hasNoSpiffs(Version const & v) {
   if (v.app()) return COMPAT_OK;  // the app alone: no partition table of its own
   BinFile f;
   if (!f.open(v.path, v.entry)) return f.unsupported ? COMPAT_UNREADABLE : -1;
+  if (f.size() > MAX_IMAGE) return COMPAT_UNREADABLE;  // bigger than any flash, or a zip that says so
   uint8_t e[32];
-  for (uint32_t o = 0x8000; o + 32 <= f.size(); o += 32) {
+  for (uint32_t i = 0, o = 0x8000; i < TABLE_ROWS && o + 32 <= f.size(); ++i, o += 32) {
     if (!f.read(o, e, 32)) return -1;
     if (e[0] != 0xAA || e[1] != 0x50) break;
     if (e[2] == 0x01 && e[3] == 0x82) return COMPAT_SPIFFS;
@@ -162,18 +164,15 @@ Problem problem(Version const & v) {
 static void loadCompatCache(std::vector<Emulator> & list) {
   FILE * f = fopen(CACHE, "rb");
   if (!f) return;
-  // the key of each version made once, not at every line of the cache (as loadFingerprints)
-  std::vector<std::pair<Version *, std::string>> refs;
-  for (auto & m : list)
-    for (auto & v : m.versions) refs.push_back({ &v, v.key() });
   std::string text(LISTING_LINE, 0);
   char * line = &text[0];
   while (fgets(line, LISTING_LINE, f)) {
     size_t length = strlen(line);
     while (length && (line[length - 1] == '\n' || line[length - 1] == '\r')) line[--length] = 0;
     if (length < 3 || line[0] < '0' || line[0] > '2') continue;
-    for (auto & r : refs)
-      if (r.second.size() == length - 2 && r.second == line + 2) r.first->compat = line[0] - '0';
+    for (auto & m : list)
+      for (auto & v : m.versions)
+        if (v.hasKey(line + 2, length - 2)) v.compat = line[0] - '0';
   }
   fclose(f);
 }
@@ -191,6 +190,13 @@ void saveCompatCache(std::vector<Emulator> const & list) {
   cacheDirty = false;
 }
 
+bool Version::hasKey(const char * text, size_t length) const {
+  if (entry.empty()) return length == path.size() && memcmp(text, path.data(), length) == 0;
+  size_t p = path.size();
+  return length == p + 1 + entry.size() && text[p] == '#' && memcmp(text + p + 1, entry.data(), entry.size()) == 0 &&
+         memcmp(text, path.data(), p) == 0;
+}
+
 bool Version::app() const {
   std::string const & n = entry.empty() ? path : entry;
   return endsWithNoCase(n, ".upg");
@@ -201,32 +207,64 @@ static bool hasDigit(std::string const & s) { return s.find_first_of("0123456789
 // The id of a version, "<emulator>/<file name>": it goes in the state record of the flash and names its
 // folder of settings, so it has a limit. A longer one keeps its start and ends in the CRC32 of the whole
 // name, so two long names that start alike are told apart. Empty if the emulator leaves no room for it.
+// The same with a name FAT does not take for a folder, as those inside a zip can be: '_' where it fails.
+static constexpr size_t MAX_ID = 63, MARK = 9;  // "~" and 8 digits
 static std::string versionId(std::string const & key, std::string const & stem) {
-  constexpr size_t MAX_ID = 63, MARK = 9;  // "~" and 8 digits
   std::string id = key + "/" + stem;
-  if (id.size() <= MAX_ID) return id;
+  bool good = fatName(stem) == stem;
+  if (id.size() <= MAX_ID && good) return id;
   if (key.size() + 1 + MARK >= MAX_ID) return "";
   std::string whole = toLower(stem);  // the card does not tell capitals apart either
   char mark[MARK + 1];
   snprintf(mark, sizeof(mark), "~%08x", (unsigned)crc32Update(0, whole.data(), whole.size()));
-  return utf8Cut(id, MAX_ID - MARK) + mark;
+  id = utf8Cut(id, MAX_ID - MARK);
+  return (good ? id : key + "/" + fatName(id.substr(key.size() + 1))) + mark;
 }
 
-// The names in a folder, with what stat() would tell of each one: FatFs has it in the same entry, and asked
-// for apart it looks for the name from the root of the card again
+std::string safeId(std::string const & id) {
+  size_t slash = id.find('/');
+  if (slash == std::string::npos) return id;
+  std::string key = id.substr(0, slash), stem = id.substr(slash + 1), good = fatName(stem);
+  if (good == stem) return id;
+  // one that was cut has its mark already, of the whole name
+  size_t mark = id.size() > MARK ? id.size() - MARK : 0;
+  if (id.size() > MAX_ID - 4 && id[mark] == '~' && strspn(id.c_str() + mark + 1, "0123456789abcdef") == MARK - 1)
+    return key + "/" + good;
+  return versionId(key, stem);
+}
+
+// What the catalogue takes, so that a card with thousands of files does not leave the board without memory
+static size_t keptFree = ROOM_SERVERS;
+static bool leftOut = false;
+void catalogKeepFree(size_t bytes) { keptFree = bytes; }
+bool catalogCut() { return leftOut; }
+
+static size_t mostImages() { return roomIsShort() ? CATALOG_NO_PSRAM : CATALOG_PSRAM; }
+static constexpr size_t MOST_FOLDERS = 200;  // in one folder
+
+static bool isImage(std::string const & name) {
+  return endsWithNoCase(name, ".bin") || endsWithNoCase(name, ".upg") || endsWithNoCase(name, ".zip");
+}
+
+// A folder of the card, one name at a time, with what stat() would tell of it: FatFs has it in the same entry, and
+// asked for apart it looks for the name from the root of the card again
 struct CardEntry {
   std::string name;
   bool folder;
   uint32_t size, time;
 };
 #ifdef ESP_PLATFORM
-static std::vector<CardEntry> cardEntries(std::string const & dir) {
-  std::vector<CardEntry> list;
-  FF_DIR d;
-  FILINFO f;
-  if (f_opendir(&d, ("0:" + dir.substr(sizeof(SD_ROOT) - 1)).c_str()) != FR_OK) return list;
-  while (f_readdir(&d, &f) == FR_OK && f.fname[0]) {
-    if (f.fname[0] == '.') continue;
+class CardFolder {
+public:
+  explicit CardFolder(std::string const & dir)
+      : open(f_opendir(&d, ("0:" + dir.substr(sizeof(SD_ROOT) - 1)).c_str()) == FR_OK) {}
+  ~CardFolder() {
+    if (open) f_closedir(&d);
+  }
+  bool next(CardEntry & e) {
+    do
+      if (!open || f_readdir(&d, &f) != FR_OK || !f.fname[0]) return false;
+    while (f.fname[0] == '.');
     struct tm t = {};
     t.tm_mday = f.fdate & 31;
     t.tm_mon = (f.fdate >> 5 & 15) - 1;
@@ -235,29 +273,78 @@ static std::vector<CardEntry> cardEntries(std::string const & dir) {
     t.tm_min = f.ftime >> 5 & 63;
     t.tm_hour = f.ftime >> 11;
     t.tm_isdst = -1;
-    list.push_back({ f.fname, (f.fattrib & AM_DIR) != 0, (uint32_t)f.fsize, (uint32_t)mktime(&t) });
+    e.name = f.fname;
+    e.folder = (f.fattrib & AM_DIR) != 0;
+    e.size = (uint32_t)f.fsize;
+    e.time = e.folder ? 0 : (uint32_t)mktime(&t);
+    return true;
   }
-  f_closedir(&d);
-  return list;
-}
+
+private:
+  FF_DIR d;
+  FILINFO f;
+  bool open;
+};
 #else
-static std::vector<CardEntry> cardEntries(std::string const & dir) {
-  std::vector<CardEntry> list;
-  DIR * d = opendir(dir.c_str());
-  if (!d) return list;
-  while (dirent * e = readdir(d)) {
-    struct stat st;
-    if (e->d_name[0] == '.' || stat((dir + "/" + e->d_name).c_str(), &st) != 0) continue;
-    list.push_back({ e->d_name, S_ISDIR(st.st_mode), (uint32_t)st.st_size, (uint32_t)st.st_mtime });
+class CardFolder {
+public:
+  explicit CardFolder(std::string const & dir) : path(dir), d(opendir(dir.c_str())) {}
+  ~CardFolder() {
+    if (d) closedir(d);
   }
-  closedir(d);
-  return list;
-}
+  bool next(CardEntry & e) {
+    while (dirent * n = d ? readdir(d) : nullptr) {
+      struct stat st;
+      if (n->d_name[0] == '.' || stat((path + "/" + n->d_name).c_str(), &st) != 0) continue;
+      e = { n->d_name, S_ISDIR(st.st_mode), (uint32_t)st.st_size, (uint32_t)st.st_mtime };
+      return true;
+    }
+    return false;
+  }
+
+private:
+  std::string path;
+  DIR * d;
+};
 #endif
 
+static void addFolder(std::vector<std::string> & folders, CardEntry & e) {
+  size_t text = e.name.size();
+  if (folders.size() >= MOST_FOLDERS || !addWithRoom(folders, std::move(e.name), keptFree, text)) leftOut = true;
+}
+
+// Where the images found in a folder go
+struct ScanTo {
+  Emulator & m;
+  size_t others;               // versions of the emulators before it
+  std::string const * wanted;  // only the one with this id, nullptr for all
+  mutable bool full = false;   // the versions are a heap with the oldest one at the front, and no more are added
+  ScanTo(Emulator & m, size_t others, std::string const * wanted) : m(m), others(others), wanted(wanted) {}
+};
+
+// A version found. Where there is no more room, the oldest one of its emulator gives it its place
+static void keep(ScanTo const & to, Version && v) {
+  static constexpr size_t FEW = 20;  // for each emulator, whatever the others have
+  std::vector<Version> & list = to.m.versions;
+  size_t most = mostImages(), text = v.id.size() + v.version.size() + v.path.size() + v.entry.size() + 64;
+  // no emulator takes all the room
+  if (!to.full && (list.size() < FEW || (list.size() < most * 2 / 3 && to.others + list.size() < most)) &&
+      addWithRoom(list, std::move(v), keptFree, text))
+    return;
+  leftOut = true;
+  if (list.empty()) return;
+  if (!to.full) std::make_heap(list.begin(), list.end(), newer);
+  to.full = true;
+  if (!newer(v, list.front())) return;
+  std::pop_heap(list.begin(), list.end(), newer);
+  list.back() = std::move(v);
+  std::push_heap(list.begin(), list.end(), newer);
+}
+
 // name: file name of the .bin or .upg; entry: its name inside the zip, empty for a plain file
-static void addVersion(Emulator & m, std::string const & path, std::string const & entry, std::string const & name,
-                       bool readable) {
+static void addVersion(ScanTo const & to, std::string const & path, std::string const & entry, std::string const & name,
+                       bool readable, uint32_t size, uint32_t time) {
+  Emulator & m = to.m;
   std::string stem = name.substr(0, name.size() - 4), named;
   bool upg = endsWithNoCase(name, ".upg");
   // an update file named after the jump it makes, firmware-1.4pr2-1.4pr3.upg: the version it
@@ -279,48 +366,46 @@ static void addVersion(Emulator & m, std::string const & path, std::string const
     }
   }
   std::string id = versionId(m.key, stem);
-  if (id.empty()) return;
+  if (id.empty() || (to.wanted && strcasecmp(id.c_str(), to.wanted->c_str()) != 0)) return;
   std::string version = named.empty() ? versionOfStem(m.key, stem) : named;
   // the id names the settings folder, so it must be unique
   for (auto const & v : m.versions)
     if (strcasecmp(v.id.c_str(), id.c_str()) == 0) return;
-  m.versions.push_back({ id, version, path, (signed char)versionKind(version),
-                         (signed char)(readable ? -1 : COMPAT_UNREADABLE), CHECK_PENDING, nullptr, entry, -1, 0, 0, 0,
-                         0 });
+  keep(to, { id, version, path, (signed char)versionKind(version), (signed char)(readable ? -1 : COMPAT_UNREADABLE),
+             CHECK_PENDING, nullptr, entry, -1, 0, 0, size, time });
 }
 
-static void addNames(Emulator & m, std::string const & path, std::string const & name) {
-  if (endsWithNoCase(name, ".bin") || endsWithNoCase(name, ".upg")) {
-    addVersion(m, path, "", name, true);
+static void addFile(ScanTo const & to, std::string const & path, std::string const & name, uint32_t size,
+                    uint32_t time) {
+  if (!endsWithNoCase(name, ".zip")) {
+    if (isImage(name)) addVersion(to, path, "", name, true, size, time);
     return;
   }
-  if (!endsWithNoCase(name, ".zip")) return;
-  std::vector<ZipEntry> entries;
-  if (!zipEntries(path, entries)) return;
-  for (auto const & e : entries) {
+  ZipDir zip;
+  if (!zip.open(path)) return;
+  for (ZipEntry e; zip.next(e);) {
     std::string base = e.name.substr(e.name.rfind('/') + 1);
     // entries the loader cannot decompress are listed as not compatible
-    if (endsWithNoCase(base, ".bin") || endsWithNoCase(base, ".upg"))
-      addVersion(m, path, e.name, base, zipSupported(e));
+    if (zipImage(e.name)) addVersion(to, path, e.name, base, zipSupported(e), size, time);
   }
 }
 
-static void addFile(Emulator & m, std::string const & path, std::string const & name, uint32_t size = 0,
-                    uint32_t time = 0) {
-  size_t first = m.versions.size();
-  addNames(m, path, name);
-  for (size_t i = first; i < m.versions.size(); ++i) {
-    m.versions[i].fileSize = size;
-    m.versions[i].fileTime = time;
+// The images of a folder; the folders in it, for later. Apart, so that its buffers are not in the stack of those
+static __attribute__((noinline)) void scanImages(ScanTo const & to, std::string const & dir,
+                                                 std::vector<std::string> * folders) {
+  CardFolder d(dir);
+  for (CardEntry e; d.next(e);) {
+    if (!e.folder)
+      addFile(to, dir + "/" + e.name, e.name, e.size, e.time);
+    else if (folders)
+      addFolder(*folders, e);
   }
 }
 
-static void scanDir(Emulator & m, std::string const & dir, int depth) {
-  std::vector<CardEntry> entries = cardEntries(dir);
-  for (auto const & e : entries)
-    if (!e.folder) addFile(m, dir + "/" + e.name, e.name, e.size, e.time);
-  for (auto const & e : entries)
-    if (e.folder && depth > 0) scanDir(m, dir + "/" + e.name, depth - 1);
+static void scanDir(ScanTo const & to, std::string const & dir, int depth) {
+  std::vector<std::string> folders;
+  scanImages(to, dir, depth > 0 ? &folders : nullptr);
+  for (auto const & f : folders) scanDir(to, dir + "/" + f, depth - 1);
 }
 
 int defaultVersion(Emulator const & e) {
@@ -331,19 +416,27 @@ int defaultVersion(Emulator const & e) {
 
 void sortByDate(std::vector<Version> & versions) {
   // newest first: from the oldest up, an undated version takes the date of the one under it
-  std::vector<std::pair<uint32_t, size_t>> order(versions.size());
+  typedef std::pair<uint32_t, uint32_t> Place;
+  std::vector<Place> order(versions.size());
   uint32_t carry = 0;
   for (size_t i = versions.size(); i-- > 0;) {
     if (versions[i].date) carry = versions[i].date;
-    order[i] = { carry, i };
+    order[i] = { carry, (uint32_t)i };
   }
-  std::stable_sort(
-      order.begin(), order.end(),
-      [](std::pair<uint32_t, size_t> const & a, std::pair<uint32_t, size_t> const & b) { return a.first > b.first; });
-  std::vector<Version> sorted;
-  sorted.reserve(versions.size());
-  for (auto const & o : order) sorted.push_back(std::move(versions[o.second]));
-  versions.swap(sorted);
+  std::sort(order.begin(), order.end(), [](Place const & a, Place const & b) {
+    return a.first != b.first ? a.first > b.first : a.second < b.second;  // the same date: as they were
+  });
+  // moved in place, one round of places after another: a second list of them did not fit without PSRAM
+  for (size_t i = 0; i < order.size(); ++i) {
+    size_t to = i;
+    while (order[to].second != i) {
+      size_t from = order[to].second;
+      std::swap(versions[to], versions[from]);
+      order[to].second = (uint32_t)to;
+      to = from;
+    }
+    order[to].second = (uint32_t)to;
+  }
 }
 
 Emulator scanFiles(std::string const & key, std::vector<ScanFile> const & files) {
@@ -353,30 +446,40 @@ Emulator scanFiles(std::string const & key, std::vector<ScanFile> const & files)
   m.key = key;
   m.title = k ? k->title : key;
   if (k) m.system = k->system, m.models = k->models;
-  m.versions.reserve(files.size());
-  for (auto const & f : files) addFile(m, f.path, f.path.substr(f.path.rfind('/') + 1), f.size, f.time);
+  ScanTo to(m, 0, nullptr);
+  for (auto const & f : files) addFile(to, f.path, f.path.substr(f.path.rfind('/') + 1), f.size, f.time);
   loadCompatCache(one);
   return std::move(m);
 }
 
 Emulator scanFile(std::string const & key, std::string const & path) { return scanFiles(key, { { path, 0, 0 } }); }
 
-std::vector<Emulator> scanCatalog(std::string const & only) {
+std::vector<Emulator> scanCatalog(std::string const & only, std::string const & id) {
   std::vector<Emulator> list;
+  leftOut = false;
+  size_t others = 0;
   for (const char * base : BASES) {
-    for (auto const & folder : cardEntries(base)) {
-      if (!folder.folder) continue;
-      std::string const & name = folder.name;
+    std::vector<std::string> folders;
+    {
+      CardFolder d(base);
+      for (CardEntry e; d.next(e);)
+        if (e.folder) addFolder(folders, e);
+    }
+    for (auto const & name : folders) {
       const EmulatorInfo * k = findEmulator(name);
       std::string key = k ? k->key : name;
       if (!only.empty() && key != only) continue;
       // the same emulator may be in several folders: one entry
       auto it = std::find_if(list.begin(), list.end(), [&](Emulator const & m) { return m.key == key; });
       if (it == list.end()) {
+        // a folder that is not of an emulator only takes room with an image in it
+        while (!list.empty() && list.back().versions.empty()) list.pop_back();
         list.push_back({ key, k ? k->title : name, k ? k->system : "", k ? k->models : "", {} });
         it = list.end() - 1;
       }
-      scanDir(*it, std::string(base) + "/" + name, 3);
+      size_t before = it->versions.size();
+      scanDir({ *it, others, id.empty() ? nullptr : &id }, std::string(base) + "/" + name, 3);
+      others += it->versions.size() - before;
     }
   }
   list.erase(std::remove_if(list.begin(), list.end(), [](Emulator const & m) { return m.versions.empty(); }),

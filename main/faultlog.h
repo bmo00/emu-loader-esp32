@@ -28,3 +28,6 @@ bool faultLoad(FaultInfo & out, std::string const & path = FAULT_FILE);
 // At start-up (where: "menu" or "wifi"): the fault that restarted the loader, if any, to the log and to
 // the card
 void faultAtStart(const char * where);
+// The two steps of that: the fault, once (false if there was none), and its place on the card
+bool faultTake(const char * where, FaultInfo & out);
+void faultKeep(FaultInfo const & f);

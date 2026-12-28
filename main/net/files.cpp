@@ -4,6 +4,7 @@
 #include <dirent.h>
 #include <functional>
 #include <memory>
+#include <new>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,12 +16,23 @@
 #include "cardfile.h"
 #include "catalog.h"
 #include "emulators.h"
+#include "room.h"
 #include "sha256.h"
 #include "text.h"
 
 #ifdef ESP_PLATFORM
 #include "ff.h"
+// after ff.h: they use its types
+#include "diskio.h"
+
+#include "fatsweep.h"
+#include "sdcard.h"
 #endif
+
+// A file on its way, or one being replaced
+static bool hiddenFile(std::string const & name) {
+  return endsWithNoCase(name, UPLOAD_SUFFIX) || endsWithNoCase(name, REPLACED_SUFFIX);
+}
 
 static bool knownEmulator(std::string const & e) {
   const EmulatorInfo * k = findEmulator(e);
@@ -37,7 +49,7 @@ std::string firmwarePath(std::string const & relative, bool firmware) {
       if (c < 32 || strchr("\\:*?\"<>|", c)) return "";
   }
   std::string const & name = parts.back();
-  if (endsWithNoCase(name, UPLOAD_SUFFIX)) return "";
+  if (hiddenFile(name)) return "";
   if (firmware && !endsWithNoCase(name, ".bin") && !endsWithNoCase(name, ".upg") && !endsWithNoCase(name, ".zip"))
     return "";
   return FIRMWARES_DIR "/" + relative;
@@ -63,16 +75,20 @@ static void walk(std::string const & dir, std::string const & rel, int depth,
 void eachFirmware(std::string const & emulator, std::function<void(std::string const &)> const & f) {
   if (!knownEmulator(emulator)) return;
   walk(FIRMWARES_DIR "/" + emulator, emulator, 0, [&](std::string const &, std::string const & r, struct stat const &) {
-    if (!endsWithNoCase(r, UPLOAD_SUFFIX)) f(r);
+    if (!hiddenFile(r)) f(r);
   });
 }
 
-std::vector<FileInfo> listFirmwares(std::string const & emulator) {
+std::vector<FileInfo> listFirmwares(std::string const & emulator, bool & cut) {
   std::vector<FileInfo> out;
+  cut = false;
   if (!knownEmulator(emulator)) return out;
   walk(FIRMWARES_DIR "/" + emulator, emulator, 0,
        [&](std::string const &, std::string const & r, struct stat const & st) {
-         if (!endsWithNoCase(r, UPLOAD_SUFFIX)) out.push_back({ r, (uint32_t)st.st_size, (int64_t)st.st_mtime });
+         if (hiddenFile(r)) return;
+         FileInfo f = { r, (uint32_t)st.st_size, (int64_t)st.st_mtime };
+         if (out.size() >= MOST_FILES || !addWithRoom(out, std::move(f), ROOM_SERVERS + 8192, r.size() + 16))
+           cut = true;
        });
   std::sort(out.begin(), out.end(), [](FileInfo const & a, FileInfo const & b) { return a.path < b.path; });
   return out;
@@ -128,7 +144,7 @@ std::string sdPath(std::string const & relative, bool write) {
     for (unsigned char c : p)
       if (c < 32 || strchr("\\:*?\"<>|", c)) return "";
   }
-  if (endsWithNoCase(parts.back(), UPLOAD_SUFFIX)) return "";
+  if (hiddenFile(parts.back())) return "";
   if (write && loaderFolder(parts[0])) return "";
   return SD_ROOT "/" + relative;
 }
@@ -149,7 +165,7 @@ bool SdDir::open(std::string const & absolute) {
 bool SdDir::next(SdEntry & e) {
   std::unique_ptr<FILINFO> info(new FILINFO);  // 300 bytes, out of the stack
   while (dir && f_readdir((FF_DIR *)dir, info.get()) == FR_OK && info->fname[0]) {
-    if (endsWithNoCase(info->fname, UPLOAD_SUFFIX)) continue;
+    if (hiddenFile(info->fname)) continue;
     struct tm t = {};
     t.tm_year = (info->fdate >> 9) + 80;
     t.tm_mon = ((info->fdate >> 5) & 15) - 1;
@@ -185,8 +201,7 @@ bool SdDir::next(SdEntry & e) {
   while (struct dirent * d = dir ? readdir((DIR *)dir) : nullptr) {
     e.name = d->d_name;
     struct stat st;
-    if (e.name == "." || e.name == ".." || endsWithNoCase(e.name, UPLOAD_SUFFIX) ||
-        stat((path + "/" + e.name).c_str(), &st) != 0)
+    if (e.name == "." || e.name == ".." || hiddenFile(e.name) || stat((path + "/" + e.name).c_str(), &st) != 0)
       continue;
     e.dir = S_ISDIR(st.st_mode);
     e.size = e.dir ? 0 : (uint32_t)st.st_size;
@@ -214,24 +229,172 @@ bool sdList(std::string const & absolute, std::vector<SdEntry> & out) {
   return true;
 }
 
-static bool removeTree(std::string const & absolute, int depth) {
+static __attribute__((noinline)) bool isFolder(std::string const & path) {
   struct stat st;
-  if (stat(absolute.c_str(), &st) != 0) return false;
-  if (!S_ISDIR(st.st_mode)) return remove(absolute.c_str()) == 0;
-  if (depth > 12) return false;
-  std::vector<SdEntry> inside;
-  bool ok = sdList(absolute, inside);
-  // partial uploads are not listed: they go too
-  if (DIR * d = opendir(absolute.c_str())) {
-    while (struct dirent * e = readdir(d))
-      if (endsWithNoCase(e->d_name, UPLOAD_SUFFIX)) inside.push_back({ e->d_name, false, 0, 0 });
-    closedir(d);
-  }
-  for (auto const & e : inside) ok = removeTree(absolute + "/" + e.name, depth + 1) && ok;
-  return rmdir(absolute.c_str()) == 0 && ok;
+  return stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
 }
 
-bool sdRemove(std::string const & absolute) { return removeTree(absolute, 0); }
+// A folder being emptied: its names one after another, partial uploads too, each deleted before the next. One pass:
+// starting it again for each file, or for a few, read all the deleted ones every time (fatsweep.h)
+#ifdef ESP_PLATFORM
+struct Emptying {
+  Emptying() { sdSkip(&gone); }
+  ~Emptying() { sdSkip(nullptr); }
+  FILINFO info;  // 300 bytes, one for all the levels
+  uint8_t sector[512];
+  DeletedSectors gone;
+};
+class Names {
+public:
+  explicit Names(Emptying & all) : all(all), sweep(all.gone) {}
+  bool open(std::string const & path) { return sweep.open(("0:" + path.substr(sizeof(SD_ROOT) - 1)).c_str()); }
+  const char * next() { return sweep.next(all.info, all.sector) ? all.info.fname : nullptr; }
+  void close() { sweep.close(); }
+
+private:
+  Emptying & all;
+  FatSweep sweep;
+};
+#else
+struct Emptying {};
+class Names {
+public:
+  explicit Names(Emptying &) {}
+  ~Names() { close(); }
+  bool open(std::string const & path) { return (dir = opendir(path.c_str())) != nullptr; }
+  const char * next() {
+    while (struct dirent * e = readdir(dir))
+      if (strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0) return e->d_name;
+    return nullptr;
+  }
+  void close() {
+    if (dir) closedir(dir);
+    dir = nullptr;
+  }
+
+private:
+  DIR * dir = nullptr;
+};
+#endif
+
+static bool removeTree(std::string & path, int depth, Emptying & all);
+
+// What is in a folder; `some`: whether any of it was deleted. The folder is closed by then
+static __attribute__((noinline)) void removeInside(std::string & path, int depth, Emptying & all, bool & some) {
+  some = false;
+  std::unique_ptr<Names> names(new (std::nothrow) Names(all));
+  if (!names || !names->open(path)) return;
+  const size_t length = path.size();
+  while (const char * name = names->next()) {
+    path += '/';
+    path += name;
+    if (removeTree(path, depth + 1, all)) some = true;
+    path.resize(length);
+  }
+}
+
+// path: the same text for all the levels, for the stack
+static bool removeTree(std::string & path, int depth, Emptying & all) {
+  if (remove(path.c_str()) == 0) return true;  // a file, or an empty folder: it is looked for once
+  if (depth > 12 || !isFolder(path)) return false;
+  for (bool some = true; some;) {
+    removeInside(path, depth, all, some);
+    if (rmdir(path.c_str()) == 0) return true;
+  }
+  return false;
+}
+
+bool sdRemove(std::string const & absolute) {
+  std::string path = absolute;
+  if (remove(path.c_str()) == 0) return true;
+  std::unique_ptr<Emptying> all(new (std::nothrow) Emptying);
+  return all && removeTree(path, 0, *all);
+}
+
+#ifdef ESP_PLATFORM
+// The last name of a path as the card has it
+static bool storedName(std::string const & path, std::string & name) {
+  std::unique_ptr<FILINFO> info(new (std::nothrow) FILINFO);
+  if (!info || f_stat(("0:" + path.substr(sizeof(SD_ROOT) - 1)).c_str(), info.get()) != FR_OK) return false;
+  name = info->fname;
+  return true;
+}
+#endif
+
+bool sdInside(std::string const & path, std::string const & folder) {
+  size_t end = 0;
+  for (char c : folder)
+    if (c == '/') end = path.find('/', end) == std::string::npos ? std::string::npos : path.find('/', end) + 1;
+  if (end == std::string::npos) return false;  // fewer folders
+  end = path.find('/', end);
+  std::string start = path.substr(0, end);  // as many of them as `folder`
+  if (strcasecmp(start.c_str(), folder.c_str()) == 0) return true;
+#ifdef ESP_PLATFORM
+  for (size_t a = sizeof(SD_ROOT), b = a; a != std::string::npos;) {
+    a = start.find('/', a);
+    b = folder.find('/', b);
+    std::string one, other;
+    if (!storedName(start.substr(0, a), one) || !storedName(folder.substr(0, b), other) || one != other) return false;
+    if (a != std::string::npos) ++a, ++b;
+  }
+  return true;
+#else
+  struct stat a, b;
+  return stat(start.c_str(), &a) == 0 && stat(folder.c_str(), &b) == 0 && a.st_ino == b.st_ino && a.st_dev == b.st_dev;
+#endif
+}
+
+// The replacement being done: the file received and its place, a line each
+#define REPLACING LOADER_DIR "/replace.pending"
+
+static bool there(std::string const & path) {
+  struct stat st;
+  return stat(path.c_str(), &st) == 0;
+}
+
+// Ends a replacement: the old file is aside, and the new one is in its place or was going to be
+static bool replaceEnd(std::string const & part, std::string const & path) {
+  std::string old = path + REPLACED_SUFFIX;
+  bool ok = rename(part.c_str(), path.c_str()) == 0;
+  if (there(path))
+    remove(old.c_str());
+  else
+    rename(old.c_str(), path.c_str());
+  return ok;
+}
+
+bool replaceFile(std::string const & part, std::string const & path) {
+  if (!there(path)) return rename(part.c_str(), path.c_str()) == 0;
+  if (FILE * f = fopen(REPLACING, "wb")) {
+    fprintf(f, "%s\n%s\n", part.c_str(), path.c_str());
+    fclose(f);
+  }
+  std::string old = path + REPLACED_SUFFIX;
+  remove(old.c_str());
+  bool ok = rename(path.c_str(), old.c_str()) == 0 && replaceEnd(part, path);
+  remove(REPLACING);
+  return ok;
+}
+
+void replaceRecover() {
+  std::string part, path;
+  FILE * f = fopen(REPLACING, "rb");
+  if (!f) return;
+  std::string * line = &part;
+  for (int c; line && (c = fgetc(f)) != EOF && part.size() + path.size() < 4096;)
+    if (c == '\n')
+      line = line == &part ? &path : nullptr;
+    else
+      *line += (char)c;
+  fclose(f);
+  if (!line && there(path + REPLACED_SUFFIX)) {  // both lines are there
+    if (!there(path))
+      replaceEnd(part, path);
+    else
+      remove((path + REPLACED_SUFFIX).c_str());
+  }
+  remove(REPLACING);
+}
 
 bool sdMakeParents(std::string const & absolute) {
   for (size_t at = sizeof(SD_ROOT); (at = absolute.find('/', at)) != std::string::npos; ++at) {
@@ -247,11 +410,11 @@ bool sdMakeParents(std::string const & absolute) {
 
 Content checkContent(std::string const & absolute, std::string const & name) {
   if (endsWithNoCase(name, ".zip")) {
-    std::vector<ZipEntry> entries;
-    if (!zipEntries(absolute, entries)) return CONTENT_NOT_FIRMWARE;
-    for (auto const & e : entries)
-      if (zipSupported(e) && (endsWithNoCase(e.name, ".bin") || endsWithNoCase(e.name, ".upg"))) return CONTENT_OK;
-    return CONTENT_NO_BIN_IN_ZIP;
+    ZipDir zip;
+    if (!zip.open(absolute)) return CONTENT_NOT_FIRMWARE;
+    bool image = false;
+    for (ZipEntry e; zip.next(e);) image = image || (zipSupported(e) && zipImage(e.name));
+    return !zip.whole() ? CONTENT_NOT_FIRMWARE : image ? CONTENT_OK : CONTENT_NO_BIN_IN_ZIP;
   }
   uint8_t head[4] = { 0 }, boot[1] = { 0 }, table[2] = { 0 };
   FILE * f = fopen(absolute.c_str(), "rb");
@@ -296,41 +459,73 @@ std::string jsonString(std::string const & s) {
   return out + "\"";
 }
 
+// Whether the app image that starts at `start` is all in the file: its segments, the checksum at their end and, when
+// its header says so, the SHA-256 after it. length: what it takes
+static bool wholeApp(CardFile & f, uint32_t start, uint32_t & length) {
+  uint8_t h[24];
+  const uint32_t size = std::max(0L, f.size());
+  if (!f.read(start, h, sizeof(h)) || h[0] != 0xE9 || h[1] == 0 || h[1] > 16 || h[23] > 1) return false;
+  uint32_t from[16], to[16], pos = start + sizeof(h);  // the data of each segment
+  for (int i = 0; i < h[1]; ++i) {
+    uint32_t seg[2];
+    if (!f.read(pos, seg, 8) || seg[1] > size) return false;
+    from[i] = pos + 8;
+    pos = to[i] = from[i] + seg[1];
+    if (pos >= size) return false;
+  }
+  // the checksum is the last byte of a line of 16
+  const uint32_t end = start + ((pos - start) / 16 + 1) * 16;
+  length = end - start + (h[23] ? 32 : 0);
+  if (start + length > size) return false;
+  // not in the stack: that of the web server is small. In whole sectors, which is how the card is fastest
+  const uint32_t BUF = 4096;
+  std::unique_ptr<uint8_t, void (*)(void *)> buffer(cardBuffer(BUF), free);
+  uint8_t * buf = buffer.get();
+  if (!buf) return false;
+  Sha256 sha;
+  uint8_t sum = 0xEF, want[32], got[32];
+  for (uint32_t at = start; at < end;) {
+    uint32_t n = std::min(BUF, end - at);
+    if (!f.read(at, buf, n)) return false;
+    if (h[23]) sha.update(buf, n);
+    for (int i = 0; i < h[1]; ++i)
+      for (uint32_t p = std::max(at, from[i]), last = std::min(at + n, to[i]); p < last; ++p) sum ^= buf[p - at];
+    at += n;
+    if (at == end && sum != buf[n - 1]) return false;
+  }
+  if (!h[23]) return true;
+  sha.final(got);
+  return f.read(end, want, 32) && memcmp(got, want, 32) == 0;
+}
+
+bool wholeImage(std::string const & path) {
+  CardFile f(path);
+  uint8_t e[32] = { 0 };
+  uint32_t length;
+  if (!f.read(0, e, 1)) return false;
+  if (e[0] == 0xE9) return wholeApp(f, 0, length);
+  // merged: the first app of its partition table, past the places left empty (0xFF). What is around it is not checked
+  for (uint32_t at = 0x8000; at < 0x8000 + TABLE_ROWS * 32 && f.read(at, e, 32) && e[0] == 0xAA && e[1] == 0x50;
+       at += 32)
+    if (e[2] == 0) {
+      uint32_t app;
+      memcpy(&app, e + 4, 4);
+      if (!f.read(app, e, 1)) return false;  // cut before it
+      if (e[0] != 0xFF) return wholeApp(f, app, length);
+    }
+  return false;
+}
+
 bool checkApp(std::string const & path, AppInfo & info) {
   CardFile f(path);
-  if (!f.isOpen()) return false;
   uint8_t h[24 + 8 + 80];  // image header, first segment header, start of the app description
-  bool ok = f.read(0, h, sizeof(h)) && h[0] == 0xE9 && h[1] > 0 && h[1] <= 16 && h[23] == 1;
   uint32_t magic;
+  if (!f.read(0, h, sizeof(h))) return false;
   memcpy(&magic, h + 32, 4);
-  ok = ok && magic == 0xABCD5432;  // ESP_APP_DESC_MAGIC_WORD
-  uint32_t pos = 24;
-  for (int i = 0; ok && i < h[1]; ++i) {
-    uint32_t seg[2];
-    ok = f.read(pos, seg, 8) && seg[1] < 0x400000;
-    pos += 8 + seg[1];
-  }
-  // checksum byte at the end of a 16 byte boundary, then the digest
-  uint32_t length = (pos / 16 + 1) * 16 + 32;
-  Sha256 sha;
-  // the web server task has a small stack: the buffer is reserved only while it runs
-  const uint32_t BUF = 4096;
-  uint8_t *buf = cardBuffer(BUF), want[32], got[32];
-  ok = ok && buf;
-  for (uint32_t done = 0; ok && done < length - 32;) {
-    uint32_t n = std::min<uint32_t>(BUF, length - 32 - done);
-    ok = f.read(done, buf, n);
-    sha.update(buf, n);
-    done += n;
-  }
-  free(buf);
-  ok = ok && f.read(length - 32, want, 32);
-  if (!ok) return false;
-  sha.final(got);
-  if (memcmp(got, want, 32) != 0) return false;
+  // ESP_APP_DESC_MAGIC_WORD, and an image with its SHA-256
+  if (magic != 0xABCD5432 || h[23] != 1 || !wholeApp(f, 0, info.length)) return false;
   info.version = std::string((const char *)h + 32 + 16, strnlen((const char *)h + 32 + 16, 32));
   info.project = std::string((const char *)h + 32 + 48, strnlen((const char *)h + 32 + 48, 32));
-  info.length = length;
   return true;
 }
 

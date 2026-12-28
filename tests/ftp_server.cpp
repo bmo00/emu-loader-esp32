@@ -31,6 +31,7 @@ struct Host : FtpHost {
   void working(NStr, std::string const &, uint32_t, uint32_t) override { sample(); }
   void event(NStr, std::string const &) override {}
   void imageReceived(std::string const &, std::string const &) override {}
+  void changed(std::string const & path) override { printf("changed: %s\n", path.c_str()); }
   void log(std::string const & s) override { printf("log: %s\n", s.c_str()); }
   std::mutex card;
 };

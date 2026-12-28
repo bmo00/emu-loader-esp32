@@ -16,6 +16,7 @@
 #include "config.h"
 #include "input.h"
 #include "layout.h"
+#include "logger.h"
 #include "net_i18n.h"
 #include "sdcard.h"
 #include "stats.h"
@@ -299,7 +300,7 @@ bool Screen::resume(fabgl::PS2Controller * p) {
   return true;
 }
 
-void Screen::setMode(VideoMode m, int centerX, int centerY) {
+bool Screen::setMode(VideoMode m, int centerX, int centerY) {
   mode = m;
   crtShown = isCrtMode(m);
   fabgl::VGABaseController::compositeSync = compositeSync && crtShown;  // patches/fabgl-composite-sync.patch
@@ -307,8 +308,14 @@ void Screen::setMode(VideoMode m, int centerX, int centerY) {
   place(centerX, centerY, col, row);
   fabgl::VGABaseController::viewPortCol = col;  // patches/fabgl-viewport-position.patch
   fabgl::VGABaseController::viewPortRow = row;
+  // the picture gets other memory, and there may be less than the first time
+  bool paused = capturePause();
   vga.setResolution(VIDEO_SIGNAL[m].modeline, VIDEO_SIGNAL[m].w, VIDEO_SIGNAL[m].h);
+  captureResume(paused);
   clear();
+  int lines = vga.getViewPortHeight();
+  if (lines < VIDEO_SIGNAL[m].h) LOG("video: memory for %d lines of %d", lines, VIDEO_SIGNAL[m].h);
+  return lines >= VIDEO_SIGNAL[m].h;
 }
 
 // In the CRT modes center_x / center_y move the 320x240 layout over the 384x288 points of the signal.
@@ -413,8 +420,8 @@ void Screen::strip(int x, int y, int w, std::string const & utf8, int shift, RGB
   if (!period) return;
   uint8_t fg = rawPixel(vga, color), bg = rawPixel(vga, background);
   for (int row = 0; row < font.height; ++row) {
-    uint8_t * line = vga.getScanline(oy + y + row);
-    for (int i = 0; i < w; ++i) {
+    uint8_t * line = lineAt(y + row);
+    for (int i = 0; line && i < w; ++i) {
       int p = ((shift + i) % period + period) % period;
       uint8_t bits = font.data[(uint8_t)s[p / font.width] * font.height + row];
       line[(ox + x + i) ^ 2] = bits & (0x80 >> (p % font.width)) ? fg : bg;  // pixels go in pairs swapped
@@ -482,8 +489,8 @@ void Screen::image(int x, int y, Image const & img, bool opaque, int scale) {
       if (!(v >> 6) && !opaque) continue;  // alpha 0: transparent
       uint8_t px = v >> 6 ? raw[v & 63] : raw[0];
       for (int dy = 0; dy < scale; ++dy) {
-        uint8_t * line = (uint8_t *)vga.getScanline(oy + y + row * scale + dy);
-        for (int dx = 0; dx < scale; ++dx) line[(ox + x + col * scale + dx) ^ 2] = px;
+        uint8_t * line = lineAt(y + row * scale + dy);
+        for (int dx = 0; line && dx < scale; ++dx) line[(ox + x + col * scale + dx) ^ 2] = px;
       }
     }
   }
@@ -588,8 +595,8 @@ void Screen::pixels(int x, int y, int w, int h, const uint8_t * px, bool opaque)
   RGB888 b = ink(BLACK);
   uint8_t back = vga.createRawPixel(RGB222(b.R >> 6, b.G >> 6, b.B >> 6));
   for (int row = 0; row < h; ++row) {
-    uint8_t * line = (uint8_t *)vga.getScanline(oy + y + row);
-    for (int col = 0; col < w; ++col) {
+    uint8_t * line = lineAt(y + row);
+    for (int col = 0; line && col < w; ++col) {
       uint8_t v = px[row * w + col];
       if (v >> 6)
         line[(ox + x + col) ^ 2] = raw[v & 63];
@@ -661,33 +668,9 @@ const char * Screen::keyed(const char * text) {
 }
 
 int Screen::wrapped(int y, std::string const & s, RGB888 color, int lines, int chars) {
-  // pieces end after a space, '/', '.', '_' or '-'; a line takes whole pieces while they fit
-  std::string rest = s;
-  int used = 0;
-  while (!rest.empty() && used < lines) {
-    std::string l = latin1(rest);
-    size_t take = l.size();
-    if (take > (size_t)chars) {
-      take = 0;
-      for (size_t i = 0; i < (size_t)chars; ++i)
-        if (strchr(" /._-", l[i])) take = i + 1;
-      if (!take) take = chars;
-      if (used == lines - 1) take = chars;  // the last line: as much as fits
-    }
-    // back from Latin-1 positions to UTF-8 ones
-    size_t at = 0;
-    for (size_t k = 0; k < take && at < rest.size(); ++k) do
-        ++at;
-      while (at < rest.size() && (rest[at] & 0xC0) == 0x80);
-    std::string piece = rest.substr(0, at);
-    rest = rest.substr(at);
-    if (used == lines - 1 && !rest.empty())  // does not fit: the end is cut
-      piece = piece.substr(0, piece.size() - std::min<size_t>(piece.size(), 3)) + "...";
-    while (!piece.empty() && piece.back() == ' ') piece.pop_back();
-    centered(160, y + used * 10, piece, color, true);
-    ++used;
-  }
-  return used;
+  std::vector<std::string> rows = wrapText(s, lines, chars);
+  for (size_t i = 0; i < rows.size(); ++i) centered(160, y + i * 10, rows[i], color, true);
+  return rows.size();
 }
 
 void Screen::bar(int x, int y, int w, int h, int percent, int & drawn) {

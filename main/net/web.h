@@ -72,4 +72,5 @@ bool webFingerprints();  // false: nothing to read
 // With the menu using the card too: called before (true) and after the card is mounted again; false if it cannot be
 void webHoldMenu(bool (*hold)(bool));
 void webEvent(NStr what, std::string const & name);
+void webCardChanged(std::string const & path);  // a file written, renamed or deleted: loader.ini is looked at
 void webWorking(NStr doing, std::string const & name, uint32_t done, uint32_t total);

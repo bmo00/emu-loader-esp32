@@ -60,6 +60,7 @@ static SemaphoreHandle_t menuCard;  // held by the menu while it may be using th
 struct NetSteps : SwapUi {
   void step(Str s, std::string const & detail) override { net->ui.step(translate(s), detail); }
   const char * translate(Str s) override { return textOf(s, net->config.lang); }
+  Lang language() override { return net->config.lang; }
   void progress(int percent) override { net->ui.progress(percent); }
   bool confirmCopy(std::string const &) override { return true; }
   bool confirmReplace(std::vector<std::string> const &) override { return true; }
@@ -125,11 +126,16 @@ static bool chooseNetwork() {
       if (!net->ui.input(netTextOf(N_NAME_PROMPT, net->ui.lang), ssid, 32, false, keyboard) || ssid.empty()) continue;
     } else {
       ssid = found[c].ssid;
+      if (!iniTextOk(ssid)) {  // it would write other settings in loader.ini
+        net->ui.message(N_NAME_LINES, RED);
+        waitKey();
+        continue;
+      }
       open = found[c].open;
     }
     if (ssid == net->config.wifiSsid) password = net->config.wifiPassword;
     if (!open &&
-        !net->ui.input(format(netTextOf(N_PASS_PROMPT, net->ui.lang), ssid.c_str()), password, 63, true, keyboard))
+        !net->ui.input(format(netTextOf(N_PASS_PROMPT, net->ui.lang), ssid.c_str()), password, 64, true, keyboard))
       continue;
     net->config.wifiSsid = ssid;
     net->config.wifiPassword = open ? "" : password;
@@ -317,6 +323,7 @@ void networkMain() {
   if (board.zxKeyboard || board.mcpKeyboard)
     zxStart(PS2.keyboard(), board.zxKeyboard ? ZX_SHIFT_REGISTER : ZX_MCP23017);
   if (!sdMount(CARD_KHZ)) restartToMenu();  // the loader asks for the card
+  replaceRecover();
   net->config.load();
   if (net->config.unread) restartToMenu();
   net->config.movePasswords();
@@ -330,6 +337,9 @@ void networkMain() {
   net->ui.keyboard = inputKeyboard();
   net->ui.lang = net->config.lang;
   setTheme(net->config.theme);
+  if (!net->config.videoAuto)
+    starts.picture(net->config.video, net->config.centerX, net->config.centerY, net->config.compositeSync,
+                   net->config.lang);
   net->ui.wifiFor(net->config);
   net->ui.wifi.state[Screen::WifiSteps::CARD] = STEP_WORKING;
   if (!resumed) {
@@ -638,6 +648,7 @@ static bool run(BoardInfo const & board, bool running) {
   uint32_t serial = ~0u;
   WifiStatus last;
   int64_t redraw = 0, statsAt = 0, spaceAt = 0;
+  int64_t wellAt = esp_timer_get_time() / 1000 + STARTED_MS;  // starts.h
   PS2.keyboard()->emptyVirtualKeyQueue();
   for (;;) {
     WifiStatus w = wifiStatus();
@@ -646,6 +657,10 @@ static bool run(BoardInfo const & board, bool running) {
       logMemoryPeak("WiFi mode running");
       webCardSpace();
       spaceAt = esp_timer_get_time() / 1000 + 2000;
+    }
+    if (wellAt && esp_timer_get_time() / 1000 >= wellAt) {
+      starts.well();
+      wellAt = 0;
     }
     bool reading = webFingerprints();
     if (followBluetooth()) full = true;

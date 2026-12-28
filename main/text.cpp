@@ -21,14 +21,14 @@ bool endsWithNoCase(std::string const & s, const char * end) {
   return s.size() >= n && strcasecmp(s.c_str() + s.size() - n, end) == 0;
 }
 
-std::vector<std::string> split(std::string const & s, char separator, bool trimParts) {
+std::vector<std::string> split(std::string const & s, char separator, bool trimParts, size_t most) {
   std::vector<std::string> parts;
   size_t from = 0;
   for (;;) {
     size_t at = s.find(separator, from);
     std::string part = s.substr(from, at == std::string::npos ? std::string::npos : at - from);
     parts.push_back(trimParts ? trim(part) : part);
-    if (at == std::string::npos) return parts;
+    if (at == std::string::npos || parts.size() >= most) return parts;
     from = at + 1;
   }
 }

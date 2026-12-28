@@ -7,6 +7,7 @@
 #include "miniz.h"  // the copy of ESP-IDF, also compiled into the firmware (main/CMakeLists.txt)
 
 #include "charset.h"
+#include "text.h"
 
 // Memory for unzipping: PSRAM where there is one (16 KB and more go there by themselves, the 15 KB of
 // the state would stay in the internal RAM)
@@ -41,53 +42,77 @@ long zipEnd(FILE * f, long size, uint8_t eocd[22]) {
   return -1;
 }
 
-bool zipEntries(std::string const & path, std::vector<ZipEntry> & entries) {
-  entries.clear();
+// Longest name kept of an entry: those of FAT, with folders. One with a longer name is passed over
+static constexpr uint32_t MAX_ENTRY_NAME = 1000;
+
+bool ZipDir::open(std::string const & path) {
+  uint8_t e[22];
   FILE * f = fopen(path.c_str(), "rb");
   if (!f) return false;
-  bool ok = false;
-  uint8_t e[22];
   long size = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
-  if (size >= 22 && zipEnd(f, size, e) >= 0) {
-    uint32_t count = u16(e + 10), dirSize = u32(e + 12), dirStart = u32(e + 16);
-    if (dirStart <= (uint32_t)size && dirSize <= (uint32_t)size - dirStart && count <= MAX_ZIP_ENTRIES) {
-      uint8_t * dir = (uint8_t *)malloc(dirSize ? dirSize : 1);
-      if (dir && fseek(f, dirStart, SEEK_SET) == 0 && fread(dir, 1, dirSize, f) == dirSize) {
-        ok = true;
-        uint32_t p = 0;
-        for (uint32_t n = 0; n < count && ok; ++n) {
-          if (p + 46 > dirSize || u32(dir + p) != 0x02014b50) {
-            ok = false;
-            break;
-          }
-          uint16_t nameLength = u16(dir + p + 28), extra = u16(dir + p + 30), comment = u16(dir + p + 32);
-          if (p + 46 + nameLength > dirSize) {
-            ok = false;
-            break;
-          }
-          ZipEntry z;
-          z.flags = u16(dir + p + 8);
-          z.method = u16(dir + p + 10);
-          z.crc = u32(dir + p + 16);
-          z.compressed = u32(dir + p + 20);
-          z.size = u32(dir + p + 24);
-          z.localHeader = u32(dir + p + 42);
-          z.name = zipName(std::string((const char *)dir + p + 46, nameLength), z.flags & 0x800);
-          entries.push_back(z);
-          p += 46 + nameLength + extra + comment;
-        }
-      }
-      free(dir);
-    }
-  }
+  bool ok = size >= 22 && zipEnd(f, size, e) >= 0;
   fclose(f);
-  if (!ok) entries.clear();
-  return ok;
+  if (!ok) return false;
+  uint32_t dirSize = u32(e + 12);
+  left = u16(e + 10);
+  at = u32(e + 16);
+  if (at > (uint32_t)size || dirSize > (uint32_t)size - at || left > MAX_ZIP_ENTRIES) return false;
+  end = at + dirSize;
+  file = path;
+  good = true;
+  return resume();
+}
+
+bool ZipDir::resume() {
+  if (!f) f = fopen(file.c_str(), "rb");
+  good = good && f && fseek(f, at, SEEK_SET) == 0;
+  return good;
+}
+
+void ZipDir::pause() {
+  if (f) fclose(f);
+  f = nullptr;
+}
+
+bool ZipDir::next(ZipEntry & z) {
+  while (good && left) {
+    uint8_t h[46];
+    if (end - at < 46 || fread(h, 1, 46, f) != 46 || u32(h) != 0x02014b50) break;
+    uint32_t nameLength = u16(h + 28), rest = u16(h + 30) + u16(h + 32);
+    if (nameLength > end - at - 46) break;
+    bool keep = nameLength <= MAX_ENTRY_NAME;
+    std::string name(keep ? nameLength : 0, 0);
+    if (keep && nameLength && fread(&name[0], 1, nameLength, f) != nameLength) break;
+    at += 46 + nameLength + rest;
+    --left;
+    if (at > end) at = end;  // as before: the last one can say that it has more than there is
+    if ((rest || !keep) && fseek(f, at, SEEK_SET) != 0) break;
+    if (!keep) continue;
+    z.flags = u16(h + 8);
+    z.method = u16(h + 10);
+    z.crc = u32(h + 16);
+    z.compressed = u32(h + 20);
+    z.size = u32(h + 24);
+    z.localHeader = u32(h + 42);
+    z.name = zipName(name, z.flags & 0x800);
+    return true;
+  }
+  if (left) good = false;
+  return false;
 }
 
 bool zipSupported(ZipEntry const & e) {
   // no encryption, no ZIP64 (sizes of 0xFFFFFFFF)
   return (e.method == 0 || e.method == 8) && !(e.flags & 1) && e.size != 0xFFFFFFFFu && e.compressed != 0xFFFFFFFFu;
+}
+
+bool zipJunk(std::string const & entry) {
+  size_t base = entry.rfind('/') + 1;  // 0 without folders
+  return (base < entry.size() && entry[base] == '.') || ("/" + entry).find("/__MACOSX/") != std::string::npos;
+}
+
+bool zipImage(std::string const & entry) {
+  return (endsWithNoCase(entry, ".bin") || endsWithNoCase(entry, ".upg")) && !zipJunk(entry);
 }
 
 struct BinFile::Inflate {
@@ -108,7 +133,12 @@ struct BinFile::Inflate {
 
 bool inflateText(const uint8_t * data, size_t n, size_t size, std::string & text) {
   tinfl_decompressor * state = (tinfl_decompressor *)unzipMemory(sizeof(tinfl_decompressor));
-  if (!state) return false;
+  void * room = state ? malloc(size + 64) : nullptr;  // a `new` that fails restarts the board
+  free(room);
+  if (!room) {
+    free(state);
+    return false;
+  }
   text.resize(size);
   tinfl_init(state);
   uint8_t * out = (uint8_t *)&text[0];
@@ -132,37 +162,40 @@ bool BinFile::open(std::string const & path, std::string const & entry) {
     start = 0;
     return true;
   }
-  std::vector<ZipEntry> entries;
-  if (!zipEntries(path, entries)) {
-    close();
-    return false;
-  }
-  for (auto const & e : entries) {
-    if (e.name != entry) continue;
-    if (!zipSupported(e)) {
-      unsupported = true;
-      break;
-    }
-    // the data follows the local header, whose name and extra field lengths may differ
-    uint8_t h[30];
-    if (!file.read(e.localHeader, h, 30) || u32(h) != 0x04034b50) break;
-    start = e.localHeader + 30 + u16(h + 26) + u16(h + 28);
-    length = e.size;
-    compressed = e.compressed;
-    deflated = e.method == 8;
-    if (deflated) {
-      void * memory = unzipMemory(sizeof(Inflate));
-      z = memory ? new (memory) Inflate : nullptr;
-      if (!z || !z->window || !z->input) {
-        noMemory = true;
-        break;
-      }
-    }
-    if (deflated) restart();
-    return true;
-  }
+  if (openEntry(path, entry)) return true;
   close();
   return false;
+}
+
+bool BinFile::openEntry(std::string const & path, std::string const & entry) {
+  ZipEntry e;
+  {
+    ZipDir dir;
+    if (!dir.open(path)) return false;
+    do
+      if (!dir.next(e)) return false;
+    while (e.name != entry);
+  }
+  if (!zipSupported(e)) {
+    unsupported = true;
+    return false;
+  }
+  // the data follows the local header, whose name and extra field lengths may differ
+  uint8_t h[30];
+  if (!file.read(e.localHeader, h, 30) || u32(h) != 0x04034b50) return false;
+  start = e.localHeader + 30 + u16(h + 26) + u16(h + 28);
+  length = e.size;
+  compressed = e.compressed;
+  deflated = e.method == 8;
+  if (!deflated) return true;
+  void * memory = unzipMemory(sizeof(Inflate));
+  z = memory ? new (memory) Inflate : nullptr;
+  if (!z || !z->window || !z->input) {
+    noMemory = true;
+    return false;
+  }
+  restart();
+  return true;
 }
 
 void BinFile::close() {
@@ -242,4 +275,99 @@ bool BinFile::read(uint32_t offset, void * out, uint32_t n) {
     n -= take;
   }
   return true;
+}
+
+// The header of the image, the one of its first segment and the start of the description of the app
+static constexpr uint32_t APP_HEAD = 24 + 8 + 80;
+
+static std::string projectOf(const uint8_t * head, uint32_t n) {
+  if (n < APP_HEAD || u32(head + 32) != 0xABCD5432) return "";  // ESP_APP_DESC_MAGIC_WORD
+  const char * name = (const char *)head + 32 + 48;
+  return std::string(name, strnlen(name, 32));
+}
+
+std::string appProject(BinFile & f, uint32_t start) {
+  uint8_t head[APP_HEAD];
+  return f.read(start, head, sizeof(head)) ? projectOf(head, sizeof(head)) : "";
+}
+
+static AppFault checkAppAt(BinFile & f, uint32_t start, AppPlace & app, bool checksum) {
+  if (start >= f.size()) return APP_BAD;
+  const uint64_t size = f.size();
+  uint8_t head[APP_HEAD];
+  const uint32_t n = size - start < APP_HEAD ? (uint32_t)(size - start) : APP_HEAD;
+  if (n < 32 || !f.read(start, head, n) || head[0] != 0xE9 || head[1] == 0 || head[1] > 16) return APP_BAD;
+  if (u16(head + 12) != 0) return APP_OTHER_CHIP;  // ESP_CHIP_ID_ESP32
+  // without memory for it the checksum is left for when it is flashed, which checks everything
+  static constexpr uint32_t PIECE = 4096;
+  uint8_t * buf = checksum ? cardBuffer(PIECE) : nullptr;
+  uint8_t sum = 0xEF;
+  uint64_t pos = (uint64_t)start + 24;
+  bool ok = true;
+  for (int i = 0; ok && i < head[1]; ++i) {
+    uint8_t segment[8];
+    if (i == 0)
+      memcpy(segment, head + 24, 8);
+    else if (pos + 8 > size || !f.read((uint32_t)pos, segment, 8)) {
+      ok = false;
+      break;
+    }
+    pos += 8;
+    const uint64_t end = pos + u32(segment + 4);
+    if (!(ok = end < size)) break;
+    if (buf) {
+      if (i == 0)  // what was read with the header, so as not to go back
+        for (; pos < start + n && pos < end; ++pos) sum ^= head[pos - start];
+      while (ok && pos < end) {
+        uint32_t piece = PIECE - (uint32_t)pos % 512;  // then whole sectors
+        if (piece > end - pos) piece = (uint32_t)(end - pos);
+        ok = f.read((uint32_t)pos, buf, piece);
+        for (uint32_t k = 0; ok && k < piece; ++k) sum ^= buf[k];
+        pos += piece;
+      }
+    }
+    pos = end;
+  }
+  // the checksum is the last byte of a line of 16
+  const uint64_t end = start + ((pos - start) / 16 + 1) * 16;
+  ok = ok && end + (head[23] ? 32 : 0) <= size;
+  uint8_t want;
+  if (ok && buf) ok = f.read((uint32_t)end - 1, &want, 1) && want == sum;
+  free(buf);
+  if (!ok) return APP_BAD;
+  app.start = start;
+  app.length = (uint32_t)(end - start) + (head[23] ? 32 : 0);
+  app.project = projectOf(head, n);
+  return APP_GOOD;
+}
+
+// Where the app starts: 0, or the place the table of a merged image says
+static bool appStart(BinFile & f, uint32_t & start) {
+  start = 0;
+  if (f.size() > MAX_IMAGE) return false;
+  uint32_t places[8];
+  int count = 0;
+  uint8_t e[32];
+  for (uint32_t i = 0, o = 0x8000; i < TABLE_ROWS && o + 32 <= f.size(); ++i, o += 32) {
+    if (!f.read(o, e, 32) || e[0] != 0xAA || e[1] != 0x50) break;
+    if (e[2] == 0 && count < 8) places[count++] = u32(e + 4);
+  }
+  if (!count) return true;
+  // merged: the first one, past the places left empty (0xFF)
+  for (int i = 0; i < count; ++i) {
+    uint8_t first;
+    if (!f.read(start = places[i], &first, 1)) return false;
+    if (first != 0xFF) return true;
+  }
+  return false;
+}
+
+AppFault findApp(BinFile & f, AppPlace & app, bool checksum) {
+  uint32_t start;
+  return appStart(f, start) ? checkAppAt(f, start, app, checksum) : APP_BAD;
+}
+
+std::string imageProject(BinFile & f) {
+  uint32_t start;
+  return appStart(f, start) ? appProject(f, start) : "";
 }

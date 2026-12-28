@@ -7,7 +7,10 @@
 ;  - One option per line: name=value. Names are not case sensitive.
 ;  - Everything after ';' or '#' is a comment. Comments are kept when the
 ;    loader saves its settings. Except in wifi_ssid, wifi_password,
-;    ap_password, ftp_user and ftp_password: their value is everything after the '=', ';' and '#' included.
+;    ap_password, ftp_user and ftp_password: their value is everything after the '=', ';' and '#' included,
+;    and the spaces too, as a name or a password may start or end in one. With a space before the '='
+;    (wifi_ssid = MyNet) the spaces round the value are not part of it.
+;  - Where the values are 0 and 1, also no/yes, off/on and false/true.
 ;  - Missing options take their default value. Invalid values are ignored
 ;    (the default is used) and numbers out of range are clamped.
 ;  - The loader itself writes: video (V key, keys at power on, mode search),
@@ -99,7 +102,8 @@ log=0
 ; The number can be used instead of the name. "vga" means vga400_60 and "crt"
 ; means crt384. The V key opens the list of modes.
 ; auto: try the modes one by one until ENTER is pressed on one that shows (also
-; on the first start without loader.ini, or holding V at power on).
+; on the first start without loader.ini, or holding V at power on). After three
+; rounds without a key the loader goes on in vga400_60, and leaves auto here.
 ; Default: auto
 video=auto
 
@@ -234,7 +238,7 @@ ps2_port2=auto
 ; Default: empty (the list of networks is shown)
 wifi_ssid=
 
-; Password of that network. The one typed on the screen is not written here: it is
+; Password of that network, or its key of 64 hexadecimal digits. The one typed on the screen is not written here: it is
 ; kept in the flash of the board. To keep it in this file instead, where anyone
 ; with the card or the web page can read it, remove the ';' and write it after '='.
 ; Default: the one in the flash

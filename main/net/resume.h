@@ -15,6 +15,15 @@ inline bool parseContentRange(std::string const & value, uint32_t & first, uint3
   return true;
 }
 
+// What is wrong with the end of an answer, "" when nothing is. bytes: of the file, so far; length: those it has, 0 when
+// the server did not say; complete: the client got all it was told of (the last piece of an answer in pieces, or
+// the bytes of Content-Length). An answer without a length and not in pieces has no end that can be known: it is cut
+// too, as is one gone quiet
+inline std::string cutAt(uint32_t bytes, uint32_t length, bool complete) {
+  if (complete && (!length || bytes >= length)) return "";
+  return "cut at " + std::to_string(bytes) + (length ? " of " + std::to_string(length) : "");
+}
+
 // Whether what failed (the error and the HTTP status of httpsGet) can work a moment later
 inline bool worthRetry(std::string const & error, int status) {
   auto starts = [&](std::string const & what) { return error.compare(0, what.size(), what) == 0; };

@@ -16,3 +16,6 @@ void captureLock(std::function<void()> lock, std::function<void()> unlock);
 void captureRequest(const char * from);
 // Waits for a screenshot being taken to end, and takes no more: before the picture stops (a restart)
 void captureEnd();
+// The same around a change of the picture, whose memory is another one: then they can be taken again
+bool capturePause();
+void captureResume(bool paused);

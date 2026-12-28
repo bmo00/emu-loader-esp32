@@ -43,9 +43,9 @@ public:
 // Without PSRAM: closes that connection for its memory. Only with a TlsMemory in hand
 void httpsDrop();
 
-// The newest releases of "owner/repo"
-bool githubReleases(std::string const & repo, int count, std::vector<Release> & out, HttpsStats & stats,
-                    std::string & error);
+// The newest releases of "owner/repo", with the files that `keep` takes
+bool githubReleases(std::string const & repo, int count, AssetFilter const & keep, std::vector<Release> & out,
+                    HttpsStats & stats, std::string & error);
 
 // The memory of TLS, before the first connection (once, when the WiFi mode starts): PSRAM where there
 // is one; without it, its input buffer is kept now, in one piece, before the rest of the WiFi mode

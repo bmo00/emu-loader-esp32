@@ -1183,6 +1183,13 @@
           'Nessun file. Si possono caricare qui o scaricare in Novità.',
           'Aucun fichier. Ils peuvent être envoyés ici ou téléchargés dans Nouveautés.',
         ],
+        toomany: [
+          'There are more files than the board can list: some are not shown.',
+          'Hay más ficheros de los que la placa puede listar: algunos no se muestran.',
+          'Há mais ficheiros do que a placa pode listar: alguns não são mostrados.',
+          'Ci sono più file di quanti la scheda possa elencare: alcuni non sono mostrati.',
+          'Il y a plus de fichiers que la carte ne peut en lister : certains ne sont pas affichés.',
+        ],
         nomatch: ['Nothing matches', 'Nada coincide', 'Nada coincide', 'Nessun risultato', 'Aucun résultat'],
         inzip: [
           '%1 versions inside',
@@ -2318,6 +2325,7 @@
         emu = '',
         emulators = [],
         files = [],
+        filesCut = false,
         last = null,
         scan = null,
         settings = null,
@@ -3173,8 +3181,11 @@
       async function list() {
         if (!emu) return;
         const want = emu;
-        files = await api('GET', '/api/list?emu=' + enc(emu), 30000);
+        const all = await api('GET', '/api/list?emu=' + enc(emu), 30000);
         if (want !== emu) return;
+        // the last one may say that there are more, too many for the memory of the board
+        files = all.filter(f => !f.cut);
+        filesCut = files.length < all.length;
         folderSelect();
         draw();
         fitDraw();
@@ -3294,6 +3305,7 @@
         const where = el('span', tr('lwhere') + ' ');
         for (let o = 1; o < ORIGINS.length; o++)
           where.append(originMark(o), ' ' + ORIGINS[o] + (o < ORIGINS.length - 1 ? ', ' : ''));
+        if (filesCut) leg.append(el('b', tr('toomany')), el('br'));
         leg.append(marks, el('br'), where);
       }
       $('search').oninput = draw;
@@ -3660,7 +3672,7 @@
           m.classList.remove('open');
           if (!(await ask(x.dir ? tr('q_deldir', x.name) : tr('sure', x.name), path, tr('del'), null, true))) return;
           try {
-            await api('POST', '/api/sd?op=delete&path=' + enc(path), 300000);
+            await api('POST', '/api/sd?op=delete&path=' + enc(path), 900000);
             toast(tr('deleted', x.name));
           } catch (e) {
             toast(tr('error') + ': ' + e.message, true);
@@ -4550,17 +4562,22 @@
               let input;
               // a password is not sent by the board: only whether there is one
               const typed = typeof options === 'string';
+              // what the board has: at first, and again when a change could not be saved
+              const showSaved = () => {
+                if (input.type === 'checkbox') input.checked = settings[key] === 1;
+                else if (typed && options !== 'text') input.value = settings[key] ? '********' : '';
+                else input.value = String(settings[key]);
+              };
               if (typed) {
-                const value = options === 'text' ? settings[key] : settings[key] ? '********' : '';
-                input = el('input', null, null, { id, type: options, value, maxLength: 63, autocomplete: 'off' });
+                input = el('input', null, null, { id, type: options, maxLength: 63, autocomplete: 'off' });
                 input.onfocus = () => input.select();
               } else if (options) {
                 input = el('select', null, null, { id });
                 for (const [v, t] of options) input.append(el('option', t, null, { value: v }));
                 if (![...input.options].some(o => o.value === String(settings[key])))
                   input.append(el('option', String(settings[key]), null, { value: String(settings[key]) }));
-                input.value = String(settings[key]);
-              } else input = el('input', null, null, { id, type: 'checkbox', checked: settings[key] === 1 });
+              } else input = el('input', null, null, { id, type: 'checkbox' });
+              showSaved();
               // sharing Bluetooth needs PSRAM: every emulator with Bluetooth needs it
               const noPsram = key === 'bluetooth_share' && last && last.psram === 0;
               // WiFi behind the menu: PSRAM and a chip of revision 3, as the board says
@@ -4592,6 +4609,7 @@
                   }
                 } catch (e) {
                   toast(tr('error') + ': ' + e.message, true);
+                  showSaved();
                 }
               };
               r.append(label, input);

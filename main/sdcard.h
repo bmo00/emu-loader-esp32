@@ -35,4 +35,11 @@ bool sdFits(uint64_t bytes);
 // that file had, which may be in the middle of a full zone.
 void sdFindFree();
 
+// Takes the read-only attribute away from a file, which cannot be deleted nor written with it
+void sdWritable(const char * path);
+
+// While a folder is emptied: its sectors that are read no more (fatsweep.h); null at the end
+class DeletedSectors;
+void sdSkip(DeletedSectors * known);
+
 uint64_t sdCapacity();  // bytes of the card mounted, 0 if none   // GPIO the card answered on, -1 if it never did

@@ -6,6 +6,7 @@
 #include "catalog.h"
 #include "config.h"
 #include "layout.h"
+#include "net/net_i18n.h"
 #include "screen.h"
 #include "swap.h"
 
@@ -53,11 +54,16 @@ public:
 
   void step(Str s, std::string const & detail = "") override;
   const char * translate(Str s) override { return tr(s); }
+  Lang language() override { return lang; }
   void progress(int percent) override;
   bool confirmCopy(std::string const & fromId) override;
   bool confirm(Str question) override;
   bool confirmReplace(std::vector<std::string> const & names) override;
   void notice(Str s) override;
+  void notice(NStr s);              // one of the WiFi mode (net_i18n.h)
+  void notSaved(Config const & c);  // loader.ini could not be saved, and why
+  // The loader did not start several times in a row (starts.h); why: of the last one, for a report
+  void startFailed(std::string const & why);
 
   Filter filter = FILTER_ALL;
   bool videoSync = true;  // checkbox of the video screen
@@ -72,6 +78,7 @@ public:
   std::string pinned;  // version shown whatever the filter says (default= in loader.ini)
 
 private:
+  void noticeText(const char * text);
   void chooseRom(int slot);  // the explorer of the card
   bool yesNo();
   void icon(int x, int y, int kind, RGB888 color);

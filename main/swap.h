@@ -13,6 +13,7 @@ struct SwapUi {
   // A step, with a line under it saying what it works on
   virtual void step(Str s, std::string const & detail = "") = 0;
   virtual const char * translate(Str s) = 0;  // in the language of the screen
+  virtual Lang language() = 0;
   virtual void progress(int percent) = 0;
   // Asks whether the settings of another version must be copied
   virtual bool confirmCopy(std::string const & fromId) = 0;

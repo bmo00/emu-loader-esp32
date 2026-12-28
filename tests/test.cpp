@@ -24,6 +24,7 @@
 #include "customrom.h"
 #include "emulators.h"
 #include "fatfree.h"
+#include "fatsweep.h"
 #include "faultlog.h"
 #include "files.h"
 #include "fingerprint.h"
@@ -39,11 +40,15 @@
 #include "pad.h"
 #include "releases.h"
 #include "resume.h"
+#include "room.h"
 #include "secret.h"
 #include "sha256.h"
 #include "slots.h"
 #include "slotstate.h"
+#include "starts.h"
 #include "store.h"
+#include "themes.h"
+#include "updateskip.h"
 #include "versions.h"
 #include "video.h"
 #include "zipedit.h"
@@ -95,6 +100,60 @@ static void files(std::string const & dir, const char * prefix, const char * lis
   std::stringstream in(list);
   std::string v;
   while (std::getline(in, v, '|')) write(dir + "/" + prefix + v + ".bin", "x");
+}
+
+// the heap taken, at the end of this file
+static long heapHeld();
+static void heapStart();
+static long heapTaken(long start);
+
+// Cards with more images than fit in the memory of the board: the newest ones are listed
+static void testManyImages() {
+  std::string dir = SD_ROOT "/.loader/firmwares/many";
+  mkdir(dir.c_str(), 0777);
+  int made = 0;
+  for (int count : { 150, 500, 2000 }) {
+    for (; made < count; ++made) {
+      write(dir + "/MANY.1." + std::to_string(made) + ".bin", "x");
+      write(dir + "/MANY.1." + std::to_string(made) + ".txt", "x");  // the others do not take a place
+    }
+    for (bool psram : { true, false }) {
+      roomTest() = psram ? nullptr : +[](size_t, size_t) { return true; };
+      long before = heapHeld();
+      std::vector<Emulator> list = scanCatalog("many");
+      long took = heapHeld() - before;
+      size_t most = psram ? CATALOG_PSRAM : CATALOG_NO_PSRAM;
+      size_t want = std::min<size_t>(count, most * 2 / 3);
+      printf("  %d images%s: %d listed, %d KB\n", count, psram ? "" : " without PSRAM",
+             list.empty() ? 0 : (int)list[0].versions.size(), (int)(took / 1024));
+      CHECK(list.size() == 1 && list[0].versions.size() == want && catalogCut() == (want < (size_t)count));
+      CHECK(list[0].versions[0].version == "1." + std::to_string(count - 1));
+      CHECK(list[0].versions.back().version == "1." + std::to_string(count - want));
+    }
+  }
+  // memory for 40 images and no more: stopped there, and the others of the card have their place too
+  static int left;
+  left = 200;
+  roomTest() = [](size_t bytes, size_t) { return bytes < 4096 && --left > 0; };
+  std::vector<Emulator> list = scanCatalog();
+  CHECK(catalogCut() && !list.empty());
+  // the list of the web page has every file
+  std::string moved = SD_ROOT "/.loader/firmwares/mspx/many";
+  rename(dir.c_str(), moved.c_str());
+  bool cut = false;
+  left = 0;
+  CHECK(listFirmwares("mspx", cut).empty() && cut);
+  roomTest() = nullptr;
+  CHECK(listFirmwares("mspx", cut).size() == 2000 && cut);
+  rename(moved.c_str(), dir.c_str());
+  // one asked for by its id is found whatever its place
+  roomTest() = [](size_t, size_t) { return true; };
+  list = scanCatalog("many", "many/MANY.1.3");
+  CHECK(list.size() == 1 && list[0].versions.size() == 1 && list[0].versions[0].version == "1.3" && !catalogCut());
+  roomTest() = nullptr;
+  for (int i = 0; i < made; ++i)
+    for (const char * end : { ".bin", ".txt" }) remove((dir + "/MANY.1." + std::to_string(i) + end).c_str());
+  rmdir(dir.c_str());
 }
 
 static void testCatalog() {
@@ -174,6 +233,35 @@ static void testCatalog() {
     remove((emu + start + "uno.bin").c_str());
     remove((emu + start + "dos.bin").c_str());
     remove((emu + "/espectrum/" + exact + ".bin").c_str());
+  }
+  // names FAT does not take, as a zip can have them: an id that can be a folder, one for each
+  {
+    CHECK(fatName("ESPectrum 1.4 ñ (1).x ") == "ESPectrum 1.4 ñ (1).x " && fatName("a:b?") == "a_b_");
+    CHECK(fatName("a\x7F\n\xFF\xC3") == "a____" && fatName("\xED\xA0\x80") == "___" && fatName("..") == ".._");
+    std::string zips = ZIPS;
+    std::string from = zips + "/names.zip", to = emu + "/espectrum/names.zip";
+    write(to, read(from));
+    std::vector<Emulator> more = scanCatalog();
+    std::vector<std::string> ids;
+    for (auto const & v : more[0].versions)
+      if (v.path == to) {
+        ids.push_back(v.id);
+        std::string stem = v.id.substr(v.id.find('/') + 1);
+        CHECK(fatName(stem) == stem && v.id.size() <= 63);
+        // what an earlier loader left in the flash gives the same one
+        std::string base = v.entry.substr(v.entry.rfind('/') + 1);
+        std::string old = "espectrum/" + base.substr(0, base.size() - 4);
+        if (old.size() <= 63)
+          CHECK(safeId(old) == v.id);
+        else
+          CHECK(safeId(utf8Cut(old, 54) + v.id.substr(v.id.size() - 9)) == v.id);
+        CHECK(safeId(v.id) == v.id);
+      }
+    std::sort(ids.begin(), ids.end());
+    // one of the six starts with a dot: hidden
+    CHECK(ids.size() == 5 && std::unique(ids.begin(), ids.end()) == ids.end());
+    CHECK(safeId("espectrum/ESPectrum.1.5 .x.") == "espectrum/ESPectrum.1.5 .x." && safeId("") == "");
+    remove(to.c_str());
   }
   remove((emu + "/espectrum/Patreon/1.5.pr3/firmware.upg").c_str());
   rmdir((emu + "/espectrum/Patreon/1.5.pr3").c_str());
@@ -345,6 +433,108 @@ static void testConfigUnread() {
   CHECK(!c.save() && read(ini) == before);  // nor when the card answers again
   c.load();
   CHECK(!c.unread && c.lang == LANG_ES && c.wifiSsid == "home" && c.save());
+  remove(ini.c_str());
+}
+
+// loader.ini replaced from the web page or by FTP: a save from before it does not bring the old settings back
+static void testConfigReplaced() {
+  const std::string ini = SD_ROOT "/loader.ini";
+  auto has = [&](const char * s) { return read(ini).find(s) != std::string::npos; };
+  write(ini, "language=es\nautoboot=5\nwifi_ssid=Home\nlog=1\n");
+  Config c;
+  c.load();
+  c.readPasswords();
+  write(ini, "; new\nlanguage=fr ; mine\nautoboot=9\nwifi_ssid=Cafe\nwifi_password=theirs12\n");
+  iniReplaced();
+  c.theme = 1;
+  CHECK(c.save() && has("; new\nlanguage=fr ; mine\nautoboot=9\nwifi_ssid=Cafe\nwifi_password=theirs12\n"));
+  CHECK(has((std::string("theme=") + THEME_KEYS[1] + "\n").c_str()) && !has("log=") && !has("filter="));
+  // changed again, and back to what it was at first
+  c.autoboot = 7;
+  CHECK(c.save() && has("\nautoboot=7\n") && has("language=fr ; mine\n"));
+  c.autoboot = 5;
+  CHECK(c.save() && has("\nautoboot=5\n"));
+  // another network typed: its password goes with it
+  c.wifiSsid = "Office";
+  c.wifiPassword = "typed123";
+  c.keepPasswords();
+  CHECK(c.save() && has("\nwifi_ssid=Office\n") && !has("theirs12"));
+  // a copy goes on with the same, and one read again is as always
+  Config copy = c;
+  copy.lang = LANG_IT;
+  CHECK(copy.save() && has("language=it\n") && !has("filter="));
+  Config again;
+  again.load();
+  CHECK(again.lang == LANG_IT && again.autoboot == 5 && again.save() && has("filter=all\n"));
+  // deleted: made again as in a first start, with what is changed
+  remove(ini.c_str());
+  iniReplaced();
+  again.autoboot = 8;
+  CHECK(again.save() && has("\nautoboot=8\n") && has("\nlanguage=en\n") && !has("Office") && has("; "));
+  remove(ini.c_str());
+}
+
+// A loader.ini made elsewhere: other ends of line, the mark of UTF-8, long lines, UTF-16
+static void testConfigFormats() {
+  const std::string ini = SD_ROOT "/loader.ini";
+  auto load = [&](std::string const & text) {
+    write(ini, text);
+    Config c;
+    c.load();
+    return c;
+  };
+  auto starts = [&](std::string const & text) { return read(ini).compare(0, text.size(), text) == 0; };
+  // each line keeps its end, and the ones changed get the usual one
+  Config c = load("; mine\r\nlanguage=es\r\n\r\nother=1\r\n");
+  CHECK(c.lang == LANG_ES && c.save() && starts("; mine\r\nlanguage=es\n\r\nother=1\r\nauto"));
+  c = load("; mine\rlanguage=fr\rwifi_ssid=a b \rlog=1");
+  CHECK(!c.unread && c.lang == LANG_FR && c.wifiSsid == "a b " && c.log && c.save());
+  CHECK(starts("; mine\rlanguage=fr\nwifi_ssid=a b \nlog=1"));
+  c = load("\xEF\xBB\xBFlanguage=it\nautoboot=7");
+  CHECK(c.lang == LANG_IT && c.autoboot == 7 && c.save() && starts("\xEF\xBB\xBFlanguage=it\nautoboot=7\n"));
+  // the piece read at once ends between \r and \n, or in any other place
+  for (int n = 240; n < 262; ++n) {
+    std::string text = ";" + std::string(n, 'x') + "\r\nautoboot=9\r\n\rlanguage=pt\n";
+    c = load(text);
+    CHECK(c.autoboot == 9 && c.lang == LANG_PT && c.save() && read(ini).compare(0, n + 3, text, 0, n + 3) == 0);
+  }
+  // long lines: not held, and not changed. Many of them
+  for (size_t n : { 2046, 2047, 2048, 5000, 200000 }) {
+    std::string longLine = "; " + std::string(n - 2, 'y'), junk = "junk=" + std::string(n, 'z'),
+                text = "autoboot=4 " + longLine + "\nlog=1\n" + junk + "\r\n" + longLine + "\nlanguage=es\n" + longLine;
+    write(ini, text);
+    long before = heapHeld();
+    heapStart();
+    Config l;
+    l.load();
+    bool saved = l.autoboot == 4 && l.log && l.lang == LANG_ES && l.save();
+    long took = heapTaken(before);
+    std::string after = read(ini);
+    CHECK(saved && took < 24 * 1024);
+    CHECK(after.find(junk + "\r\n" + longLine + "\nlanguage=es\n" + longLine + "\n") != std::string::npos);
+    l.autoboot = 8;
+    Config again;
+    CHECK(l.save());
+    again.load();
+    CHECK(again.autoboot == 8 && l.save() && l.save());
+    size_t size = read(ini).size();
+    CHECK(l.save() && read(ini).size() == size);
+  }
+  // not a text: the default settings, and the file is not touched
+  std::string utf16 = "\xFF\xFE", big = "\xFE\xFF", zeros;
+  for (char ch : std::string("language=es\r\nautoboot=0\r\n")) {
+    utf16 += std::string(1, ch) + '\0';
+    big += std::string(1, '\0') + ch;
+  }
+  zeros = "language=es\n" + std::string(1, '\0') + "autoboot=0\n";
+  for (auto const & text : { utf16, big, zeros, utf16.substr(2), std::string(1100000, 'a') }) {
+    c = load(text);
+    CHECK(c.unread && c.notText && !c.created && c.lang == LANG_EN && c.autoboot == 3 && !c.save());
+    CHECK(read(ini) == text);
+    // nor by a loader that read another one before it came
+    Config was;
+    CHECK(!was.save() && read(ini) == text && !exists(SD_ROOT "/loader.tmp"));
+  }
   remove(ini.c_str());
 }
 
@@ -1491,6 +1681,14 @@ static void testCardFile() {
   remove(path.c_str());
 }
 
+static bool zipEntries(std::string const & zip, std::vector<ZipEntry> & entries) {
+  entries.clear();
+  ZipDir dir;
+  if (!dir.open(zip)) return false;
+  for (ZipEntry e; dir.next(e);) entries.push_back(e);
+  return dir.whole();
+}
+
 static void testZip() {
   std::string dir = ZIPS, data = read(dir + "/image.bin"), other = read(dir + "/other.bin");
   std::vector<ZipEntry> entries;
@@ -1614,12 +1812,74 @@ static void testFiles() {
   CHECK(firmwarePath("mspx/" + std::string(MAX_NAME - 3, 'x') + ".bin", true).empty());
   CHECK(MAX_NAME + strlen(UPLOAD_SUFFIX) == 255);
 
+  const std::string S = SD_ROOT;
+  // a file replaced; a power cut at each step, and the next start
+  {
+    std::string to = S + "/x.txt", part = to + UPLOAD_SUFFIX, old = to + REPLACED_SUFFIX,
+                note = LOADER_DIR "/replace.pending";
+    auto state = [&](const char * now, const char * aside, const char * arrived, bool pending) {
+      for (auto const & f : { to, old, part, note }) remove(f.c_str());
+      if (now) write(to, now);
+      if (aside) write(old, aside);
+      if (arrived) write(part, arrived);
+      if (pending) write(note, part + "\n" + to + "\n");
+      replaceRecover();
+      std::string left = exists(to) ? read(to) : "none";
+      CHECK(!exists(old) && !exists(note));
+      return left;
+    };
+    CHECK(state("old", nullptr, "new", true) == "old");
+    CHECK(state(nullptr, "old", "new", true) == "new" && !exists(part));
+    CHECK(state("new", "old", nullptr, true) == "new");
+    CHECK(state(nullptr, "old", nullptr, true) == "old");  // the new one could not be put in its place
+    CHECK(state("new", nullptr, nullptr, true) == "new" && state("new", nullptr, nullptr, false) == "new");
+    write(note, part);  // cut while it was written
+    replaceRecover();
+    CHECK(read(to) == "new" && !exists(note));
+    write(part, "newer");
+    CHECK(replaceFile(part, to) && read(to) == "newer" && !exists(part) && !exists(old) && !exists(note));
+    CHECK(!replaceFile(part, to) && read(to) == "newer" && !exists(old) && !exists(note));
+    remove(to.c_str());
+    write(part, "first");
+    CHECK(replaceFile(part, to) && read(to) == "first" && !exists(part));
+    CHECK(sdPath("x.txt" REPLACED_SUFFIX, false).empty());
+    remove(to.c_str());
+  }
+  // a folder with thousands of files, some of them in the way
+  {
+    std::string big = S + "/big", deep = big;
+    mkdir(big.c_str(), 0777);
+    for (int i = 0; i < 2000; ++i) write(big + "/" + std::to_string(i) + (i % 7 ? "" : UPLOAD_SUFFIX), "x");
+    for (int i = 0; i < 8; ++i) mkdir((deep += "/d").c_str(), 0777);
+    write(deep + "/end", "x");
+    long held = heapHeld();
+    heapStart();
+    bool gone = sdRemove(big);
+    CHECK(gone && !exists(big) && heapTaken(held) < 48 * 1024);
+    deep = big;  // too deep: what is there stays, and the rest goes
+    mkdir(big.c_str(), 0777);
+    for (int i = 0; i < 40; ++i) write(big + "/" + std::to_string(i), "x");
+    for (int i = 0; i < 14; ++i) mkdir((deep += "/d").c_str(), 0777);
+    CHECK(!sdRemove(big) && exists(deep) && !exists(big + "/0") && !exists(big + "/39"));
+    CHECK(sdRemove(big + "/d/d/d") && sdRemove(big) && !exists(big));
+  }
+  // a folder into itself, with the names FAT takes for the same
+  mkdir((S + "/Mis Juegos").c_str(), 0777);
+  mkdir((S + "/Mis Juegos/A").c_str(), 0777);
+  CHECK(sdInside(S + "/Mis Juegos/A/b", S + "/Mis Juegos") && sdInside(S + "/MIS juegos/x", S + "/Mis Juegos"));
+  CHECK(sdInside(S + "/Mis Juegos", S + "/Mis Juegos") && sdInside(S + "/mis juegos/a/x/y", S + "/Mis Juegos/A"));
+  CHECK(!sdInside(S + "/Mis Juegos 2/x", S + "/Mis Juegos") && !sdInside(S + "/Mis Juegos", S + "/Mis Juegos/A"));
+  CHECK(!sdInside(S + "/A/Mis Juegos", S + "/Mis Juegos") && !sdInside(S + "/new", S + "/Mis Juegos"));
+  sdRemove(S + "/Mis Juegos");
+
   std::string p = firmwarePath("cpcesp/new/deep/x.bin", true);
   CHECK(makeParents(p));
   write(p, std::string("\xE9\x04\x02\x20", 4) + std::string(300, 'x'));
   CHECK(checkContent(p, "x.bin") == CONTENT_OK);
   write(p + UPLOAD_SUFFIX, "partial");
-  std::vector<FileInfo> l = listFirmwares("cpcesp");
+  bool cut = true;
+  std::vector<FileInfo> l = listFirmwares("cpcesp", cut);
+  CHECK(!cut);
   bool seen = false, partial = false;
   for (auto const & i : l) {
     seen |= i.path == "cpcesp/new/deep/x.bin" && i.size == 304;
@@ -1664,6 +1924,16 @@ static void testFiles() {
   };
   app += segment(desc) + segment(std::string(1000, 'x'));
   app += std::string((app.size() / 16 + 1) * 16 - app.size(), 0);
+  auto checksum = [](std::string const & a) {
+    uint8_t sum = 0xEF;
+    for (size_t at = 24, i = 0; i < 2; ++i) {
+      uint32_t n;
+      memcpy(&n, &a[at + 4], 4);
+      for (at += 8; n; --n) sum ^= (uint8_t)a[at++];
+    }
+    return (char)sum;
+  };
+  app.back() = checksum(app);
   Sha256 sh;
   uint8_t dg[32];
   sh.update(app.data(), app.size());
@@ -1673,9 +1943,44 @@ static void testFiles() {
   write(ap, image + std::string(500, (char)0xFF));  // padded, as when read back from flash
   AppInfo ai;
   CHECK(checkApp(ap, ai) && ai.project == "loader-network" && ai.version == "1.2.3" && ai.length == image.size());
+  // the same check for what is downloaded without a SHA-256: the app alone, or the whole flash
+  CHECK(wholeImage(ap));
+  std::string flash(0x10000, (char)0xFF);
+  flash[0x1000] = (char)0xE9;
+  const uint8_t TABLE[64] = { 0xAA, 0x50, 1, 2, 0, 0x90, 0, 0, 0, 0x60, 0, 0, 'n', 'v', 's', 0,
+                              0,    0,    0, 0, 0, 0,    0, 0, 0, 0,    0, 0, 0,   0,   0,   0,
+                              0xAA, 0x50, 0, 0, 0, 0,    1, 0, 0, 0,    1, 0, 'a', 'p', 'p', 0 };
+  memcpy(&flash[0x8000], TABLE, sizeof(TABLE));
+  write(ap, flash + image);
+  CHECK(checkContent(ap, "x.bin") == CONTENT_OK && wholeImage(ap) && !checkApp(ap, ai));
+  write(ap, flash + image + std::string(5000, (char)0xFF));
+  CHECK(wholeImage(ap));
+  std::string second = flash;  // the first place empty, the app in the next one
+  second.replace(0x8040, 32, second, 0x8020, 32);
+  second[0x8040 + 6] = 2;
+  write(ap, second + std::string(0x10000, (char)0xFF) + image);
+  CHECK(wholeImage(ap));
+  write(ap, second + std::string(0x10000, (char)0xFF));
+  CHECK(!wholeImage(ap));
+  for (size_t length : { image.size() - 1, (size_t)700, (size_t)0 }) {  // cut
+    write(ap, flash + image.substr(0, length));
+    CHECK(checkContent(ap, "x.bin") == CONTENT_OK && !wholeImage(ap));
+    write(ap, image.substr(0, length));
+    CHECK(!wholeImage(ap));
+  }
+  write(ap, flash.substr(0, 0x8000));
+  CHECK(!wholeImage(ap));
+  // an image without its SHA-256: the checksum
+  std::string plain = app;
+  plain[23] = 0;
+  write(ap, plain);
+  CHECK(wholeImage(ap) && !checkApp(ap, ai));
+  plain[700] ^= 4;
+  write(ap, plain);
+  CHECK(!wholeImage(ap));
   image[300] ^= 1;
   write(ap, image);
-  CHECK(!checkApp(ap, ai));
+  CHECK(!checkApp(ap, ai) && !wholeImage(ap));
   write(ap, image.substr(0, 600));
   CHECK(!checkApp(ap, ai));
   remove(ap.c_str());
@@ -1707,6 +2012,28 @@ static void testFiles() {
           read(a).substr(read(a).size() - 3000) ==
               read(ZIPS "/comment.zip").substr(read(ZIPS "/comment.zip").size() - 3000));
     CHECK(zipRewrite(ZIPS "/stored.zip", "image.bin", "", a, nullptr) && zipEntries(a, z) && z.empty());
+    // nothing that grows with the zip is held: a directory of 500 KB with extra fields, comments and a long name
+    {
+      std::string big = read(ZIPS "/big.zip");
+      long held = heapHeld();
+      heapStart();
+      bool ok = zipRewrite(ZIPS "/big.zip", "400.bin", "new/name.bin", a, nullptr) &&
+                zipRewrite(a, "new/name.bin", "400.bin", b, nullptr) && zipRewrite(b, "000.bin", "", a, nullptr);
+      long took = heapTaken(held);
+      CHECK(ok && took < 24 * 1024);
+      CHECK(read(b).size() == big.size() && read(a).size() == big.size() - (30 + 46 + 7 * 2 + 500 * 3 + 7));
+      CHECK(zipEntries(a, z) && z.size() == 498 && z[0].name == "001.bin");  // the long name is passed over
+      char text[9];
+      CHECK(f.open(a, "499.bin") && f.size() == 9 && f.read(0, text, 9) && !memcmp(text, "image 499", 9));
+      f.close();
+      CHECK(read(a).find(std::string(3000, 'n')) != std::string::npos &&
+            read(a).substr(read(a).size() - 60000) == std::string(60000, 'z'));
+      // damaged half way: no new file, and the old one as it was
+      std::string bad = big;
+      bad[big.find("PK\x03\x04", big.size() / 6)] = 'x';
+      write(b, bad);
+      CHECK(!zipRewrite(b, "400.bin", "x.bin", a, nullptr) && !exists(a) && read(b) == bad);
+    }
     // names of old zips (codepage 437): read as UTF-8, found by that name, renamed in UTF-8
     std::string name = "Año/Nº1 ESPectrum.1.4.bin";
     CHECK(zipEntries(ZIPS "/utf8.zip", z) && z.size() == 1 && z[0].name == name);
@@ -1752,6 +2079,36 @@ static void testReleases() {
     }
     CHECK(p.releases[1].tag == "0.84.1" && p.releases[1].draft && p.releases[1].assets.empty());
   }
+
+  // a release with files for everything: only those that serve stay, and never more than MOST_ASSETS
+  std::string many = "[";
+  for (int r = 0; r < 40; ++r) {
+    many += std::string(r ? "," : "") + "{\"tag_name\":\"v" + std::to_string(99 - r) + "\",\"assets\":[";
+    for (int a = 0; a < 300; ++a)
+      many += std::string(a ? "," : "") + "{\"uploader\":{\"name\":\"ESPectrum\"},\"size\":7,\"name\":\"" +
+              (a % 100 == 0 ? "ESPectrum." : "tool-linux-") + std::to_string(a) + ".bin\"}";
+    many += "]}";
+  }
+  many += "]";
+  ReleaseParser some([](std::string const & name) { return offersAsset(TARGET_ESPECTRUM, name); });
+  some.feed(many.data(), many.size());
+  CHECK(some.ok() && some.releases.size() == ReleaseParser::MOST_RELEASES && some.releases[0].tag == "v99");
+  size_t kept = 0;
+  for (auto const & r : some.releases) kept += r.assets.size();
+  CHECK(kept == ReleaseParser::MOST_ASSETS && some.releases[0].assets.size() == 3);
+  if (some.releases[0].assets.size() == 3)
+    CHECK(some.releases[0].assets[1].name == "ESPectrum.100.bin" && some.releases[0].assets[1].size == 7);
+  CHECK(some.releases.back().assets.empty());
+  // containers without end inside others
+  ReleaseParser deep;
+  std::string levels(100000, '[');
+  deep.feed(levels.data(), levels.size());
+  CHECK(!deep.ok());
+  ReleaseParser inside;
+  levels = "[{\"tag_name\":\"v1\",\"x\":" + std::string(28, '[') + std::string(28, ']') + ",\"draft\":true}]";
+  inside.feed(levels.data(), levels.size());
+  CHECK(inside.ok() && inside.releases.size() == 1 && inside.releases[0].draft);
+
   ReleaseParser bad;
   bad.feed("{\"message\":\"Not Found\"}", 25);  // an error answer is an object
   CHECK(!bad.ok());
@@ -1762,6 +2119,11 @@ static void testResume() {
   CHECK(parseContentRange("bytes 1000-1079071/1079072", first, total) && first == 1000 && total == 1079072);
   for (const char * bad : { "", "bytes */233", "bytes 5-4/10", "bytes 5-10/10", "bytes 5-9/*", "items 1-2/3" })
     CHECK(!parseContentRange(bad, first, total));
+  // the end of an answer: with its length, in pieces, and one that nobody says where it ends
+  CHECK(cutAt(100, 100, true).empty() && cutAt(100, 0, true).empty());
+  CHECK(cutAt(90, 100, false) == "cut at 90 of 100" && cutAt(90, 100, true) == "cut at 90 of 100");
+  CHECK(cutAt(90, 0, false) == "cut at 90" && worthRetry(cutAt(90, 0, false), 200));
+  CHECK(!worthRetry("size 90, not 100", 200));
   CHECK(worthRetry("cut at 8214 of 1441216", 200) && worthRetry("connect 0x7002 (hop 1)", 0) &&
         worthRetry("read", 206));
   CHECK(worthRetry("HTTP -1", -1) && worthRetry("HTTP 503", 503) && worthRetry("not resumed at 5, HTTP 200", 200));
@@ -1873,6 +2235,16 @@ static void testOffers() {
   CHECK(parseManifest("{\"version\":\"v1.5\",\"builds\":[{\"chipFamily\":\"ESP32\",\"parts\":[{\"path\":\"x.bin\","
                       "\"offset\":0}]}]}",
                       m));
+  {
+    // whatever else it has is not kept, and what is used has an end
+    std::string much = "{\"version\":\"1.6\",\"other\":[0";
+    for (int i = 0; i < 3000; ++i) much += ",0";
+    const std::string build = "],\"builds\":[{\"x\":{\"path\":1},\"chipFamily\":\"ESP32\",\"parts\":[{\"path\":\"";
+    const std::string end = "\",\"offset\":0}]}]}";
+    WebManifest w;
+    CHECK(parseManifest(much + build + "y.bin" + end, w) && w.version == "1.6" && w.path == "y.bin");
+    CHECK(!parseManifest(much + build + std::string(2000, 'y') + end, w));
+  }
   o = offersOfManifest(MANIFEST, TARGET_ESPECTRUM, m, have);
   CHECK(o.size() == 1 && o[0].version == "1.5" && o[0].file == "ESPectrum.1.5.bin" && o[0].asset == "x.bin" &&
         o[0].state == OFFER_NEW && offerUrl(o[0]) == "https://example.com/firmware/espectrum/x.bin");
@@ -2136,6 +2508,33 @@ static void testCharset() {
   CHECK(zipName("A\xA4o", false) == "Año" && zipName("Año", false) == "Año" && zipName("a.bin", false) == "a.bin");
 }
 
+// The starts that failed in a row (starts.h)
+static void testStarts() {
+  Starts s;
+  memset(&s, 0xA5, sizeof(s));  // what the memory has after a power on
+  CHECK(s.begin(false) == 0 && s.video == -1);
+  s.picture(6, -3, 2, true, 1);
+  // faults, one after another: the picture of the first ones is still known
+  for (int i = 1; i <= STARTS_FAILED + 3; ++i) CHECK(s.begin(false) == i);
+  CHECK(s.video == 6 && s.centerX == -3 && s.centerY == 2 && s.sync == 1 && s.lang == 1);
+  s.again();  // a key: one more is enough
+  CHECK(s.begin(false) == STARTS_FAILED - 1 && s.begin(false) == STARTS_FAILED);
+  s.well();
+  CHECK(s.begin(false) == 0 && s.begin(false) == 1);
+  // restarts asked for, and faults with the menu working in between: they never add up
+  for (int i = 0; i < 10; ++i) {
+    s.well();
+    CHECK(s.begin(false) == 0);
+  }
+  s.begin(false);
+  CHECK(s.begin(true) == 0 && s.video == -1);  // switched off and on
+  s.begin(false);
+  s.count = 7;  // an emulator wrote over it
+  CHECK(s.begin(false) == 0);
+  for (int i = 0; i < 1000; ++i) s.begin(false);
+  CHECK(s.begin(false) == 100);
+}
+
 static void testTextWidths() {
   int bad = 0;  // the texts that do not fit, all of them listed
   auto fits = [&](const char * what, Lang l, std::string const & text, int chars) {
@@ -2194,8 +2593,12 @@ static void testTextWidths() {
       fits("option with value", l, std::string(textOf(r.label, l)) + " " + r.value, (312 - 106) / 6);
     for (int f = 0; f < FILTER_COUNT; ++f)
       fits("option with value", l, std::string(textOf(S_OPT_VERSIONS, l)) + " " + filterName(l, f), (312 - 106) / 6);
-    for (auto const & v : VIDEO_INFO)
-      fits("option with value", l, std::string(textOf(S_H_VIDEO, l)) + " " + v.name, (312 - 106) / 6);
+    for (auto const & v : VIDEO_INFO) {
+      std::string name = v.name;
+      fits("option with value", l, std::string(textOf(S_H_VIDEO, l)) + " " + name, (312 - 106) / 6);
+      name = "auto: " + name.substr(0, name.rfind(' '));
+      fits("automatic mode", l, std::string(textOf(S_H_VIDEO, l)) + " " + name, (312 - 106) / 6);
+    }
     for (Str s : { S_H_INFO, S_H_CREDITS, S_H_SLOTS }) fits("option", l, textOf(s, l), (300 - 106) / 6);
     fits("option", l, textOf(S_H_STATS, l), (318 - 122) / 6);
     for (int m = S_MENU_LIST; m <= S_MENU_MINIMAL; ++m)
@@ -2220,6 +2623,19 @@ static void testTextWidths() {
     fits("no ROMs", l, textOf(S_ROM_EMPTY, l), 48);
     for (Str s : { S_ROM_SIZE_16, S_ROM_SIZE_32, S_ROM_LEFT, S_ROM_NO_BASIC })
       fits("notice", l, textOf(s, l), 2 * 44 - 10);
+    fits("start failed", l, netTextOf(N_START_FAILED, l), 2 * 44 - 10);
+    fits("start failed", l, netTextOf(N_START_FAILED_HELP, l), 3 * 44 - 20);
+    fits("start failed", l, netTextOf(N_START_AGAIN, l), 40);
+    for (NStr s : { N_TOO_MANY, N_INI_NOT_TEXT }) fits("notice", l, netTextOf(s, l), 2 * 44 - 10);
+    // no name of a file is cut between two lines
+    for (NStr s : { N_START_FAILED_HELP, N_INI_NOT_TEXT, N_INI_NOT_SAVED, N_INI_READ_ONLY, N_IS_LOADER }) {
+      std::string text = netTextOf(s, l), joined;
+      for (auto const & row : wrapText(text, s == N_START_FAILED_HELP ? 3 : 2, 44)) {
+        CHECK(textChars(row.c_str()) <= 44);
+        joined += (joined.empty() ? "" : " ") + row;
+      }
+      CHECK(joined == text);
+    }
     for (int r = 0; r < 13; ++r) {
       bool button = r == 0 || r == 1 || r == 4 || r == 9 || r == 11;
       fits("help row", l, textOf((Str)(S_H_EMULATOR + r), l), button ? (280 - 96) / 6 : (318 - 96) / 6);
@@ -2435,6 +2851,11 @@ static void testLogos() {
   write(LOGOS_DIR "/myemu.img", ok);
   write(LOGOS_DIR "/bad.img", shortOne);
   CHECK(readLogo("myemu") == ok && readLogo("bad").empty() && readLogo("none").empty());
+  bool noRoom = false;
+  roomTest() = [](size_t, size_t) { return false; };
+  CHECK(readLogo("myemu", &noRoom).empty() && noRoom);
+  roomTest() = nullptr;
+  CHECK(readLogo("myemu", &noRoom) == ok && !noRoom);
   remove(LOGOS_DIR "/myemu.img");
   remove(LOGOS_DIR "/bad.img");
   rmdir(LOGOS_DIR);
@@ -2463,7 +2884,46 @@ static void testNvsRead() {
                "espectrum/videomode u8 2\n");
   if (all.find("videomode") == std::string::npos) printf("%s", all.c_str());
   NvsReader failing = [](uint32_t, uint8_t *, uint32_t) { return false; };
-  CHECK(!nvsSettings(failing, 0x6000, s));
+  bool noRoom = true;
+  CHECK(!nvsSettings(failing, 0x6000, s, &noRoom) && !noRoom);
+  // without memory for them: said, and it is not the partition that fails
+  static int places;
+  for (int most = 0; most < 12; ++most) {
+    places = most;
+    roomTest() = [](size_t, size_t) { return places-- > 0; };
+    bool read = nvsSettings(reader, data.size(), s, &noRoom);
+    CHECK(read == !noRoom && (read ? s.size() == 7 : most < 11));
+  }
+  roomTest() = nullptr;
+  // integers of sizes that do not exist are passed over (one of 15 bytes was read past its 8), and a file with
+  // far more settings than a partition has is refused
+  auto page = [](uint8_t type, int first) {
+    std::string p(4096, (char)0xFF);
+    memset(&p[0], 0, 4);
+    memset(&p[32], 0xAA, 32);  // all written
+    for (int i = 0; i < 126; ++i) {
+      std::string e(32, 0);
+      e[0] = 1;
+      e[1] = (char)type;
+      e[2] = 1;
+      e.replace(8, 5, "k" + std::to_string(first + i));
+      memset(&e[24], 1, 8);
+      e.resize(32);
+      p.replace(64 + i * 32, 32, e);
+    }
+    return p;
+  };
+  for (int type = 0; type < 256; ++type) {
+    if (type == 0x21 || type == 0x42) continue;  // a text and a piece of a blob, of the entries after them
+    data = page((uint8_t)type, 1000);
+    const int bytes = type & 15;
+    const bool real = type < 0x20 && (bytes == 1 || bytes == 2 || bytes == 4 || bytes == 8);
+    CHECK(nvsSettings(reader, data.size(), s) && s.size() == (real ? 126 : 0));
+  }
+  data.clear();
+  for (int i = 0; i < 40; ++i) data += page(1, 1000 + i * 126);
+  CHECK(nvsSettings(reader, 6 * 4096, s) && s.size() == 756);
+  CHECK(!nvsSettings(reader, data.size(), s, &noRoom) && noRoom);
 }
 
 // The NVS editor: checks of a change, pending changes kept in a file, and how they show
@@ -2494,11 +2954,12 @@ static void testNvsEdit() {
   CHECK(nvsEditsAdd(path, { set1, add }) && nvsEditsAdd(path, { set2, h }));
   std::vector<NvsEdit> parsed;
   std::string bad;
-  CHECK(nvsEditsParse("set\tstorage\tvideomode\tu8\t2\r\nerase\tstorage\tslog\t\t\n\n", parsed, bad) &&
-        parsed.size() == 2 && parsed[1].erase);
+  auto parse = [&](std::string const & t) { return nvsEditsParse(t.data(), t.size(), parsed, bad); };
+  CHECK(parse("set\tstorage\tvideomode\tu8\t2\r\nerase\tstorage\tslog\t\t\n\n") && parsed.size() == 2 &&
+        parsed[1].erase);
   parsed.clear();
-  CHECK(!nvsEditsParse("set\tstorage\tvideomode\tu8\t999\n", parsed, bad) && bad == "value");
-  CHECK(!nvsEditsParse("change\tstorage\tk\tu8\t1\n", parsed, bad) && bad == "line");
+  CHECK(!parse("set\tstorage\tvideomode\tu8\t999\n") && bad == "value");
+  CHECK(!parse("change\tstorage\tk\tu8\t1\n") && bad == "line");
   std::vector<NvsEdit> edits = nvsEditsRead(path);
   CHECK(edits.size() == 3 && edits[0].key == "StartMsg" && edits[1].value == "1" && edits[2].erase);
 
@@ -2510,6 +2971,23 @@ static void testNvsEdit() {
   CHECK(s.size() == 4 && pending.size() == 4);
   CHECK(!pending[0] && pending[1] && s[1].type == "erase" && pending[2] && s[2].value == "1");
   CHECK(pending[3] && s[3].key == "StartMsg" && s[3].value == "false");
+
+  // with no memory for the changes pending, they stay as they are
+  bool noRoom = false;
+  roomTest() = [](size_t, size_t) { return false; };
+  CHECK(nvsEditsRead(path, &noRoom).empty() && noRoom);
+  CHECK(!nvsEditsAdd(path, { add }) && !nvsEditsForget(path, "storage", "slog"));
+  CHECK(!parse("erase\tstorage\tslog\t\t\n") && bad == "memory");
+  roomTest() = nullptr;
+  CHECK(nvsEditsRead(path, &noRoom).size() == 3 && !noRoom);
+  // the longest line that is right, and one longer than any
+  NvsEdit longest = { false, "namespace_of_15", "a_key_of_15_ch_", "str", std::string(255, 'x') };
+  CHECK(nvsEditsAdd(path, { longest }) && nvsEditsRead(path).size() == 4);
+  CHECK(nvsEditsForget(path, longest.space, longest.key) && nvsEditsRead(path).size() == 3);
+  CHECK(!parse(std::string(5000, 'x')) && bad == "line");
+  write(SD_ROOT "/long.edits", "erase\ta\tb\t\t\n" + std::string(5000, 'x') + "\n");
+  CHECK(nvsEditsRead(SD_ROOT "/long.edits").empty());
+  remove(SD_ROOT "/long.edits");
 
   CHECK(nvsEditsForget(path, "storage", "videomode") && nvsEditsRead(path).size() == 2);
   CHECK(nvsEditsForget(path, "", "") && nvsEditsRead(path).empty());
@@ -2840,21 +3318,323 @@ struct Test {
 
 // Runs every test and prints its time, its checks failed and the heap it took; the same table goes, as
 // Markdown, to the file named by TEST_REPORT (the job summary in CI).
+// The app of an image: the good ones are found wherever they are, and the damaged ones are told before the flash
+static void testFindApp() {
+  const std::string path = SD_ROOT "/app.bin";
+  auto find = [&](std::string const & data, AppPlace & a, bool checksum = true) {
+    write(path, data);
+    BinFile f;
+    CHECK(f.open(path));
+    a = AppPlace();
+    return findApp(f, a, checksum);
+  };
+  std::string desc(256, 0);
+  const uint32_t magic = 0xABCD5432;
+  memcpy(&desc[0], &magic, 4);
+  desc.replace(48, strlen(LOADER_PROJECT), LOADER_PROJECT);
+  std::string big;
+  for (int i = 0; i < 20000; ++i) big += (char)(i * 7 + i / 251);
+  const std::string app = appImage({ desc + big, "abc", big.substr(0, 5001) });
+  AppPlace a;
+  for (bool checksum : { true, false }) {
+    CHECK(find(app, a, checksum) == APP_GOOD && a.start == 0 && a.length == app.size() && a.project == LOADER_PROJECT);
+    CHECK(find(app + std::string(9999, (char)0xFF), a, checksum) == APP_GOOD && a.length == app.size());
+  }
+  // small segments, one that ends inside what is read with the header
+  const std::string small = appImage({ "ab", "", "cdefg" });
+  CHECK(find(small, a) == APP_GOOD && a.length == small.size() && a.project.empty());
+  std::string plain = app.substr(0, app.size() - 32);  // without its SHA-256
+  plain[23] = 0;
+  CHECK(find(plain, a) == APP_GOOD && a.length == plain.size());
+
+  std::string bad = app;
+  bad[9000] ^= 1;
+  CHECK(find(bad, a) == APP_BAD && find(bad, a, false) == APP_GOOD);
+  bad = app;
+  bad[12] = 9;  // ESP32-S3
+  CHECK(find(bad, a) == APP_OTHER_CHIP);
+  for (int count : { 0, 17, 255 }) {
+    bad = app;
+    bad[1] = (char)count;
+    CHECK(find(bad, a) == APP_BAD);
+  }
+  for (uint32_t length : { 0xFFFFFFFFu, 0xFFFFFFF0u, 0x80000000u, (uint32_t)app.size() }) {
+    bad = app;
+    memcpy(&bad[28], &length, 4);  // of the first segment: with 32 bits its end came back to the start
+    CHECK(find(bad, a) == APP_BAD && find(bad, a, false) == APP_BAD);
+  }
+  for (size_t cut : { (size_t)0, (size_t)1, (size_t)31, (size_t)40, (size_t)9000, app.size() - 33, app.size() - 1 })
+    CHECK(find(app.substr(0, cut), a) == APP_BAD);
+
+  // merged: a table, the first place empty, and the app in the next one
+  auto row = [](uint8_t type, uint8_t subtype, uint32_t at) {
+    std::string r(32, 0);
+    r[0] = (char)0xAA;
+    r[1] = 0x50;
+    r[2] = (char)type;
+    r[3] = (char)subtype;
+    memcpy(&r[4], &at, 4);
+    return r;
+  };
+  std::string flash(0x10000, (char)0xFF);
+  auto merged = [&](std::string const & table, std::string const & rest) {
+    std::string m = flash;
+    m.replace(0x8000, table.size(), table);
+    return m + rest;
+  };
+  CHECK(find(merged(row(1, 2, 0x9000) + row(0, 0, 0x10000), app), a) == APP_GOOD && a.start == 0x10000 &&
+        a.length == app.size() && a.project == LOADER_PROJECT);
+  // only its project, as before anything else is looked at: also of one that is not whole
+  auto project = [&](std::string const & data) {
+    write(path, data);
+    BinFile f;
+    CHECK(f.open(path));
+    return imageProject(f);
+  };
+  CHECK(project(app) == LOADER_PROJECT && project(app.substr(0, 9000)) == LOADER_PROJECT);
+  CHECK(project(merged(row(1, 2, 0x9000) + row(0, 0, 0x10000), app)) == LOADER_PROJECT);
+  CHECK(project(small).empty() && project("").empty() && project(merged(row(0, 0, 0xFFFFFFF0), app)).empty());
+  const std::string two = merged(row(0, 0, 0x10000) + row(0, 16, 0x20000), std::string(0x10000, (char)0xFF) + app);
+  CHECK(find(two, a) == APP_GOOD && a.start == 0x20000);
+  CHECK(find(merged(row(0, 0, 0xFFFFFFF0), app), a) == APP_BAD);
+  // a table without an end: only its place is read, and what comes after it is not a part of it
+  std::string endless;
+  while (endless.size() < 0x8000) endless += row(1, endless.size() / 32 == 95 ? 0x82 : 2, 0x9000);
+  CHECK(find(merged(endless, app), a) == APP_BAD);
+  Version v = { "mspx/x", "x", path, STAGE_RELEASE, -1, CHECK_PENDING, nullptr };
+  CHECK(isCompatible(v) && v.compat == COMPAT_OK);
+  std::string old = merged(row(1, 0x82, 0x9000), app);
+  write(path, old);
+  v.compat = -1;
+  CHECK(!isCompatible(v) && v.compat == COMPAT_SPIFFS);
+
+  // bigger than any flash: neither read nor given a fingerprint
+  write(path, app);
+  CHECK(truncate(path.c_str(), MAX_IMAGE + 1) == 0);
+  BinFile f;
+  CHECK(f.open(path) && findApp(f, a, true) == APP_BAD);
+  v.compat = -1;
+  CHECK(!isCompatible(v) && v.compat == COMPAT_UNREADABLE);
+  std::vector<Emulator> list(1);
+  list[0].key = "mspx";
+  list[0].versions.push_back(v);
+  Version zipped = v;
+  zipped.path = ZIPS "/huge.zip";
+  zipped.entry = "MSPX.0.60.alpha.bin";
+  list[0].versions.push_back(zipped);
+  FingerprintWorker worker;
+  int steps = 0;
+  while (!worker.idle(list) && steps < 100) worker.step(list, nullptr, 65536), ++steps;
+  CHECK(steps == 2 && list[0].versions[0].check == CHECK_UNKNOWN && list[0].versions[1].check == CHECK_UNKNOWN);
+  list[0].versions[1].compat = -1;
+  CHECK(!isCompatible(list[0].versions[1]));
+
+  // an update that cannot be deleted is noted down; another one, or the same size with other contents, is not it
+  const std::string note = SD_ROOT "/update.skip";
+  write(path, app);
+  CHECK(!updateSkipped(path, note) && skipUpdate(path, note) && updateSkipped(path, note));
+  bad = app;
+  bad[200] ^= 1;
+  write(path, bad);
+  CHECK(!updateSkipped(path, note));
+  write(path, app + "x");
+  CHECK(!updateSkipped(path, note));
+  write(path, "");
+  CHECK(skipUpdate(path, note) && updateSkipped(path, note));
+  remove(path.c_str());
+  CHECK(!updateSkipped(path, note) && !skipUpdate(path, note));
+  remove(note.c_str());
+
+  // what macOS adds to a zip is no image
+  CHECK(zipImage("a.bin") && zipImage("x.y/A.UPG") && !zipImage("a.txt") && !zipImage("._a.bin") &&
+        !zipImage("x/.a.bin") && !zipImage("__MACOSX/a.bin") && !zipImage("x/__MACOSX/a.bin") &&
+        zipImage("MY__MACOSX/a.bin") && !zipImage(""));
+  const std::string mac = SD_ROOT "/.loader/firmwares/mspx/macos.zip";
+  write(mac, read(ZIPS "/macos.zip"));
+  Emulator found = scanFile("mspx", mac);
+  CHECK(found.versions.size() == 1 && found.versions[0].id == "mspx/MSPX.0.53.alpha");
+  CHECK(checkContent(mac, "macos.zip") == CONTENT_OK);
+  remove(mac.c_str());
+}
+
+// The search of a video mode: every mode the same times, the first one VGA, and it ends
+static void testVideoScan() {
+  VideoScan scan;
+  int times[VIDEO_COUNT] = {}, shown = 0;
+  VideoMode first = scan.mode();
+  CHECK(first == V_VGA400_60 && !isCrtMode(first));
+  do ++times[scan.mode()], ++shown;
+  while (scan.next() && shown < 1000);
+  CHECK(shown == VideoScan::COUNT * 3);
+  for (int m = 0; m < VIDEO_COUNT; ++m) CHECK(times[m] == (m == V_CRT384_2E ? 0 : 3));  // 2+E is the same as 1+E
+  CHECK(scan.mode() == first);
+}
+
+// What a person writes in loader.ini by hand
+static void testConfigByHand() {
+  const std::string ini = SD_ROOT "/loader.ini";
+  auto load = [&](std::string const & text) {
+    write(ini, text);
+    Config c;
+    c.load();
+    return c;
+  };
+  // on and off, in words too; what is neither leaves the default one
+  for (const char * on : { "1", "true", "Yes", "ON", "2" })
+    CHECK(load(std::string("log = ") + on + " ; mine\n").log && load(std::string("wifi_start=") + on + "\n").wifiStart);
+  for (const char * off : { "0", "False", "no", "Off", "00" })
+    CHECK(!load(std::string("verify=") + off + "\n").verify && !load(std::string("ps2_port2=") + off + "\n").ps2Port2);
+  for (const char * other : { "", "maybe", "-", "auto" })
+    CHECK(load(std::string("verify=") + other + "\n").verify && !load(std::string("log=") + other + "\n").log &&
+          load(std::string("ps2_port2=") + other + "\n").ps2Port2);
+  // names in capitals, and the short ones of the video
+  Config c = load("theme=NOCHE\nmenu=Carousel\nkeyboard=ES\nvideo=CRT\n");
+  CHECK(c.theme == 1 && c.menu == 1 && c.keyboard == "es" && c.video == V_CRT384 && !c.videoAuto);
+  c = load("video = vga\n");
+  CHECK(c.video == V_VGA400_60 && !c.videoAuto && c.save() && read(ini).find("video=vga400_60\n") == 0);
+  // networks: with a space before the '=' the ones round the value are not of it; without it, they are
+  const std::string note = "; kept in the flash of the board\n";
+  c = load(note + "wifi_ssid = MyNet \r\nwifi_password\t=\tkey;1 2#\r\nap_password =   \nftp_user = me\n");
+  CHECK(c.wifiSsid == "MyNet" && c.wifiPassword == "key;1 2#" && c.apPassword.empty() && c.ftpUser == "me");
+  CHECK(c.save());
+  c = load(read(ini));
+  CHECK(c.wifiSsid == "MyNet" && c.wifiPassword == "key;1 2#");
+  c = load(note + "wifi_ssid= My Net \nwifi_password= a b \n");
+  CHECK(c.wifiSsid == " My Net " && c.wifiPassword == " a b " && c.save());
+  c = load(read(ini));
+  CHECK(c.wifiSsid == " My Net " && c.wifiPassword == " a b ");
+  // the longest ones, whole: 32 bytes and 64 digits
+  c.wifiSsid = std::string(32, 'n');
+  c.wifiPassword = std::string(64, 'a');
+  CHECK(c.save());
+  c = load(read(ini));
+  CHECK(c.wifiSsid.size() == 32 && c.wifiPassword.size() == 64);
+  // a line end in a value writes no other setting, and what was there stays
+  for (const char * bad : { "x\nautoboot=0", "x\rautoboot=0" }) {
+    c = load("wifi_ssid=Home\nautoboot=7\n");
+    c.wifiSsid = bad;
+    c.log = true;
+    CHECK(!iniTextOk(bad) && !c.save());
+    Config d;
+    d.load();
+    CHECK(d.wifiSsid == "Home" && d.autoboot == 7 && d.log);
+  }
+  // far more extra emulators than there can be, and one with thousands of files
+  std::string text;
+  for (int i = 1; i <= 2000; ++i)
+    text += "extra_emulator" + std::to_string(i % 32 + 1) + "=emu" + std::to_string(i) + " | E\n";
+  load(text);
+  CHECK(emulators().size() == 3 + MAX_EXTRA_EMULATORS);
+  std::string files, bars(2000, '|');
+  for (int i = 0; i < 500; ++i) files += "a,";
+  load("extra_emulator1=one | One | | | | " + files + "\nextra_emulator2=two" + bars + "\n");
+  CHECK(emulators().size() == 5 && emulators()[3].files.size() == MAX_EXTRA_FILES && emulators()[4].key == "two");
+  setExtraEmulators({});
+  remove(ini.c_str());
+}
+
+// A loader.ini with the read-only attribute is not replaced, and nothing is left half done
+static void testConfigReadOnly() {
+  const std::string ini = SD_ROOT "/loader.ini", text = "autoboot=7\nvideo=auto\n";
+  write(ini, text);
+  Config c;
+  c.load();
+  CHECK(c.autoboot == 7 && c.videoAuto && !Config::readOnly());
+  // the mode used after a search nobody answered is not saved with the rest
+  c.video = V_VGA400_60;
+  c.autoboot = 9;
+  CHECK(c.save() && read(ini).find("\nvideo=auto\n") != std::string::npos);
+  if (geteuid() != 0) {  // root writes everything
+    chmod(ini.c_str(), 0444);
+    const std::string before = read(ini);
+    c.autoboot = 3;
+    CHECK(Config::readOnly() && !c.save() && read(ini) == before);
+    CHECK(access(SD_ROOT "/loader.tmp", F_OK) != 0);
+    chmod(ini.c_str(), 0644);
+    CHECK(!Config::readOnly() && c.save() && read(ini).find("autoboot=3\n") != std::string::npos);
+  }
+  remove(ini.c_str());
+}
+
+// The sectors of a folder being emptied that the card is not asked for (fatsweep.h)
+static void testFatSweep() {
+  std::unique_ptr<DeletedSectors> d(new DeletedSectors);
+  uint8_t is[512], got[512], empty[512];
+  memset(is, 7, sizeof(is));
+  memset(empty, DeletedSectors::ENTRY, sizeof(empty));
+  for (uint32_t s : { 100, 101, 102, 200 }) d->add(s, 0);
+  CHECK(d->size() == 2 && d->has(100) && d->has(102) && d->has(200) && !d->has(99) && !d->has(103) && !d->has(201));
+  CHECK(d->read(101, got) && memcmp(got, empty, 512) == 0 && !d->read(103, got));
+  // a folder inside: its own go when it is done, also the ones next to those of the other
+  int before = d->size();
+  d->add(201, before);
+  CHECK(d->size() == 3 && d->has(201));
+  d->cut(before);
+  CHECK(d->has(200) && !d->has(201));
+  // written since, whole or in part of what is known
+  d->written(101, 1);
+  CHECK(!d->has(100) && !d->has(101) && d->has(200));
+  d->written(150, 51);
+  CHECK(!d->has(200));
+  d->cut(0);
+  // more groups than there is room for: the rest is read from the card
+  for (int i = 0; i < DeletedSectors::RUNS + 5; ++i) d->add(1000 + i * 2, 0);
+  CHECK(d->size() == DeletedSectors::RUNS && d->has(1000) && !d->has(1000 + DeletedSectors::RUNS * 2));
+  // the last sector of the table of clusters, as it was read or written
+  d->wasRead(40, is);
+  CHECK(!d->read(40, got));  // it is not known where the table is
+  d->tableAt(32, 64);
+  d->wasRead(64, is);
+  CHECK(!d->read(64, got));
+  d->wasRead(40, is);
+  CHECK(d->read(40, got) && memcmp(got, is, 512) == 0 && !d->read(41, got));
+  d->written(33, 8);
+  CHECK(!d->read(40, got));
+  CHECK(DeletedSectors::only(empty) && !DeletedSectors::only(is));
+  empty[511 - 31] = 0;
+  CHECK(!DeletedSectors::only(empty));
+}
+
+// The long texts and names of the screen, over several lines (layout.h)
+static void testWrapText() {
+  typedef std::vector<std::string> Rows;
+  CHECK(wrapText("", 2, 10).empty());
+  CHECK(wrapText("one two", 2, 10) == Rows({ "one two" }));
+  CHECK(wrapText("one two three", 2, 7) == Rows({ "one two", "three" }));  // the space is right after the line
+  CHECK(wrapText("put it in .loader/update.bin", 3, 18) == Rows({ "put it in", ".loader/update.bin" }));
+  // a word longer than a line is cut inside, where it can be
+  CHECK(wrapText("folder/a-long-name.bin", 2, 14) == Rows({ "folder/a-long-", "name.bin" }));
+  CHECK(wrapText("abcdefghijkl", 2, 8) == Rows({ "abcdefgh", "ijkl" }));
+  // whole words do not fit in the lines there are: cut inside too, before losing the end
+  CHECK(wrapText("in folder/name.bin", 2, 10) == Rows({ "in folder/", "name.bin" }));
+  CHECK(wrapText("abcdefghijklmnopqrst", 2, 8) == Rows({ "abcdefgh", "ijklm..." }));
+  CHECK(wrapText("\xC3\xB1\xC3\xB1\xC3\xB1 \xC3\xA1", 2, 3) == Rows({ "\xC3\xB1\xC3\xB1\xC3\xB1", "\xC3\xA1" }));
+}
+
 int main() {
   static const Test tests[] = {
+    { "videoScan", testVideoScan },
+    { "config read-only", testConfigReadOnly },
+    { "config by hand", testConfigByHand },
     { "catalog", testCatalog },
     { "config", testConfig },
+    { "wrapText", testWrapText },
+    { "many images", testManyImages },
     { "config unread", testConfigUnread },
+    { "config formats", testConfigFormats },
+    { "config replaced", testConfigReplaced },
     { "menu", testMenu },
     { "store", testStore },
     { "flashSync", testFlashSync },
     { "fatFree", testFatFree },
+    { "fatSweep", testFatSweep },
     { "slots", testSlots },
     { "slotChoice", testSlotChoice },
     { "customRoms", testCustomRoms },
     { "card file", testCardFile },
     { "fingerprint", testFingerprint },
     { "zip", testZip },
+    { "findApp", testFindApp },
     { "files", testFiles },
     { "releases", testReleases },
     { "resume", testResume },
@@ -2869,6 +3649,7 @@ int main() {
     { "sdExplorer", testSdExplorer },
     { "hid", testHid },
     { "charset", testCharset },
+    { "starts", testStarts },
     { "textWidths", testTextWidths },
     { "fileFit", testFileFit },
     { "spaceMark", testSpaceMark },

@@ -68,8 +68,9 @@ bool videoIsCrt();
 class Screen {
 public:
   void begin(fabgl::PS2Controller * ps2, VideoMode mode, int centerX = 0, int centerY = 0);
-  void setMode(VideoMode m, int centerX = 0, int centerY = 0);  // changes the video mode
-  void setOrigin(int centerX, int centerY);                     // moves the layout over the CRT picture
+  // Changes the video mode. False if there was no memory for all its lines: nothing is drawn on the missing ones
+  bool setMode(VideoMode m, int centerX = 0, int centerY = 0);
+  void setOrigin(int centerX, int centerY);  // moves the layout over the CRT picture
   Lang lang = LANG_EN;
   // A ZX Spectrum membrane is the keyboard: texts name its keys (BREAK, EDIT, EXT for ESC, F1, TAB)
   bool membrane = false;
@@ -157,8 +158,7 @@ public:
 
 protected:
   const char * keyed(const char * text);  // text with the key names of the keyboard in use (see tr)
-  // Centred small text over up to 'lines' lines of 'chars' characters, cut between words, folders
-  // or parts of a file name; returns the lines used
+  // Centred small text over up to 'lines' lines of 'chars' characters (wrapText); returns the lines used
   int wrapped(int y, std::string const & utf8, RGB888 color, int lines = 2, int chars = 44);
   void text(int x, int y, std::string const & utf8, RGB888 color, bool small = false);
   void signs(int x, int y, std::string const & latin1, RGB888 color, bool small);  // see screen.cpp
@@ -202,6 +202,11 @@ protected:
   VideoMode mode = VIDEO_VGA;
   int ox = 0, oy = 0;  // origin of the 320x240 layout
   void place(int centerX, int centerY, int & col, int & row);
+  // Line y of the layout in the frame buffer, to write its pixels straight; nullptr if it has no memory
+  uint8_t * lineAt(int y) const {
+    y += oy;
+    return y >= 0 && y < vga.getViewPortHeight() ? vga.getScanline(y) : nullptr;
+  }
   static fabgl::VGAController vga;  // 64 colours; one picture, for the menu and the WiFi mode
   fabgl::PS2Controller * ps2 = nullptr;
 };

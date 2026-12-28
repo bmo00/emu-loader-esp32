@@ -68,6 +68,7 @@ public:
     // its fingerprint next, so the page and the menu know what it is (zips: the menu does it)
     if (!endsWithNoCase(relative, ".zip")) webFingerprint(relative.substr(0, relative.find('/')), absolute);
   }
+  void changed(std::string const & path) override { webCardChanged(path); }
   void log(std::string const & text) override { LOG("ftp: %s", text.c_str()); }
 
   uint32_t lowest = internalFree();

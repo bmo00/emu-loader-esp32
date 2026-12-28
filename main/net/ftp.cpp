@@ -622,12 +622,12 @@ void FtpSession::receiveFile(std::string const & arg) {
       text = "Not an image of an emulator";
     }
     if (code == 226) {
-      ::remove(path.c_str());
-      if (rename(part.c_str(), path.c_str()) != 0) {
+      if (!replaceFile(part, path)) {
         code = 451;
         text = "Cannot be written";
       } else if (isImage)
         host.imageReceived(image, path);
+      host.changed(path);
     }
     if (code != 226) {
       ::remove(part.c_str());
@@ -702,6 +702,7 @@ void FtpSession::remove(std::string const & arg, bool dir) {
       bool empty = !dir || (d.open(path) && !d.next(e));
       d.close();
       ok = empty && sdRemove(path);
+      if (ok) host.changed(path);
     }
   }
   if (!ok) return reply(550, dir ? "Not an empty folder" : "Not deleted");
@@ -720,13 +721,16 @@ void FtpSession::renameTo(std::string const & arg) {
     struct stat st, there;
     bool found = info(renameFrom, st), dir = found && S_ISDIR(st.st_mode);
     std::string to = ftpWritable(rel, !dir);
-    bool same = strcasecmp(to.c_str(), renameFrom.c_str()) == 0;  // only capitals change
+    bool inside = sdInside(to, renameFrom), same = inside && sdInside(renameFrom, to);  // only capitals change
     if (!found || to.empty() || beingReceived(renameFrom) || beingReceived(to) || (!same && info(to, there)) ||
-        to.compare(0, renameFrom.size() + 1, renameFrom + "/") == 0 ||
-        (!dir && imagePath(rel, rest) && checkContent(renameFrom, name) != CONTENT_OK))
+        (inside && !same) || (!dir && imagePath(rel, rest) && checkContent(renameFrom, name) != CONTENT_OK))
       code = 553;
     else if (rename(renameFrom.c_str(), to.c_str()) != 0)
       code = 550;
+    if (code == 250) {
+      host.changed(renameFrom);
+      host.changed(to);
+    }
   }
   if (code != 250) return reply(code, "Not renamed");
   host.log("renamed to " + rel);
