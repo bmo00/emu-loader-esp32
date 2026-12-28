@@ -1,4 +1,4 @@
-# emu-loader-esp32 firmware.db format 1 revision 2026122403
+# emu-loader-esp32 firmware.db format 1 revision 2026122801
 # sha256,emulator,version,source,origin,stage,date,needs,layout (date: when it was published, yyyymmdd, empty if not known. source: official = a confirmed copy, from the official downloads or from the images supplied for this project; known = added with make_db.py add, not confirmed yet. stage: how the loader classes the version (alpha, beta, prerelease, rc, release; empty: from the name). origin: where it is published: github, patreon, web (the web pages of the emulators), private. Whole flash images (.bin) and their apps (.upg) have a line each, with the same version. needs: what the image needs or has, read in it by make_db.py needs (psram, zxplus: reads the ESPectrum+ keyboard, bluetooth, btslots, btscanboot: it has the setting Scan on boot, spiffs, db9, rstbutton; none), and layout: ok, or spiffs when its partition table has a SPIFFS partition; empty: not read, the loader reads the image itself)
 ac70fdc9301377febc9d55666295452f03d8e9be79fee864338c3b63aad00a1a,espectrum,1.0,official,github,release,20231229,none,spiffs
 740ac3dc77250da32c4a09d1628b3b5369afbab039039f4f8adefc8cc949fb44,espectrum,1.0beta1,official,github,beta,20230208,spiffs,spiffs
@@ -237,3 +237,4 @@ b1ab74f7a2093a9334b13aa439103a31d79dc90a1a07b88b9566fdc524e17f01,pc88,1.0.8,offi
 5386bddfbe65b1cc85719689107ef2a2e75ba9e63146bb68662b1ad78c9e24e5,x1,1.0.8.rev3,official,github,release,20261207,psram,ok
 7ea9c634fcd1f3b362e8acb005b48af6b4396db973f0a1f0c6583b2f322ed629,x1turbo,1.0.8,official,github,release,20261207,psram,ok
 5d469b98945402fcf7c083d3b3d3611481ac3f49fa23ec282b2b94c6d790c2f4,x1turbo,1.0.8.rev3,official,github,release,20261207,psram,ok
+a622de344025ec6b30e16e8d37f4c3b912690a3f6faebac83bc3e9a8533970a9,drespcast,1,known,,release,20261228,none,ok

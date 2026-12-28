@@ -592,6 +592,19 @@ extra_emulator23=mz2500 | MZ-2500 | Sharp MZ | MZ-2500 | | |
 
 </details>
 
+## Other images
+They are not emulators, but the loader starts and recognises them all the same.
+
+**DrESPcast**: the joke of RetroESPMachine for 28 December 2026, the Spanish April Fools' Day. It
+emulates no console and does not ask for PSRAM. The image is copied as
+`/.loader/firmwares/drespcast/DrESPcast.1.bin`.
+
+<img src="../extra-emulators/logos/drespcast.png" width="184" alt="DrESPcast">
+
+```
+extra_emulator24=drespcast | DrESPcast | Joke | | | |
+```
+
 ## Not supported
 
 | Project | Emulates | License | Reason |

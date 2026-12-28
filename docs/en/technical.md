@@ -416,12 +416,11 @@ does it. For an image the list knows, the loader takes them from the list: it kn
 needs, and whether it can be flashed, without opening the file again (a zip has to be unzipped for
 that). An image the list does not know, or a line without them, is read by the loader as below.
 
-It holds 219 fingerprints: 91 versions of ESPectrum, 20 of CPCESP, 3 of MSPX and 68 images of
-[extra emulators](extra-emulators.md) (Amiga 500, Apple II, Atari 800, C64, Classic99, CoCo, ESPeccy,
-Mac Plus, Master System, MC-1000, NES, PC/XT and Vectrex). For ESPectrum it has every whole image
-with the `.upg` of its app when ESPectrum publishes one (1.2 on), and the date each one was published.
-The update files of the Patreon posts (`firmware.upg`) are there by their fingerprint, whatever their
-name.
+It holds 238 fingerprints: 91 versions of ESPectrum, 20 of CPCESP, 3 of MSPX, 86 images of [extra
+emulators](extra-emulators.md) and that of [DrESPcast](extra-emulators.md#other-images). For ESPectrum
+it has every whole image with the `.upg` of its app when ESPectrum publishes one (1.2 on), and the date
+each one was published. The update files of the Patreon posts (`firmware.upg`) are there by their
+fingerprint, whatever their name.
 
 | Images | Origin |
 |---|---|

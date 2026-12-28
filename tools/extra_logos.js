@@ -331,6 +331,23 @@ const LOGOS = {
       ['2500', '#55ffff'],
     ],
   ],
+  // not an emulator: a dancing paper doll
+  drespcast: [
+    '<g stroke="#000000" stroke-width="1" paint-order="stroke"><circle cx="14" cy="5" r="4" fill="#ffffff"/>' +
+      p('M11 9H17V18H11Z', W) +
+      p('M11 9L3 3L1 5L11 14Z', W) +
+      p('M17 9L25 13L27 10.5L17 7.5Z', W) +
+      p('M11 17L5 26H9L14 19Z', W) +
+      p('M17 17L25 21L23 24.5L13 19Z', W) +
+      '</g>' +
+      r(12, 4, 1, 1, K) +
+      r(15, 4, 1, 1, K) +
+      r(12, 6, 4, 1, '#ff5500'),
+    [
+      ['DrESP', W],
+      ['cast', '#ff5500'],
+    ],
+  ],
 };
 
 // Two words go in two lines. The letters have a dark edge: they are read on a light page too.

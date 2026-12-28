@@ -71,6 +71,7 @@ EXTRAS = {
     "x1": "Sharp X1",
     "x1turbo": "X1turbo",
     "mz2500": "MZ-2500",
+    "drespcast": "DrESPcast",
 }
 # These need PSRAM without the text the others print when it is missing (needs_of)
 PSRAM_WITHOUT_TEXT = (
