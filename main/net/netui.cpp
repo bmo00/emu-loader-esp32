@@ -290,11 +290,20 @@ void NetUi::status(WifiStatus const & w, std::string const & apPassword, std::st
     right(36, state, color);
     right(48, "", WHITE);
   }
-  right(72, reachable ? t(N_OPEN_BROWSER) : "", GREY);
-  right(86, reachable ? hostname + ".local" : "", CYAN);
-  right(98, reachable ? w.ip : "", WHITE);
-  right(114, reachable && ftp != FTP_OFF ? "ftp://" + w.ip : "", CYAN);
-  right(126, reachable && ftp == FTP_CONNECTED ? t(N_FTP_CLIENT) : "", GREEN);
+  // the addresses under what they are, two characters in; a long name goes without its http://
+  auto address = [&](int y, const char * scheme, std::string const & host, RGB888 c) {
+    std::string l = std::string("  ") + scheme + host;
+    right(y, !reachable ? "" : l.size() > (size_t)RCHARS ? "  " + host : l, c);
+  };
+  right(68, reachable ? "Web:" : "", GREY);
+  address(80, "http://", hostname + ".local", CYAN);
+  address(92, "http://", w.ip, WHITE);
+  bool client = ftp == FTP_CONNECTED;
+  right(112, !reachable || ftp == FTP_OFF ? "" : client ? t(N_FTP_CLIENT) : "FTP:", client ? GREEN : GREY);
+  if (ftp != FTP_OFF)
+    address(124, "ftp://", w.ip, CYAN);
+  else
+    right(124, "", CYAN);
 
   // transfer in progress and the last things done
   bool busy = a.doing != N_COUNT;

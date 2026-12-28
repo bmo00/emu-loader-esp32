@@ -15,8 +15,6 @@ static const char * const NSTRINGS[N_COUNT] = {
     "Connessione persa, riconnessione...", "Connexion perdue, reconnexion..."),
   T("Own network: %s", "Red propia: %s", "Rede própria: %s", "Rete propria: %s", "Réseau propre : %s"),
   T("Password: %s", "Contraseña: %s", "Palavra-passe: %s", "Password: %s", "Mot de passe : %s"),
-  T("Open in the browser:", "Abrir en el navegador:", "Abrir no navegador:", "Aprire nel browser:",
-    "Ouvrir dans le navigateur :"),
   T("N Networks   U Check versions   ESC Back to menu", "N Redes   U Buscar versiones   ESC Volver al menú",
     "N Redes   U Procurar versões   ESC Voltar ao menu", "N Reti   U Cerca versioni   ESC Torna al menu",
     "N Réseaux   U Chercher versions   ESC Retour"),
