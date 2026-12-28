@@ -16,6 +16,8 @@
 - When the card did not answer for a moment, the loader started with the default settings and saved them over those of
   `loader.ini`: the network, the language or the video mode were lost.
 - CRT video modes: a strip of the background was left at one side of the title bar and of the bottom bar.
+- Night, Amstrad and MSX themes: the percentage of the progress, the answers of the questions and the marks at the foot
+  had the colour of the background behind them, and not the one of the panel they are on.
 
 ## [1.1.0] - 2026-12-28
 

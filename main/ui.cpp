@@ -958,12 +958,12 @@ void Ui::notice(Str s) {
 
 void Ui::progress(int percent) {
   bar(40, 124, 240, 18, percent, barDrawn);
-  line(136, 150, 6, format("%d%%", percent), WHITE, false);  // over its own background: no flicker
+  line(136, 150, 6, format("%d%%", percent), WHITE, false, PANEL);  // over its own background: no flicker
 }
 
 // The answers of a question in the panel, named as the device used last names them
 void Ui::yesNoLine() {
-  box(24, 138, 272, 14, BLACK, BLACK, 0);
+  box(24, 138, 272, 14, PANEL, PANEL, 0);
   centered(160, 142, tr(S_YES_NO), AMBER);
 }
 
@@ -1024,7 +1024,7 @@ bool Ui::confirmVideoMode() {
     if (left <= 0) return false;
     if (left != shown) {
       shown = left;
-      box(140, 162, 40, 12, BLACK, BLACK, 0);
+      box(140, 162, 40, 12, PANEL, PANEL, 0);
       centered(160, 163, format("%d s", left), GREY, true);
       printf("loader: confirm video mode, %d s left\n", left);
     }
@@ -1746,9 +1746,10 @@ bool Ui::slots(std::vector<Emulator> const & list, Version const * chosen, std::
     SlotInfo const & s = all[i];
     int x = 4 + i % 2 * 158, y = 28 + (i / 2 - top) * 40, e = emulatorOf(s);
     bool on = i == sel;
-    box(x, y, 154, 38, on ? DARK : s.id.empty() ? BLACK : PANEL, on ? SELLINE : DIM, on ? 2 : 1);
+    RGB888 back = on ? DARK : s.id.empty() ? BLACK : PANEL;
+    box(x, y, 154, 38, back, on ? SELLINE : DIM, on ? 2 : 1);
     if (s.use == USE_LOADER)
-      smallLogo(x + 11, y + 5, on ? DARK : BLACK, on ? SELTEXT : WHITE);
+      smallLogo(x + 11, y + 5, back, on ? SELTEXT : WHITE);
     else if (s.use == USE_FREE || s.use == USE_SPARE)
       centered(x + 52, y + 15, slotLabel(s.n), DIM);
     else if (e >= 0 && logo(e).data)

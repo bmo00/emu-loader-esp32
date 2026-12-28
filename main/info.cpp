@@ -110,7 +110,7 @@ void Ui::info(BoardInfo const & b, int emulators, int versions) {
     row(tr(S_I_EMULATORS), filled("%d (%d ver.)", emulators, versions), WHITE);
     // how full it is, next to the title
     int bx = x0 + 11 + textChars(tr(S_I_CARD)) * 6, bw = x0 + WIDE - 5 - bx;
-    box(bx, 32, bw, 6, BLACK, DIM);
+    box(bx, 32, bw, 6, PANEL, DIM);
     box(bx + 1, 33, (bw - 2) * percent / 100, 4, percent >= 90 ? RED : CYAN, BLACK, 0);
 
     panelOf(RIGHT, 107, WIDE, 57, S_I_NETWORK);
