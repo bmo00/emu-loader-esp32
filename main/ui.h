@@ -12,7 +12,7 @@
 class Ui : public Screen, public SwapUi {
 public:
   void help();
-  void credits();                // thanks demo, until a key is pressed
+  void credits();                // thanks demo, until a key is pressed; from the options or with C
   void countdown(int seconds);   // the auto boot countdown, or "Select an emulator" when 0
   void versionArrows(int lit);   // lit: 2 up, 3 down (white), -1 none
   void scanScreen(int seconds);  // "can you see this?" screen of the mode search
@@ -30,7 +30,7 @@ public:
   // The custom ROMs of ESPectrum (customrom.h): one per place, chosen on the card; from the options or
   // with R
   void customRoms();
-  // The slots of the flash (swap.h), from the options. chosen: the version of the menu, which can
+  // The slots of the flash (swap.h), from the options or with S. chosen: the version of the menu, which can
   // be flashed in the slot pointed at; nullptr if none. True to boot `id`, in `slot` if it is not -1
   bool slots(std::vector<Emulator> const & list, Version const * chosen, std::string & id, int & slot);
   int answerWithin = 0;  // ms to answer a question, then it is no; 0: no limit

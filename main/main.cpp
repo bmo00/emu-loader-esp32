@@ -5,7 +5,8 @@
 // Video mode at power on: 1, 2 or 3 held with Q (VGA 60 Hz), W (VGA 50 Hz) or E (CRT 15 kHz), or 4+W
 // (VGA 720x576 50 Hz), as in CPCESP. V alone, the first start or video=auto try the modes in turn.
 // Keys of the menu: arrows, PgUp/PgDn and Home/End choose, ENTER boots, F filter, V video mode,
-// O options, B Bluetooth, R the custom ROMs of ESPectrum, S the slots of the flash, W WiFi mode, C thanks, F1 help, DEL deletes the settings of the version,
+// O options, W WiFi mode, B Bluetooth, R the custom ROMs of ESPectrum, S the slots of the flash,
+// I the board, X the diagnosis panel, C thanks, F1 help, DEL deletes the settings of the version,
 // CTRL+ALT+DEL or F12 restart. The files on the card are described in catalog.h.
 #include <algorithm>
 #include <stdio.h>
@@ -720,7 +721,7 @@ static void showOptions() {
       config.centerX, config.centerY);
 }
 
-// The slots of the flash (from the options). True to boot the selected version. A board with more flash
+// The slots of the flash (S, or the options). True to boot the selected version. A board with more flash
 // and no slots yet is asked about them again: after a restart, with nothing else running.
 static bool openSlots(MenuState & m) {
   networkStop();  // the flash is written; the menu starts it again
@@ -954,6 +955,34 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
   case fabgl::VK_i:
   case fabgl::VK_I:
     openInfo(m);
+    partial = false;
+    break;
+  case fabgl::VK_r:
+  case fabgl::VK_R:
+    ui.customRoms();
+    partial = false;
+    break;
+  case fabgl::VK_s:
+  case fabgl::VK_S:
+    if (!hasSlots() && !canExpand()) {  // a board of 4 MB
+      nothing = true;
+      break;
+    }
+    partial = false;
+    if (networkBusy()) {
+      ui.notice(S_NET_BUSY);
+      break;
+    }
+    return openSlots(m);
+  case fabgl::VK_x:
+  case fabgl::VK_X:
+    ui.statsShown = !ui.statsShown;
+    LOG("diagnosis panel %s", ui.statsShown ? "on" : "off");
+    partial = ui.statsShown;  // off: the screen is drawn again under it
+    break;
+  case fabgl::VK_c:
+  case fabgl::VK_C:
+    ui.credits();
     partial = false;
     break;
   case fabgl::VK_o:
