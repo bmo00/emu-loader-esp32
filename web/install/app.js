@@ -717,5 +717,6 @@ fetch('../versions.json', { cache: 'no-store' })
   .then(list => {
     versions = (list || []).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     if (!versions.some(v => !v.prerelease) && versions.length) $('tests').checked = true;
+    $('tests').closest('label').hidden = !versions.some(v => v.prerelease);
     fillVersions();
   });

@@ -2,10 +2,10 @@
 """Builds the site of GitHub Pages: the home page and the web installer.
 
 The site is web/ (the home page, and the installer in install/), the screenshots of docs/images that
-the home page shows, in images/, and the full image (loader-full-<version>.bin) of every release that is
-not a draft, with their list in versions.json (version, tag, prerelease, date, file, size,
-SHA-256): the browser cannot download the files of the releases themselves, GitHub does not allow it
-from other sites. Uses the GitHub CLI (gh) with GH_TOKEN.
+the home page shows, in images/, and the full image (loader-full-<version>.bin) of the latest three
+releases and of a test version newer than them, with their list in versions.json (version, tag,
+prerelease, date, file, size, SHA-256): the browser cannot download the files of the releases
+themselves, GitHub does not allow it from other sites. Uses the GitHub CLI (gh) with GH_TOKEN.
 
 It also holds the list of known images, tools/firmware.db, and firmware.json, which tells the WiFi
 mode of the loader its format, revision, lines, size and SHA-256: the loader gets the list when its
@@ -25,7 +25,8 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parent.parent / "web"
 IMAGES = Path(__file__).resolve().parent.parent / "docs" / "images"
 LIST = Path(__file__).resolve().parent / "firmware.db"
-MAX_RELEASES = 100
+MAX_RELEASES = 100  # asked of GitHub
+OFFERED = 3  # releases the installer offers
 
 
 def releases(repo: str) -> list[dict]:
@@ -42,6 +43,18 @@ def download(repo: str, tag: str, name: str, folder: Path) -> Path | None:
     if subprocess.run(command, check=False).returncode:
         return None
     return folder / name
+
+
+def offered(published: list[dict]) -> list[dict]:
+    """Returns the releases the installer may offer, newest first: no drafts, no outdated test versions.
+
+    Of the test versions, only the latest one, and only until a release follows it.
+    """
+    newest = sorted(
+        (r for r in published if not r["isDraft"]), key=lambda r: r["publishedAt"] or "", reverse=True
+    )
+    stable = [r for r in newest if not r["isPrerelease"]]
+    return [r for r in newest[:1] if r["isPrerelease"]] + stable
 
 
 def publish_list(out: Path) -> dict:
@@ -75,12 +88,12 @@ def copy_pages(out: Path) -> list[str]:
 
 
 def build(repo: str, out: Path) -> list[dict]:
-    """Copies the pages to `out`, adds the full image of each release and returns their list."""
+    """Copies the pages to `out`, adds the full image of the releases offered and returns their list."""
     copy_pages(out)
     versions = []
-    for release in releases(repo):
-        if release["isDraft"]:
-            continue
+    for release in offered(releases(repo)):
+        if sum(not v["prerelease"] for v in versions) == OFFERED:
+            break
         tag = release["tagName"]
         version = tag.removeprefix("v")
         name = f"loader-full-{version}.bin"
