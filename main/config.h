@@ -72,7 +72,7 @@ struct Config {
   std::string keyboard;  // layout for typing: us, uk, es, it, fr, de; empty: from the language
   std::string updateRepo = "bmo00/emu-loader-esp32";  // GitHub "owner/repo" of the loader releases
   // GitHub repositories of the built-in emulators (espectrum, cpcesp, mspx); empty: none
-  std::string emulatorRepo[3] = { "EremusOne/ESPectrum", "EremusOne/CPCESP_alpha", "" };
+  std::string emulatorRepo[3] = { "EremusOne/ESPectrum", "EremusOne/CPCESP", "" };
   // Web installers of the built-in emulators: OFFICIAL_WEB, or empty: not looked for
   std::string emulatorWeb[WEB_COUNT] = { OFFICIAL_WEB[0], OFFICIAL_WEB[1], OFFICIAL_WEB[2] };
   // extra_emulator1 to extra_emulator32 are kept in emulators() (emulators.h), given to it by load()

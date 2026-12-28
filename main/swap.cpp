@@ -389,8 +389,9 @@ static std::string readNvsString(const char * space, const char * key) {
 }
 
 // CPCESP treats settings without "arch" (the CPC model) as a first start: it saves its defaults
-// and stops reading, so the video mode set by the loader would be lost. The loader then also sets
-// "arch": the last one CPCESP used (any version, in settings/cpcesp/arch), or 6128.
+// and stops reading, so everything set by the loader would be lost. The loader then sets "arch" before
+// anything else: the last one CPCESP used (any version, in settings/cpcesp/arch), or 6128. CPCESP 1.0
+// starts with its preferred model (pref_arch, the 464 until it is changed) whatever "arch" says.
 #define CPCESP_ARCH SETTINGS_DIR "/cpcesp/arch"
 
 // The SHA-256 of an image esp_image_verify has just checked: the one at its end, which it compared with
@@ -704,6 +705,27 @@ bool inEmulatorSlot(Version const & version) {
   return readLoaded(s) && srcInfo(version.path, src) && sameImage(s, version, src, romsFor(version));
 }
 
+// CPCESP reads its settings only if they have "arch" (CPCESP_ARCH): written where it is missing, before
+// the rest. 0.84 is left alone.
+static void seedArch(Version const & version) {
+  std::string shown = version.shown();
+  if (emulatorKey(version.id) != "cpcesp" || releaseBefore(shown, "0.84.1")) return;
+  const char * space = videoSpace("cpcesp", shown);
+  if (!space || !readNvsString(space, "arch").empty()) return;
+  std::string arch = readText(CPCESP_ARCH);
+  if (arch.empty() || arch.size() > 8) arch = "6128";
+  if (nvsBegin() != ESP_OK) return;
+  nvs_handle_t h;
+  esp_err_t e = nvs_open_from_partition("nvs", space, NVS_READWRITE, &h);
+  if (e == ESP_OK) {
+    e = nvs_set_str(h, "arch", arch.c_str());
+    if (e == ESP_OK) e = nvs_commit(h);
+    nvs_close(h);
+  }
+  nvsEnd();
+  LOG("cpcesp: first start, arch %s so that its settings are read, %s", arch.c_str(), errName(e).c_str());
+}
+
 // Writes "videomode" in the emulator settings, now in the NVS partition, and reads it back: the one
 // the boot keys mean to the emulator, or else `mode`. False if it could not be set; the NVS is never
 // erased here.
@@ -724,13 +746,7 @@ static bool syncVideo(Version const & version, int mode, BootKeys keys) {
   // ESPectrum keeps the aspect as the text "true" or "false" (16:9 or 4:3)
   const char * aspectText = aspect < 0 ? nullptr : aspect ? "true" : "false";
   if (aspectText && readNvsString(space, "asp169") == aspectText) aspectText = nullptr;
-  std::string seed;
-  if (emulator == "cpcesp" && readNvsString(space, "arch").empty()) {
-    seed = readText(CPCESP_ARCH);
-    if (seed.empty() || seed.size() > 8) seed = "6128";
-    LOG("video sync cpcesp: first start, setting arch=%s so the video mode is read", seed.c_str());
-  }
-  if (old == value && seed.empty() && !aspectText) return true;
+  if (old == value && !aspectText) return true;
   if (type != NVS_TYPE_ANY && type != NVS_TYPE_U8 && type != NVS_TYPE_I8) return false;
   esp_err_t e = nvsBegin();
   nvs_handle_t h;
@@ -738,7 +754,6 @@ static bool syncVideo(Version const & version, int mode, BootKeys keys) {
     e = nvs_open_from_partition("nvs", space, NVS_READWRITE, &h);
     if (e == ESP_OK) {
       e = type == NVS_TYPE_I8 ? nvs_set_i8(h, "videomode", value) : nvs_set_u8(h, "videomode", value);
-      if (e == ESP_OK && !seed.empty()) e = nvs_set_str(h, "arch", seed.c_str());
       if (e == ESP_OK && aspectText) e = nvs_set_str(h, "asp169", aspectText);
       if (e == ESP_OK) e = nvs_commit(h);
       nvs_close(h);
@@ -760,7 +775,8 @@ static bool syncVideo(Version const & version, int mode, BootKeys keys) {
 // MSPX has no mouse.
 // The emulators with a hardware reset button (rst_button: the GPIO of the button, 0 none) reset the
 // ESP32 after a long press. Set to a pin with nothing on it (GPI34, 36 and 39 have no pull-up) it
-// reads as pressed and the board restarts again and again: reset_button_off puts it back to 0.
+// reads as pressed and the board restarts again and again: reset_button_off puts it back to 0. CPCESP
+// has it only for the TTGO VGA32 and the Olimex: the button of an ESPectrum+ or a RobGo-RG is always on.
 static void syncResetButton(Version const & version) {
   std::string emulator = emulatorKey(version.id);
   const char * space = videoSpace(emulator, version.shown());
@@ -799,9 +815,11 @@ static void syncResetButton(Version const & version) {
 // for sure (the membrane, the MCP23017), over any other value; elsewhere only where it is missing or 255
 // (a RobGo-RG, which it takes for another board, keeps what was chosen in the emulator), or of a board with the
 // card on another pin (cardOn35): the settings came in a card used in an ESPectrum+, say, and the emulator found no
-// card and restarted. With the
-// board, what the emulator sets for it. The device found on the second PS/2 port, and
-// reset_button_off, are written after this. Only with board_sync (config.h).
+// card and restarted. With the board, what the emulator sets for it.
+// An Olimex may be a RobGo-RG+, which is told apart only by a device on its second PS/2 port: without one that
+// answered on the pins of the Olimex, the emulators that ask are left to ask (Board 255).
+// The device found on the second PS/2 port, and reset_button_off, are written after this. Only with board_sync
+// (config.h).
 static bool cardOn35(int board) { return board == 1 || board == 4 || board == 6; }
 static void syncBoard(Version const & version) {
   std::string emulator = emulatorKey(version.id);
@@ -819,7 +837,7 @@ static void syncBoard(Version const & version) {
   bool sure = false;
   switch (hostBoard.board) {
   case BOARD_TTGO_VGA32: value = 0; break;
-  case BOARD_OLIMEX: value = 1; break;
+  case BOARD_OLIMEX: value = asks && !inputPort1Used() ? 255 : 1; break;
   case BOARD_ESPECTRUM:
     value = hostBoard.psramKB > 0 ? 3 : 2;
     sure = true;
@@ -846,8 +864,11 @@ static void syncBoard(Version const & version) {
     }
     uint8_t old = 0;
     r = nvs_get_u8(h, "Board", &old);
-    if (value >= 0 && (r == ESP_ERR_NVS_NOT_FOUND ||
-                       (r == ESP_OK && (old == 255 || (sure && old != value) || cardOn35(old) != cardOn35(value))))) {
+    bool none = r == ESP_ERR_NVS_NOT_FOUND || (r == ESP_OK && old == 255);
+    bool otherCard = r == ESP_OK && cardOn35(old) != (value == 255 || cardOn35(value));
+    if (none && value == 255) {
+      LOG("board sync %s: Olimex or RobGo-RG+, the emulator asks", emulator.c_str());
+    } else if (value >= 0 && (none || otherCard || (r == ESP_OK && sure && old != value))) {
       esp_err_t e = nvs_set_u8(h, "Board", value);
       changed = changed || e == ESP_OK;
       LOG("board sync %s: Board %d -> %d, %s", emulator.c_str(), r == ESP_OK ? old : -1, value, errName(e).c_str());
@@ -860,7 +881,7 @@ static void syncBoard(Version const & version) {
       bool wasPlus = r == ESP_OK && old == 4;
       if (asks || zx || wasPlus) set("PS2Dev2", zx ? 1 : 0);
       if (asks || plus || wasPlus) {
-        set("rst_button", plus && !cpcesp ? 34 : 0);  // CPCESP leaves the button off
+        set("rst_button", plus && !cpcesp ? 34 : 0);  // fixed in CPCESP, without the setting
         set("AudioInGPIO", plus ? 36 : 0);
         if (ay) set("ayConfig", plus ? 1 : 0);
       }
@@ -1084,6 +1105,9 @@ static void writeSettings(Version const & version, SwapUi & ui, LaunchSettings c
   int64_t t = nowMs();
   std::unique_ptr<NvsOpen> open(new NvsOpen);
   applyPendingEdits(version);  // the NVS editor first: the options of the loader go over them
+  if (s.videoMode >= 0 || s.keys || s.compositeSync >= 0 || s.boardSync || s.joystick || s.resetButtonOff ||
+      s.easterEggs || s.startMsgOff || s.audioIn || s.audioOn)
+    seedArch(version);
   if ((s.videoMode >= 0 || s.keys) && !syncVideo(version, s.videoMode, s.keys)) ui.notice(S_VIDEO_SYNC_FAIL);
   if (s.compositeSync >= 0) syncCompositeSync(version, s.compositeSync);
   if (s.boardSync) syncBoard(version);
@@ -1196,8 +1220,8 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
   Sum fromSum;
   // of an older one only: an emulator reads the settings of the versions before it, not those of a
   // later one (ESPectrum 1.5 pr1 with the settings of 1.5 rc5 started without a picture)
-  if (found == FOUND_NONE && !last.empty() && last != name && sameReleaseLine(versionOfId(last), version.version) &&
-      compareVersions(versionOfId(last), version.version) <= 0) {
+  if (found == FOUND_NONE && !last.empty() && last != name &&
+      settingsCarryOver(emulatorKey(name), versionOfId(last), version.version)) {
     Found other = storeFind(dataDir(last) + "/nvs.bin", nvsSize, from, fromSum);
     if ((other == FOUND_CURRENT || other == FOUND_PREVIOUS) && ui.confirmCopy(last)) {
       makeDataDir(name);

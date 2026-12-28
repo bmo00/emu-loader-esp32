@@ -288,9 +288,9 @@ keyboard=
 update_repo=bmo00/emu-loader-esp32
 
 ; Releases of each emulator (empty: none). Their .bin and .zip files are offered.
-; Defaults: EremusOne/ESPectrum, EremusOne/CPCESP_alpha, none for MSPX
+; Defaults: EremusOne/ESPectrum, EremusOne/CPCESP, none for MSPX
 repo_espectrum=EremusOne/ESPectrum
-repo_cpcesp=EremusOne/CPCESP_alpha
+repo_cpcesp=EremusOne/CPCESP
 repo_mspx=
 
 ; Web installers of each emulator: the address of the manifest.json of the Install
