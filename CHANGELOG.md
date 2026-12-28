@@ -1,5 +1,63 @@
 # Changelog
 
+## [1.1.0] - 2026-12-28
+
+### Features
+
+- Several emulators flashed at once on boards with 16 MB of flash, such as the ESPectrum+: changing from one to
+  another does not flash again. The loader offers it at its first start and makes the slots without a USB cable.
+  Options > System shows them, and there they are started, filled or emptied; the web page shows them too. Extra
+  emulators of up to 4544 KB fit. **Afterwards, versions up to 1.0.9 can only be installed over USB.**
+- Faster start: the menu opens in about 2 seconds after power on in an ESPectrum+ (almost 7 before), and an emulator
+  already flashed starts in 2.5 to 5 seconds.
+- WiFi as one more screen of the menu, with no restart and with the Bluetooth pads connected, on boards with PSRAM
+  and a chip of revision 3. There it can also be on while the menu is open (*WiFi on in the menu*, off by default).
+- An *Integrations* section in the options, with what the loader sets up in ESPectrum, CPCESP and MSPX. New there: the
+  audio input for tapes, and whether the emulator listens to it from the start.
+- Up to 32 extra emulators (16 before), with new logos, and their published versions recognised by their fingerprint.
+- The buttons of a Bluetooth pad are named as on it: Xbox, Nintendo, 8BitDo and PlayStation 3, 4 and 5. Not tested
+  on Xbox and PlayStation 5 pads yet.
+- Board information with I: chip, memory, flash, card, network, inputs and Bluetooth devices. It takes the place of the
+  table shown at the start, and the menu now opens directly.
+- The list view has two columns, emulators and versions, and the arrows move in the one in use.
+- The web page says which versions of each emulator run on the board, and why the others do not.
+- The free space of the card, at the foot of the menu.
+
+### Changes
+
+- The menu shows only four keys: Enter, O, W and F1. V, F, B and I still work, and what they open is in the options too.
+  R, X and C are gone from it: the custom ROMs are in *Integrations*, and the diagnosis panel and the thanks screen in
+  the new section *System*. The number of the version is in amber when a filter hides some.
+- On Nintendo and 8BitDo pads the letter counts, not the place: A, on the right, boots a version, and B, below, goes back.
+  Until now it was the other way round.
+- B on a pad does nothing in the menu; it opened the video modes, which are in the options.
+- Uploads from the web page go in pieces that are checked one by one, with their real progress.
+- Downloads from GitHub are written to the card in bigger pieces, and take less.
+- The automatic search of the video mode tries first the usual one of a VGA monitor, a CRT and an HDMI converter, 4
+  seconds each.
+- The web installer offers the latest three versions.
+- The versions found, on the screen of the board: *pre* after a prerelease, and not an asterisk.
+
+### Fixes
+
+- The web page only obeys itself: a page of another site, open in a browser of the same network, could ask the loader to
+  delete files or to flash an image.
+- Boards without PSRAM: the loader does not start Bluetooth, nor search on GitHub, when there is no memory for it. It
+  waited for nothing, or restarted. The web page answers that the board is short of memory instead of restarting it.
+- A fault while the loader starts comes back to the loader, and not to the emulator at every power on.
+- Settings copied from an ESPectrum+ to another board no longer leave the emulators without the card.
+- The loader reads the second PS/2 port of the RobGo-RG+, which is on other pins, and that of the Olimex. Not tested on
+  those two boards yet.
+- A new version of the loader was not offered when WiFi was opened if the network was lost during the search: it is
+  tried up to three times.
+- A new version of the loader is installed with no search for versions going on at the same time.
+- The folder `/.loader` could be changed, and deleted, from the explorer of the page and by FTP under the other names
+  the card knows it by (`.loader.`, `LOADER~1`).
+- Boards without PSRAM: the explorer of the page restarted the board in a folder with thousands of files, and so did a
+  zip with thousands of entries.
+- A zip made to deceive, a download redirected out of HTTPS, a search of versions asked for twice at once and a
+  screenshot deleted while listing them no longer end in a restart or in wrong data.
+
 ## [1.0.9] - 2026-12-23
 
 ### Features
