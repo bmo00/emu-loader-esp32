@@ -123,6 +123,10 @@ jobs:
           key: ccache-${{ matrix.variant }}-${{ github.sha }}
           restore-keys: ccache-${{ matrix.variant }}-
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
       - name: Build
         env:
           IDF_CCACHE_ENABLE: ${{ inputs.ccache && '1' || '0' }}
@@ -130,7 +134,8 @@ jobs:
         run: |
           export CCACHE_DIR="$GITHUB_WORKSPACE/.ccache"
           . "$IDF_PATH/export.sh" > /dev/null
-          # the page of the WiFi mode compressed with Zopfli (tools/make_page.py): 2.5 KB less
+          # the page of the WiFi mode minified and compressed with Zopfli (tools/make_page.py): 7 KB less
+          npm install --prefix tools --no-audit --no-fund
           python -m pip install --quiet zopfli
           if [ "$IDF_CCACHE_ENABLE" = 1 ]; then ccache -z > /dev/null; fi
           start=$SECONDS

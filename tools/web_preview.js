@@ -14,7 +14,7 @@ const zlib = require('zlib');
 const crypto = require('crypto');
 const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..');
-// as the loader has it: without indentation and comments (tools/make_page.py)
+// as the loader has it: minified where the packages are installed (tools/make_page.py)
 const page = execFileSync('python3', [path.join(__dirname, 'make_page.py'), path.join(ROOT, 'main/net/page.html')]);
 let lang = process.argv[2] || 'en';
 // the simulated fault and the notices of the checks, out of the screenshots of the documentation
@@ -115,7 +115,7 @@ const offers = [
   },
   {
     target: 'cpcesp',
-    repo: 'EremusOne/CPCESP_alpha',
+    repo: 'EremusOne/CPCESP',
     tag: '0.85',
     version: '0.85',
     asset: 'CPCESP.0.85.bin',
@@ -127,7 +127,7 @@ const offers = [
   },
   {
     target: 'cpcesp',
-    repo: 'EremusOne/CPCESP_alpha',
+    repo: 'EremusOne/CPCESP',
     tag: '0.84.1',
     version: '0.84.1',
     asset: 'CPCESP.0.84.1.bin',
@@ -699,7 +699,7 @@ const server = http.createServer(function answer(req, res) {
       },
       {
         what: 'cpcesp',
-        repo: 'EremusOne/CPCESP_alpha',
+        repo: 'EremusOne/CPCESP',
         state: running ? 'waiting' : 'done',
         bytes: 0,
         offers: 2,

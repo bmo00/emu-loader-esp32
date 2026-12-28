@@ -51,6 +51,8 @@ PARTS = {
         "tools/test_nopsram.c",
         "tools/loader.ini.example",
         "tools/make_page.py",
+        "tools/minify_page.js",
+        "tools/package.json",
     ],
     "tests": [
         "main/**",
@@ -68,6 +70,7 @@ PARTS = {
         "docs/images/**",
         "tools/web_preview.js",
         "tools/make_page.py",
+        "tools/minify_page.js",
         "tools/installer_preview.js",
         "tools/package.json",
         "version.txt",
