@@ -9,12 +9,16 @@ menú y en la página web:
 | Placa | Cómo se reconoce |
 |---|---|
 | ESPectrum+ | su chip de teclado (MCP23017) responde en el bus I2C |
-| RobGo-RG+ | la tarjeta responde en los pines de Olimex y la placa manda un reloj por GPIO 2 |
+| RobGo-RG+ | la tarjeta responde en los pines de Olimex y un dispositivo contesta en su segundo puerto PS/2 (reloj en GPIO 2) |
 | Olimex ESP32-SBC-FabGL | la tarjeta responde en sus pines (MISO en GPIO 35) |
 | ESPectrum (Antonio Villena), con o sin PSRAM | hay un teclado ZX Spectrum conectado |
 | Lilygo TTGO VGA32 | la tarjeta responde en sus pines (MISO en GPIO 2) |
 
 La RobGo-RG (sin +) no se distingue de las demás. Los valores leídos están en el log (línea `board`).
+
+Una RobGo-RG+ sin nada conectado en su segundo puerto PS/2 se toma por una Olimex, que tiene ese puerto en otros
+pines. Si su teclado no responde en el loader, conviene poner `ps2_port2=off`. Para el emulador, ver
+[Placa](emulator-settings.md#placa).
 
 `ps2_port2=off` en `loader.ini` hace que el loader no use el segundo puerto PS/2.
 
@@ -100,7 +104,7 @@ placa, no del emulador; lo que le falta a MSPX está [más abajo](#diferencias-e
 | Olimex ESP32-SBC-FabGL | 35 | 25, mono | 26, 27 | |
 | ESPectrum, con o sin PSRAM | 2 | 25, mono | | membrana ZX |
 | ESPectrum+ | 35 | izquierdo 26, derecho 25 | | MCP23017 |
-| RobGo-RG | 2 | 25, mono | 26, 27 (sin confirmar) | |
+| RobGo-RG | 2 | 25, mono | 26, 27 | |
 | RobGo-RG+ | 35 | izquierdo 26, derecho 25 | 2, 27 | TK o ZX, convertido a PS/2 |
 
 | Teclado de la placa | Señal | GPIO | Uso |

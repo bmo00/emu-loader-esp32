@@ -6,13 +6,25 @@ The settings of the loader are kept in `/loader.ini`, at the root of the card. T
 on the first start and writes in it the changes made from the screens. It can also be edited on a computer:
 comments are kept.
 
+It is a plain text in UTF-8; the end of the lines can be the one of Windows, Linux or an old Mac. A file in
+UTF-16 (the *Unicode* of some editors) is not used nor changed: the loader starts with the default settings and
+the menu says so. Save it again in UTF-8. A file of more than 1 MB is not used nor changed either.
+
+If the file has the read-only attribute, the loader respects it: the changes made on the board only last until
+it restarts, and the menu says so.
+
 The column *Changed from* says where each setting can be changed, besides the file:
 
 - **O**: the [options](menu.md#options) of the menu.
 - **web**: the *Loader* tab of the [web page](wifi.md#loader).
 - Another letter: that key of the menu.
 
-In the settings that are only 0 or 1, 1 is on and 0 is off.
+In the settings that are only 0 or 1, 1 is on and 0 is off; `yes`/`no`, `on`/`off` and `true`/`false` are the same.
+A value that is not valid is ignored. Capitals do not matter.
+
+The names of networks and users and the passwords can have any character, `;`, `#` and spaces included, so their
+value is everything after the `=`: `wifi_ssid= MyNet` starts with a space, and this is how the loader writes them.
+With a space **before** the `=`, as in `wifi_ssid = MyNet`, the spaces around the value are not part of it.
 
 ## Start-up
 | Setting | In `loader.ini` | Values | Default | Changed from |
@@ -38,6 +50,9 @@ In the settings that are only 0 or 1, 1 is on and 0 is off.
 Some SCART cables only use the HSync pin, or mix HSync and VSync with an XNOR gate. With `csync=1`, in the
 CRT modes, both pulses come out together on the HSync pin (H xor V, active low) and the VSync pin stays at
 1, as ESPectrum does.
+
+It has no use in the VGA modes, 720x576 included: there it is not applied, and the options and the web page show it off
+and greyed. The value of `csync` is kept for when a CRT mode is used again.
 
 If `video_sync` is on too, the loader sets the same in ESPectrum from 1.5 and in CPCESP from 1.0.
 
@@ -94,13 +109,13 @@ The [FTP server](wifi.md#ftp) of the WiFi mode.
 | Include test versions | `update_channel` | `release`: only final versions; `prerelease`: test versions too, of the loader and of the emulators | `release` | O, web |
 | Check if they are official | `verify` | 1 shows the [fingerprint mark](menu.md#fingerprints-and-origin) of each image | 1 | O, web |
 | Repository of the loader | `update_repo` | `owner/repo` on GitHub | `bmo00/emu-loader-esp32` | |
-| Repositories of the emulators | `repo_espectrum`, `repo_cpcesp`, `repo_mspx` | `owner/repo`; empty: none | `EremusOne/ESPectrum`, `EremusOne/CPCESP_alpha`, empty | |
+| Repositories of the emulators | `repo_espectrum`, `repo_cpcesp`, `repo_mspx` | `owner/repo`; empty: none | `EremusOne/ESPectrum`, `EremusOne/CPCESP`, empty | |
 | Web installers of the emulators | `web_espectrum`, `web_cpcesp`, `web_mspx` | the address of the `manifest.json` of the official web installer of each emulator; empty: it is not searched | the official ones, below | |
 
 **Web installers.** ESPectrum, CPCESP and MSPX are also published on their own web, with an installer that
 flashes the board from the browser. The loader reads there which version there is and offers to download its
-image, saved as `<emulator>.<version>.bin`. These installers give no SHA-256 to check the download against;
-the [fingerprint](menu.md#fingerprints-and-origin) says whether the image is the official one.
+image, saved as `<emulator>.<version>.bin`. These installers give no SHA-256 to check the download against:
+the loader checks that the image came whole, by its own checksum, and the [fingerprint](menu.md#fingerprints-and-origin) says whether the image is the official one.
 
 The addresses are always the official ones. If the file has another, the loader corrects it at start-up:
 

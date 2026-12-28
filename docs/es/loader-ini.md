@@ -6,13 +6,26 @@ Los ajustes del loader se guardan en `/loader.ini`, en la raíz de la tarjeta. E
 el primer arranque y escribe en él los cambios realizados desde las pantallas. También se puede
 editar en un ordenador: los comentarios se conservan.
 
+Es un texto en UTF-8; el fin de línea puede ser el de Windows, el de Linux o el de un Mac antiguo. Un fichero
+en UTF-16 (el *Unicode* de algunos editores) no se usa ni se modifica: el loader arranca con los ajustes por
+defecto y el menú lo indica. Hay que guardarlo de nuevo en UTF-8. Tampoco se usa ni se modifica uno de más de 1 MB.
+
+Si el fichero tiene el atributo de solo lectura, el loader lo respeta: los cambios hechos en la placa solo duran
+hasta que se reinicia, y el menú lo avisa.
+
 La columna *Se cambia desde* indica dónde se puede cambiar cada ajuste, además de en el fichero:
 
 - **O**: las [opciones](menu.md#opciones) del menú.
 - **web**: la pestaña *Loader* de la [página web](wifi.md#loader).
 - Otra letra: esa tecla del menú.
 
-En los ajustes que solo admiten 0 o 1, 1 es activado y 0 desactivado.
+En los ajustes que solo admiten 0 o 1, 1 es activado y 0 desactivado; también valen `yes`/`no`, `on`/`off` y
+`true`/`false`. Un valor que no es válido se ignora. Las mayúsculas no importan.
+
+Los nombres de redes y usuarios y las contraseñas pueden llevar cualquier carácter, incluidos `;`, `#` y los espacios,
+así que su valor es todo lo que hay después de `=`: `wifi_ssid= MiRed` empieza por un espacio, y así es como los
+escribe el loader. Con un espacio **antes** del `=`, como en `wifi_ssid = MiRed`, los espacios que rodean el valor no
+forman parte de él.
 
 ## Arranque
 | Ajuste | En `loader.ini` | Valores | Por defecto | Se cambia desde |
@@ -38,6 +51,9 @@ En los ajustes que solo admiten 0 o 1, 1 es activado y 0 desactivado.
 Algunos cables de euroconector solo usan la patilla de HSync, o mezclan HSync y VSync con una puerta XNOR.
 Con `csync=1`, en los modos CRT, los dos pulsos salen juntos por la patilla de HSync (H xor V, activo a
 nivel bajo) y la de VSync permanece fija a 1, igual que en ESPectrum.
+
+En los modos VGA, incluido el de 720x576, no tiene uso: no se aplica, y las opciones y la página web lo muestran
+desactivado y en gris. El valor de `csync` se conserva para cuando se vuelva a un modo CRT.
 
 Si también está activado `video_sync`, el loader aplica el mismo valor en ESPectrum desde la 1.5 y en CPCESP desde
 la 1.0.
@@ -95,12 +111,13 @@ El [servidor FTP](wifi.md#ftp) del modo WiFi.
 | Incluir versiones de prueba | `update_channel` | `release`: solo versiones finales; `prerelease`: también las de prueba, del loader y de los emuladores | `release` | O, web |
 | Comprobar si son oficiales | `verify` | 1 muestra la [marca de huella](menu.md#huellas-y-origen) de cada imagen | 1 | O, web |
 | Repositorio del loader | `update_repo` | `propietario/repo` en GitHub | `bmo00/emu-loader-esp32` | |
-| Repositorios de los emuladores | `repo_espectrum`, `repo_cpcesp`, `repo_mspx` | `propietario/repo`; vacío: ninguno | `EremusOne/ESPectrum`, `EremusOne/CPCESP_alpha`, vacío | |
+| Repositorios de los emuladores | `repo_espectrum`, `repo_cpcesp`, `repo_mspx` | `propietario/repo`; vacío: ninguno | `EremusOne/ESPectrum`, `EremusOne/CPCESP`, vacío | |
 | Instaladores web de los emuladores | `web_espectrum`, `web_cpcesp`, `web_mspx` | la dirección del `manifest.json` del instalador web oficial de cada emulador; vacío: no se busca en él | las oficiales, más abajo | |
 
 **Instaladores web.** ESPectrum, CPCESP y MSPX se publican también en su propia web, con un instalador que
 graba la placa desde el navegador. El loader consulta en ella la versión publicada y ofrece descargar su imagen, que
-guarda como `<emulador>.<versión>.bin`. Estos instaladores no publican un SHA-256 para comprobar la descarga; la
+guarda como `<emulador>.<versión>.bin`. Estos instaladores no publican un SHA-256 para comprobar la descarga: el
+loader comprueba que la imagen ha llegado entera, con su propia suma de control, y la
 [huella](menu.md#huellas-y-origen) indica si la imagen es la oficial.
 
 Las direcciones son siempre las oficiales. Si el fichero tiene otra, el loader la corrige al arrancar:

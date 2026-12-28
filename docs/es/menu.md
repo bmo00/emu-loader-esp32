@@ -82,7 +82,11 @@ Ayuda. Las flechas cambian de sección.
 | O | [opciones](#opciones) |
 | W | [modo WiFi y página web](wifi.md) |
 | B | [Bluetooth](controllers.md#bluetooth) |
+| R | [ROMs personalizadas](emulator-settings.md#roms-personalizadas) de ESPectrum |
+| S | [huecos de la flash](#huecos-de-la-flash), en las placas que los tienen |
 | I | [información de la placa](#información-de-la-placa) |
+| X | mostrar u ocultar el [panel de diagnóstico](#panel-de-diagnóstico) |
+| C | agradecimientos |
 | F1 | ayuda, con estas teclas |
 | Impr Pant | captura de pantalla en `/.loader/screenshots/` (en cualquier pantalla; la esquina superior izquierda parpadea al realizarla) |
 | Ctrl+Alt+Supr, F12 | reiniciar el loader |
@@ -107,7 +111,7 @@ uso](#teclas-de-arranque-de-los-emuladores). Los números pulsados al encender l
 de vídeo](#modos-de-vídeo), no un emulador.
 
 ### Panel de diagnóstico
-Se muestra y se oculta en Opciones > Sistema > *Panel de diagnóstico*; en el modo WiFi, con X. También está
+Se muestra y se oculta con X, también en el modo WiFi, o en Opciones > Sistema > *Panel de diagnóstico*. También está
 disponible en la página web. Muestra:
 
 - la memoria interna: libre, el bloque más grande y el mínimo registrado;
@@ -189,6 +193,12 @@ más adelante en las opciones o en la página web.
 
 <img src="../images/first-language.png" width="480" alt="Idioma del primer arranque">
 
+### Si el loader no puede arrancar
+Tras fallar tres veces seguidas mientras lee la tarjeta, el loader deja de reiniciarse y lo indica. Conviene revisar la
+tarjeta en un ordenador (primero, lo último que se copió) o poner en ella otra versión del loader como
+`.loader/update.bin`: se instala en el siguiente arranque. Cualquier tecla lo intenta otra vez. Si no hay imagen,
+hay que mantener pulsadas las [teclas de un modo de vídeo](#modos-de-vídeo) al encender la placa.
+
 ## Opciones
 <img src="../images/options.png" width="480" alt="Pantalla de opciones">
 
@@ -204,7 +214,7 @@ WiFi y FTP, Actualizaciones y Sistema), a la derecha las opciones de la sección
 | ESC | guardar y volver |
 
 *Imagen, horizontal* y *vertical* (modos CRT) mueven la imagen con las cuatro flechas: Enter la acepta
-y ESC la deja como estaba.
+y ESC la deja como estaba. Estas dos y *Sincronismo compuesto* salen en gris en los modos VGA, que no las usan.
 
 *Integraciones* reúne lo que el loader [configura en ESPectrum, CPCESP y MSPX](emulator-settings.md#integraciones)
 antes de arrancarlos, en grupos: Vídeo, Audio, Mandos y ratón, Placa y arranque, y ROMs. La lista se desplaza con
@@ -234,7 +244,7 @@ conservan la configuración, las contraseñas WiFi y los dispositivos emparejado
   momento, puede ser necesario [instalar de nuevo por USB](installation.md).
 - La pregunta se hace una sola vez. Con el arranque automático activado, 20 segundos sin respuesta
   equivalen a *no*.
-- Se puede hacer más adelante en Opciones > Sistema > *Huecos de la flash*.
+- Se puede hacer más adelante con S, o en Opciones > Sistema > *Huecos de la flash*.
 - Después, las versiones del loader hasta la 1.0.9 no se pueden instalar desde la placa: solo [por
   USB](installation.md#actualizar).
 
@@ -249,7 +259,7 @@ Su configuración se conserva en la tarjeta.
 
 <img src="../images/slots.png" width="480" alt="Pantalla de los huecos de la flash">
 
-La pantalla de los huecos está en Opciones > Sistema > *Huecos de la flash*. Cada hueco muestra su emulador, su
+La pantalla de los huecos se abre con S, o en Opciones > Sistema > *Huecos de la flash*. Cada hueco muestra su emulador, su
 versión, su tamaño y uno de estos textos:
 
 | Texto | Significado |
@@ -279,10 +289,13 @@ El modo se puede seleccionar de tres formas:
 1. **Automática, la primera vez** (y siempre que `video=auto`). El loader muestra los modos uno tras
    otro, unos segundos cada uno, primero el típico de un monitor VGA, de una
    tele CRT y de un conversor HDMI, y luego el resto. Se pulsa Enter cuando la imagen se
-   ve correctamente.
+   ve correctamente. Tras tres vueltas completas sin que se pulse nada, el loader sigue, con el arranque automático
+   incluido, en el primero (VGA 400x300 a 60 Hz). Como nadie lo ha elegido, no se guarda (en las opciones aparece
+   *auto*), no se pone en los emuladores y la búsqueda se repite la próxima vez que se encienda la placa. Con Enter
+   sobre él en la lista de modos se queda guardado.
 2. **Con V en el menú, o en Opciones > Vídeo > *Modo de vídeo*.** Se selecciona un modo de la lista y el loader lo prueba. Si la imagen es
    correcta, se pulsa Enter antes de 10 segundos; en caso contrario, vuelve automáticamente al modo
-   anterior.
+   anterior. Si no se puede guardar `loader.ini`, el modo no se prueba y el menú lo avisa.
 3. **Al encender la placa, si no hay imagen.** Se mantienen pulsados un número y una letra de la
    tabla durante el encendido. La V sola inicia la búsqueda automática del punto 1.
 

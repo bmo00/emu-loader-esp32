@@ -81,7 +81,11 @@ arrows change the section.
 | O | [options](#options) |
 | W | [WiFi mode and web page](wifi.md) |
 | B | [Bluetooth](controllers.md#bluetooth) |
+| R | [custom ROMs](emulator-settings.md#custom-roms) of ESPectrum |
+| S | [flash slots](#flash-slots), on boards that have them |
 | I | [board information](#board-information) |
+| X | show or hide the [diagnosis panel](#diagnosis-panel) |
+| C | thanks |
 | F1 | help, with these keys |
 | Print Screen | screenshot to `/.loader/screenshots/` (any screen; the top left corner flashes) |
 | Ctrl+Alt+Delete, F12 | restart the loader |
@@ -106,7 +110,8 @@ use](#boot-keys-of-the-emulators). Digits held while switching the board on choo
 mode](#video-modes), not an emulator.
 
 ### Diagnosis panel
-Options > System > *Diagnosis panel* shows and hides it; in the WiFi mode, X. The web page has the same one. It shows:
+X, or Options > System > *Diagnosis panel*, shows and hides it; X does it in the WiFi mode too. The web page has the
+same one. It shows:
 
 - the internal memory: free, largest block and the lowest it has been;
 - the PSRAM;
@@ -187,6 +192,12 @@ the web page.
 
 <img src="../images/first-language.png" width="480" alt="Language of the first start">
 
+### If the loader cannot start
+After failing three times in a row while it reads the card, the loader stops restarting and says so. Check the card on
+a computer (the last things copied to it, first), or put another version of the loader in it as
+`.loader/update.bin`: it is installed at the next start. Any key tries again. If there is no picture, hold the
+[keys of a video mode](#video-modes) while you switch the board on.
+
 ## Options
 <img src="../images/options.png" width="480" alt="Options screen">
 
@@ -202,7 +213,7 @@ FTP, Updates and System), the options of the section on the right, and the expla
 | ESC | save and go back |
 
 *Picture, horizontal* and *vertical* (CRT modes) move the picture with the four arrows: Enter accepts it
-and ESC leaves it as it was.
+and ESC leaves it as it was. These two and *Composite sync* are greyed in the VGA modes, which do not use them.
 
 *Integrations* gathers what the loader [sets up in ESPectrum, CPCESP and MSPX](emulator-settings.md#integrations)
 before starting them, in groups: Video, Audio, Controllers and mouse, Board and start, and ROMs. The list scrolls with
@@ -231,7 +242,7 @@ settings, the WiFi passwords and the paired devices are kept.
 - **The board must not be switched off while the flash is being prepared.** If the power fails at that
   moment, it may have to be [installed again over USB](installation.md).
 - The question is asked once. If auto boot is on, 20 seconds without an answer count as *no*.
-- It can be done later in Options > System > *Flash slots*.
+- It can be done later with S, or in Options > System > *Flash slots*.
 - Afterwards, versions of the loader up to 1.0.9 cannot be installed from the board: only [over
   USB](installation.md#updating).
 
@@ -246,7 +257,7 @@ stay on the card.
 
 <img src="../images/slots.png" width="480" alt="Flash slots screen">
 
-The screen of the slots is in Options > System > *Flash slots*. Each slot shows its emulator, its version, its
+The screen of the slots opens with S, or in Options > System > *Flash slots*. Each slot shows its emulator, its version, its
 size and one of these texts:
 
 | Text | Meaning |
@@ -276,9 +287,13 @@ There are three ways to choose the mode:
 1. **Automatically, the first time** (and whenever `video=auto`). The loader shows the modes one after
    another, a few seconds each, first the usual one of a VGA
    monitor, of a CRT TV and of an HDMI converter, then the rest. Press Enter when the picture is
-   displayed correctly.
+   displayed correctly. After three rounds of all of them without a key, the loader goes on, auto boot included, in
+   the first one (VGA 400x300 at 60 Hz). As nobody chose it, it is not saved (the options show *auto*), it is not
+   given to the emulators, and the next time the board is switched on the search starts again. Enter on it in the
+   list of modes keeps it.
 2. **With V in the menu, or in Options > Video > *Video mode*.** Choose a mode from the list and the loader tries it. If the picture is correct,
-   press Enter within 10 seconds. If not, the previous mode is restored automatically.
+   press Enter within 10 seconds. If not, the previous mode is restored automatically. If
+   `loader.ini` cannot be saved, the mode is not tried and the menu says so.
 3. **While switching the board on, if there is no picture.** Hold a digit and a letter of the table
    while you switch it on. V alone starts the automatic search of point 1.
 

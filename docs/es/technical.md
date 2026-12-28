@@ -198,6 +198,12 @@ El loader mantiene su marca mientras el menú o el modo WiFi están en marcha, a
 (un bloqueo, un watchdog) vuelve a arrancar el loader, que escribe en su log por qué arrancó y dónde
 fue el fallo (`main/fault.c`); la borra antes de arrancar un emulador.
 
+Algo de la tarjeta que detenga el loader mientras arranca lo reiniciaría para siempre. Los arranques que no
+llegan al menú ni al modo WiFi se cuentan en la memoria RTC (`main/starts.h`): tras tres seguidos, se
+para con un mensaje y no lee de la tarjeta más que `update.bin`, que instala si está. La cuenta vuelve a
+cero tras tres segundos en el menú, en cualquier reinicio que haga el propio loader y al encender. Con ella se guardan el modo de
+vídeo y el idioma del último arranque que leyó `loader.ini`.
+
 Una bajada de tensión (`rst:0xf` en el puerto serie) cuenta como un encendido: si la alimentación cae
 al encender la placa, de otro modo arrancaría el emulador. Un reset del watchdog del RTC (`rst:0x10`)
 puede ser dos cosas: un encendido en el que falló el primer intento de leer la flash, o ESPectrum
@@ -388,7 +394,9 @@ y arranca la copia de `esp0`, que vuelve a hacer el paso 2. Solo se aceptan imá
 (`emu-loader-esp32` en su descripción).
 
 Una versión nueva que nunca llega al paso 2 (no arranca en esa placa) no provoca un bucle: la versión
-anterior cuenta los intentos en `/.loader/update.tries` y, tras dos, borra `update.bin` y lo indica. Un
+anterior cuenta los intentos en `/.loader/update.tries` y, tras dos, borra `update.bin` y lo indica. Si
+el fichero o la tarjeta no permiten borrarlo, se anota en `/.loader/update.skip` y no se vuelve a tener en cuenta; si
+no se puede escribir la cuenta, no se instala nada. Un
 bootloader instalado desde la 1.0.0 (solo lo escribe una instalación por USB) también vuelve a la
 partición `loader` tras tres arranques de `esp0` que no han llegado a instalarla.
 
@@ -576,7 +584,7 @@ puede ocupar 1.710.000 bytes de los 1.900.544 de su partición.
 | Arranque, ajustes, tarjeta, registro, fallos | 43 | `main`, `config`, `sdcard`, `logger`, `board`, `fault`, `faultlog`, `netmem`, `bigstack`, `smallrt`, `smallc` |
 | Catálogo de la tarjeta y huellas (12 KB son la lista de imágenes conocidas) | 41 | `catalog`, `emulators`, `versions`, `fingerprint`, `sha256` |
 | Pantallas del modo WiFi, WiFi, código QR | 35 | `net/net_main`, `net/netui`, `net/wifi`, `net/qrcodegen` |
-| Versiones de GitHub y de los instaladores web | 29 | `net/updates`, `net/update`, `net/github`, `net/releases`, `net/offers`, `net/manifest` |
+| Versiones de GitHub y de los instaladores web | 29 | `net/updates`, `net/update`, `net/github`, `net/releases`, `net/offers`, `net/manifest`, `net/resume` |
 | Teclados, joysticks y mandos Bluetooth | 26 | `input`, `zxkeyboard`, `pad`, `hid`, `bt`, `btshare` |
 | Servidor FTP | 15 | `net/ftp`, `net/ftpserver` |
 | Copia del bootloader, comprimida (para las placas con huecos) | 15 | `bootloader_components/` |
@@ -638,7 +646,7 @@ Lo que la página le pide a la placa. Los errores responden con JSON, `{"error":
 | Petición | Uso |
 |---|---|
 | `GET /api/info` | versión, placa, PSRAM, red (nombre y señal, o la red propia), emulador cargado, capturas, idioma, espacio libre, emuladores (`extra`: no es uno de los tres de serie); `zx`: la placa tiene teclado ZX Spectrum |
-| `GET /api/settings`, `POST /api/settings?<clave>=<valor>...` | los ajustes que cambia la página; responde con todos |
+| `GET /api/settings`, `POST /api/settings?<clave>=<valor>...` | los ajustes que cambia la página; responde con todos (`crt`: la imagen está en un modo CRT; sin él, `csync` es 0 y no se puede cambiar) |
 | `GET /api/roms` | las ROMs personalizadas de ESPectrum: nombre y tamaño de la de cada hueco, el tamaño que admite y si se le añadió el BASIC 48 (`joined`) |
 | `POST /api/roms?slot=<48k\|128k\|tk>&op=<upload\|choose\|delete>&path=<ruta>` | la ROM de un hueco: el cuerpo, con su nombre en `path` (y `crc`, como en una subida), un fichero de la tarjeta, o ninguna |
 | `GET /api/nvs[?from=flash\|<id>[&prev=1]]` | la configuración de los emuladores: de dónde se puede leer (la partición NVS de la versión cargada y la copia guardada de cada versión), o los ajustes de una de ellas por espacio y clave (de los blobs, solo el tamaño y el principio de su SHA-256) |

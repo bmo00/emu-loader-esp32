@@ -29,13 +29,17 @@ Everything can also be done without taking the card out, from the
 Copy them into the folder of their emulator, as they are downloaded. You can sort them in subfolders,
 such as `Releases/` and `Prereleases/`, up to three levels.
 
+The menu lists up to 1,000 images, or 240 on a board without PSRAM, and fewer if the memory runs out. No
+emulator takes more than two thirds of them. With more on the card, the newest versions of each emulator are
+shown and a notice says so.
+
 Any other folder created inside `firmwares` appears in the menu as one more emulator: see
 [Extra emulators](loader-ini.md#extra-emulators).
 
 | File | What it is |
 |---|---|
 | `.bin` | the image of an emulator, as its author publishes it |
-| `.zip` | one or several compressed images. Each `.bin` or `.upg` inside appears as a version. There is no need to unzip it |
+| `.zip` | one or several compressed images. Each `.bin` or `.upg` inside appears as a version. There is no need to unzip it. What macOS adds (`__MACOSX`) and hidden files are ignored |
 | `.upg` | an update file of ESPectrum. It holds the same program as the `.bin` of that version and is installed the same way, regardless of the previous version. CPCESP and MSPX publish none |
 
 **Long names and other letters.** A name can take up to 248 bytes: a plain letter is one, an accented one two
@@ -79,7 +83,7 @@ from the emulators themselves:
 | ESPectrum 1.4 | `.sna` `.z80` `.sp`, `.p` (ZX81) | `.tap` `.tzx` | `.trd` `.scl` | `.rom`, `.esp` (its own state) |
 | ESPectrum 1.5 | the same | the same | also `.dsk` | also `.zip`, hard disks `.hdf` `.img`, music `.pt3` `.psg` `.vgm` `.vgz` and cheats `.pok` |
 | CPCESP up to 0.90 | `.sna` | | `.dsk` | |
-| CPCESP 1.0 | `.sna` | `.cdt` `.tzx` `.csw` | `.dsk` | `.zip` |
+| CPCESP 1.0 | `.sna` | `.cdt` `.csw` | `.dsk` | `.zip`, cartridges `.rom` |
 | MSPX | | | | cartridges `.rom` (MegaROM, SCC); its MSX BIOS in `/.mspx/rom/` ([which file](emulator-settings.md#notes-per-emulator)) |
 
 In ESPectrum 1.5:

@@ -120,7 +120,8 @@ them. *Download* saves it into the folder of its emulator, and *Get the N new on
   - *Not compatible*, in red: it needs PSRAM and the board has none, it does not read the keyboard of the
     ESPectrum+, or it uses [old partitions](boards.md#what-can-run).
 - It needs a network with Internet (not the own network of the board). Downloads run at about
-  100 KB/s and are checked against the SHA-256 GitHub gives.
+  100 KB/s and are checked against the SHA-256 GitHub gives. One that is cut goes on by itself where it
+  was; after several attempts in a row with nearly nothing received, it is given up and has to be asked for again.
 - Only releases on GitHub and the version of each web installer are found. Test versions, private
   or on Patreon, are uploaded in *Emulators*.
 - Test versions are offered with *Include test versions*; the search can also run by

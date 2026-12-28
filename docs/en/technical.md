@@ -196,6 +196,12 @@ The loader keeps its mark while the menu or the WiFi mode run, so a fault there 
 starts the loader again, which writes in its log why it started and where the fault was
 (`main/fault.c`); it clears the mark before it starts an emulator.
 
+Something on the card that stops the loader while it starts would restart it for ever. The starts that do not
+get to the menu or to the WiFi mode are counted in RTC memory (`main/starts.h`): after three in a row, it
+stops with a message and reads nothing of the card but `update.bin`, which it installs if it is there. The count
+goes back to zero after three seconds in the menu, in any restart the loader makes itself and at power on. The video mode and
+the language of the last start that read `loader.ini` are kept with it.
+
 A brownout (`rst:0xf` on the serial port) counts as a power on: a supply that dips while the board is
 switched on would otherwise start the emulator. A reset by the RTC watchdog (`rst:0x10`) can be two things:
 a power on whose first try to read the flash failed, or ESPectrum restarting itself (F12, a change of
@@ -388,7 +394,8 @@ program and starts the copy in `esp0`, which does step 2 again. Only images of t
 
 A new version that never comes to step 2 (it does not start on that board) does not leave a loop:
 the version before counts the tries in `/.loader/update.tries` and, after two, deletes `update.bin`
-and says so. A bootloader installed from 1.0.0 on (it is only written by a USB install) also goes
+and says so. If the file or the card does not let it be deleted, that is noted down in `/.loader/update.skip` and
+the file is ignored; if the count cannot be written, nothing is installed. A bootloader installed from 1.0.0 on (it is only written by a USB install) also goes
 back to the `loader` partition after three starts of `esp0` that did not get to install it.
 
 **With [slots](#boards-with-16-mb)** nothing is copied twice: the new loader is written once, into a free slot, and
@@ -569,7 +576,7 @@ emulators, 4 KB). `tools/check_sizes.py` checks every build against `tools/size_
 | Start-up, settings, card, log, faults | 43 | `main`, `config`, `sdcard`, `logger`, `board`, `fault`, `faultlog`, `netmem`, `bigstack`, `smallrt`, `smallc` |
 | Catalogue of the card and fingerprints (12 KB are the list of known images) | 41 | `catalog`, `emulators`, `versions`, `fingerprint`, `sha256` |
 | Screens of the WiFi mode, WiFi, QR code | 35 | `net/net_main`, `net/netui`, `net/wifi`, `net/qrcodegen` |
-| Versions from GitHub and the web installers | 29 | `net/updates`, `net/update`, `net/github`, `net/releases`, `net/offers`, `net/manifest` |
+| Versions from GitHub and the web installers | 29 | `net/updates`, `net/update`, `net/github`, `net/releases`, `net/offers`, `net/manifest`, `net/resume` |
 | Keyboards, joysticks and Bluetooth pads | 26 | `input`, `zxkeyboard`, `pad`, `hid`, `bt`, `btshare` |
 | FTP server | 15 | `net/ftp`, `net/ftpserver` |
 | Copy of the bootloader, compressed (for the boards with slots) | 15 | `bootloader_components/` |
@@ -628,7 +635,7 @@ What the page asks the board. Errors answer with JSON, `{"error": "<code>"}`.
 | Request | Use |
 |---|---|
 | `GET /api/info` | version, board, PSRAM, network (name and signal, or the own network), emulator loaded, screenshots, language, free space, emulators (`extra`: not one of the three built in); `zx`: the board has a ZX Spectrum keyboard |
-| `GET /api/settings`, `POST /api/settings?<key>=<value>...` | the settings the page changes; answers with all of them |
+| `GET /api/settings`, `POST /api/settings?<key>=<value>...` | the settings the page changes; answers with all of them (`crt`: the picture is in a CRT mode; without it `csync` is 0 and cannot be changed) |
 | `GET /api/roms` | the custom ROMs of ESPectrum: name and size of the one in each place, the size it takes and whether the 48 BASIC was added (`joined`) |
 | `POST /api/roms?slot=<48k\|128k\|tk>&op=<upload\|choose\|delete>&path=<path>` | the ROM of a place: the body, with its name in `path` (and `crc`, as in an upload), a file of the card, or none |
 | `GET /api/nvs[?from=flash\|<id>[&prev=1]]` | the settings of the emulators: where they can be read (the NVS partition of the version loaded, and the copy saved for each version), or the settings of one of them by namespace and key (blobs: size and start of their SHA-256 only) |

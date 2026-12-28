@@ -29,13 +29,17 @@ Todo se puede hacer también sin extraer la tarjeta, desde la [página web](wifi
 Se copian en la carpeta de su emulador, tal como se descargan. Se pueden organizar en subcarpetas, por
 ejemplo `Releases/` y `Prereleases/`, de hasta tres niveles.
 
+El menú muestra hasta 1.000 imágenes, o 240 en una placa sin PSRAM, y menos si falta memoria. Ningún emulador
+ocupa más de dos tercios de ellas. Si hay más en la tarjeta, se muestran las versiones más nuevas de cada
+emulador y un aviso lo indica.
+
 Cualquier otra carpeta creada dentro de `firmwares` aparece en el menú como un emulador más: ver
 [Emuladores extra](loader-ini.md#emuladores-extra).
 
 | Fichero | Qué es |
 |---|---|
 | `.bin` | la imagen de un emulador, tal como la publica su autor |
-| `.zip` | una o varias imágenes comprimidas. Cada `.bin` o `.upg` que contiene aparece como una versión. No es necesario descomprimirlo |
+| `.zip` | una o varias imágenes comprimidas. Cada `.bin` o `.upg` que contiene aparece como una versión. No es necesario descomprimirlo. Lo que añade macOS (`__MACOSX`) y los ficheros ocultos no se tienen en cuenta |
 | `.upg` | un fichero de actualización de ESPectrum. Contiene el mismo programa que el `.bin` de esa versión y se instala igual, con independencia de la versión anterior. CPCESP y MSPX no los publican |
 
 **Nombres largos y otras letras.** Un nombre puede ocupar hasta 248 bytes: una letra sin acento ocupa uno, una
@@ -80,7 +84,7 @@ ficheros. Formatos que lee cada uno:
 | ESPectrum 1.4 | `.sna` `.z80` `.sp`, `.p` (ZX81) | `.tap` `.tzx` | `.trd` `.scl` | `.rom`, `.esp` (su propio estado) |
 | ESPectrum 1.5 | lo mismo | lo mismo | también `.dsk` | también `.zip`, discos duros `.hdf` `.img`, música `.pt3` `.psg` `.vgm` `.vgz` y trucos `.pok` |
 | CPCESP hasta la 0.90 | `.sna` | | `.dsk` | |
-| CPCESP 1.0 | `.sna` | `.cdt` `.tzx` `.csw` | `.dsk` | `.zip` |
+| CPCESP 1.0 | `.sna` | `.cdt` `.csw` | `.dsk` | `.zip`, cartuchos `.rom` |
 | MSPX | | | | cartuchos `.rom` (MegaROM, SCC); su BIOS de MSX en `/.mspx/rom/` ([qué fichero](emulator-settings.md#notas-por-emulador)) |
 
 En ESPectrum 1.5:
