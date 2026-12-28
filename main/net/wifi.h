@@ -25,6 +25,7 @@ void wifiJoin(std::string const & ssid, std::string const & password);
 void wifiAccessPoint(std::string const & password);  // name from the MAC address
 std::vector<Network> wifiScan();                     // strongest first, one entry per name
 WifiStatus wifiStatus();
+int wifiSignal();  // of the network joined, in dBm; 0 if there is none
 void wifiEnd();
 void wifiRelease();  // after it, without a restart: its memory back to the heap
 

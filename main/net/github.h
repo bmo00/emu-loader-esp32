@@ -25,9 +25,11 @@ bool githubClock(int timeoutMs);
 
 // GET over HTTPS following redirections (GitHub sends downloads to another host). The body goes
 // to sink a piece at a time; sink returns false to stop. error: what failed, for the log.
+// resume: goes on from stats.bytes, what an earlier request cut left (0, from the start). When the server does not
+// give the rest of that same file, it fails with stats.bytes at 0: to be asked for again from the start.
 bool httpsGet(std::string const & url, const char * accept,
               std::function<bool(const uint8_t * data, size_t length)> const & sink, HttpsStats & stats,
-              std::string & error);
+              std::string & error, bool resume = false);
 
 // While one of these lives, the requests of its task to the same host go through a single connection: opening one takes
 // 5 seconds and, without PSRAM, most of the memory (GitHub is asked once for each emulator)
