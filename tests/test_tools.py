@@ -341,6 +341,22 @@ class Generated(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 make_page.smaller(text)
 
+    def test_page_minified(self) -> None:
+        """Without Node the page goes only without its indentation, and a failure of the minifier stops the build."""
+        page = "<p>\n  a\n</p>\n"
+        with mock.patch.object(make_page.shutil, "which", return_value=None):
+            self.assertEqual(make_page.minified(page), make_page.smaller(page))
+        with (
+            mock.patch.object(make_page.shutil, "which", return_value="node"),
+            mock.patch.object(make_page, "PACKAGES", ()),
+            mock.patch.object(make_page.subprocess, "run") as run,
+        ):
+            run.return_value.returncode, run.return_value.stdout = 0, b"<p>a"
+            self.assertEqual(make_page.minified(page), "<p>a")
+            run.return_value.returncode, run.return_value.stdout = 1, b""
+            with self.assertRaises(SystemExit):
+                make_page.minified(page)
+
 
 class FakeBoard(http.server.BaseHTTPRequestHandler):
     """The part of the web API that board_test.py edges uses. crash: KB free under which it restarts."""

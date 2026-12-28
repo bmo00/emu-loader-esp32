@@ -1,12 +1,14 @@
-"""Makes the page of the WiFi mode as it goes in the loader: smaller, then compressed (gzip).
+"""Makes the page of the WiFi mode as it goes in the loader: minified, then compressed (gzip).
 
-Compressed with Zopfli where its Python package is installed (pip install zopfli): the same gzip format,
-2.5 KB smaller; with zlib otherwise, and it says so. The builds that are published have it (build.yml).
+Two optional parts, and without one of them the page works the same but is bigger, and this says so. The
+builds that are published have both (build.yml):
 
-Out go the indentation, the empty lines and the lines that are only a comment. The lines themselves stay
-as they are, so the page works the same and an error of the browser still shows readable code. The
-text between the marks of a template or of a <pre> or <textarea> of several lines would change: there
-is none in the page, and this stops if one appears.
+- tools/minify_page.js minifies it, where Node and its packages are (npm install --prefix tools): 4.7 KB
+  less. Without it, out go only the indentation, the empty lines and the lines that are only a comment.
+  The text between the marks of a template or of a <pre> or <textarea> of several lines would change
+  then: there is none in the page, and this stops if one appears.
+- Zopfli compresses it, where its Python package is (pip install zopfli): the same gzip format, 2.5 KB
+  smaller than with zlib.
 
 Usage: make_page.py page.html page.html.gz   (main/CMakeLists.txt; tools/web_preview.js tests its result)
 """
@@ -15,8 +17,13 @@ from __future__ import annotations
 
 import gzip
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parent
+PACKAGES = ("html-minifier", "lightningcss", "terser")
 
 
 def smaller(text: str) -> str:
@@ -40,6 +47,23 @@ def smaller(text: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+def minified(text: str) -> str:
+    """Returns the page minified, or only without what helps to read it where that cannot be done."""
+    node = shutil.which("node")
+    if not node or not all((TOOLS / "node_modules" / name).is_dir() for name in PACKAGES):
+        print(
+            "make_page.py: no Node or no packages, the page goes 4.7 KB bigger (npm install --prefix tools)",
+            file=sys.stderr,
+        )
+        return smaller(text)
+    done = subprocess.run(
+        [node, TOOLS / "minify_page.js"], check=False, input=text.encode(), stdout=subprocess.PIPE
+    )
+    if done.returncode or not done.stdout:
+        sys.exit("make_page.py: the page could not be minified")
+    return done.stdout.decode()
+
+
 def compressed(data: bytes) -> bytes:
     """Returns the data as a gzip file, the smallest this computer can make."""
     try:
@@ -55,7 +79,7 @@ def compressed(data: bytes) -> bytes:
 
 def main() -> None:
     """Writes the page compressed; without a target, as text on the standard output."""
-    text = smaller(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    text = minified(Path(sys.argv[1]).read_text(encoding="utf-8"))
     if len(sys.argv) > 2:
         Path(sys.argv[2]).write_bytes(compressed(text.encode()))
     else:
