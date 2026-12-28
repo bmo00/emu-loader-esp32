@@ -13,6 +13,8 @@
   or leave it out of the network, for lack of memory.
 - Boards without PSRAM: the list of files of the web page could restart the board when an emulator had many versions.
 - A download cut before its end is told as such, and not as a wrong checksum.
+- When the card did not answer for a moment, the loader started with the default settings and saved them over those of
+  `loader.ini`: the network, the language or the video mode were lost.
 
 ## [1.1.0] - 2026-12-28
 

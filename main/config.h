@@ -27,11 +27,13 @@ bool ftpTextOk(std::string const & s);
 struct Config {
   int autoboot = 3;  // seconds before booting the loaded firmware, 0 disables it
   VideoMode video = VIDEO_VGA;
-  bool videoAuto = true;     // video=auto (default): look for a mode at start-up
-  int scanSeconds = 4;       // time on each mode while looking for one, 2 to 10
-  bool created = false;      // loader.ini did not exist: first start
-  bool videoSync = true;     // also set this video mode in the emulators
-  bool joystickSync = true;  // turn on the joystick adapter in the emulators when one was found
+  bool videoAuto = true;  // video=auto (default): look for a mode at start-up
+  int scanSeconds = 4;    // time on each mode while looking for one, 2 to 10
+  bool created = false;   // loader.ini did not exist: first start
+  bool unread = false;    // it is there and the card did not give it: these are not its settings, and are not saved
+  mutable bool absent = false;  // it was not there, and could not be made: not saved over one that appears
+  bool videoSync = true;        // also set this video mode in the emulators
+  bool joystickSync = true;     // turn on the joystick adapter in the emulators when one was found
   bool resetButtonOff =
       false;                   // the next emulator booted with the setting gets no hardware reset button (rst_button=0)
   bool compositeSync = false;  // CRT modes: both sync pulses on the HSync pin (SCART), also in the emulators
