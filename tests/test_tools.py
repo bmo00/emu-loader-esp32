@@ -196,6 +196,45 @@ class KnownImages(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in (out / "images").iterdir()), names)
             self.assertTrue((out / "install" / "index.html").is_file())
 
+    def offered(self, *versions: str) -> list[str]:
+        """Returns the versions of versions.json for releases published in that order, oldest first."""
+        found = [
+            {
+                "tagName": f"v{v}",
+                "isPrerelease": "-" in v,
+                "isDraft": v == "draft",
+                "publishedAt": f"2026-12-{day:02}T10:00:00Z",
+            }
+            for day, v in enumerate(versions, 1)
+        ]
+
+        def download(_repo: str, tag: str, name: str, folder: Path) -> Path | None:
+            if tag == "v1.0.2":  # a release without its full image
+                return None
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / name).write_bytes(tag.encode())
+            return folder / name
+
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            mock.patch.object(pages_site, "releases", return_value=found[::-1]),
+            mock.patch.object(pages_site, "download", side_effect=download),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            out = Path(folder)
+            listed = [v["version"] for v in pages_site.build("owner/repo", out)]
+            images = sorted(p.name for p in (out / "firmware").iterdir())
+            self.assertEqual(images, sorted(f"v{v}" for v in listed))
+            return listed
+
+    def test_versions_of_the_installer(self) -> None:
+        """The installer offers the latest three releases, and a test version until its release."""
+        self.assertEqual(self.offered("1.0.0", "1.0.1", "1.0.3"), ["1.0.3", "1.0.1", "1.0.0"])
+        self.assertEqual(self.offered("1.0.0", "1.0.1", "1.0.2", "1.0.3"), ["1.0.3", "1.0.1", "1.0.0"])
+        old = ("1.0.7", "1.0.8", "1.0.9", "1.1.0-beta3", "1.1.0-beta4")
+        self.assertEqual(self.offered(*old), ["1.1.0-beta4", "1.0.9", "1.0.8", "1.0.7"])
+        self.assertEqual(self.offered(*old, "1.1.0", "draft"), ["1.1.0", "1.0.9", "1.0.8"])
+
     def test_published(self) -> None:
         """pages_site.py publishes the list with firmware.json: what the loader checks before using it."""
         with tempfile.TemporaryDirectory() as folder:

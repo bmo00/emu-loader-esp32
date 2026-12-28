@@ -13,26 +13,22 @@ const { chromium } = require('playwright');
 const WEB = path.join(__dirname, '..', 'web');
 const OUT = path.join(__dirname, '..', 'out', 'preview');
 const image = crypto.randomBytes(200000);
+// as tools/pages_site.py leaves it: the latest three releases, and a test version newer than them
 const VERSIONS = [
-  {
-    version: '1.0.0-beta1',
-    tag: 'v1.0.0-beta1',
-    prerelease: true,
-    date: '2026-12-20',
-    file: 'firmware/v1.0.0-beta1/loader-full-1.0.0-beta1.bin',
-    size: image.length,
-    sha256: crypto.createHash('sha256').update(image).digest('hex'),
-  },
-  {
-    version: '1.0.0',
-    tag: 'v1.0.0',
-    prerelease: false,
-    date: '2026-12-11',
-    file: 'firmware/v1.0.0/loader-full-1.0.0.bin',
-    size: image.length,
-    sha256: crypto.createHash('sha256').update(image).digest('hex'),
-  },
-];
+  ['1.2.0-beta1', '2027-01-15'],
+  ['1.1.0', '2026-12-28'],
+  ['1.0.9', '2026-12-23'],
+  ['1.0.8', '2026-12-22'],
+].map(([version, date]) => ({
+  version,
+  tag: `v${version}`,
+  prerelease: version.includes('-'),
+  date,
+  file: `firmware/v${version}/loader-full-${version}.bin`,
+  size: image.length,
+  sha256: crypto.createHash('sha256').update(image).digest('hex'),
+}));
+let tests = true; // whether a test version is published
 const TYPES = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
@@ -45,7 +41,7 @@ const server = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
   if (url === '/versions.json') {
     res.setHeader('Content-Type', 'application/json');
-    return res.end(JSON.stringify(VERSIONS));
+    return res.end(JSON.stringify(VERSIONS.filter(v => tests || !v.prerelease)));
   }
   if (url.startsWith('/firmware/')) return res.end(image);
   const root = url.startsWith('/images/') ? path.join(__dirname, '..', 'docs') : WEB;
@@ -124,10 +120,10 @@ server.listen(0, async () => {
       [...document.querySelectorAll('#version option')].some(o => o.value.startsWith('v')),
     );
     const stable = await page.$$eval('#version option', o => o.map(x => x.value));
-    check(stable.length === 1 && stable[0] === 'v1.0.0', `${lang}: only the release by default`);
+    check(stable.join() === 'v1.1.0,v1.0.9,v1.0.8', `${lang}: only the releases by default, newest first`);
     await page.check('#tests');
     const all = await page.$$eval('#version option', o => o.map(x => x.value));
-    check(all.length === 2 && all[0] === 'v1.0.0-beta1', `${lang}: test versions with the checkbox, newest first`);
+    check(all.length === 4 && all[0] === 'v1.2.0-beta1', `${lang}: test versions with the checkbox, newest first`);
     await page.uncheck('#tests');
     const title = await page.textContent('[data-t=s2]');
     const second = { en: /^Connection/, es: /^Conexión/, pt: /^Ligação/, it: /^Collegamento/, fr: /^Connexion/ };
@@ -155,12 +151,19 @@ server.listen(0, async () => {
     const serial = await page.evaluate(() => 'serial' in navigator);
     check((await page.isDisabled('#connect')) === !serial, `${lang}: Connect once the card is out`);
     const notes = await page.getAttribute('#notes a', 'href');
-    check(notes && notes.endsWith('/releases/tag/v1.0.0'), `${lang}: link to the notes`);
+    check(notes && notes.endsWith('/releases/tag/v1.1.0'), `${lang}: link to the notes`);
     for (const n of [0, 63, 64, 1000, 65537]) {
       const data = crypto.randomBytes(n);
       const got = await page.evaluate(d => window.md5hex(new Uint8Array(d)), [...data]);
       check(got === crypto.createHash('md5').update(data).digest('hex'), `${lang}: MD5 of ${n} bytes`);
     }
+    // with no test version published, as the picture of the documentation shows it
+    tests = false;
+    await page.reload();
+    await page.waitForFunction(() => document.querySelectorAll('#version option').length === 3);
+    tests = true;
+    check(await page.isHidden('#tests'), `${lang}: no checkbox without test versions`);
+    await page.check('#sdout');
     await page.screenshot({ path: path.join(OUT, `installer-${lang}.png`), fullPage: true });
     check(errors.length === 0, `${lang}: no script errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
     await page.close();

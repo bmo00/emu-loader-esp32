@@ -1,5 +1,5 @@
 # Publishes the home page and the web installer (web/) on GitHub Pages, with loader-full-<version>.bin
-# of every release and their list in versions.json, and the list of known images that the WiFi mode
+# of the latest three releases and their list in versions.json, and the list of known images that the WiFi mode
 # gets (firmware.db and firmware.json; tools/pages_site.py). Run by release.yml after each release, by
 # hand, or when web/, the screenshots or the list change on main (not when version.txt changes with
 # them: the release that follows publishes the site).
