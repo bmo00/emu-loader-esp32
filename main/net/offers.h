@@ -66,3 +66,7 @@ std::string versionOfAsset(std::string const & name, const char * emulator);
 
 // Download address of an offer: its url, or https://github.com/<repo>/releases/download/<tag>/<file>
 std::string offerUrl(Offer const & o);
+
+// An offer as text, added to 'out', and back from it: without PSRAM the list waits on the card during a download
+void packOffer(Offer const & o, std::string & out);
+bool unpackOffer(std::string const & in, Offer & o);

@@ -142,3 +142,36 @@ std::string offerUrl(Offer const & o) {
   if (!o.url.empty()) return o.url;
   return "https://github.com/" + o.repo + "/releases/download/" + escaped(o.tag) + "/" + escaped(o.asset);
 }
+
+// Each text with its length in front (2 bytes), and then the numbers
+void packOffer(Offer const & o, std::string & out) {
+  for (std::string const * s : { &o.repo, &o.tag, &o.version, &o.asset, &o.sha256, &o.published, &o.file, &o.url }) {
+    size_t n = std::min<size_t>(s->size(), 0xFFFF);
+    out += (char)(n & 0xFF);
+    out += (char)(n >> 8);
+    out.append(*s, 0, n);
+  }
+  int32_t numbers[] = { (int32_t)o.target, (int32_t)o.size, o.prerelease, (int32_t)o.state, (int32_t)o.fit };
+  out.append((const char *)numbers, sizeof(numbers));
+}
+
+bool unpackOffer(std::string const & in, Offer & o) {
+  size_t at = 0;
+  for (std::string * s : { &o.repo, &o.tag, &o.version, &o.asset, &o.sha256, &o.published, &o.file, &o.url }) {
+    if (at + 2 > in.size()) return false;
+    size_t n = (uint8_t)in[at] | (size_t)(uint8_t)in[at + 1] << 8;
+    at += 2;
+    if (at + n > in.size()) return false;
+    s->assign(in, at, n);
+    at += n;
+  }
+  int32_t numbers[5];
+  if (at + sizeof(numbers) != in.size()) return false;
+  memcpy(numbers, in.data() + at, sizeof(numbers));
+  o.target = (Target)numbers[0];
+  o.size = (uint32_t)numbers[1];
+  o.prerelease = numbers[2] != 0;
+  o.state = (OfferState)numbers[3];
+  o.fit = numbers[4];
+  return true;
+}

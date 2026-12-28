@@ -60,6 +60,13 @@ static void walk(std::string const & dir, std::string const & rel, int depth,
   closedir(d);
 }
 
+void eachFirmware(std::string const & emulator, std::function<void(std::string const &)> const & f) {
+  if (!knownEmulator(emulator)) return;
+  walk(FIRMWARES_DIR "/" + emulator, emulator, 0, [&](std::string const &, std::string const & r, struct stat const &) {
+    if (!endsWithNoCase(r, UPLOAD_SUFFIX)) f(r);
+  });
+}
+
 std::vector<FileInfo> listFirmwares(std::string const & emulator) {
   std::vector<FileInfo> out;
   if (!knownEmulator(emulator)) return out;

@@ -5,6 +5,9 @@
 #include <new>
 #include <stdlib.h>
 
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
 namespace std {
 void __throw_bad_alloc() { abort(); }
 void __throw_bad_function_call() { abort(); }
@@ -18,9 +21,13 @@ void __throw_bad_cast() { abort(); }
 }  // namespace std
 
 // As the ones of the library: memory that is not there stops the loader (who can do without asks with malloc or
-// with nothrow)
+// with nothrow). Not at once: without PSRAM a TLS connection takes nearly all of it for some seconds, and gives it back
 void * operator new(size_t n) {
   void * p = malloc(n ? n : 1);
+  for (int i = 0; !p && i < 100 && xTaskGetSchedulerState() == taskSCHEDULER_RUNNING; ++i) {
+    vTaskDelay(pdMS_TO_TICKS(50));
+    p = malloc(n ? n : 1);
+  }
   if (!p) abort();
   return p;
 }

@@ -892,9 +892,15 @@ static esp_err_t githubTest(httpd_req_t * r) {
       return;
     }
     ReleaseAsset const * asset = nullptr;
+    Offer o;  // for its address
+    o.repo = repo;
     for (auto const & rel : releases)
       for (auto const & a : rel.assets)
-        if (!asset && !rel.draft && a.name.find(want) != std::string::npos) asset = &a;
+        if (!asset && !rel.draft && a.name.find(want) != std::string::npos) {
+          asset = &a;
+          o.tag = rel.tag;
+          o.asset = a.name;
+        }
     if (!asset) {
       out += ",\"error\":\"no asset\"}";
       return;
@@ -911,7 +917,7 @@ static esp_err_t githubTest(httpd_req_t * r) {
     }
     HttpsStats dl;
     bool got = httpsGet(
-        asset->url, "application/octet-stream",
+        offerUrl(o), "application/octet-stream",
         [&](const uint8_t * d, size_t n) {
           sha.update(d, n);
           crc = crc32Update(crc, d, n);

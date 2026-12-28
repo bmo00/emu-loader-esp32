@@ -586,6 +586,16 @@ static void testConfig() {
 
 static void testMenu() {
   std::vector<Emulator> list = scanCatalog();  // the files created by testCatalog
+  // a few files alone, as the web page asks for them: each version as in the whole catalog
+  for (auto const & e : list)
+    for (auto const & v : e.versions) {
+      Emulator one = scanFiles(e.key, { { v.path, v.fileSize, v.fileTime } });
+      bool same = false;
+      for (auto const & x : one.versions)
+        same = same || (x.id == v.id && x.version == v.version && x.entry == v.entry && x.fileSize == v.fileSize);
+      CHECK(same && one.key == e.key && one.title == e.title);
+    }
+  CHECK(scanFiles("espectrum", {}).versions.empty());
   Emulator const & zx = list[0];
   Emulator const & msx = list[2];
 
@@ -1706,7 +1716,6 @@ static void testReleases() {
     if (r.assets.size() == 2) {
       CHECK(r.assets[0].name == "ESPectrum.1.5.0.bin" && r.assets[0].size == 1878064 &&
             r.assets[0].sha256 == "2a42cf5d");
-      CHECK(r.assets[0].url == "https://github.com/o/r/releases/download/v1.5.0-rc1/ESPectrum.1.5.0.bin");
       CHECK(r.assets[1].name == "firmware.upg" && r.assets[1].sha256.empty());
     }
     CHECK(p.releases[1].tag == "0.84.1" && p.releases[1].draft && p.releases[1].assets.empty());
@@ -1740,7 +1749,6 @@ static void testOffers() {
       ReleaseAsset a;
       a.name = n;
       a.size = 1;
-      a.url = "https://x/" + n;
       r.assets.push_back(a);
     }
     return r;
@@ -1756,6 +1764,15 @@ static void testOffers() {
     release("v1.3.1", false, { "loader-full-1.3.1.bin", "loader-update-1.3.1.bin", "network-1.3.1.bin" })
   };
   std::vector<Offer> o = offersOf("bmo00/emu-loader-esp32", TARGET_LOADER, mine, false, have);
+  if (!o.empty()) {
+    std::string packed;
+    Offer back;
+    packOffer(o[0], packed);
+    CHECK(unpackOffer(packed, back) && offerUrl(back) == offerUrl(o[0]) && back.sha256 == o[0].sha256);
+    CHECK(back.size == o[0].size && back.state == o[0].state && back.file == o[0].file);
+    packed.resize(packed.size() - 1);
+    CHECK(!unpackOffer(packed, back));
+  }
   CHECK(o.size() == 1 && o[0].target == TARGET_LOADER && o[0].version == "1.4.0" && o[0].state == OFFER_INSTALLED);
   o = offersOf("bmo00/emu-loader-esp32", TARGET_LOADER, mine, true, have);
   CHECK(o.size() == 2 && o[0].version == "1.5.0-beta1" && o[0].state == OFFER_NEW && o[0].prerelease &&

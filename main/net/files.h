@@ -1,6 +1,7 @@
 // Firmware files on the card as the web page sees them: paths relative to /.loader/firmwares,
 // "<emulator>/<up to 3 folders>/<name>". Plain C++ and stdio, tested on the PC (tests/).
 #pragma once
+#include <functional>
 #include <stdint.h>
 #include <string>
 #include <vector>
@@ -22,6 +23,8 @@ struct FileInfo {
 std::string firmwarePath(std::string const & relative, bool firmware);
 // Files of an emulator, folders included, sorted by path; hidden and partial files are left out
 std::vector<FileInfo> listFirmwares(std::string const & emulator);
+// The path of each of them, in the order of the card, with none kept in memory
+void eachFirmware(std::string const & emulator, std::function<void(std::string const &)> const & f);
 // Creates the folders of a path
 bool makeParents(std::string const & absolute);
 // Removes the empty folders of a path, up to the emulator folder
