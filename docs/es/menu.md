@@ -155,7 +155,7 @@ tabla, el número de la versión y lo que le impide funcionar; un nombre que no 
 es verde si la versión está cargada y cian si está grabada.
 
 **En el pie** están la placa y el modo de vídeo a la izquierda. A la derecha, el espacio libre de la
-tarjeta, con un icono que se llena según lo ocupado (ámbar con menos del 10 % libre, rojo con menos de 50 MB),
+tarjeta, con un icono que se vacía según se llena la tarjeta (ámbar con menos del 10 % libre, rojo con menos de 50 MB),
 los teclados y joysticks detectados, la marca de Bluetooth y la versión del loader.
 
 ### Huellas y origen

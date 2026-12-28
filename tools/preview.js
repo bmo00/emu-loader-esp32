@@ -1513,7 +1513,8 @@ function foot(
     mouse = false,
     bt = 0,
     btConnected = 0,
-    card = ['4.2 GB', 4], // free, and rows of the icon filled
+    card = ['4.2 GB', 5], // free, and rows of the icon filled
+    footLeft = 108,
   } = {},
 ) {
   // pads: a number of joysticks (Atari type), or what each one is: 'atari', 'md' or 'bt'
@@ -1538,9 +1539,12 @@ function foot(
   let mx = 318 - width + (bt ? 0 : 2);
   // the space of the card (Screen::cardMark): red with less than 50 MB, amber with less than 10 %
   if (card) {
-    const [free, rows, level] = card;
+    const [number, rows, level] = card;
     const color = level === 'full' ? RED : level === 'short' ? AMBER : CYAN;
     const x = width ? mx - 13 : 309;
+    // only the number where the word does not fit
+    const word = `${number} ${s.tr('S_FOOT_FREE')}`;
+    const free = x - 3 - word.length * 6 < Math.max(footLeft, 8 + board.length * 6) ? number : word;
     s.box(x, 218, 9, 11, PANEL, GREY);
     s.fill(x + 1, 228 - rows, 7, rows, color);
     s.fill(x + 7, 218, 2, 1, BAR);
@@ -2430,7 +2434,7 @@ const shots = [
   [
     '26-card-short-es',
     'es',
-    s => menu(s, { sel: 0, ver: 0, loaded: '', keyboard: true, card: ['410 MB', 8, 'short'] }),
+    s => menu(s, { sel: 0, ver: 0, loaded: '', keyboard: true, card: ['410 MB', 1, 'short'] }),
   ],
   [
     '27-card-full-fr',
@@ -2449,7 +2453,7 @@ const shots = [
         pads: ['md', 'bt'],
         bt: 1,
         btConnected: 3,
-        card: ['32 MB', 9, 'full'],
+        card: ['32 MB', 1, 'full'],
       }),
   ],
   [

@@ -862,7 +862,8 @@ void Screen::foot() {
   band(214, 26, theme->bar);
   band(214, 1, theme->barLine);
   // left: the board and the video mode
-  text(2, 220, board.empty() ? tr(S_BOARD_SHORT_UNKNOWN) : board, WHITE, true);
+  std::string name = board.empty() ? tr(S_BOARD_SHORT_UNKNOWN) : board;
+  text(2, 220, name, WHITE, true);
   text(2, 230, VIDEO_INFO[mode].name, GREY, true);
   // right, against the edge: the marks of what is connected (keyboards: membrane, PS/2, Bluetooth;
   // joysticks; the Bluetooth mark, with how many are connected), and the version under them
@@ -881,11 +882,16 @@ void Screen::foot() {
   int x = 318 - width + (btMark ? 0 : 2);  // the last mark ends at the edge, without its gap
   // first, the card: its icon and what is free
   followSpace();
-  int cardX = (width ? x : 318) - (width ? 13 : 9), textX = cardX - 3 - (int)space.text.size() * 6;
+  int cardX = (width ? x : 318) - (width ? 13 : 9);
+  // "4.2 GB free", or only the number where the word does not fit
+  std::string free = space.text + " " + tr(S_FOOT_FREE);
+  auto startOf = [&](std::string const & t) { return cardX - 3 - (int)t.size() * 6; };
+  if (startOf(free) < std::max(footLeft, 8 + (int)name.size() * 6)) free = space.text;
+  int textX = startOf(free);
   if (!space.text.empty() && textX >= footLeft) {
     RGB888 c = space.level == SpaceMark::FULL ? RED : space.level == SpaceMark::SHORT ? AMBER : CYAN;
     cardMark(cardX, 218, space.rows, c);
-    text(textX, 220, space.text, space.level == SpaceMark::ENOUGH ? GREY : c, true);
+    text(textX, 220, free, space.level == SpaceMark::ENOUGH ? GREY : c, true);
   }
   for (KeyboardKind k : ORDER)
     if (kb[k]) {

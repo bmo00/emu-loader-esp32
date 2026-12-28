@@ -153,7 +153,7 @@ number of the version and what keeps it from running; a name that does not fit s
 green if the version is loaded and cyan if it is flashed.
 
 **The foot** has the board and the video mode on the left. On the right, the free
-space of the card with an icon filled as the card is (amber with less than 10 % free, red with less than 50 MB),
+space of the card with an icon that empties as the card fills (amber with less than 10 % free, red with less than 50 MB),
 the keyboards and joysticks found, the Bluetooth mark and the version of the loader.
 
 ### Fingerprints and origin

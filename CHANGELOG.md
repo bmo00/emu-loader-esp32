@@ -4,6 +4,7 @@
 
 ### Improvements
 
+- The space of the card at the foot of the screens says that it is the free one, and its icon empties as the card fills.
 - The search for new versions asks GitHub about every emulator through a single connection: it takes much less time.
 - The web page sends its answers in whole packets instead of many small ones.
 
