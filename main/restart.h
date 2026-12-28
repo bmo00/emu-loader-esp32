@@ -4,6 +4,8 @@
 #include "esp_system.h"
 #include "soc/rtc_cntl_reg.h"
 
+#include "starts.h"
+
 static constexpr uint32_t LOADER_MENU_MAGIC = 0x4C445231;
 // A new loader started from esp0 to install itself ("UPD"); the bootloader counts its starts in the
 // low byte and goes back to the loader partition after a few (a new loader that does not start)
@@ -27,6 +29,7 @@ void videoStop();  // screen.h: the picture goes black instead of showing memory
   videoStop();
   zxStop();
   inputStop();
+  starts.well();  // what the emulator does from here on is not of the loader
   REG_WRITE(RTC_CNTL_STORE0_REG, mark);
   esp_restart();
 }
@@ -42,13 +45,18 @@ static inline void restartsComeBack() {
 
 bool bluetoothStop();  // bt.h: the pads are told before the radio goes away
 
-[[noreturn]] static inline void restartToMenu() {
+// again: after the loader stopped because it did not start (starts.h)
+[[noreturn]] static inline void restartToMenu(bool again = false) {
   if (beforeRestart) beforeRestart();
   bluetoothStop();  // it takes some tenths of a second: still with the picture
   zxStop();
   videoStop();
   // only the loader lets go of them: not from a new version on trial, after which an older one may start
   if ((REG_READ(RTC_CNTL_STORE0_REG) & 0xFFFFFF00u) != LOADER_UPDATE_MAGIC) audioHold();
+  if (again)
+    starts.again();
+  else
+    starts.well();
   REG_WRITE(RTC_CNTL_STORE0_REG, LOADER_MENU_MAGIC);
   esp_restart();
 }

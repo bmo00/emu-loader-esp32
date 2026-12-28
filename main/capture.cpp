@@ -98,7 +98,7 @@ static bool save(std::string const & path, uint8_t const * index) {
 static void invertCorner(uint8_t const * index) {
   uint8_t raw[64];
   for (int i = 0; i < 64; ++i) raw[i] = screen->createRawPixel(RGB222(i & 3, i >> 2 & 3, i >> 4 & 3));
-  for (int y = 0; y < 16; ++y) {
+  for (int y = 0; y < 16 && y < screen->getViewPortHeight(); ++y) {
     uint8_t * line = screen->getScanline(y);
     for (int x = 0; x < 16; ++x) line[x ^ 2] = raw[63 - index[line[x ^ 2]]];
   }
@@ -143,6 +143,18 @@ void captureLock(std::function<void()> lock, std::function<void()> unlock) {
 }
 
 void captureBegin(fabgl::VGAController * vga) { screen = vga; }
+
+bool capturePause() {
+  for (int waited = 0; waited < 3000; waited += 10) {
+    if (!busy.exchange(true)) return true;
+    vTaskDelay(pdMS_TO_TICKS(10));
+  }
+  return false;
+}
+
+void captureResume(bool paused) {
+  if (paused) busy = false;
+}
 
 void captureEnd() {
   ending = true;

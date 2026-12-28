@@ -1,11 +1,9 @@
 #include "zipedit.h"
 
 #include <algorithm>
-#include <memory>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <vector>
 
 #include "binfile.h"
 #include "charset.h"
@@ -38,165 +36,157 @@ bool zipEntryName(std::string const & name) {
   return true;
 }
 
-struct Record {
-  std::vector<uint8_t> raw;
-  std::string name;  // as zipEntries gives it
-  std::string stored;
-};  // central directory record
-
 static bool readAt(FILE * f, uint32_t at, void * p, size_t n) {
   return fseek(f, at, SEEK_SET) == 0 && fread(p, 1, n, f) == n;
 }
 
-bool zipRewrite(std::string const & zip, std::string const & entry, std::string const & newName,
-                std::string const & out, std::function<void(int percent)> const & progress) {
-  FILE * in = fopen(zip.c_str(), "rb");
-  if (!in) return false;
+// The work of zipRewrite. Nothing that grows with the zip is held but the new place of each entry: the
+// directory is read again for the end of the new file
+struct Rewrite {
+  static constexpr size_t BUF = 4096;
+  static constexpr uint32_t LONGEST = 1000;  // a longer name is not one that was asked for (ZipDir)
+  static constexpr uint32_t GONE = 0xFFFFFFFF;
+  FILE *in = nullptr, *out = nullptr;
+  uint8_t * buf = nullptr;
+  uint32_t * places = nullptr;
+  std::string const &entry, &newName;
+  uint32_t dir = 0, dirSize = 0, written = 0;
+  uint16_t count = 0;
+
+  Rewrite(std::string const & entry, std::string const & newName) : entry(entry), newName(newName) {}
+  ~Rewrite() {
+    if (in) fclose(in);
+    if (out) fclose(out);
+    free(buf);
+    free(places);
+  }
+
+  bool write(const void * p, size_t n) {
+    written += n;
+    return fwrite(p, 1, n, out) == n;
+  }
+
+  bool copy(uint32_t from, uint32_t n, std::function<void(uint32_t)> const & copied = nullptr) {
+    if (n && fseek(in, from, SEEK_SET) != 0) return false;
+    while (n) {
+      uint32_t piece = n < BUF ? n : BUF;
+      if (fread(buf, 1, piece, in) != piece || !write(buf, piece)) return false;
+      n -= piece;
+      if (copied) copied(piece);
+    }
+    return true;
+  }
+
+  // Each record of the directory: its first 46 bytes, where it is and the name as ZipDir gives it (empty if it is too
+  // long). False if one is damaged or `each` says so
+  bool walk(std::function<bool(int i, uint8_t * c, uint32_t at, std::string const & name)> const & each) {
+    uint32_t p = 0;
+    int i = 0;
+    for (; p < dirSize; ++i) {
+      uint8_t c[46];
+      if (i >= count || dirSize - p < 46 || !readAt(in, dir + p, c, 46) || u32(c) != 0x02014b50) return false;
+      uint32_t length = u16(c + 28), all = 46 + length + u16(c + 30) + u16(c + 32);
+      if (all > dirSize - p) return false;
+      std::string name(length <= LONGEST ? length : 0, 0);
+      if (!name.empty() && fread(&name[0], 1, name.size(), in) != name.size()) return false;
+      if (!each(i, c, dir + p, zipName(name, u16(c + 8) & 0x800))) return false;
+      p += all;
+    }
+    return true;
+  }
+
+  bool run(std::string const & zip, std::string const & to, std::function<void(int percent)> const & progress);
+};
+
+bool Rewrite::run(std::string const & zip, std::string const & to, std::function<void(int percent)> const & progress) {
+  // asked for with malloc: a `new` that fails restarts the board
+  buf = (uint8_t *)malloc(BUF);
+  if (!buf || !(in = fopen(zip.c_str(), "rb"))) return false;
   fseek(in, 0, SEEK_END);
   long size = ftell(in);
   uint8_t e[22];
   long eocd = size >= 22 ? zipEnd(in, size, e) : -1;
-  if (eocd < 0) {
-    fclose(in);
-    return false;
-  }
-  bool ok = true;
-  uint16_t count = u16(e + 10);
-  uint32_t cdSize = u32(e + 12), cdOffset = u32(e + 16);
-  std::vector<uint8_t> comment(std::min<long>(u16(e + 20), size - eocd - 22));
-  if (!comment.empty() && !readAt(in, eocd + 22, comment.data(), comment.size())) {
-    fclose(in);
-    return false;
-  }
-  if (count == 0xFFFF || cdOffset == 0xFFFFFFFF || cdOffset > (uint32_t)size || cdSize > (uint32_t)size - cdOffset ||
-      count > MAX_ZIP_ENTRIES) {
-    fclose(in);
-    return false;
-  }
-  // asked for with malloc: a `new` that fails restarts the board
-  std::unique_ptr<uint8_t, void (*)(void *)> directory((uint8_t *)malloc(cdSize ? cdSize : 1), free);
-  uint8_t * const cd = directory.get();
-  if (!cd || !readAt(in, cdOffset, cd, cdSize)) {
-    fclose(in);
-    return false;
-  }
+  if (eocd < 0) return false;
+  count = u16(e + 10);
+  dirSize = u32(e + 12);
+  dir = u32(e + 16);
+  uint32_t comment = std::min<long>(u16(e + 20), size - eocd - 22);
+  if (dir > (uint32_t)size || dirSize > (uint32_t)size - dir || count > MAX_ZIP_ENTRIES) return false;
+  places = (uint32_t *)malloc((count + 1) * sizeof(uint32_t));
+  if (!places) return false;
 
-  std::vector<Record> records;
   bool found = false;
-  for (size_t p = 0; p < cdSize;) {
-    if (p + 46 > cdSize || u32(&cd[p]) != 0x02014b50 || records.size() >= MAX_ZIP_ENTRIES) {
-      fclose(in);
-      return false;
-    }
-    size_t len = 46 + u16(&cd[p + 28]) + u16(&cd[p + 30]) + u16(&cd[p + 32]);
-    if (p + len > cdSize) {
-      fclose(in);
-      return false;
-    }
-    Record r;
-    r.raw.assign(cd + p, cd + p + len);
-    r.stored.assign((const char *)&cd[p + 46], u16(&cd[p + 28]));
-    r.name = zipName(r.stored, u16(&cd[p + 8]) & 0x800);
-    if (r.name == entry) found = true;
-    if (!newName.empty() && r.name == newName && newName != entry) {
-      fclose(in);
-      return false;
-    }
-    records.push_back(r);
-    p += len;
-  }
-  if (!found) {
-    fclose(in);
+  uint32_t total = 0, done = 0;
+  if (!walk([&](int i, uint8_t * c, uint32_t, std::string const & name) {
+        places[i] = GONE;
+        if (name == entry)
+          found = true;
+        else if (!newName.empty() && name == newName)
+          return false;
+        total += u32(c + 20);
+        return true;
+      }) ||
+      !found || !(out = fopen(to.c_str(), "wb")))
     return false;
-  }
 
-  FILE * o = fopen(out.c_str(), "wb");
-  if (!o) {
-    fclose(in);
-    return false;
-  }
-  std::vector<uint8_t> central;
-  uint32_t written = 0, total = 0, done = 0;
   uint16_t kept = 0;
-  for (auto const & r : records) total += u32(&r.raw[20]);
-  // only while it runs (no exceptions on the ESP32: malloc, checked)
-  const size_t BUF = 4096;
-  uint8_t * buf = (uint8_t *)malloc(BUF);
-  if (!buf) {
-    fclose(in);
-    fclose(o);
-    remove(out.c_str());
-    return false;
-  }
-  for (auto & r : records) {
-    if (r.name == entry && newName.empty()) continue;
-    bool renamed = r.name == entry;
-    const std::string & name = renamed ? newName : r.stored;
-    // the new name is UTF-8, and says so; the others stay as they were written
-    uint16_t utf8Mark = renamed ? 0x800 : 0;
-    uint8_t * c = r.raw.data();
-    uint32_t local = u32(c + 42), compressed = u32(c + 20);
+  bool ok = walk([&](int i, uint8_t * c, uint32_t at, std::string const & name) {
+    bool renamed = name == entry;
+    if (renamed && newName.empty()) return true;
     uint8_t h[30];
-    if (!readAt(in, local, h, 30) || u32(h) != 0x04034b50) {
-      ok = false;
-      break;
-    }
-    std::vector<uint8_t> extra(u16(h + 28));
-    if (!extra.empty() && !readAt(in, local + 30 + u16(h + 26), extra.data(), extra.size())) {
-      ok = false;
-      break;
-    }
-    uint32_t data = local + 30 + u16(h + 26) + u16(h + 28);
-    // sizes and CRC from the central directory, so no data descriptor is needed after the data
-    put16(h + 6, (u16(h + 6) & ~8) | utf8Mark);
+    uint32_t local = u32(c + 42);
+    if (!readAt(in, local, h, 30) || u32(h) != 0x04034b50) return false;
+    uint32_t nameLength = u16(h + 26), extra = u16(h + 28), stored = u16(c + 28);
+    // sizes and CRC from the central directory, so no data descriptor is needed after the data. The new name is
+    // UTF-8, and says so; the others stay as they were written
+    put16(h + 6, (u16(h + 6) & ~8) | (renamed ? 0x800 : 0));
     memcpy(h + 14, c + 16, 12);
-    put16(h + 26, name.size());
-    uint32_t at = written;
-    ok = fwrite(h, 1, 30, o) == 30 && fwrite(name.data(), 1, name.size(), o) == name.size() &&
-         (extra.empty() || fwrite(extra.data(), 1, extra.size(), o) == extra.size());
-    written += 30 + name.size() + extra.size();
-    ok = ok && fseek(in, data, SEEK_SET) == 0;
-    for (uint32_t left = compressed; ok && left > 0;) {
-      size_t n = left < BUF ? left : BUF;
-      ok = fread(buf, 1, n, in) == n && fwrite(buf, 1, n, o) == n;
-      left -= n;
-      written += n;
-      done += n;
-      if (progress && total) progress((int)((uint64_t)done * 100 / total));
-    }
-    if (!ok) break;
-    // central record: new name, offset, no data descriptor
-    std::vector<uint8_t> rec(c, c + 46);
-    put16(&rec[8], (u16(&rec[8]) & ~8) | utf8Mark);
-    put16(&rec[28], name.size());
-    put32(&rec[42], at);
-    rec.insert(rec.end(), name.begin(), name.end());
-    rec.insert(rec.end(), r.raw.begin() + 46 + r.stored.size(), r.raw.end());  // extra and comment
-    central.insert(central.end(), rec.begin(), rec.end());
+    put16(h + 26, renamed ? newName.size() : stored);
+    places[i] = written;
     ++kept;
-  }
-  free(buf);
-  fclose(in);
+    return write(h, 30) && (renamed ? write(newName.data(), newName.size()) : copy(at + 46, stored)) &&
+           copy(local + 30 + nameLength, extra) && copy(local + 30 + nameLength + extra, u32(c + 20), [&](uint32_t n) {
+             done += n;
+             if (progress && total) progress((int)((uint64_t)done * 100 / total));
+           });
+  });
+  uint32_t newDir = written;
+  // the directory: new name, places, no data descriptor
+  ok = ok && walk([&](int i, uint8_t * c, uint32_t at, std::string const & name) {
+         if (places[i] == GONE) return true;
+         bool renamed = name == entry;
+         uint32_t stored = u16(c + 28), rest = u16(c + 30) + u16(c + 32);
+         put16(c + 8, (u16(c + 8) & ~8) | (renamed ? 0x800 : 0));
+         if (renamed) put16(c + 28, newName.size());
+         put32(c + 42, places[i]);
+         return write(c, 46) && (renamed ? write(newName.data(), newName.size()) : copy(at + 46, stored)) &&
+                copy(at + 46 + stored, rest);  // extra and comment
+       });
   uint8_t end[22] = { 0x50, 0x4b, 0x05, 0x06 };
   put16(end + 8, kept);
   put16(end + 10, kept);
-  put32(end + 12, central.size());
-  put32(end + 16, written);
-  put16(end + 20, comment.size());
-  // a zip left with no entries has no directory to write: its data() may be null
-  ok = ok && (central.empty() || fwrite(central.data(), 1, central.size(), o) == central.size()) &&
-       fwrite(end, 1, 22, o) == 22 &&
-       (comment.empty() || fwrite(comment.data(), 1, comment.size(), o) == comment.size());
-  ok = fclose(o) == 0 && ok;
-  if (!ok) remove(out.c_str());
+  put32(end + 12, written - newDir);
+  put32(end + 16, newDir);
+  put16(end + 20, comment);
+  ok = ok && write(end, 22) && copy(eocd + 22, comment);
+  ok = fclose(out) == 0 && ok;
+  out = nullptr;
+  if (!ok) remove(to.c_str());
   return ok;
 }
 
+bool zipRewrite(std::string const & zip, std::string const & entry, std::string const & newName,
+                std::string const & out, std::function<void(int percent)> const & progress) {
+  return Rewrite(entry, newName).run(zip, out, progress);
+}
+
 bool zipData(std::string const & zip, std::string const & entry, ZipData & d) {
-  std::vector<ZipEntry> entries;
-  if (!zipEntries(zip, entries)) return false;
-  for (auto const & e : entries) {
+  ZipDir dir;
+  ZipEntry e;
+  if (!dir.open(zip)) return false;
+  while (dir.next(e)) {
     if (e.name != entry) continue;
+    dir.pause();
     FILE * f = fopen(zip.c_str(), "rb");
     if (!f) return false;
     uint8_t h[30];

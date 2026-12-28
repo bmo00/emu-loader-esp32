@@ -70,6 +70,7 @@ struct Version {
   bool app() const;
   // Identifies the image in the caches: the path, plus the entry for zips
   std::string key() const { return entry.empty() ? path : path + "#" + entry; }
+  bool hasKey(const char * text, size_t length) const;  // that key, without making it
   // What the menu shows and what decides emulator-specific behaviour
   std::string shown() const { return dbVersion ? std::string(dbVersion) : version; }
 };
@@ -86,7 +87,14 @@ struct Emulator {
 // of the fingerprint database; one without a date keeps its place by version, next to the one before
 // it that has one (1.5.pr1 to pr3, undated, stay between 1.4.15 and 1.5.pr4)
 void sortByDate(std::vector<Version> & versions);
-std::vector<Emulator> scanCatalog(std::string const & only = "");  // only: the key of one emulator, or all
+// only: the key of one emulator, or all; id: that version alone, or all. A card with more images than fit keeps the
+// newest ones of each emulator
+std::vector<Emulator> scanCatalog(std::string const & only = "", std::string const & id = "");
+// The most images listed. Without PSRAM each one takes some 300 bytes, and with Bluetooth off the menu has 121 KB
+// left; it stops before if there is less than catalogKeepFree() left
+constexpr size_t CATALOG_NO_PSRAM = 240, CATALOG_PSRAM = 1000;
+void catalogKeepFree(size_t bytes);  // room.h
+bool catalogCut();                   // the last scanCatalog left something out
 // The versions in one file of the card (a .bin, .upg or .zip) of the emulator `key`, as scanCatalog
 // would list them: one Emulator, without versions when the file is not there
 Emulator scanFile(std::string const & key, std::string const & path);
@@ -154,5 +162,8 @@ void createFolders();
 bool catalogEmpty();
 // Version text of an id, "espectrum/ESPectrum.1.4.15" -> "1.4.15"
 std::string versionOfId(std::string const & id);
+// The id an earlier loader wrote in the flash, as scanCatalog gives it now: up to 1.1.1 one could have
+// characters FAT does not take, and its settings could never be saved
+std::string safeId(std::string const & id);
 // Newest compatible release, or the newest one
 int defaultVersion(Emulator const & e);

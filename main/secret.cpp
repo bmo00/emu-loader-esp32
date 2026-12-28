@@ -35,7 +35,7 @@ private:
 
 std::string secretRead(const char * key) {
   Secrets s(NVS_READONLY);
-  char value[128];  // a name of 32, a line end and a password of 63
+  char value[128];  // a name of 32, a line end and a password of 64
   size_t size = sizeof(value);
   return s.open && nvs_get_str(s.handle, key, value, &size) == ESP_OK ? value : "";
 }

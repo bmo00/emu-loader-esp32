@@ -315,10 +315,10 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
         break;
       }
     }
-    // 0 is also what a connection gone quiet gives
-    if (ok && stats.length && stats.bytes < stats.length) {
-      error = "cut at " + std::to_string(stats.bytes) + " of " + std::to_string(stats.length);
-      ok = false;
+    if (ok) {
+      // 0 is also what a connection gone quiet gives
+      error = cutAt(stats.bytes, stats.length, esp_http_client_is_complete_data_received(h));
+      ok = error.empty();
     }
     break;
   }
@@ -330,9 +330,9 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
   return ok;
 }
 
-bool githubReleases(std::string const & repo, int count, std::vector<Release> & out, HttpsStats & stats,
-                    std::string & error) {
-  ReleaseParser p;
+bool githubReleases(std::string const & repo, int count, AssetFilter const & keep, std::vector<Release> & out,
+                    HttpsStats & stats, std::string & error) {
+  ReleaseParser p(keep);
   std::string url = "https://api.github.com/repos/" + repo + "/releases?per_page=" + std::to_string(count);
   bool ok = httpsGet(
       url, "application/vnd.github+json",

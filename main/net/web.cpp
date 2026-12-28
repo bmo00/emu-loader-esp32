@@ -39,6 +39,7 @@
 #include "input.h"
 #include "logger.h"
 #include "logos.h"
+#include "room.h"
 #include "screen.h"
 #include "sdcard.h"
 #ifdef LOADER_TEST_MEMORY
@@ -156,17 +157,16 @@ static std::string query(httpd_req_t * r, const char * key) {
   return urlDecode(v.c_str());
 }
 
-// The whole body of a request, whose length was checked. False if the connection was lost.
-static bool readBody(httpd_req_t * r, std::string & body) {
-  body.assign(r->content_len, 0);
-  for (size_t got = 0, timeouts = 0; got < body.size();) {
-    int n = httpd_req_recv(r, &body[got], body.size() - got);
-    if (n == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 5) continue;
-    if (n <= 0) return false;
-    got += n;
-  }
-  return true;
-}
+// The whole body of a request, whose length was checked. Not a std::string: a `new` that fails restarts the board
+struct Body {
+  char * data = nullptr;
+  size_t size = 0;
+  Body() {}
+  ~Body() { free(data); }
+  Body(Body const &) = delete;
+  Body & operator=(Body const &) = delete;
+  std::string text() const { return std::string(data, size); }
+};
 
 static esp_err_t json(httpd_req_t * r, std::string const & body, const char * status = "200 OK") {
   httpd_resp_set_status(r, status);
@@ -195,8 +195,40 @@ static bool waitForMemory() {
   return true;
 }
 
+static esp_err_t noMemory(httpd_req_t * r) { return error(r, "503 Service Unavailable", "memory"); }
+
+// Reads it. False if it was not: `e` is what the handler returns then (the connection was lost, or there is no memory
+// for it, already answered)
+static bool readBody(httpd_req_t * r, Body & body, esp_err_t & e) {
+  const size_t LEFT = 6144;  // for the answer, and for what is done with it
+  body.data = roomFor(r->content_len, LEFT) ? (char *)malloc(r->content_len + 1) : nullptr;
+  if (!body.data) {
+    LOG("web: no memory for the %u bytes of a request", (unsigned)r->content_len);
+    e = noMemory(r);
+    return false;
+  }
+  for (int timeouts = 0; body.size < r->content_len;) {
+    int n = httpd_req_recv(r, body.data + body.size, r->content_len - body.size);
+    if (n == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 5) continue;
+    if (n <= 0) {
+      e = ESP_FAIL;
+      return false;
+    }
+    body.size += n;
+  }
+  return true;
+}
+
 // How long a request waits for the end of a connection of the search (TlsMemory): each takes about 6 s
 static constexpr int TURN_MS = 15000;
+
+// Its turn of the memory (`alone`, taken before the card: a search waits for it with the card free) for a request that
+// needs a good piece of it. False if there is none: 503
+static bool memoryTurn(TlsMemory const & alone) {
+  if (!alone.ok) return false;
+  if (roomIsShort()) httpsDrop();
+  return waitForMemory();
+}
 
 // A JSON answer sent in pieces while it is written: a long list is never whole in memory (without PSRAM it did not
 // always fit, and a `new` that fails restarts the board)
@@ -404,11 +436,11 @@ static std::string described(Version const * v, std::string const & loaded, std:
 static esp_err_t list(httpd_req_t * r) {
   std::string emu = query(r, "emu");
   TlsMemory alone(TURN_MS);
-  if (alone.ok && !heap_caps_get_total_size(MALLOC_CAP_SPIRAM)) httpsDrop();
-  if (!alone.ok || !waitForMemory()) return error(r, "503 Service Unavailable", "memory");
+  if (!memoryTurn(alone)) return noMemory(r);
   cardLock();
   cardCheck();
-  std::vector<FileInfo> files = listFirmwares(emu);
+  bool cut;
+  std::vector<FileInfo> files = listFirmwares(emu, cut);
   std::string loaded = loadedId();
   std::vector<std::string> flashed = flashedIds();
   cardUnlock();
@@ -446,23 +478,32 @@ static esp_err_t list(httpd_req_t * r) {
     s.add(std::string(i ? "," : "") + "{\"path\":" + jsonString(files[i].path) + ",\"size\":" + decimal(files[i].size) +
           ",\"time\":" + decimal(files[i].time) + described(find(files[i].path, ""), loaded, flashed));
     // the entries of a zip, as a subtree
-    std::vector<ZipEntry> entries;
     std::string const & p = files[i].path;
+    ZipDir zip;
+    ZipEntry z;
+    // the card is not held, nor the zip open, while they are sent
+    auto next = [&](bool first) {
+      std::lock_guard<std::recursive_mutex> g(card);
+      bool there = (first ? zip.open(FIRMWARES_DIR "/" + p) : zip.resume()) && zip.next(z);
+      zip.pause();
+      return there;
+    };
     if (endsWithNoCase(p, ".zip")) {
-      cardLock();
-      bool ok = zipEntries(FIRMWARES_DIR "/" + p, entries);
-      cardUnlock();
-      if (ok) {
+      bool any = next(true);
+      if (any || zip.whole()) {
         s.add(",\"entries\":[");
-        for (size_t k = 0; k < entries.size(); ++k)
-          s.add(std::string(k ? "," : "") + "{\"name\":" + jsonString(entries[k].name) +
-                ",\"size\":" + decimal(entries[k].size) + ",\"ok\":" + (zipSupported(entries[k]) ? "true" : "false") +
-                described(find(p, entries[k].name), loaded, flashed) + "}");
+        for (bool first = true; any; any = next(false)) {
+          if (zipJunk(z.name)) continue;
+          s.add(std::string(first ? "" : ",") + "{\"name\":" + jsonString(z.name) + ",\"size\":" + decimal(z.size) +
+                ",\"ok\":" + (zipSupported(z) ? "true" : "false") + described(find(p, z.name), loaded, flashed) + "}");
+          first = false;
+        }
         s.add("]");
       }
     }
     s.add("}");
   }
+  if (cut) s.add(files.empty() ? "{\"cut\":true}" : ",{\"cut\":true}");  // more than fit in memory: the page says so
   s.add("]");
   return s.end();
 }
@@ -504,6 +545,12 @@ static esp_err_t receive(httpd_req_t * r, std::string const & part, std::string 
   char * buffer = piece.data;
   if (!buffer) {
     error(r, "500 Internal Server Error", "memory");
+    return ESP_ERR_INVALID_STATE;
+  }
+  // chunked, or without its length, it is not known what comes: taken as nothing, it left an empty file, over the one
+  // there was. An empty file says that it is empty
+  if (!httpd_req_get_hdr_value_len(r, "Content-Length")) {
+    error(r, "411 Length Required", "net");
     return ESP_ERR_INVALID_STATE;
   }
   const uint32_t total = fileSize(r), first = strtoul(query(r, "at").c_str(), nullptr, 10);
@@ -642,8 +689,7 @@ static esp_err_t upload(httpd_req_t * r) {
     struct utimbuf t = { mtime, mtime };
     utime(part.c_str(), &t);
   }
-  remove(path.c_str());
-  if (rename(part.c_str(), path.c_str()) != 0) {
+  if (!replaceFile(part, path)) {
     working(N_COUNT, "", 0, 0);
     return error(r, "500 Internal Server Error", "write");
   }
@@ -716,13 +762,15 @@ static esp_err_t rewriteZip(httpd_req_t * r, std::string const & path, std::stri
     remove(tmp.c_str());
     return error(r, "422 Unprocessable Entity", "zipedit");
   }
-  std::vector<ZipEntry> left;
-  bool empty = zipEntries(tmp, left) && left.empty();
-  remove(path.c_str());
+  ZipDir left;
+  ZipEntry any;
+  bool empty = left.open(tmp) && !left.next(any) && left.whole();
+  left.pause();
   if (empty) {  // nothing left in it
+    remove(path.c_str());
     remove(tmp.c_str());
     removeEmptyParents(path);
-  } else if (rename(tmp.c_str(), path.c_str()) != 0)
+  } else if (!replaceFile(tmp, path))
     return error(r, "500 Internal Server Error", "write");
   event(newName.empty() ? N_DELETED : N_RENAMED, baseName(newName.empty() ? entry : newName));
   return json(r, "{}");
@@ -746,9 +794,12 @@ static constexpr size_t MAX_TO = 1400;  // 4 folders and a file
 
 static esp_err_t move(httpd_req_t * r) {
   std::string rel = query(r, "path"), path = firmwarePath(rel, false);
-  std::string to, entry = query(r, "entry");
+  std::string entry = query(r, "entry");
   if (r->content_len > MAX_TO) return error(r, "400 Bad Request", "path");
-  if (!readBody(r, to)) return ESP_FAIL;
+  Body name;
+  esp_err_t e;
+  if (!readBody(r, name, e)) return e;
+  std::string to = name.text();
   std::string target = firmwarePath(to, false);
   if (!entry.empty()) {  // to: the new name inside the zip
     if (path.empty() || !zipEntryName(to)) return error(r, "400 Bad Request", "path");
@@ -761,6 +812,7 @@ static esp_err_t move(httpd_req_t * r) {
   cardCheck();
   if (!exists(path)) return error(r, "404 Not Found", "missing");
   if (exists(target)) return error(r, "409 Conflict", "exists");
+  if (sdInside(target, path)) return error(r, "400 Bad Request", "path");  // a folder into itself
   if (!makeParents(target) || rename(path.c_str(), target.c_str()) != 0) {
     removeEmptyParents(target);
     return error(r, "500 Internal Server Error", "write");
@@ -917,7 +969,9 @@ static esp_err_t githubTest(httpd_req_t * r) {
     std::vector<Release> releases;
     HttpsStats api;
     std::string err;
-    bool listed = githubReleases(repo, count, releases, api, err);
+    bool listed = githubReleases(
+        repo, count, [&want](std::string const & name) { return name.find(want) != std::string::npos; }, releases, api,
+        err);
     out += ",\"api\":" + statsJson(api) + ",\"releases\":[";
     for (size_t i = 0; i < releases.size(); ++i)
       out += std::string(i ? "," : "") + "{\"tag\":" + jsonString(releases[i].tag) +
@@ -1098,9 +1152,11 @@ static esp_err_t versionsGet(httpd_req_t * r) {
 // POST op=upload&path=P&mtime=T&crc=C[&replace=1] (body: the file), op=mkdir&path=P,
 // op=delete&path=P (a folder with everything inside), op=rename&path=P (the new path in the body). Nothing inside /.loader
 // is changed here.
-// loader.ini written from the explorer: the menu reads it again
-static void settingsFile(std::string const & path) {
+// loader.ini written, renamed or deleted from the explorer or by FTP: the menu reads it again, and what is saved
+// before does not undo it
+void webCardChanged(std::string const & path) {
   if (strcasecmp(path.c_str(), SD_ROOT "/loader.ini") != 0) return;
+  iniReplaced();
   std::lock_guard<std::mutex> g(activityLock);
   ++activity.settings;
 }
@@ -1164,10 +1220,9 @@ static esp_err_t sdFiles(httpd_req_t * r) {
       struct utimbuf t = { mtime, mtime };
       utime(part.c_str(), &t);
     }
-    remove(path.c_str());
-    if (rename(part.c_str(), path.c_str()) != 0) return error(r, "500 Internal Server Error", "write");
+    if (!replaceFile(part, path)) return error(r, "500 Internal Server Error", "write");
     event(N_RECEIVED, name, false);
-    settingsFile(path);
+    webCardChanged(path);
     LOG("web: card %s received", rel.c_str());
     return json(r, "{}");
   }
@@ -1183,23 +1238,27 @@ static esp_err_t sdFiles(httpd_req_t * r) {
     LOG("web: card %s deleted%s", rel.c_str(), ok ? "" : " in part");
     if (!ok) return error(r, "500 Internal Server Error", "write");
     event(N_DELETED, name, false);
+    webCardChanged(path);
     return json(r, "{}");
   }
   if (op == "rename") {
-    std::string toRel;
     if (r->content_len > MAX_TO) return error(r, "400 Bad Request", "path");
-    if (!readBody(r, toRel)) return ESP_FAIL;
+    Body name;
+    esp_err_t e;
+    if (!readBody(r, name, e)) return e;
+    std::string toRel = name.text();
     std::string to = sdPath(toRel, true);
     if (to.empty())
       return error(r, "400 Bad Request", strncasecmp(toRel.c_str(), ".loader", 7) == 0 ? "readonly" : "path");
     if (!exists(path)) return error(r, "404 Not Found", "missing");
     if (exists(to)) return error(r, "409 Conflict", "exists");
-    if (to.compare(0, path.size() + 1, path + "/") == 0) return error(r, "400 Bad Request", "path");  // into itself
+    if (sdInside(to, path)) return error(r, "400 Bad Request", "path");  // into itself
     if (!sdMakeParents(to) || rename(path.c_str(), to.c_str()) != 0)
       return error(r, "500 Internal Server Error", "write");
     LOG("web: card %s renamed to %s", rel.c_str(), toRel.c_str());
     event(N_RENAMED, baseName(toRel), false);
-    settingsFile(to);
+    webCardChanged(path);
+    webCardChanged(to);
     return json(r, "{}");
   }
   return error(r, "400 Bad Request", "path");
@@ -1218,7 +1277,15 @@ static esp_err_t bootRequest(httpd_req_t * r) {
   if (!heap_caps_get_total_size(MALLOC_CAP_SPIRAM)) httpsDrop();
   std::lock_guard<std::recursive_mutex> g(card);
   cardCheck();
-  std::vector<Emulator> catalog = scanCatalog(emulatorKey(id.empty() ? rel : id));  // its emulator alone
+  // that one alone, by its id: the first of the card with it is the one the menu would flash
+  std::string key = emulatorKey(id.empty() ? rel : id), wanted = id;
+  if (wanted.empty()) {
+    Emulator file = scanFile(key, path);
+    for (auto const & v : file.versions)
+      if (v.entry == entry) wanted = v.id;
+  }
+  if (wanted.empty()) return error(r, "404 Not Found", "missing");
+  std::vector<Emulator> catalog = scanCatalog(key, wanted);
   loadFingerprints(catalog);
   Version const * found = nullptr;
   for (auto const & e : catalog)
@@ -1249,6 +1316,7 @@ static esp_err_t slotsApi(httpd_req_t * r) {
     bool confirm(Str) override { return false; }
     bool confirmReplace(std::vector<std::string> const &) override { return false; }
     void notice(Str) override {}
+    Lang language() override { return LANG_EN; }
   } silent;
   std::lock_guard<std::recursive_mutex> g(card);
   if (r->method == HTTP_POST) cardCheck();
@@ -1302,8 +1370,7 @@ static esp_err_t knownImages(httpd_req_t * r) {
     bool checked = dbCheckFile(part, info);
     bool newer = checked && info.revision > dbRevision();
     if (newer) {
-      remove(DB_CARD);
-      newer = rename(part.c_str(), DB_CARD) == 0 && dbUseFile(DB_CARD, info);
+      newer = replaceFile(part, DB_CARD) && dbUseFile(DB_CARD, info);
     } else
       remove(part.c_str());
     LOG("web: firmware.db, revision %u, %d lines: %s", (unsigned)info.revision, info.lines,
@@ -1381,8 +1448,9 @@ static esp_err_t shots(httpd_req_t * r) {
 // [{"id":"flash","loaded":<id>}, {"id":<id>,"prev":<a previous copy too>}...]: the NVS partition in the
 // flash (the settings of the version loaded) and the copy saved for each version. With
 // from=flash|<id> (and prev=1 for the previous copy of a version): {"settings":[{"s","k","t","v"}...]}.
-static std::vector<std::pair<std::string, bool>> savedSettings() {
+static std::vector<std::pair<std::string, bool>> savedSettings(bool & noRoom) {
   std::vector<std::pair<std::string, bool>> found;  // version id, has a previous copy
+  noRoom = false;
   DIR * emulators = opendir(SETTINGS_DIR);
   if (!emulators) return found;
   while (dirent * e = readdir(emulators)) {
@@ -1390,11 +1458,14 @@ static std::vector<std::pair<std::string, bool>> savedSettings() {
     std::string folder = std::string(SETTINGS_DIR "/") + e->d_name;
     DIR * versions = opendir(folder.c_str());
     if (!versions) continue;
-    while (dirent * v = readdir(versions)) {
+    while (dirent * v = noRoom ? nullptr : readdir(versions)) {
       struct stat st;
       std::string copy = folder + "/" + v->d_name + "/nvs.bin";
       if (v->d_name[0] == '.' || v->d_type != DT_DIR || stat(copy.c_str(), &st) != 0) continue;
-      found.push_back({ std::string(e->d_name) + "/" + v->d_name, stat((copy + ".prev").c_str(), &st) == 0 });
+      std::pair<std::string, bool> one(std::string(e->d_name) + "/" + v->d_name,
+                                       stat((copy + ".prev").c_str(), &st) == 0);
+      size_t text = one.first.size();
+      noRoom = !addWithRoom(found, std::move(one), ROOM_SERVERS, text);
     }
     closedir(versions);
   }
@@ -1404,16 +1475,22 @@ static std::vector<std::pair<std::string, bool>> savedSettings() {
 }
 
 static esp_err_t nvsApi(httpd_req_t * r) {
+  TlsMemory alone(TURN_MS);
+  if (!memoryTurn(alone)) return noMemory(r);
   std::lock_guard<std::recursive_mutex> g(card);
   cardCheck();
   std::string from = query(r, "from");
-  std::vector<std::pair<std::string, bool>> saved = savedSettings();
+  bool noRoom;
+  std::vector<std::pair<std::string, bool>> saved = savedSettings(noRoom);
+  if (noRoom) return noMemory(r);
   if (from.empty()) {
-    std::string s = "[{\"id\":\"flash\",\"loaded\":" + jsonString(loadedId()) +
-                    ",\"undo\":" + (nvsUndoAvailable() ? "true" : "false") + "}";
+    Pieces s(r);
+    s.add("[{\"id\":\"flash\",\"loaded\":" + jsonString(loadedId()) +
+          ",\"undo\":" + (nvsUndoAvailable() ? "true" : "false") + "}");
     for (auto const & v : saved)
-      s += ",{\"id\":" + jsonString(v.first) + ",\"prev\":" + (v.second ? "true" : "false") + "}";
-    return json(r, s + "]");
+      s.add(",{\"id\":" + jsonString(v.first) + ",\"prev\":" + (v.second ? "true" : "false") + "}");
+    s.add("]");
+    return s.end();
   }
   std::vector<NvsSetting> settings;
   bool read = false;
@@ -1422,7 +1499,7 @@ static esp_err_t nvsApi(httpd_req_t * r) {
         esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_NVS, "nvs");
     if (!p) return error(r, "404 Not Found", "missing");
     read = nvsSettings([p](uint32_t o, uint8_t * d, uint32_t n) { return esp_partition_read(p, o, d, n) == ESP_OK; },
-                       p->size, settings);
+                       p->size, settings, &noRoom);
   } else {
     // only the copies listed above: the id never becomes a path by itself
     auto known = std::find_if(saved.begin(), saved.end(),
@@ -1438,13 +1515,17 @@ static esp_err_t nvsApi(httpd_req_t * r) {
     }
     read = nvsSettings(
         [f](uint32_t o, uint8_t * d, uint32_t n) { return fseek(f, o, SEEK_SET) == 0 && fread(d, 1, n, f) == n; },
-        st.st_size, settings);
+        st.st_size, settings, &noRoom);
     fclose(f);
   }
-  if (!read) return error(r, "500 Internal Server Error", "read");
+  if (!read) return noRoom ? noMemory(r) : error(r, "500 Internal Server Error", "read");
   // a saved copy with the changes still pending from the editor, marked
   std::vector<bool> pending(settings.size(), false);
-  if (from != "flash" && query(r, "prev") != "1") nvsEditsOverlay(settings, nvsEditsRead(nvsEditsPath(from)), pending);
+  if (from != "flash" && query(r, "prev") != "1") {
+    std::vector<NvsEdit> edits = nvsEditsRead(nvsEditsPath(from), &noRoom);
+    if (noRoom || !roomFor(edits.size() * sizeof(NvsSetting), ROOM_SERVERS)) return noMemory(r);
+    nvsEditsOverlay(settings, edits, pending);
+  }
   // a piece at a time: the whole answer in one text did not always fit without PSRAM
   httpd_resp_set_type(r, "application/json");
   httpd_resp_set_hdr(r, "Cache-Control", "no-store");
@@ -1480,12 +1561,16 @@ static esp_err_t statsApi(httpd_req_t * r) {
 // save); from=<a saved copy> as pending until that version is loaded (op=forget drops one, s and k,
 // or all of them)
 static esp_err_t nvsEditApi(httpd_req_t * r) {
+  TlsMemory alone(TURN_MS);
+  if (!memoryTurn(alone)) return noMemory(r);
   std::lock_guard<std::recursive_mutex> g(card);
   cardCheck();
   std::string from = query(r, "from"), op = query(r, "op");
   bool flash = from == "flash";
   if (!flash) {
-    std::vector<std::pair<std::string, bool>> saved = savedSettings();
+    bool noRoom;
+    std::vector<std::pair<std::string, bool>> saved = savedSettings(noRoom);
+    if (noRoom) return noMemory(r);
     if (std::none_of(saved.begin(), saved.end(),
                      [&](std::pair<std::string, bool> const & v) { return v.first == from; }))
       return error(r, "404 Not Found", "missing");
@@ -1497,13 +1582,31 @@ static esp_err_t nvsEditApi(httpd_req_t * r) {
                : error(r, "500 Internal Server Error", "write");
   if (op != "save") return error(r, "400 Bad Request", "op");
   if (r->content_len == 0 || r->content_len > 16384) return error(r, "400 Bad Request", "nvsline");
-  std::string body;
-  if (!readBody(r, body)) return ESP_FAIL;
   std::vector<NvsEdit> edits;
-  std::string bad;
-  if (!nvsEditsParse(body, edits, bad)) return error(r, "400 Bad Request", ("nvs" + bad).c_str());
+  {
+    Body body;
+    esp_err_t e;
+    if (!readBody(r, body, e)) return e;
+    std::string bad;
+    if (!nvsEditsParse(body.data, body.size, edits, bad))
+      return bad == "memory" ? noMemory(r) : error(r, "400 Bad Request", ("nvs" + bad).c_str());
+  }
   bool ok = flash ? nvsWriteEdits(edits) == ESP_OK : nvsEditsAdd(nvsEditsPath(from), edits);
   return ok ? json(r, "{}") : error(r, "500 Internal Server Error", "write");
+}
+
+// Whether a file has what a request brought: read again from the card, a piece at a time
+static bool sameContent(std::string const & path, Body const & body) {
+  FILE * f = fopen(path.c_str(), "rb");
+  char piece[256];
+  size_t n, at = 0;
+  bool same = f != nullptr;
+  while (same && (n = fread(piece, 1, sizeof(piece), f)) > 0) {
+    same = n <= body.size - at && memcmp(piece, body.data + at, n) == 0;
+    at += n;
+  }
+  if (f) fclose(f);
+  return same && at == body.size;
 }
 
 // The logo of an emulator (logos.h). GET: the one on the card, or the one built in (header X-Logo:
@@ -1514,21 +1617,31 @@ static esp_err_t logo(httpd_req_t * r) {
   struct stat st;
   if (path.empty() || (!findEmulator(key) && stat((std::string(FIRMWARES_DIR "/") + key).c_str(), &st) != 0))
     return error(r, "400 Bad Request", "path");
+  std::unique_ptr<TlsMemory> alone;  // the ones of a page are asked for all together, and are read without waiting
+  if (r->method != HTTP_GET) {
+    alone.reset(new TlsMemory(TURN_MS));
+    if (!memoryTurn(*alone)) return noMemory(r);
+  }
   std::lock_guard<std::recursive_mutex> g(card);
   cardCheck();
   if (r->method == HTTP_GET) {
-    std::string data = readLogo(key);
+    bool noRoom;
+    std::string data = readLogo(key, &noRoom);
+    if (noRoom) return noMemory(r);
     const char * source = "card";
+    Image img;
     if (data.empty()) {
-      Image img = loadImage(key);
+      img = loadImage(key);
       if (!img.data) return error(r, "404 Not Found", "missing");
-      data.assign((const char *)img.data, img.size);
       source = "built-in";
+    } else {
+      img.data = (const uint8_t *)data.data();
+      img.size = data.size();
     }
     httpd_resp_set_type(r, "application/octet-stream");
     httpd_resp_set_hdr(r, "Cache-Control", "no-store");
     httpd_resp_set_hdr(r, "X-Logo", source);
-    return httpd_resp_send(r, data.data(), data.size());
+    return httpd_resp_send(r, (const char *)img.data, img.size);
   }
   if (query(r, "op") == "delete") {
     if (remove(path.c_str()) != 0) return error(r, "404 Not Found", "missing");
@@ -1537,17 +1650,17 @@ static esp_err_t logo(httpd_req_t * r) {
     return json(r, "{}");
   }
   if (r->content_len < 10 || r->content_len > LOGO_MAX_SIZE) return error(r, "400 Bad Request", "logo");
-  std::string data;
-  if (!readBody(r, data)) return ESP_FAIL;
+  Body data;
+  esp_err_t e;
+  if (!readBody(r, data, e)) return e;
   int w, h;
-  if (!checkLogo((const uint8_t *)data.data(), data.size(), w, h)) return error(r, "400 Bad Request", "logo");
+  if (!checkLogo((const uint8_t *)data.data, data.size, w, h)) return error(r, "400 Bad Request", "logo");
   mkdir(LOGOS_DIR, 0777);
   std::string tmp = path + ".tmp";
   FILE * f = fopen(tmp.c_str(), "wb");
-  bool ok = f && fwrite(data.data(), 1, data.size(), f) == data.size();
+  bool ok = f && fwrite(data.data, 1, data.size, f) == data.size;
   if (f) ok = fclose(f) == 0 && ok;
-  remove(path.c_str());
-  if (!ok || rename(tmp.c_str(), path.c_str()) != 0 || readLogo(key) != data) {
+  if (!ok || !replaceFile(tmp, path) || !sameContent(path, data)) {
     remove(tmp.c_str());
     return error(r, "500 Internal Server Error", "write");
   }

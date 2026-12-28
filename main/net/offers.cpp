@@ -42,12 +42,45 @@ static OfferState againstRunning(std::string const & version, std::string const 
   return c > 0 ? OFFER_NEW : c == 0 ? OFFER_INSTALLED : OFFER_OLDER;
 }
 
+// loader-<version>.bin: the version starts with a digit (not loader-full- or loader-update-)
+static const char LOADER_PREFIX[] = "loader-";
+static const size_t LOADER_PREFIX_SIZE = sizeof(LOADER_PREFIX) - 1;
+
+static bool isLoaderFile(std::string const & name) {
+  return strncmp(name.c_str(), LOADER_PREFIX, LOADER_PREFIX_SIZE) == 0 && endsWithNoCase(name, ".bin") &&
+         isdigit((unsigned char)name[LOADER_PREFIX_SIZE]);
+}
+
+// The files of the list of an emulator: the suffix of that one, nullptr if it is not there
+static const std::string * suffixInList(EmulatorInfo const & e, std::string const & name) {
+  for (auto const & f : e.files)
+    if (strcasecmp(f.first.c_str(), name.c_str()) == 0) return &f.second;
+  return nullptr;
+}
+
+// The images of an emulator without a list have its name first (not firmware.upg or firmware.bin, its own update):
+// that name, as the emulator has it, nullptr if it is another file
+static const std::string * nameInFile(EmulatorInfo const & e, std::string const & name) {
+  if (!endsWithNoCase(name, ".bin") && !endsWithNoCase(name, ".zip")) return nullptr;
+  for (const std::string * n : { &e.key, &e.title })
+    if (strncasecmp(name.c_str(), n->c_str(), n->size()) == 0) return n;
+  return nullptr;
+}
+
+bool offersAsset(Target emulator, std::string const & name) {
+  if (emulator == TARGET_LOADER) return isLoaderFile(name);
+  if (emulator < 1 || emulator > (int)emulators().size()) return false;
+  EmulatorInfo const & e = emulators()[emulator - 1];
+  return (e.files.empty() ? nameInFile(e, name) : suffixInList(e, name)) != nullptr;
+}
+
 std::vector<Offer> offersOf(std::string const & repo, Target emulator, std::vector<Release> const & releases,
                             bool prereleases, Installed const & have) {
   std::vector<Offer> out;
   for (auto const & r : releases) {
     if (r.draft || (r.prerelease && !prereleases)) continue;
     for (auto const & a : r.assets) {
+      if (!offersAsset(emulator, a.name)) continue;
       Offer o;
       o.repo = repo;
       o.tag = r.tag;
@@ -57,25 +90,15 @@ std::vector<Offer> offersOf(std::string const & repo, Target emulator, std::vect
       o.size = a.size;
       o.prerelease = r.prerelease;
       if (emulator == TARGET_LOADER) {
-        // loader-<version>.bin: the version starts with a digit (not loader-full- or loader-update-)
-        static const char PREFIX[] = "loader-";
-        size_t n = sizeof(PREFIX) - 1;
-        if (strncmp(a.name.c_str(), PREFIX, n) != 0 || !endsWithNoCase(a.name, ".bin") ||
-            !isdigit((unsigned char)a.name[n]))
-          continue;
         o.target = TARGET_LOADER;
-        o.version = a.name.substr(n, a.name.size() - n - 4);
+        o.version = a.name.substr(LOADER_PREFIX_SIZE, a.name.size() - LOADER_PREFIX_SIZE - 4);
         o.state = againstRunning(o.version, have.loader);
       } else {
-        if (emulator < 1 || emulator > (int)emulators().size()) continue;
         EmulatorInfo const & e = emulators()[emulator - 1];
         o.target = emulator;
         if (!e.files.empty()) {
           // the files of the list: the version is the tag; saved with it in the name
-          const std::string * suffix = nullptr;
-          for (auto const & f : e.files)
-            if (strcasecmp(f.first.c_str(), a.name.c_str()) == 0) suffix = &f.second;
-          if (!suffix) continue;
+          const std::string * suffix = suffixInList(e, a.name);
           std::string tag = r.tag.size() > 1 && (r.tag[0] == 'v' || r.tag[0] == 'V') && isdigit((unsigned char)r.tag[1])
                                 ? r.tag.substr(1)
                                 : r.tag;
@@ -83,13 +106,7 @@ std::vector<Offer> offersOf(std::string const & repo, Target emulator, std::vect
           size_t dot = a.name.rfind('.');
           o.file = fileName(e.title) + "." + o.version + (dot == std::string::npos ? ".bin" : a.name.substr(dot));
         } else {
-          // the images of the emulator: its name first (not firmware.upg or firmware.bin, its own update)
-          if (!endsWithNoCase(a.name, ".bin") && !endsWithNoCase(a.name, ".zip")) continue;
-          const std::string * name = nullptr;
-          for (const std::string * n : { &e.key, &e.title })
-            if (!name && strncasecmp(a.name.c_str(), n->c_str(), n->size()) == 0) name = n;
-          if (!name) continue;
-          o.version = versionOfAsset(a.name, name->c_str());
+          o.version = versionOfAsset(a.name, nameInFile(e, a.name)->c_str());
           o.file = a.name;
         }
         auto f = have.files.find(emulator);

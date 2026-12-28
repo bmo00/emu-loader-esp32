@@ -35,6 +35,7 @@ public:
   virtual void working(NStr doing, std::string const & name, uint32_t done, uint32_t total) = 0;
   virtual void event(NStr what, std::string const & name) = 0;
   virtual void imageReceived(std::string const & relative, std::string const & absolute) = 0;  // card locked
+  virtual void changed(std::string const & absolute) = 0;  // a file written, renamed or deleted; card locked
   virtual void log(std::string const & text) = 0;
 };
 

@@ -9,37 +9,43 @@
 
 void ReleaseParser::open(char c) {
   bool array = c == '[';
-  if (depth == 0) {
-    if (!array) {
-      failed = true;
-      return;
-    }
-    started = true;
+  if ((depth == 0 && !array) || depth == MOST_DEPTH) {
+    failed = true;
+    return;
   }
-  if (depth == 1 && !array) releases.push_back(Release());
+  if (depth == 0) started = true;
+  if (depth == 1 && !array) {
+    skipping = releases.size() >= MOST_RELEASES;
+    if (!skipping) releases.push_back(Release());
+  }
+  if (depth == 2) inAssets = key == "assets" && !skipping && !releases.empty();
   // an asset: an object inside the array "assets" of a release
-  if (depth == 3 && !array && stack.size() >= 3 && stack[1].key == "assets" && !releases.empty())
-    releases.back().assets.push_back(ReleaseAsset());
-  if (!stack.empty()) stack.back().key = key;  // the key that holds this container
-  stack.push_back({ array, "" });
+  if (depth == 3 && !array && inAssets) releases.back().assets.push_back(ReleaseAsset());
+  arrays = (arrays & ~(1u << depth)) | (uint32_t)array << depth;
   ++depth;
   key.clear();
   expectKey = !array;
 }
 
 void ReleaseParser::close() {
-  if (stack.empty()) {
+  if (depth == 0) {
     failed = true;
     return;
   }
-  stack.pop_back();
+  if (depth == 4 && !inArray() && inAssets) {  // an asset is whole: whether it stays
+    std::vector<ReleaseAsset> & list = releases.back().assets;
+    if (assets < MOST_ASSETS && (!keep || keep(list.back().name)))
+      ++assets;
+    else
+      list.pop_back();
+  }
   --depth;
   key.clear();
   expectKey = false;
 }
 
 void ReleaseParser::value(std::string const & text, bool isString) {
-  if (depth == 2 && !releases.empty()) {
+  if (depth == 2 && !skipping && !releases.empty()) {
     Release & r = releases.back();
     if (key == "tag_name" && isString)
       r.tag = text;
@@ -49,8 +55,7 @@ void ReleaseParser::value(std::string const & text, bool isString) {
       r.draft = text == "true";
     else if (key == "published_at" && isString)
       r.published = text.substr(0, 10);
-  } else if (depth == 4 && stack.size() >= 4 && stack[1].key == "assets" && !releases.empty() &&
-             !releases.back().assets.empty()) {
+  } else if (depth == 4 && !inArray() && inAssets) {
     ReleaseAsset & a = releases.back().assets.back();
     if (key == "name" && isString)
       a.name = text;
@@ -135,7 +140,7 @@ void ReleaseParser::feed(const char * data, size_t length) {
       else if (c == ':')
         expectKey = false;
       else if (c == ',') {
-        if (!stack.empty() && !stack.back().array) {
+        if (depth && !inArray()) {
           expectKey = true;
           key.clear();
         }

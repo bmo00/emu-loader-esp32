@@ -8,7 +8,8 @@
 #include <vector>
 
 static const int MAX_EXTRA_EMULATORS = 32;
-static const int EXTRA_RELEASES = 5;  // releases looked at for each extra one (10 for the built-in ones)
+static const int MAX_EXTRA_FILES = 32;  // the names of its files each one can have
+static const int EXTRA_RELEASES = 5;    // releases looked at for each extra one (10 for the built-in ones)
 
 struct EmulatorInfo {
   std::string key;     // its folder in /.loader/firmwares, lower case

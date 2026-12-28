@@ -30,9 +30,11 @@
 #include "input.h"
 #include "logger.h"
 #include "menu.h"
+#include "net/files.h"
 #include "net/network.h"
 #include "netmem.h"
 #include "restart.h"
+#include "room.h"
 #include "sdcard.h"
 #ifdef LOADER_TEST_MEMORY
 #include "../tools/test_memory.h"
@@ -63,6 +65,7 @@ static Config config;
 static bool resumed = false;
 
 RTC_NOINIT_ATTR uint32_t loaderMode;
+RTC_NOINIT_ATTR Starts starts;      // starts.h
 void (*beforeRestart)() = nullptr;  // restart.h
 static BoardInfo board;
 
@@ -78,6 +81,7 @@ struct MenuState {
   bool preselected = false;  // the loaded version or default= was found: auto boot allowed
   BootKeys keys;             // the boot keys the selected version is booted with
   int slot = -1;             // the slot chosen for it, -1 none
+  bool cut = false;          // the card has more images than fit, and nobody was told yet
 
   bool empty() const { return list.empty(); }  // no emulator images on the card
   Version const & selected() const { return list[sel].versions[ver[sel]]; }
@@ -92,6 +96,15 @@ static bool saveSettings() {
   cardUnlock();
   networkSettings(config);
   return ok;
+}
+
+// A save nobody was told about: the menu says it, once for all of them
+static bool notSavedDue = false, notSavedTold = false;
+static void settingsSaved(bool ok) {
+  if (ok || config.notText) return;  // that loader.ini is not a text has its own notice
+  LOG("loader.ini not saved%s", Config::readOnly() ? ": it is read-only" : "");
+  notSavedDue = notSavedDue || !notSavedTold;
+  notSavedTold = true;
 }
 
 // ---- Keyboard ----
@@ -176,8 +189,11 @@ static int64_t startBoard(size_t & netFreed) {
     zxStart(PS2.keyboard(), board.zxKeyboard ? ZX_SHIFT_REGISTER : ZX_MCP23017);  // into the same queue
   int64_t keyboardStart = nowMs();
   mountCardOrWait();
+  replaceRecover();  // before anything of the card is read
   return keyboardStart;
 }
+
+static bool iniNotText = false;  // the user has to know, and was not told yet
 
 static void showSettings() {
   ui.lang = config.lang;
@@ -194,11 +210,14 @@ static void applySettings(size_t netFreed) {
   config.load();
   // the card answers, but not with the settings: tried again from its start. If they cannot be read at all, the
   // default ones are used and never saved
-  for (int i = 0; config.unread && i < 5; ++i) {
+  for (int i = 0; config.unread && !config.notText && i < 5; ++i) {
     sdUnmount();
     mountCardOrWait();
     config.load();
   }
+  iniNotText = config.notText;
+  if (!config.unread && !config.created && !config.videoAuto)
+    starts.picture(config.video, config.centerX, config.centerY, config.compositeSync, config.lang);
   config.movePasswords();
   showSettings();
   setCardClock(config.sdKHz);
@@ -277,20 +296,17 @@ static int bootKeys(int64_t until) {
   return letter == 'V' || kb->isVKDown(fabgl::VK_v) || kb->isVKDown(fabgl::VK_V) ? SCAN_VIDEO : -1;
 }
 
-// Tries the modes one by one until a key is pressed: any key or button, as the fire button of a joystick of one button
-// is not ENTER, and whoever sees the picture keeps it. First the usual one of each kind of screen (a VGA monitor, a CRT
-// TV, an HDMI converter), so that none waits for all the modes of the others; then the rest, VGA at 60 Hz, at 50 Hz and
-// the other CRT one, which is the same signal for the TV.
-static VideoMode scanVideo() {
-  static const VideoMode ORDER[] = { V_VGA400_60, V_CRT384,    V_VGA720X576_50, V_VGA384_60, V_VGA720_60,
-                                     V_VGA400_50, V_VGA384_50, V_VGA720_50,     V_CRT768 };
-  const int count = sizeof(ORDER) / sizeof(ORDER[0]);
-  ui.begin(&PS2, ORDER[0], config.centerX, config.centerY);
+// Tries the modes one by one (VideoScan) until a key is pressed: any key or button, as the fire button of a joystick
+// of one button is not ENTER, and whoever sees the picture keeps it. False if nobody pressed one: the mode left on the
+// screen, the first one, was chosen by nobody.
+static bool scanVideo(VideoMode & mode) {
+  VideoScan scan;
+  mode = scan.mode();
+  ui.begin(&PS2, mode, config.centerX, config.centerY);
   ui.loadImages({});
   PS2.keyboard()->emptyVirtualKeyQueue();
-  for (int i = 0;; i = (i + 1) % count) {
-    if (i) ui.setMode(ORDER[i], config.centerX, config.centerY);
-    LOG("video scan: %s", VIDEO_INFO[ORDER[i]].key);
+  for (;;) {
+    LOG("video scan: %s", VIDEO_INFO[mode].key);
     int64_t end = nowMs() + config.scanSeconds * 1000;
     for (int shown = -1;;) {
       int left = (int)((end - nowMs() + 999) / 1000);
@@ -298,24 +314,40 @@ static VideoMode scanVideo() {
       if (left != shown) ui.scanScreen(shown = left);
       bool down = false;
       auto k = waitKeyOf(PS2.keyboard(), &down, 100);
-      if (down && k != fabgl::VK_NONE) return ORDER[i];
+      if (down && k != fabgl::VK_NONE) return true;
     }
+    bool more = scan.next();
+    mode = scan.mode();
+    ui.setMode(mode, config.centerX, config.centerY);
+    if (!more) return false;
   }
 }
 
-// Saves `mode` in loader.ini to be tried, and restarts to show it.
-static void tryVideoMode(int mode) {
-  if (mode < 0 || mode == config.video || (mode == V_CRT384 && config.video == V_CRT384_2E)) return;
-  config.videoTry = mode;
-  if (config.save()) restartToMenu();
-  config.videoTry = -1;
-}
+// The search ended without an answer: it is not done again when the loader restarts by itself (from the WiFi mode, a
+// version chosen on the page...), only after the board is switched on or reset. In RTC memory, as loaderMode
+static constexpr uint32_t NOBODY_CHOSE = 0x4E564944;
+static RTC_NOINIT_ATTR uint32_t videoUnanswered;
 
 static void saveVideoMode(VideoMode mode) {
   config.video = mode;
   config.videoAuto = false;
+  videoUnanswered = 0;
   sdFindFree();
-  config.save();
+  settingsSaved(config.save());
+}
+
+// Saves `mode` in loader.ini to be tried, and restarts to show it. The one on the screen after a search nobody
+// answered is there to be seen: chosen now.
+static void tryVideoMode(int mode) {
+  if (mode >= 0 && config.videoAuto && mode == ui.shown()) {
+    saveVideoMode((VideoMode)mode);
+    return;
+  }
+  if (mode < 0 || mode == ui.shown() || (mode == V_CRT384 && ui.shown() == V_CRT384_2E)) return;
+  config.videoTry = mode;
+  if (config.save()) restartToMenu();
+  config.videoTry = -1;
+  ui.notSaved(config);  // and not tried
 }
 
 // Starts the video mode of this boot: the keys held at power on (they win over everything and need
@@ -328,7 +360,6 @@ static VideoMode startVideoMode(int64_t keyboardStart, bool & trying) {
     restartToMenu();
   }
   int forced = bootKeys(keyboardStart + BOOT_KEYS_MS);
-  bool scan = forced == SCAN_VIDEO || (forced < 0 && config.videoTry < 0 && (config.created || config.videoAuto));
   if (forced >= 0) {
     LOG("video mode %s forced with %s", VIDEO_INFO[forced].key, VIDEO_INFO[forced].keys);
     config.videoTry = -1;
@@ -339,12 +370,28 @@ static VideoMode startVideoMode(int64_t keyboardStart, bool & trying) {
   if (trying) {
     // forgotten before it is shown: a reset or a power cut goes back to the old mode
     config.videoTry = -1;
-    config.save();
+    if (!config.save()) {
+      // it could not be forgotten: it would be shown at every start, with a restart after each one
+      LOG("video mode %s not tried: loader.ini cannot be saved", VIDEO_INFO[mode].key);
+      settingsSaved(false);
+      trying = false;
+      mode = config.video;
+    }
   }
-  if (scan) {
-    mode = scanVideo();
-    LOG("video mode %s chosen in the search", VIDEO_INFO[mode].key);
-    saveVideoMode(mode);
+  if (videoUnanswered == NOBODY_CHOSE && esp_reset_reason() != ESP_RST_SW) videoUnanswered = 0;
+  bool search = config.created || (config.videoAuto && videoUnanswered != NOBODY_CHOSE);
+  if (forced == SCAN_VIDEO || (forced < 0 && !trying && search)) {
+    if (scanVideo(mode)) {
+      LOG("video mode %s chosen in the search", VIDEO_INFO[mode].key);
+      saveVideoMode(mode);
+    } else {
+      // video= stays as it was, auto or the one the user had: this mode is only for now
+      LOG("video search without an answer: %s until one is chosen", VIDEO_INFO[mode].key);
+      if (config.videoAuto) {
+        config.video = mode;
+        videoUnanswered = NOBODY_CHOSE;
+      }
+    }
   } else
     startVideo(mode);
   if (config.created) {
@@ -353,7 +400,7 @@ static VideoMode startVideoMode(int64_t keyboardStart, bool & trying) {
     ui.firstLanguage(config);
     ui.lang = config.lang;
     LOG("language %s chosen at the first start", LANG_CODE[config.lang]);
-    config.save();
+    settingsSaved(config.save());
   }
   return mode;
 }
@@ -378,7 +425,10 @@ static void readFlash(MenuState & m) {
 static void listCard(MenuState & m) {
   int64_t t = nowMs();
   createFolders();
+  catalogKeepFree(ROOM_MENU);
   m.list = scanCatalog();
+  m.cut = catalogCut();
+  if (m.cut) LOG("too many images on the card: only the newest ones are listed");
   int64_t scanned = nowMs();
   loadFingerprints(m.list);
   LOG("%d emulators found in %d ms, fingerprints in %d ms", (int)m.list.size(), (int)(scanned - t),
@@ -428,14 +478,14 @@ static void readCard(MenuState & m, bool quiet = false, bool listed = false) {
 static bool takeResetButtonOff(Version const & v) {
   if (!config.resetButtonOff || v.features < 0 || !(v.features & FEATURE_RST_BUTTON)) return false;
   config.resetButtonOff = false;
-  config.save();
+  settingsSaved(config.save());
   return true;
 }
 
 static void giveBackResetButtonOff(bool taken) {
   if (!taken) return;
   config.resetButtonOff = true;
-  config.save();
+  settingsSaved(config.save());
 }
 
 // The answers of the menu while it flashes a version asked for on the web page: nobody may be at the
@@ -444,6 +494,7 @@ static void giveBackResetButtonOff(bool taken) {
 struct WebAnswers : SwapUi {
   void step(Str s, std::string const & detail) override { ui.step(s, detail); }
   const char * translate(Str s) override { return ui.translate(s); }
+  Lang language() override { return ui.lang; }
   void progress(int percent) override { ui.progress(percent); }
   bool confirmCopy(std::string const & fromId) override {
     LOG("web: settings of %s copied", fromId.c_str());
@@ -468,7 +519,8 @@ static Failure launchVersion(Version const & v, SwapUi & answers, bool shareBlue
   s.slot = slot;
   s.quiet = quiet;
   if (quiet) s.quietSoon = bluetoothStopSoon;
-  s.videoMode = config.videoSync ? config.video : -1;
+  // one chosen by nobody (video=auto) is not given to the emulator, which has its own
+  s.videoMode = config.videoSync && !config.videoAuto ? config.video : -1;
   s.keys = keys;
   s.compositeSync = config.videoSync && isCrtMode(config.video) ? config.compositeSync : -1;
   s.joystick = config.joystickSync;
@@ -707,10 +759,7 @@ static void showOptions() {
   ui.videoSync = config.videoSync;
   ui.filter = config.filter;
   logToCard(config.log);
-  if (!saveSettings()) {
-    ui.error({ S_ERR_SAVE, "loader.ini" });
-    waitKey();
-  }
+  if (!saveSettings()) ui.notSaved(config);
   LOG("options: language %s, verify %d, video sync %d, csync %d, joystick sync %d, board sync %d, start message off "
       "%d, audio input %d, on %d, "
       "log %d, loader offer %d, update check %d, prereleases %d, autoboot %d, screen saver %d min, scan %d s, center "
@@ -760,7 +809,10 @@ static void openVideo() {
   int chosen = ui.chooseVideo();
   if (ui.videoSync != config.videoSync) {
     config.videoSync = ui.videoSync;
-    saveSettings();
+    if (!saveSettings()) {
+      ui.notSaved(config);
+      return;
+    }
   }
   tryVideoMode(chosen);
 }
@@ -792,6 +844,7 @@ static bool readSettingsAgain() {
   cardLock();  // the servers use the list of emulators it gives
   config = Config();
   config.load();
+  iniNotText = config.notText;
   if (config.unread) config = was;
   cardUnlock();
   if (config.centerX != was.centerX || config.centerY != was.centerY) ui.setOrigin(config.centerX, config.centerY);
@@ -925,7 +978,7 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
   case fabgl::VK_f:
   case fabgl::VK_F:
     ui.filter = config.filter = (Filter)((ui.filter + 1) % FILTER_COUNT);
-    saveSettings();
+    settingsSaved(saveSettings());
     applyFilter(m);
     break;
   case fabgl::VK_F12: restartToMenu();  // ESP32 reset, as in ESPectrum
@@ -1027,7 +1080,9 @@ static void runMenu(MenuState & m) {
   int64_t arrowUntil = 0;       // an arrow of the version box is lit until then
   int64_t lastKey = nowMs();    // for the screen saver
   int64_t scrollAt = nowMs();
-  int64_t statsAt = 0;     // the diagnosis panel is updated then
+  int64_t statsAt = 0;  // the diagnosis panel is updated then
+  const int64_t begun = nowMs();
+  bool well = false;       // it started well: the starts that failed before are forgotten
   bool wifiTried = false;  // the servers behind the menu could not start: not again
   bool spaceDue = true;    // the space of the card is asked for once nothing else waits
   for (;;) {
@@ -1053,6 +1108,10 @@ static void runMenu(MenuState & m) {
       scrollAt = nowMs() + SCROLL_STEP_MS;
     }
     watch.bluetooth(m);
+    if (!well && nowMs() - begun >= STARTED_MS) {
+      well = true;
+      starts.well();
+    }
     if (k == fabgl::VK_NONE && wifiWanted && nowMs() - lastKey >= WIFI_START_MS) {
       fingerprints.stop();  // the card changes its clock
       wifiTried = !networkStart(ui, config, board);
@@ -1106,6 +1165,16 @@ static void runMenu(MenuState & m) {
       sdFindFree();
       if (nowMs() - t > 200) LOG("space of the card counted in %d ms", (int)(nowMs() - t));
       if (s.total) LOG("SD card: %s free of %s", sizeText(s.free).c_str(), sizeText(s.total).c_str());
+    }
+    if ((m.cut || iniNotText || notSavedDue) && !working && k == fabgl::VK_NONE && m.countdown <= 0 &&
+        nowMs() - lastKey >= SPACE_WAIT_MS) {
+      bool & what = iniNotText ? iniNotText : notSavedDue ? notSavedDue : m.cut;
+      what = false;  // told once
+      if (&what == &notSavedDue)
+        ui.notSaved(config);
+      else
+        ui.notice(&what == &m.cut ? N_TOO_MANY : N_INI_NOT_TEXT);
+      m.draw();
     }
     watch.inputs(m);
     if (ui.statsShown && nowMs() >= statsAt) {
@@ -1166,12 +1235,69 @@ static void runMenu(MenuState & m) {
   }
 }
 
+// The last starts did not get to the menu, and were restarted by a fault: most likely something on the card, which
+// would do it again for ever. Nothing of it is read now (settings, images, lists): only a new version of the loader
+// left there (UPDATE_BIN) is looked for, as it may be the loader that is wrong. If this fails too, the next time
+// without the card at all, and then in the mode every monitor has.
+[[noreturn]] static void startFailed(int times) {
+  config.unread = true;  // the default settings, never to be saved
+  FaultInfo fault;
+  bool there = faultTake("menu", fault);
+  std::string why = "reset " + std::to_string((int)esp_reset_reason());
+  if (there) why += ", " + fault.trace;
+  LOG("%d starts in a row failed (%s): the card is not read", times, why.c_str());
+  if (!bigStacksInPsram()) netMemoryRelease();
+  board = detectBoard();
+  inputBegin(PS2, board);
+  if (board.zxKeyboard || board.mcpKeyboard)
+    zxStart(PS2.keyboard(), board.zxKeyboard ? ZX_SHIFT_REGISTER : ZX_MCP23017);
+  int64_t keyboardStart = nowMs();
+  VideoMode mode = VIDEO_VGA;
+  if (starts.lang >= 0 && starts.lang < LANG_COUNT) ui.lang = config.lang = (Lang)starts.lang;
+  if (starts.video >= 0 && starts.video < VIDEO_COUNT && times < STARTS_FAILED + 2) {
+    mode = (VideoMode)starts.video;
+    config.centerX = starts.centerX;
+    config.centerY = starts.centerY;
+    videoCompositeSync(starts.sync);
+  }
+  int forced = bootKeys(keyboardStart + BOOT_KEYS_MS);  // the way to a picture, as in any start
+  if (forced == SCAN_VIDEO)
+    scanVideo(mode);
+  else
+    startVideo(forced >= 0 ? (VideoMode)forced : mode);
+  smallToPsram();
+  hostBoard.psramKB = board.psramKB;
+  ui.membrane = board.zxKeyboard || board.mcpKeyboard;
+  ui.startFailed(why);
+  if (times == STARTS_FAILED && mountCard()) {
+    if (there) faultKeep(fault);
+    if (loaderUpdatePending()) {
+      ui.clear();
+      Failure f = updateLoader(ui);  // restarts when it goes on
+      if (failed(f)) {
+        ui.error(f);
+        waitKey();
+      }
+      ui.startFailed(why);
+    }
+    sdUnmount();
+  }
+  waitKey();
+  restartToMenu(true);
+}
+
 extern "C" void app_main() {
 #ifdef LOADER_TEST_MEMORY
   testMemoryStart();
 #endif
   fixFlashVoltage();                        // vddsdio.h: back to 3.3 V if the reset button left the PSRAM out
   audioQuiet(GPIO_NUM_25, LEDC_CHANNEL_7);  // board.h: the speaker silent
+  int failedStarts = starts.begin(esp_reset_reason() == ESP_RST_POWERON);
+  // a new loader being installed is not counted here: the bootloader does it, and goes back to the one before
+  if ((REG_READ(RTC_CNTL_STORE0_REG) & 0xFFFFFF00u) == LOADER_UPDATE_MAGIC) {
+    starts.well();
+    failedStarts = 0;
+  }
   if (loaderMode == LOADER_MODE_NETWORK) {
     loaderMode = 0;  // a reset from there comes back to the menu
     networkMain();
@@ -1181,6 +1307,7 @@ extern "C" void app_main() {
   // from here on, not only in the menu: a fault while the card is read or Bluetooth starts went to the emulator
   // at every power on, with no way to the loader
   restartsComeBack();
+  if (failedStarts >= STARTS_FAILED) startFailed(failedStarts);
 
   size_t netFreed = 0;
   int64_t keyboardStart = startBoard(netFreed);

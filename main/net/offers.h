@@ -55,6 +55,9 @@ struct Installed {
 std::vector<Offer> offersOf(std::string const & repo, Target emulator, std::vector<Release> const & releases,
                             bool prereleases, Installed const & have);
 
+// Whether offersOf can offer a file of a release of that repository, by its name
+bool offersAsset(Target emulator, std::string const & name);
+
 // The offer of the manifest of a web installer (manifest.h) at `manifestUrl`: its version, saved as
 // <name>.<version>.bin; none if the manifest gives no image
 struct WebManifest;

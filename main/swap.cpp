@@ -27,11 +27,13 @@
 #include "flashsync.h"
 #include "input.h"
 #include "logger.h"
+#include "net_i18n.h"
 #include "restart.h"
 #include "sdcard.h"
 #include "slotstate.h"
 #include "stats.h"
 #include "store.h"
+#include "updateskip.h"
 #include "versions.h"
 #include "video.h"
 #include "zxkeyboard.h"
@@ -148,7 +150,7 @@ static State stateOf(SlotState const & c) {
   State s = {};
   s.magic = MAGIC;
   s.phase = c.phase == SLOT_EMPTY ? FLASHING : READY;
-  strlcpy(s.name, c.name, sizeof(s.name));
+  strlcpy(s.name, safeId(std::string(c.name, strnlen(c.name, sizeof(c.name)))).c_str(), sizeof(s.name));
   memcpy(s.sha, c.sha, sizeof(s.sha));
   s.srcSize = c.srcSize;
   s.srcMtime = c.srcMtime;
@@ -165,6 +167,7 @@ static bool readState(State & s) {
   }
   if (esp_partition_read(statePart(), 0, &s, sizeof(s)) != ESP_OK || s.magic != MAGIC) return false;
   s.name[sizeof(s.name) - 1] = 0;
+  strlcpy(s.name, safeId(s.name).c_str(), sizeof(s.name));
   return true;
 }
 static esp_err_t writeState(State const & s) {
@@ -235,11 +238,33 @@ static int updateTries(const char * version) {
   return space != std::string::npos && t.substr(0, space) == version ? atoi(t.c_str() + space + 1) : 0;
 }
 
-static void setUpdateTries(const char * version, int count) {
-  FILE * f = fopen(UPDATE_TRIES, "w");
-  if (!f) return;
-  fprintf(f, "%s %d", version, count);
-  fclose(f);
+// False if the card did not keep it
+static bool setUpdateTries(const char * version, int count) {
+  char t[64];
+  snprintf(t, sizeof(t), "%s %d", version, count);
+  return writeText(UPDATE_TRIES, t) && updateTries(version) == count;
+}
+
+// An UPDATE_BIN that is still there although it is done with (updateskip.h)
+#define UPDATE_SKIP LOADER_DIR "/update.skip"
+
+static bool updateWaiting() {
+  struct stat st;
+  if (stat(UPDATE_BIN, &st) == 0) return !updateSkipped(UPDATE_BIN, UPDATE_SKIP);
+  remove(UPDATE_SKIP);  // the same file, put there again, is a new one
+  return false;
+}
+
+// Installed, or never to be: it goes, also with the read-only attribute
+static void updateDone() {
+  struct stat st;
+  sdWritable(UPDATE_BIN);
+  if (remove(UPDATE_BIN) != 0 && stat(UPDATE_BIN, &st) == 0)
+    LOG("update: update.bin cannot be deleted, %s",
+        skipUpdate(UPDATE_BIN, UPDATE_SKIP) ? "ignored from now on" : "nor noted down");
+  else
+    remove(UPDATE_SKIP);
+  remove(UPDATE_TRIES);
 }
 
 static int64_t nowMs() { return esp_timer_get_time() / 1000; }
@@ -441,49 +466,34 @@ static Failure saveCurrent(State const & s, SwapUi & ui) {
   return writeText(d + "/app.info", info) ? NO_FAILURE : fail(S_ERR_SAVE, d + "/app.info");
 }
 
-// Offset of the app: first app partition of a merged image, 0 for a bare app
-static uint32_t appOffset(BinFile & f) {
-  uint8_t e[32];
-  for (uint32_t o = 0x8000; o + 32 <= f.size() && f.read(o, e, 32) && e[0] == 0xAA && e[1] == 0x50; o += 32)
-    if (e[2] == 0x00) {
-      uint32_t off;
-      memcpy(&off, e + 4, 4);
-      return off;
-    }
-  return 0;
-}
-
-// Length of the app image, read from its segment headers (merged images may be padded to 4 MB)
-static uint32_t imageLength(BinFile & f, uint32_t start) {
-  uint8_t h[24];
-  if (!f.read(start, h, 24) || h[0] != 0xE9) return 0;
-  uint32_t pos = start + 24;
-  for (int i = 0; i < h[1]; ++i) {
-    uint32_t seg[2];
-    if (!f.read(pos, seg, 8) || seg[1] > f.size()) return 0;
-    pos += 8 + seg[1];
-  }
-  uint32_t len = ((pos - start) / 16 + 1) * 16 + (h[23] ? 32 : 0);
-  return start + len <= f.size() ? len : 0;
-}
-
 static std::string fileName(std::string const & path, std::string const & entry) {
   std::string const & s = entry.empty() ? path : entry;
   return s.substr(s.rfind('/') + 1);
 }
 
-// Checks that the file holds an app that fits in the partition, before anything is touched
-static Failure inspect(std::string const & path, std::string const & entry, uint32_t & start, uint32_t & len,
-                       const esp_partition_t * p) {
+// Checks that the file holds an app that can be flashed and fits in the partition, before anything is touched. known:
+// its fingerprint is the one of a good image, so its checksum is not worked out (a few seconds)
+static Failure inspect(std::string const & path, std::string const & entry, AppPlace & app, const esp_partition_t * p,
+                       bool known = false) {
   BinFile f;
   if (!f.open(path, entry)) return fail(S_ERR_MISSING, fileName(path, entry));
-  start = appOffset(f);
-  len = imageLength(f, start);
-  if (!len) return fail(S_ERR_IMAGE, fileName(path, entry));
-  if (!p) return fail(S_ERR_TOO_BIG, std::to_string(len / 1024) + " KB");  // no slot it can go in
-  if (len > p->size)
-    return fail(S_ERR_TOO_BIG, std::to_string(len / 1024) + " KB > " + std::to_string(p->size / 1024) + " KB");
+  AppFault fault = findApp(f, app, !known);
+  if (fault != APP_GOOD) {
+    LOG("%s: %s", fileName(path, entry).c_str(), fault == APP_OTHER_CHIP ? "for another chip" : "not a whole image");
+    return fail(S_ERR_IMAGE, fileName(path, entry));
+  }
+  if (!p) return fail(S_ERR_TOO_BIG, std::to_string(app.length / 1024) + " KB");  // no slot it can go in
+  if (app.length > p->size)
+    return fail(S_ERR_TOO_BIG, std::to_string(app.length / 1024) + " KB > " + std::to_string(p->size / 1024) + " KB");
   return NO_FAILURE;
+}
+
+// The loader is no emulator: in their place it would take itself for its own update, and copy itself over the one that
+// started it
+static Failure notTheLoader(std::string const & project, SwapUi & ui) {
+  if (project != LOADER_PROJECT) return NO_FAILURE;
+  LOG("the image is a loader: not flashed as an emulator");
+  return fail(S_ERR_COMPAT, std::string(netTextOf(N_IS_LOADER, ui.language())));
 }
 
 // Where the image is inside a zip, written once it was flashed and checked: finding it means
@@ -498,7 +508,7 @@ static void rememberZipImage(Version const & v, Info const & src, uint32_t start
 }
 
 // False if it is not known, or the file is another one: then inspect() looks for it
-static bool knownZipImage(Version const & v, Info const & src, uint32_t & start, uint32_t & len) {
+static bool knownZipImage(Version const & v, Info const & src, AppPlace & app) {
   std::string t = readText(zipImagePath(v.id));
   uint32_t values[4];
   const char * p = t.c_str();
@@ -517,8 +527,9 @@ static bool knownZipImage(Version const & v, Info const & src, uint32_t & start,
   if (!room || !length || length > room->size || !f.open(v.path, v.entry) || from > f.size() ||
       length > f.size() - from || !f.read(from, &magic, 1) || magic != 0xE9)
     return false;
-  start = from;
-  len = length;
+  app.start = from;
+  app.length = length;
+  app.project = appProject(f, from);
   return true;
 }
 
@@ -1145,7 +1156,15 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
   sdFindFree();                      // the settings, the log
   Info src;
   if (!srcInfo(version.path, src)) return fail(S_ERR_MISSING, name);
-  if (problem(version) == PROBLEM_PSRAM) return fail(S_ERR_PSRAM, shortName(name));
+  if (problem(version) == PROBLEM_PSRAM) {
+    // the loader has the marks of an image that needs it, and what is wrong with it is another thing
+    BinFile image;
+    if (image.open(version.path, version.entry)) {
+      Failure loader = notTheLoader(imageProject(image), ui);
+      if (failed(loader)) return loader;
+    }
+    return fail(S_ERR_PSRAM, shortName(name));
+  }
   State s;
   bool have = readLoaded(s);
   // the one in the emulator slot, its file and its custom ROMs as they were: started without opening the file (a zip would
@@ -1158,27 +1177,32 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
                                 byHand ? settings.slot : -1);  // flashed, but its settings are not in the NVS
   bool flashed = slot >= 0;
   uint32_t evicts = 0;  // the slots of the emulators that are given up
-  uint32_t start = 0, len = 0;
+  AppPlace app;
   Failure f = NO_FAILURE;
   if (!inFlash && !flashed) {
     // read again, the file may have been replaced; one the database knows is that same file
     if (!version.dbVersion) version.compat = -1;
-    if (layoutBlocked(version)) return fail(S_ERR_COMPAT, std::string("SPIFFS"));
-    if (version.entry.empty() || !knownZipImage(version, src, start, len)) {
-      f = inspect(version.path, version.entry, start, len, roomFor(name));
+    if (layoutBlocked(version))
+      return version.compat == COMPAT_SPIFFS ? fail(S_ERR_COMPAT, std::string("SPIFFS"))
+                                             : fail(S_ERR_IMAGE, fileName(version.path, version.entry));
+    if (version.entry.empty() || !knownZipImage(version, src, app)) {
+      f = inspect(version.path, version.entry, app, roomFor(name),
+                  version.check == CHECK_OFFICIAL || version.check == CHECK_KNOWN);
       if (failed(f)) return f;
     }
+    f = notTheLoader(app.project, ui);
+    if (failed(f)) return f;
     if (hasSlots()) {
       uint32_t sizes[SLOT_COUNT];
       slotSizes(sizes);
       std::unique_ptr<SlotStates> all = readStates();
       SlotChoice c;
       if (byHand) {
-        SlotFit fit = canPut(*all, sizes, busySlots(), settings.slot, emulatorKey(name), len, &c);
+        SlotFit fit = canPut(*all, sizes, busySlots(), settings.slot, emulatorKey(name), app.length, &c);
         if (fit == SLOT_BUSY || fit == SLOT_LAST) return fail(S_ERR_SLOT_KEPT, "slot " + std::to_string(settings.slot));
       } else
-        c = chooseSlot(*all, sizes, busySlots(), emulatorKey(name), len);
-      if (c.slot < 0) return fail(S_ERR_TOO_BIG, std::to_string(len / 1024) + " KB");
+        c = chooseSlot(*all, sizes, busySlots(), emulatorKey(name), app.length);
+      if (c.slot < 0) return fail(S_ERR_TOO_BIG, std::to_string(app.length / 1024) + " KB");
       if (c.evicts) {
         std::vector<std::string> names;
         for (int i = 0; i < SLOT_COUNT; ++i)
@@ -1253,13 +1277,13 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
   if (!flashed && info.size() == sizeof(i)) {
     memcpy(&i, info.data(), sizeof(i));
     if (i.srcSize == src.srcSize && i.srcMtime == src.srcMtime) {
-      std::string app;
+      std::string copy;
       Sum appSum;
-      Found a = storeFind(dataDir(name) + "/app.bin", 0, app, appSum);
+      Found a = storeFind(dataDir(name) + "/app.bin", 0, copy, appSum);
       if (a == FOUND_CURRENT || a == FOUND_PREVIOUS) {
-        path = app;
+        path = copy;
         entry.clear();
-        f = inspect(path, entry, start, len, hasSlots() ? slotPartition(slot) : slot0());
+        f = inspect(path, entry, app, hasSlots() ? slotPartition(slot) : slot0(), true);  // storeFind read it whole
         if (failed(f)) return f;
       } else if (a == FOUND_DAMAGED) {
         if (!ui.confirm(S_Q_APP_DAMAGED)) return fail(S_CANCELLED, name);
@@ -1291,8 +1315,8 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
     LOG("%s is in slot %d already", name.c_str(), slot);
   } else {
     const esp_partition_t * to = hasSlots() ? slotPartition(slot) : slot0();
-    LOG("flashing %u KB to %s from %s%s%s", (unsigned)(len / 1024), to->label, path.c_str(), entry.empty() ? "" : " : ",
-        entry.c_str());
+    LOG("flashing %u KB to %s from %s%s%s", (unsigned)(app.length / 1024), to->label, path.c_str(),
+        entry.empty() ? "" : " : ", entry.c_str());
     // what is flashed, and from where: a zip, or the copy saved after the emulator updated itself
     std::string source = shortName(name);
     if (path != version.path)
@@ -1301,8 +1325,11 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
       source += std::string(", ") + ui.translate(S_FROM) + " " + fileName(path, "");
     ui.step(S_FLASHING, source);
     romLeft = roms.damaged;
-    f = flashApp(path, entry, start, len, ui, to, n.sha, roms, &romLeft);
-    if (failed(f)) return f;
+    f = flashApp(path, entry, app.start, app.length, ui, to, n.sha, roms, &romLeft);
+    if (failed(f)) {
+      remove(zipImagePath(name).c_str());  // looked for again the next time, in case it was not there
+      return f;
+    }
   }
   if (romLeft) ui.notice(S_ROM_LEFT);
   ui.step(chosen.empty() ? S_SETTINGS_EMPTY : S_RESTORING, shortName(name));
@@ -1313,7 +1340,7 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
   // the file it came from, so a loader update can put it back without reading the whole card
   makeDataDir(name);
   writeText(dataDir(name) + "/source", version.path);
-  if (!flashed && !entry.empty()) rememberZipImage(version, src, start, len);
+  if (!flashed && !entry.empty()) rememberZipImage(version, src, app.start, app.length);
   if (hasSlots()) {
     SlotState & c = all->slot[slot];
     if (!flashed) {
@@ -1383,8 +1410,7 @@ static Failure installFromSlot(SwapUi & ui) {
   if (e != ESP_OK) return fail(S_ERR_VERIFY, e);
   // esp0 keeps the copy: this code runs from it, and ESP-IDF aborts on erasing the app running. Nothing
   // is loaded anyway (the state was erased in step 1) and the next emulator booted overwrites it.
-  remove(UPDATE_BIN);
-  remove(UPDATE_TRIES);
+  updateDone();
   bool network = remove(NETWORK_START) == 0;
   LOG("update: %s installed, restarting%s", version, network ? " to the WiFi mode" : "");
   if (network) restartToNetwork();
@@ -1406,8 +1432,7 @@ static Failure confirmTrial() {
   r.trial = BOOT_NO_SLOT;
   esp_err_t e = writeBootRecord(r);
   if (e != ESP_OK) return fail(S_ERR_FLASH, e);
-  remove(UPDATE_BIN);
-  remove(UPDATE_TRIES);
+  updateDone();
   LOG("update: %s works, it stays in slot %d", esp_ota_get_app_description()->version, r.loader);
   if (remove(NETWORK_START) == 0) restartToNetwork();
   restartToMenu();
@@ -1416,8 +1441,7 @@ static Failure confirmTrial() {
 bool loaderUpdatePending() {
   if (onTrial()) return true;
   const esp_partition_t * running = esp_ota_get_running_partition();
-  struct stat st;
-  return (running && running->subtype == ESP_PARTITION_SUBTYPE_APP_OTA_0) || stat(UPDATE_BIN, &st) == 0;
+  return (running && running->subtype == ESP_PARTITION_SUBTYPE_APP_OTA_0) || updateWaiting();
 }
 
 // The emulator loaded gives its place: its settings are saved, and it is noted down to be put back
@@ -1448,15 +1472,14 @@ Failure updateLoader(SwapUi & ui) {
   // step 1. The description of an app follows its image header and first segment header
   esp_app_desc_t file;
   struct stat st;
-  bool there = stat(UPDATE_BIN, &st) == 0, app = false;
+  bool there = stat(UPDATE_BIN, &st) == 0 && !updateSkipped(UPDATE_BIN, UPDATE_SKIP), app = false;
   if (there) {
     BinFile f;
     app = f.open(UPDATE_BIN) && f.read(32, &file, sizeof(file)) && file.magic_word == ESP_APP_DESC_MAGIC_WORD;
   }
   // the WiFi mode waits for the board to come back, also when there was nothing to install
   auto nothing = [](Failure const & f) {
-    remove(UPDATE_BIN);
-    remove(UPDATE_TRIES);
+    updateDone();
     if (remove(NETWORK_START) == 0 && !failed(f)) restartToNetwork();
     return f;
   };
@@ -1473,16 +1496,17 @@ Failure updateLoader(SwapUi & ui) {
     LOG("update: %s is the version running already", file.version);
     return nothing(NO_FAILURE);
   }
-  uint32_t start = 0, len = 0;
-  Failure f = inspect(UPDATE_BIN, "", start, len, loaderPart());  // fits the loader partition, and so esp0
+  AppPlace place;
+  Failure f = inspect(UPDATE_BIN, "", place, loaderPart());  // fits the loader partition, and so esp0
   if (failed(f)) return nothing(f);
   int tries = updateTries(file.version);
   if (tries >= MAX_UPDATE_TRIES) {
     LOG("update: %s did not install itself in %d tries, given up", file.version, tries);
     return nothing(fail(S_ERR_UPDATE_FAILED, std::string(file.version)));
   }
-  setUpdateTries(file.version, tries + 1);
-  LOG("update: %s > %s, %u KB (try %d)", mine->version, file.version, (unsigned)(len / 1024), tries + 1);
+  // without this count it would be flashed at every start, if it never installs itself
+  if (!setUpdateTries(file.version, tries + 1)) return nothing(fail(S_ERR_SAVE, std::string("update.tries")));
+  LOG("update: %s > %s, %u KB (try %d)", mine->version, file.version, (unsigned)(place.length / 1024), tries + 1);
   std::string versions = std::string(mine->version) + " > " + file.version;
   ui.step(S_UPD_INSTALL, versions + " · " + ui.translate(S_UPD_KEEP_ON));
   // the emulator loaded gives its place: its settings are saved first, and the new loader puts it
@@ -1496,13 +1520,13 @@ Failure updateLoader(SwapUi & ui) {
   ui.step(S_UPD_COPY, versions + " · " + ui.translate(S_UPD_KEEP_ON));
   uint8_t sha[32];
   const esp_partition_t * to = hasSlots() ? loaderPart() : slot0();
-  if (!to) return nothing(fail(S_ERR_TOO_BIG, std::to_string(len / 1024) + " KB"));
+  if (!to) return nothing(fail(S_ERR_TOO_BIG, std::to_string(place.length / 1024) + " KB"));
   if (hasSlots()) {  // what the slot held is no more
     std::unique_ptr<SlotStates> all = readStates();
     all->slot[to->subtype - SLOT_SUBTYPE] = SlotState();
     if (writeStates(*all) != ESP_OK) return nothing(fail(S_ERR_FLASH, std::string("state")));
   }
-  f = flashApp(UPDATE_BIN, "", start, len, ui, to, sha);
+  f = flashApp(UPDATE_BIN, "", place.start, place.length, ui, to, sha);
   if (failed(f)) return nothing(f);
   esp_err_t e;
   if (hasSlots()) {
@@ -1529,7 +1553,7 @@ Failure restoreAfterUpdate(SwapUi & ui, LaunchSettings const & settings) {
   std::string file = readText(dataDir(id) + "/source");
   std::vector<Emulator> list;
   if (!file.empty()) list.push_back(scanFile(emulatorKey(id), file));
-  if (list.empty() || list[0].versions.empty()) list = scanCatalog(emulatorKey(id));
+  if (list.empty() || list[0].versions.empty()) list = scanCatalog(emulatorKey(id), id);
   loadFingerprints(list);  // what each image needs: without it, an old layout counts as blocked
   LOG("update: %s found in %d ms", id.c_str(), (int)(nowMs() - t));
   for (auto const & e : list)
@@ -1649,7 +1673,9 @@ esp_err_t nvsWriteEdits(std::vector<NvsEdit> const & edits) {
 // The changes left pending for a version, written once its settings are in the partition
 static void applyPendingEdits(Version const & version) {
   std::string path = nvsEditsPath(version.id);
-  std::vector<NvsEdit> edits = nvsEditsRead(path);
+  bool noRoom;
+  std::vector<NvsEdit> edits = nvsEditsRead(path, &noRoom);
+  if (noRoom) LOG("NVS editor: no memory for the changes pending of %s, left for the next time", version.id.c_str());
   if (edits.empty()) return;
   if (nvsBegin() == ESP_OK) {
     for (auto const & e : edits) writeEdit(e);

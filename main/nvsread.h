@@ -20,5 +20,5 @@ struct NvsSetting {
 typedef std::function<bool(uint32_t offset, uint8_t * data, uint32_t length)> NvsReader;
 
 // The settings written in a partition of `size` bytes, sorted by namespace and key; false if a page
-// could not be read. Pages that are not NVS pages give nothing.
-bool nvsSettings(NvsReader const & read, uint32_t size, std::vector<NvsSetting> & out);
+// could not be read, or if there is no memory for them (noRoom). Pages that are not NVS pages give nothing.
+bool nvsSettings(NvsReader const & read, uint32_t size, std::vector<NvsSetting> & out, bool * noRoom = nullptr);

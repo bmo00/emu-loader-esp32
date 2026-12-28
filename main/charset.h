@@ -16,6 +16,11 @@ std::string shorten(std::string const & latin1, size_t room);
 // The first `bytes` bytes of the text at most, without cutting a letter in two.
 std::string utf8Cut(std::string const & s, size_t bytes);
 
+// The name with a '_' for each byte FAT does not take: control characters, \\ / : * ? " < > |, 0x7F and what
+// is not UTF-8 (a name inside a zip, or of a card written by a PC, can have them). The same name if it is
+// good. One of only dots and spaces, which FAT takes as empty, gets a '_' at its end.
+std::string fatName(std::string const & s);
+
 // A name inside a zip as UTF-8: old zips have it in codepage 437. marked: the zip says it is UTF-8
 // (bit 11 of its flags); some tools write UTF-8 without saying it, so a name that reads as such stays.
 std::string zipName(std::string const & raw, bool marked);

@@ -747,7 +747,8 @@ void Ui::credits() {
     demo->frame((esp_timer_get_time() - start) / 1000);
     // straight into the frame buffer: chunky pixels doubled, the name of the loader on top at full resolution
     for (int y = 0; y < 240; ++y) {
-      uint8_t * row = vga.getScanline(oy + y);
+      uint8_t * row = lineAt(y);
+      if (!row) break;
       const uint8_t * src = demo->px + (y >> 1) * Demo::W;
       for (int x = 0; x < 320; ++x) row[(ox + x) ^ 2] = lut[src[x >> 1]];
       if (y >= 6 && y < 6 + lh) {
@@ -954,13 +955,31 @@ void Ui::step(Str s, std::string const & detail) {
   if (!detail.empty()) wrapped(98, detail, CYAN);  // two lines, so file names do not leave the panel
 }
 
-void Ui::notice(Str s) {
+void Ui::notice(Str s) { noticeText(tr(s)); }
+void Ui::notice(NStr s) { noticeText(netTextOf(s, lang)); }
+
+void Ui::notSaved(Config const & c) {
+  notice(c.notText ? N_INI_NOT_TEXT : Config::readOnly() ? N_INI_READ_ONLY : N_INI_NOT_SAVED);
+}
+
+void Ui::noticeText(const char * text) {
+  bool one = latin1(text).size() <= 33;
   panel();
-  if (latin1(tr(s)).size() <= 33)
-    fitted(118, tr(s), AMBER);
+  if (one)
+    fitted(118, text, AMBER);
   else
-    wrapped(114, tr(s), AMBER);
-  vTaskDelay(pdMS_TO_TICKS(latin1(tr(s)).size() <= 33 ? 2500 : 4000));  // two lines take longer to read
+    wrapped(114, text, AMBER);
+  vTaskDelay(pdMS_TO_TICKS(one ? 2500 : 4000));  // two lines take longer to read
+}
+
+void Ui::startFailed(std::string const & why) {
+  clear();
+  header();
+  wrapped(70, netTextOf(N_START_FAILED, lang), RED);
+  wrapped(98, netTextOf(N_START_FAILED_HELP, lang), WHITE, 3);
+  wrapped(136, why, GREY, 3);
+  centered(160, 176, netTextOf(N_START_AGAIN, lang), AMBER);
+  version();
 }
 
 void Ui::progress(int percent) {
@@ -1247,9 +1266,11 @@ void Ui::options(Config & c) {
     else if (l.id == VERSIONS) {
       v = filterName(c.lang, c.filter);
       if (v[0] >= 'a' && v[0] <= 'z') v[0] += 'A' - 'a';
-    } else if (l.id == VIDEO_MODE)
+    } else if (l.id == VIDEO_MODE) {
       v = VIDEO_INFO[mode].name;
-    else if (l.id == AUTOBOOT)
+      // nobody chose it: which one it is, without its frequency (no room)
+      if (c.videoAuto) v = "auto: " + v.substr(0, v.rfind(' '));
+    } else if (l.id == AUTOBOOT)
       v = c.autoboot ? format("%d s", c.autoboot) : tr(S_OFF);
     else if (l.id == SAVER)
       v = c.screensaver ? format(tr(S_MINUTES), c.screensaver) : tr(S_OFF);
@@ -1286,7 +1307,9 @@ void Ui::options(Config & c) {
       return;
     }
     box(RX - 4, 155, 320 - RX - 2, 53, PANEL, DIM);
-    std::string h = tr(note ? S_HELP_INTEGRATIONS : LINES[sel].help);
+    std::string h = !note && LINES[sel].id == VIDEO_MODE && c.videoAuto
+                        ? netTextOf(N_HELP_VIDEO_AUTO, lang)
+                        : tr(note ? S_HELP_INTEGRATIONS : LINES[sel].help);
     // up to four lines of 34 small characters, cut between words
     std::string all = latin1(h), cut;
     int y = 160;
@@ -1396,8 +1419,9 @@ void Ui::options(Config & c) {
         // on or off for good needs its memory back, or kept: saved, and the menu starts again
         if (confirm(S_BT_Q_RESTART)) {
           c.bluetooth = !c.bluetooth;
-          c.save();
-          restartToMenu();
+          if (c.save()) restartToMenu();
+          c.bluetooth = !c.bluetooth;
+          notSaved(c);
         }
         full = true;
       } else if (l.kind == CHECK) {
@@ -1409,7 +1433,11 @@ void Ui::options(Config & c) {
         if (l.id == CSYNC) {
           // the picture of the menu with it at once
           videoCompositeSync(c.compositeSync);
-          setMode(mode, c.centerX, c.centerY);
+          if (!setMode(mode, c.centerX, c.centerY)) {
+            // no memory left for a whole picture: as the other changes of video, with a restart
+            if (!c.save()) notSaved(c);  // the restart is needed all the same: there is no whole picture
+            restartToMenu();
+          }
           full = true;
         }
       } else if (l.id == HELP) {

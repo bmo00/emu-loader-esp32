@@ -10,11 +10,11 @@
 #include "fault.h"
 #include "logger.h"
 
-void faultAtStart(const char * where) {
+bool faultTake(const char * where, FaultInfo & f) {
   char trace[360];
-  if (!faultReport(trace, sizeof(trace))) return;
+  if (!faultReport(trace, sizeof(trace))) return false;
   LOG("fault: %s", trace);
-  FaultInfo f;
+  f = FaultInfo();
   const esp_app_desc_t * app = esp_ota_get_app_description();
   f.version = app->version;
   char elf[17];
@@ -23,7 +23,16 @@ void faultAtStart(const char * where) {
   f.where = where;
   f.reason = (int)esp_reset_reason();
   f.trace = trace;
+  return true;
+}
+
+void faultKeep(FaultInfo const & f) {
   if (!faultSave(f)) LOG("fault: not written to %s", FAULT_FILE);
+}
+
+void faultAtStart(const char * where) {
+  FaultInfo f;
+  if (faultTake(where, f)) faultKeep(f);
 }
 #endif
 

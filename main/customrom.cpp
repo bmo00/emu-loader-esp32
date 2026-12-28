@@ -149,17 +149,15 @@ bool findBasic48(Reader const & image, uint32_t size, uint8_t * rom, uint64_t pa
 
 // In any image of ESPectrum on the card, those inside a zip (slower, and more memory) after the others
 static bool basic48OfCard(uint8_t * rom) {
-  std::vector<std::pair<std::string, std::string>> images;
-  for (auto const & e : scanCatalog("espectrum"))
-    for (auto const & v : e.versions) images.emplace_back(v.path, v.entry);
-  std::stable_partition(images.begin(), images.end(),
-                        [](std::pair<std::string, std::string> const & i) { return i.second.empty(); });
-  for (auto const & i : images) {
-    BinFile f;
-    if (!f.open(i.first, i.second)) continue;
-    if (findBasic48([&f](uint32_t at, uint8_t * d, uint32_t n) { return f.read(at, d, n); }, f.size(), rom))
-      return true;
-  }
+  std::vector<Emulator> list = scanCatalog("espectrum");
+  for (bool zips : { false, true })
+    for (auto const & e : list)
+      for (auto const & v : e.versions) {
+        BinFile f;
+        if (v.entry.empty() == zips || !f.open(v.path, v.entry)) continue;
+        if (findBasic48([&f](uint32_t at, uint8_t * d, uint32_t n) { return f.read(at, d, n); }, f.size(), rom))
+          return true;
+      }
   return false;
 }
 

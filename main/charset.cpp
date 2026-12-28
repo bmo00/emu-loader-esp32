@@ -1,5 +1,6 @@
 #include "charset.h"
 
+#include <algorithm>
 #include <stdint.h>
 #include <string.h>
 
@@ -122,6 +123,21 @@ std::string utf8Cut(std::string const & s, size_t bytes) {
   if (s.size() <= bytes) return s;
   while (bytes && ((unsigned char)s[bytes] & 0xC0) == 0x80) --bytes;
   return s.substr(0, bytes);
+}
+
+std::string fatName(std::string const & s) {
+  std::string out = s;
+  bool empty = true;
+  for (size_t at = 0; at < s.size();) {
+    size_t from = at;
+    int32_t c = next(s, at);
+    // as FatFs reads them: not the halves of a pair of UTF-16, nor a sign written longer than it is
+    bool good = c >= ' ' && c != 0x7F && !(c >= 0xD800 && c < 0xE000) && c < 0x110000 &&
+                (c >= 0x80 || at == from + 1) && (c >= 0x80 || !strchr("\\/:*?\"<>|", c));
+    if (!good) std::fill(out.begin() + from, out.begin() + at, '_');
+    empty = empty && (c == '.' || c == ' ');
+  }
+  return empty ? out + "_" : out;
 }
 
 std::string zipName(std::string const & raw, bool marked) {

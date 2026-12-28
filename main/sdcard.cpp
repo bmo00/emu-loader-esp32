@@ -11,11 +11,14 @@
 #include "nvs_flash.h"
 // after ff.h: it uses its types
 #include "diskio.h"
+#include "diskio_impl.h"
+#include "diskio_sdmmc.h"
 #include "sdmmc_cmd.h"
 
 #include "cardfile.h"
 #include "catalog.h"
 #include "fatfree.h"
+#include "fatsweep.h"
 #include "logger.h"
 #include "netmem.h"
 #include "store.h"
@@ -47,6 +50,47 @@ static bool busOn(gpio_num_t misoPin) {
   return busReady;
 }
 
+// The card as FatFs uses it, but for the sectors known to have only deleted entries of a folder. The four are
+// the functions of ESP-IDF, which does not declare them
+extern "C" DRESULT ff_sdmmc_read(BYTE drive, BYTE * to, DWORD sector, UINT count);
+extern "C" DRESULT ff_sdmmc_write(BYTE drive, const BYTE * from, DWORD sector, UINT count);
+extern "C" DSTATUS ff_sdmmc_status(BYTE drive);
+extern "C" DRESULT ff_sdmmc_ioctl(BYTE drive, BYTE command, void * value);
+
+static DeletedSectors * deleted = nullptr;  // with FatFs taken
+
+static DRESULT readCard(BYTE drive, BYTE * to, DWORD sector, UINT count) {
+  if (!deleted || count != 1) return ff_sdmmc_read(drive, to, sector, count);
+  if (deleted->read(sector, to)) return RES_OK;
+  DRESULT r = ff_sdmmc_read(drive, to, sector, count);
+  if (r == RES_OK) deleted->wasRead(sector, to);
+  return r;
+}
+
+static DRESULT writeCard(BYTE drive, const BYTE * from, DWORD sector, UINT count) {
+  if (deleted) deleted->written(sector, count);
+  DRESULT r = ff_sdmmc_write(drive, from, sector, count);
+  if (deleted && count == 1 && r == RES_OK) deleted->wasRead(sector, from);
+  return r;
+}
+
+static void useSkips() {
+  static const ff_diskio_impl_t functions = { ff_sdmmc_status, ff_sdmmc_status, readCard, writeCard, ff_sdmmc_ioctl };
+  BYTE drive = ff_diskio_get_pdrv_card(card);
+  if (drive < FF_VOLUMES) ff_diskio_register(drive, &functions);
+}
+
+void sdSkip(DeletedSectors * known) {
+  FATFS * fs = nullptr;
+  DWORD clusters = 0;
+  if (card && f_getfree("0:", &clusters, &fs) == FR_OK) {
+    while (!ff_req_grant(fs->sobj)) {}
+    deleted = known;
+    ff_rel_grant(fs->sobj);
+  } else
+    deleted = nullptr;
+}
+
 static bool mountOn(gpio_num_t misoPin) {
   if ((miso != misoPin || !busReady) && !busOn(misoPin)) return false;
   sdspi_device_config_t slot = SDSPI_DEVICE_CONFIG_DEFAULT();
@@ -60,6 +104,7 @@ static bool mountOn(gpio_num_t misoPin) {
     card = nullptr;
     return false;
   }
+  useSkips();
   miso = misoPin;
   return true;
 }
@@ -226,3 +271,5 @@ bool sdFits(uint64_t bytes) {
   s = askSpace(true);
   return !s.total || bytes <= s.free;
 }
+
+void sdWritable(const char * path) { f_chmod((std::string("0:") + (path + sizeof(SD_ROOT) - 1)).c_str(), 0, AM_RDO); }

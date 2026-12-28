@@ -463,29 +463,19 @@ static constexpr int MARKS_VERSION = 8;
 void loadFingerprints(std::vector<Emulator> & list) {
   FILE * f = fopen(CACHE, "rb");
   if (!f) return;
-  // Each version once: its key in the cache and the size and time of its file (one file for every
-  // entry of a zip). Asked for at each line of the cache, with some 200 lines and 60 versions, they
-  // were most of the time the card took to be read (1.7 s of 2.6 for the list of the web page).
-  struct Ref {
-    Version * version;
-    std::string key;
-    unsigned long size, mtime;
-  };
-  std::vector<Ref> refs;
+  // The size and time of each file, asked for once (one file for every entry of a zip) and not at each line of the
+  // cache: with some 200 lines and 60 versions that was most of the time the card took to be read
   std::string file;
   unsigned long fileSize = 0, fileTime = 0;
-  bool there = false;
   for (auto & m : list)
     for (auto & v : m.versions) {
+      if (v.fileTime) continue;
       if (v.path != file) {
         file = v.path;
-        if ((there = v.fileTime != 0)) {
-          fileSize = v.fileSize;
-          fileTime = v.fileTime;
-        } else
-          there = stamp(file, fileSize, fileTime);
+        if (!stamp(file, fileSize, fileTime)) fileSize = fileTime = 0;
       }
-      if (there) refs.push_back({ &v, v.key(), fileSize, fileTime });
+      v.fileSize = fileSize;
+      v.fileTime = fileTime;
     }
   setvbuf(f, nullptr, _IOFBF, 4096);  // whole sectors of the card, not the 128 bytes of the default
   std::string text(LISTING_LINE, 0);
@@ -506,13 +496,13 @@ void loadFingerprints(std::vector<Emulator> & list) {
     while (length && (path[length - 1] == '\n' || path[length - 1] == '\r')) path[--length] = 0;
     uint8_t sha[32];
     bool parsed = false;
-    for (auto & r : refs) {
-      if (r.size != size || r.mtime != mtime || r.key.size() != length || r.key != path) continue;
-      if (!parsed && !fromHex(hex, sha)) break;
-      parsed = true;
-      Version & v = *r.version;
-      if (!classify(v, sha)) v.features = features >> 8 == MARKS_VERSION ? features & 0xFF : -1;
-    }
+    for (auto & m : list)
+      for (auto & v : m.versions) {
+        if (v.fileSize != size || v.fileTime != mtime || !mtime || !v.hasKey(path, length)) continue;
+        if (!parsed && !fromHex(hex, sha)) break;
+        parsed = true;
+        if (!classify(v, sha)) v.features = features >> 8 == MARKS_VERSION ? features & 0xFF : -1;
+      }
   }
   fclose(f);
   for (auto & m : list) sortByDate(m.versions);  // as published, now that the dates are known
@@ -636,6 +626,13 @@ Version const * FingerprintWorker::step(std::vector<Emulator> const & list, Vers
       current = nullptr;
       return nullptr;
     }
+  }
+  if (file.size() > MAX_IMAGE) {  // no image is that big: not read, and nothing is known of it
+    Version const * v = current;
+    stop();
+    v->check = CHECK_UNKNOWN;
+    v->features = 0;
+    return v;
   }
   // the digest is of the .bin, also when it is inside a zip
   size_t done = 0;

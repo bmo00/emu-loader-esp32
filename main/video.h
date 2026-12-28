@@ -34,6 +34,18 @@ struct VideoSignal {
 };
 extern const VideoSignal VIDEO_SIGNAL[VIDEO_COUNT];
 
+// The search of a mode: which one is shown, one after another. First the usual one of each kind of screen (a VGA
+// monitor, a CRT TV, an HDMI converter), so that none waits for all the modes of the others; then the rest, VGA at
+// 60 Hz, at 50 Hz and the other CRT one, which is the same signal for the TV. After ROUNDS of all of them it ends:
+// nobody is there to choose, and the first one stays
+struct VideoScan {
+  static constexpr int COUNT = 9, ROUNDS = 3;
+  int step = 0;
+  VideoMode mode() const;
+  // The next one; false after the last round, and then mode() is the first one again
+  bool next() { return ++step < COUNT * ROUNDS; }
+};
+
 // Mode for a digit (1-4) and a letter (Q, W, E) held at power on, -1 if not valid
 int videoFromKeys(int digit, char letter);
 

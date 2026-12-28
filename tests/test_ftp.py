@@ -103,6 +103,28 @@ class Session(Ftp):
         self.refused(550, self.get, "nothing")
         self.assertEqual(names(ROOT), [".loader"])
 
+    def test_into_itself(self) -> None:
+        """A folder is not moved into itself, by any of its names."""
+        self.ftp.mkd("/Mine")
+        self.refused(553, self.ftp.rename, "/Mine", "/Mine/other")
+        self.refused(553, self.ftp.rename, "/Mine", "/mine/other")
+        self.ftp.rename("/Mine", "/Mine 2")
+        self.ftp.rename("/Mine 2", "/MINE 2")
+        self.ftp.rmd("/MINE 2")
+
+    def test_settings(self) -> None:
+        """The rest of the loader knows of a loader.ini replaced, renamed or deleted."""
+        self.put("/loader.ini", b"log=1\n")
+        self.put("/loader.ini", b"log=0\n")
+        self.assertEqual(self.get("/loader.ini"), b"log=0\n")
+        self.ftp.rename("/loader.ini", "/other.ini")
+        self.ftp.delete("/other.ini")
+        self.assertEqual(names(ROOT), [".loader"])
+        self.assertEqual(names(ROOT / ".loader"), ["firmwares"])
+        seen = [self.server.stdout.readline().strip() for _ in range(7)]
+        changed = [s.rsplit("/", 1)[1] for s in seen if s.startswith("changed: ")]
+        self.assertEqual(changed, ["loader.ini", "loader.ini", "loader.ini", "other.ini", "other.ini"], seen)
+
     def test_long_names(self) -> None:
         """Names as long as the card takes, in any alphabet; a longer one is refused."""
         longest = "é" * 122 + ".tap"  # 248 bytes

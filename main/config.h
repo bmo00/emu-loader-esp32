@@ -1,5 +1,6 @@
 // User settings, stored in /loader.ini at the root of the card.
 #pragma once
+#include <stdint.h>
 #include <string>
 #include <vector>
 
@@ -21,8 +22,14 @@ static const char * const OFFICIAL_WEB[WEB_COUNT] = { "https://retroespmachine.c
 static const int AUDIO_PINS[] = { 0, 34, 39, 26, 27 };
 static const int AUDIO_PIN_COUNT = sizeof(AUDIO_PINS) / sizeof(AUDIO_PINS[0]);
 
+// Whether a value can be a line of loader.ini: without line ends (the name of a network can have them)
+bool iniTextOk(std::string const & s);
+
 // What the user and the password of the FTP server can be: up to 63 characters, no control ones
 bool ftpTextOk(std::string const & s);
+
+// loader.ini was written, renamed or deleted, and not by save(): what was read of it is old (web page, FTP)
+void iniReplaced();
 
 struct Config {
   int autoboot = 3;  // seconds before booting the loaded firmware, 0 disables it
@@ -31,6 +38,7 @@ struct Config {
   int scanSeconds = 4;    // time on each mode while looking for one, 2 to 10
   bool created = false;   // loader.ini did not exist: first start
   bool unread = false;    // it is there and the card did not give it: these are not its settings, and are not saved
+  bool notText = false;   // the same, as it is not a text in UTF-8 (UTF-16 of an editor of Windows): the menu says so
   mutable bool absent = false;  // it was not there, and could not be made: not saved over one that appears
   bool videoSync = true;        // also set this video mode in the emulators
   bool joystickSync = true;     // turn on the joystick adapter in the emulators when one was found
@@ -85,12 +93,24 @@ struct Config {
   std::string ftpUser, ftpPassword;
   bool ftpPasswordInIni = false;
 
-  void load();        // creates the file if it does not exist, and puts the official web installers in it
-  bool save() const;  // keeps the comments written by the user
+  // If loader.ini was replaced since load(), save() only writes what this Config changed: the rest stays as the new
+  // file says
+  void load();             // creates the file if it does not exist, and puts the official web installers in it
+  bool save() const;       // keeps the comments written by the user
+  static bool readOnly();  // loader.ini has the read-only attribute: whoever put it does not want it changed
   // Once after load(): the passwords of a loader.ini from before the flash kept them (without the note) go there
   void movePasswords();
   void readPasswords();    // from the flash, those loader.ini does not have
   void keepPasswords();    // to the flash, those loader.ini does not have; to loader.ini if that fails. Then save()
   void readFtpPassword();  // from the flash, when loader.ini does not have it
   void keepFtpPassword();  // the same, of the FTP server
+
+private:
+  static constexpr int KEYS = 37 + WEB_COUNT;
+  struct Values;
+  bool read(class IniReader & in);
+  void sums(uint32_t (&out)[KEYS]) const;
+  void remember(const char * key = nullptr) const;
+  mutable uint32_t known[KEYS] = {};  // a checksum of each setting as it was read or saved
+  uint32_t revision = 0;              // of loader.ini, in iniReplaced()
 };

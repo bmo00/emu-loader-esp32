@@ -1,8 +1,11 @@
 #include "config.h"
 
 #include <algorithm>
+#include <atomic>
 #include <ctype.h>
 #include <errno.h>
+#include <memory>
+#include <new>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,7 +17,9 @@
 #include "binfile.h"
 #include "catalog.h"
 #include "logger.h"
+#include "room.h"
 #include "secret.h"
+#include "store.h"
 #include "text.h"
 #include "themes.h"
 
@@ -41,9 +46,14 @@ static const char NOTE_MARK[] = "kept in the flash of the board";
 static const char NOTE[] = "; This password is kept in the flash of the board, not on the card. To keep it in\n"
                            "; this file instead, remove the ';' and write it after the '=':\n";
 
+static std::atomic<uint32_t> iniRevision{ 0 };
+void iniReplaced() { ++iniRevision; }
+
 static bool passwordKey(std::string const & key) {
   return key == "wifi_password" || key == "ap_password" || key == "ftp_password";
 }
+
+bool iniTextOk(std::string const & s) { return s.find_first_of(std::string("\r\n\0", 3)) == std::string::npos; }
 
 bool ftpTextOk(std::string const & s) {
   for (unsigned char c : s)
@@ -59,29 +69,93 @@ static bool parse(std::string const & line, std::string & key, std::string & val
   key = trim(s.substr(0, eq));
   key = toLower(key);
   if (rawKey(key)) {
-    value = line.substr(line.find('=') + 1);
+    size_t at = line.find('=');
+    value = line.substr(at + 1);
     while (!value.empty() && (value.back() == '\r' || value.back() == '\n')) value.pop_back();
+    // "key = value", with a space before the '=', is how a person writes it: the ones round the value are not of it.
+    // The loader writes key=value, and there every space counts, as a name or a password may start or end in one
+    if (at && (line[at - 1] == ' ' || line[at - 1] == '\t')) value = trim(value);
   } else
     value = trim(s.substr(eq + 1));
   return true;
 }
 
-// False if the card did not give it whole
-static bool readAll(const char * path, std::string & s) {
-  s.clear();
-  FILE * f = fopen(path, "rb");
-  if (!f) return false;
-  // in one piece: growing on its own it takes three times the file, and with two dozen emulators and the picture
-  // kept from the WiFi mode there was no room for that (ESPectrum without PSRAM)
-  struct stat st;
-  if (stat(path, &st) == 0 && st.st_size > 0) s.reserve(std::min<size_t>(st.st_size, 65536));
-  char b[128];
-  size_t r;
-  while ((r = fread(b, 1, sizeof(b), f)) > 0 && s.size() < 65536) s.append(b, r);
-  bool ok = !ferror(f);
-  fclose(f);
-  return ok;
-}
+// The lines of loader.ini one by one, as they end: with \n, \r\n or \r alone. One longer than LONGEST comes cut, and
+// its rest in pieces if it is asked for. Of a file, or of a text
+class IniReader {
+public:
+  static constexpr size_t LONGEST = 2048;
+  static constexpr uint32_t MOST = 1024 * 1024;  // a file with more is not a loader.ini
+  explicit IniReader(FILE * f) : f(f) { start(); }
+  explicit IniReader(std::string const & text) : p(text.data()), n(text.size()) { start(); }
+
+  bool next(std::string & line) {
+    while (cut) rest(line);
+    line.clear();
+    end = "";
+    int c = get();
+    if (c < 0) return false;
+    piece(line, c);
+    return true;
+  }
+  // More of a line that came cut
+  void rest(std::string & line) {
+    line.clear();
+    piece(line, get());
+  }
+
+  const char * end = "";  // what ended the line; nothing at the end of the file
+  bool cut = false;
+  bool bom = false;      // it starts with the mark of UTF-8
+  bool notText = false;  // UTF-16, bytes no text has or far too many: nothing more is read
+  bool whole() const { return !notText && (!f || !ferror(f)); }
+
+private:
+  FILE * f = nullptr;
+  const char * p = nullptr;
+  size_t n = 0, at = 0;
+  uint32_t taken = 0;
+  char b[256];
+
+  void start() {
+    int first = peek();
+    if (n >= 3 && memcmp(p, "\xEF\xBB\xBF", 3) == 0) {
+      bom = true;
+      at = 3;
+    } else
+      notText = (first == 0xFF && n > 1 && (uint8_t)p[1] == 0xFE) || (first == 0xFE && n > 1 && (uint8_t)p[1] == 0xFF);
+  }
+  int peek() {
+    if (at == n && f) {
+      n = fread(b, 1, sizeof(b), f);
+      p = b;
+      at = 0;
+      taken += n;
+    }
+    if ((at < n && !p[at]) || taken > MOST) notText = true;
+    return at < n && !notText ? (uint8_t)p[at] : -1;
+  }
+  int get() {
+    int c = peek();
+    if (c >= 0) ++at;
+    return c;
+  }
+  void piece(std::string & line, int c) {
+    for (; c >= 0; c = get()) {
+      if (c == '\n' || c == '\r') {
+        end = c == '\n' ? "\n" : peek() == '\n' ? "\r\n" : "\r";
+        if (end[1]) get();
+        break;
+      }
+      line += (char)c;
+      if (line.size() == LONGEST) {
+        cut = true;
+        return;
+      }
+    }
+    cut = false;
+  }
+};
 
 // Whether a file is not on the card: not the same as a card that does not answer
 static bool missing(const char * path) {
@@ -94,7 +168,18 @@ static int videoIndex(std::string const & v) {
   for (int i = 0; i < VIDEO_COUNT; ++i)
     if (strcasecmp(v.c_str(), VIDEO_INFO[i].key) == 0) return i;
   if (v.size() == 1 && v[0] >= '0' && v[0] <= '9' && v[0] - '0' < VIDEO_COUNT) return v[0] - '0';
+  if (strcasecmp(v.c_str(), "vga") == 0) return V_VGA400_60;
+  if (strcasecmp(v.c_str(), "crt") == 0) return V_CRT384;
   return -1;
+}
+
+// A setting that is on or off: 1/0, or a word. Anything else is ignored: it stays as it is
+static bool isOn(std::string const & v, bool now) {
+  static const char * const WORDS[2][3] = { { "no", "off", "false" }, { "yes", "on", "true" } };
+  for (int on = 0; on < 2; ++on)
+    for (const char * word : WORDS[on])
+      if (strcasecmp(v.c_str(), word) == 0) return on;
+  return !v.empty() && v.find_first_not_of("0123456789") == std::string::npos ? atoi(v.c_str()) != 0 : now;
 }
 
 static int offset(std::string const & v) {
@@ -102,45 +187,87 @@ static int offset(std::string const & v) {
   return n < -16 ? -16 : (n > 16 ? 16 : n);
 }
 
+// A line that came cut: only the comment after its value can be what is missing
+static bool parseCut(std::string const & line, std::string & key, std::string & value) {
+  return line.find_first_of(";#") != std::string::npos && parse(line, key, value) && !rawKey(key);
+}
+
+// False without memory for it, or if the card does not take it
+static bool writeTemplate(std::string & text) {
+  FILE * f = inflateText(INI_DEFLATED, sizeof(INI_DEFLATED), INI_SIZE, text) ? fopen(INI, "wb") : nullptr;
+  if (!f) return false;
+  bool ok = fwrite(text.data(), 1, text.size(), f) == text.size();
+  ok = fclose(f) == 0 && ok;
+  if (!ok) remove(INI);  // half of it is worse than none
+  return ok;
+}
+
 void Config::load() {
+  unread = notText = false;
+  created = false;
   // Read before anything is decided: a card that failed for a moment looked like one without settings, and the next
   // save wrote the default ones over those of the user
-  std::string text, key, value;
-  unread = false;
-  bool found = false;
-  for (int i = 0; i < 3 && !found && !missing(INI); ++i) {
-    if (i) usleep(100000);
-    found = readAll(INI, text);
+  std::unique_ptr<Config> was(new (std::nothrow) Config(*this));  // out of the stack
+  if (!was) {
+    unread = true;
+    return;
   }
-  if (!found) {
-    // recover from an interrupted save, or start from the template
-    if (!missing(INI))
-      unread = true;
-    else if (!missing(TMP))
-      unread = rename(TMP, INI) != 0 || !readAll(INI, text);
-    else {
-      // without memory for it the defaults are used, and the next start tries again
-      FILE * f = inflateText(INI_DEFLATED, sizeof(INI_DEFLATED), INI_SIZE, text) ? fopen(INI, "wb") : nullptr;
-      if (f) {
-        fwrite(text.data(), 1, text.size(), f);
-        fclose(f);
+  if (missing(INI) && !missing(TMP)) {
+    if (rename(TMP, INI) != 0) unread = true;  // recovered from an interrupted save
+  }
+  bool otherWeb = false;
+  const uint32_t now = iniRevision;
+  if (!unread && !missing(INI)) {
+    unread = true;
+    for (int i = 0; i < 3 && unread && !notText; ++i) {
+      if (i) {
+        *this = *was;
+        usleep(100000);
       }
-      created = true;
-      absent = !f;
+      FILE * f = fopen(INI, "rb");
+      if (!f) continue;
+      IniReader in(f);
+      otherWeb = read(in);
+      unread = !in.whole();
+      notText = in.notText;
+      fclose(f);
     }
+    if (unread) {
+      if (notText)
+        LOG("loader.ini is not a text in UTF-8: not used");
+      else
+        LOG("loader.ini could not be read, error %d", errno);
+      bool text = notText;
+      *this = *was;
+      unread = true;
+      notText = text;
+    }
+  } else if (!unread) {
+    // start from the template; without memory for it the defaults are used, and the next start tries again
+    std::string text;
+    bool written = writeTemplate(text);
+    IniReader in(text);
+    otherWeb = read(in);
+    created = true;
+    absent = !written;
   }
+  if (!boardSync) startMsgOff = false;  // without the board, some emulators find it at their start message
+  if (audioIn == 26 || audioIn == 27) ps2Port2 = false;  // its circuit is on that port
+  if (unread) return;
+  revision = now;
+  remember();
+  if (otherWeb) save();
+}
+
+// The settings of the lines. True if one of them has an address that is not the official one: the file is written again
+bool Config::read(IniReader & in) {
+  std::string line, key, value;
   std::vector<EmulatorInfo> extraEmulators;  // kept once, in emulators(): two dozen take 9 KB
   wifiPasswordInIni = apPasswordInIni = ftpPasswordInIni = passwordNote = passwordLine = false;
-  bool otherWeb = false;  // an address that is not the official one: the file is written again
-  if (unread) {
-    LOG("loader.ini could not be read, error %d", errno);
-    text.clear();
-  }
-  passwordNote = text.find(NOTE_MARK) != std::string::npos;
-  for (size_t p = 0; p < text.size();) {
-    size_t e = text.find('\n', p);
-    if (e == std::string::npos) e = text.size();
-    if (parse(text.substr(p, e - p), key, value)) {
+  bool otherWeb = false;
+  while (in.next(line)) {
+    passwordNote = passwordNote || line.find(NOTE_MARK) != std::string::npos;
+    if (in.cut ? parseCut(line, key, value) : parse(line, key, value)) {
       passwordLine = passwordLine || passwordKey(key);
       if (key == "autoboot") {
         int n = atoi(value.c_str());
@@ -157,15 +284,15 @@ void Config::load() {
         int n = atoi(value.c_str());
         scanSeconds = n < 2 ? 2 : (n > 10 ? 10 : n);
       } else if (key == "verify") {
-        verify = atoi(value.c_str()) != 0;
+        verify = isOn(value, verify);
       } else if (key == "joystick_sync") {
-        joystickSync = atoi(value.c_str()) != 0;
+        joystickSync = isOn(value, joystickSync);
       } else if (key == "reset_button_off") {
-        resetButtonOff = atoi(value.c_str()) != 0;
+        resetButtonOff = isOn(value, resetButtonOff);
       } else if (key == "csync") {
-        compositeSync = atoi(value.c_str()) != 0;
+        compositeSync = isOn(value, compositeSync);
       } else if (key == "easter_eggs") {
-        easterEggs = atoi(value.c_str()) != 0;
+        easterEggs = isOn(value, easterEggs);
       } else if (key == "menu") {
         int m = menuIndex(value);
         if (m >= 0) menu = m;
@@ -173,31 +300,31 @@ void Config::load() {
         int t = themeIndex(value);
         if (t >= 0) theme = t;
       } else if (key == "board_sync") {
-        boardSync = atoi(value.c_str()) != 0;
+        boardSync = isOn(value, boardSync);
       } else if (key == "start_msg_off") {
-        startMsgOff = atoi(value.c_str()) != 0;
+        startMsgOff = isOn(value, startMsgOff);
       } else if (key == "audio_in") {
         audioIn = 0;
         for (int pin : AUDIO_PINS)
           if (atoi(value.c_str()) == pin) audioIn = pin;
       } else if (key == "audio_on") {
-        audioOn = atoi(value.c_str()) != 0;
+        audioOn = isOn(value, audioOn);
       } else if (key == "loader_offer") {
-        loaderOffer = atoi(value.c_str()) != 0;
+        loaderOffer = isOn(value, loaderOffer);
       } else if (key == "wifi_start") {
-        wifiStart = atoi(value.c_str()) != 0;
+        wifiStart = isOn(value, wifiStart);
       } else if (key == "bluetooth") {
-        bluetooth = atoi(value.c_str()) != 0;
+        bluetooth = isOn(value, bluetooth);
       } else if (key == "bluetooth_share") {
-        bluetoothShare = atoi(value.c_str()) != 0;
+        bluetoothShare = isOn(value, bluetoothShare);
       } else if (key == "screensaver") {
         screensaver = std::max(0, std::min(60, atoi(value.c_str())));
       } else if (key == "ps2_port2") {
-        ps2Port2 = value != "off" && value != "0";
+        ps2Port2 = isOn(value, true);  // auto is on
       } else if (key == "video_sync") {
-        videoSync = atoi(value.c_str()) != 0;
+        videoSync = isOn(value, videoSync);
       } else if (key == "log") {
-        log = atoi(value.c_str()) != 0;
+        log = isOn(value, log);
       } else if (key == "filter") {
         for (int i = 0; i < FILTER_COUNT; ++i)
           if (strcasecmp(value.c_str(), FILTER_KEY[i]) == 0) filter = (Filter)i;
@@ -240,24 +367,26 @@ void Config::load() {
           }
       } else if (key.compare(0, 14, "extra_emulator") == 0 && key.size() >= 15 && key.size() <= 16 &&
                  key.find_first_not_of("0123456789", 14) == std::string::npos && key[14] != '0' &&
-                 atoi(key.c_str() + 14) <= MAX_EXTRA_EMULATORS && !value.empty()) {
+                 atoi(key.c_str() + 14) <= MAX_EXTRA_EMULATORS && !value.empty() &&
+                 extraEmulators.size() < MAX_EXTRA_EMULATORS) {
         EmulatorInfo e;
-        if (parseExtraEmulator(value, e)) extraEmulators.push_back(std::move(e));
+        // no room for one: the rest are left out, a `new` that fails restarts the board
+        if (parseExtraEmulator(value, e)) addWithRoom(extraEmulators, std::move(e), 4096, value.size());
       } else if (key == "update_channel") {
         updatePrereleases = strcasecmp(value.c_str(), "prerelease") == 0;
       } else if (key == "update_check") {
-        updateCheck = atoi(value.c_str()) != 0;
+        updateCheck = isOn(value, updateCheck);
       } else if (key == "db_update") {
-        dbUpdate = atoi(value.c_str()) != 0;
+        dbUpdate = isOn(value, dbUpdate);
       } else if (key == "ftp") {
-        ftp = atoi(value.c_str()) != 0;
+        ftp = isOn(value, ftp);
       } else if (key == "ftp_user") {
         if (ftpTextOk(value)) ftpUser = value;
       } else if (key == "ftp_password") {
         ftpPassword = ftpTextOk(value) ? value : "";
         ftpPasswordInIni = !ftpPassword.empty();
       } else if (key == "keyboard") {
-        keyboard = value;
+        keyboard = toLower(value);
       } else if (key == "sd_khz") {
         int n = atoi(value.c_str());
         sdKHz = n < 400 ? 400 : (n > 40000 ? 40000 : n);
@@ -266,15 +395,9 @@ void Config::load() {
           if (strcasecmp(value.c_str(), LANG_CODE[i]) == 0) lang = (Lang)i;
       }
     }
-    p = e + 1;
   }
-  if (!boardSync) startMsgOff = false;  // without the board, some emulators find it at their start message
-  if (audioIn == 26 || audioIn == 27) ps2Port2 = false;  // its circuit is on that port
-  setExtraEmulators(std::move(extraEmulators));
-  if (otherWeb) {
-    std::string().swap(text);  // its room, for the save
-    save();
-  }
+  if (in.whole()) setExtraEmulators(std::move(extraEmulators));
+  return otherWeb;
 }
 
 void Config::keepPasswords() {
@@ -309,105 +432,158 @@ void Config::readPasswords() {
     wifiPassword = same ? s.substr(end + 1) : "";
   }
   if (!apPasswordInIni) apPassword = secretRead(SECRET_AP);
+  remember("wifi_password");
+  remember("ap_password");
   readFtpPassword();
 }
 
 void Config::readFtpPassword() {
   if (!ftpPasswordInIni) ftpPassword = secretRead(SECRET_FTP);
+  remember("ftp_password");
 }
 
-bool Config::save() const {
-  const int KEYS = 37 + WEB_COUNT;
-  const char * keys[KEYS] = { "autoboot",
-                              "video",
-                              "video_try",
-                              "language",
-                              "log",
-                              "filter",
-                              "video_sync",
-                              "verify",
-                              "wifi_ssid",
-                              "wifi_password",
-                              "wifi_mode",
-                              "ap_password",
-                              "keyboard",
-                              "scan_seconds",
-                              "center_x",
-                              "center_y",
-                              "update_channel",
-                              "joystick_sync",
-                              "screensaver",
-                              "wifi_start",
-                              "bluetooth",
-                              "bluetooth_share",
-                              "reset_button_off",
-                              "easter_eggs",
-                              "csync",
-                              "theme",
-                              "menu",
-                              "board_sync",
-                              "start_msg_off",
-                              "audio_in",
-                              "audio_on",
-                              "loader_offer",
-                              "update_check",
-                              "db_update",
-                              "ftp",
-                              "ftp_user",
-                              "ftp_password",
-                              WEB_KEY[0],
-                              WEB_KEY[1],
-                              WEB_KEY[2] };
-  char number[12], scan[12], cx[12], cy[12], saver[12], audio[12];
-  snprintf(audio, sizeof(audio), "%d", audioIn);
-  snprintf(saver, sizeof(saver), "%d", screensaver);
-  snprintf(number, sizeof(number), "%d", autoboot);
-  snprintf(scan, sizeof(scan), "%d", scanSeconds);
-  snprintf(cx, sizeof(cx), "%d", centerX);
-  snprintf(cy, sizeof(cy), "%d", centerY);
-  const char * values[KEYS] = { number,
-                                videoAuto ? "auto" : VIDEO_INFO[video].key,
-                                videoTry >= 0 ? VIDEO_INFO[videoTry].key : nullptr,
-                                LANG_CODE[lang],
-                                log ? "1" : "0",
-                                FILTER_KEY[filter],
-                                videoSync ? "1" : "0",
-                                verify ? "1" : "0",
-                                wifiSsid.c_str(),
-                                wifiPasswordInIni ? wifiPassword.c_str() : nullptr,
-                                wifiAccessPoint ? "ap" : "station",
-                                apPasswordInIni ? apPassword.c_str() : nullptr,
-                                keyboard.c_str(),
-                                scan,
-                                cx,
-                                cy,
-                                updatePrereleases ? "prerelease" : "release",
-                                joystickSync ? "1" : "0",
-                                saver,
-                                wifiStart ? "1" : "0",
-                                bluetooth ? "1" : "0",
-                                bluetoothShare ? "1" : "0",
-                                resetButtonOff ? "1" : "0",
-                                easterEggs ? "1" : nullptr,
-                                compositeSync ? "1" : "0",
-                                THEME_KEYS[theme],
-                                MENU_KEYS[menu],
-                                boardSync ? "1" : "0",
-                                startMsgOff ? "1" : "0",
-                                audio,
-                                audioOn ? "1" : "0",
-                                loaderOffer ? "1" : "0",
-                                updateCheck ? "1" : "0",
-                                dbUpdate ? "1" : "0",
-                                ftp ? "1" : "0",
-                                ftpUser.c_str(),
-                                ftpPasswordInIni ? ftpPassword.c_str() : nullptr,
-                                emulatorWeb[0].c_str(),
-                                emulatorWeb[1].c_str(),
-                                emulatorWeb[2].c_str() };
-  bool done[KEYS] = {};
+static const char * const KEY[] = { "autoboot",
+                                    "video",
+                                    "video_try",
+                                    "language",
+                                    "log",
+                                    "filter",
+                                    "video_sync",
+                                    "verify",
+                                    "wifi_ssid",
+                                    "wifi_password",
+                                    "wifi_mode",
+                                    "ap_password",
+                                    "keyboard",
+                                    "scan_seconds",
+                                    "center_x",
+                                    "center_y",
+                                    "update_channel",
+                                    "joystick_sync",
+                                    "screensaver",
+                                    "wifi_start",
+                                    "bluetooth",
+                                    "bluetooth_share",
+                                    "reset_button_off",
+                                    "easter_eggs",
+                                    "csync",
+                                    "theme",
+                                    "menu",
+                                    "board_sync",
+                                    "start_msg_off",
+                                    "audio_in",
+                                    "audio_on",
+                                    "loader_offer",
+                                    "update_check",
+                                    "db_update",
+                                    "ftp",
+                                    "ftp_user",
+                                    "ftp_password",
+                                    WEB_KEY[0],
+                                    WEB_KEY[1],
+                                    WEB_KEY[2] };
 
-  if (unread || (absent && !missing(INI))) return false;
+// What save() writes for each key; nullptr: nothing
+struct Config::Values {
+  char number[12], scan[12], cx[12], cy[12], saver[12], audio[12];
+  const char * value[KEYS];
+
+  explicit Values(Config const & c) {
+    snprintf(audio, sizeof(audio), "%d", c.audioIn);
+    snprintf(saver, sizeof(saver), "%d", c.screensaver);
+    snprintf(number, sizeof(number), "%d", c.autoboot);
+    snprintf(scan, sizeof(scan), "%d", c.scanSeconds);
+    snprintf(cx, sizeof(cx), "%d", c.centerX);
+    snprintf(cy, sizeof(cy), "%d", c.centerY);
+    const char * all[KEYS] = { number,
+                               c.videoAuto ? "auto" : VIDEO_INFO[c.video].key,
+                               c.videoTry >= 0 ? VIDEO_INFO[c.videoTry].key : nullptr,
+                               LANG_CODE[c.lang],
+                               c.log ? "1" : "0",
+                               FILTER_KEY[c.filter],
+                               c.videoSync ? "1" : "0",
+                               c.verify ? "1" : "0",
+                               c.wifiSsid.c_str(),
+                               c.wifiPasswordInIni ? c.wifiPassword.c_str() : nullptr,
+                               c.wifiAccessPoint ? "ap" : "station",
+                               c.apPasswordInIni ? c.apPassword.c_str() : nullptr,
+                               c.keyboard.c_str(),
+                               scan,
+                               cx,
+                               cy,
+                               c.updatePrereleases ? "prerelease" : "release",
+                               c.joystickSync ? "1" : "0",
+                               saver,
+                               c.wifiStart ? "1" : "0",
+                               c.bluetooth ? "1" : "0",
+                               c.bluetoothShare ? "1" : "0",
+                               c.resetButtonOff ? "1" : "0",
+                               c.easterEggs ? "1" : nullptr,
+                               c.compositeSync ? "1" : "0",
+                               THEME_KEYS[c.theme],
+                               MENU_KEYS[c.menu],
+                               c.boardSync ? "1" : "0",
+                               c.startMsgOff ? "1" : "0",
+                               audio,
+                               c.audioOn ? "1" : "0",
+                               c.loaderOffer ? "1" : "0",
+                               c.updateCheck ? "1" : "0",
+                               c.dbUpdate ? "1" : "0",
+                               c.ftp ? "1" : "0",
+                               c.ftpUser.c_str(),
+                               c.ftpPasswordInIni ? c.ftpPassword.c_str() : nullptr,
+                               c.emulatorWeb[0].c_str(),
+                               c.emulatorWeb[1].c_str(),
+                               c.emulatorWeb[2].c_str() };
+    memcpy(value, all, sizeof(value));
+  }
+};
+
+static_assert(sizeof(KEY) / sizeof(KEY[0]) == 37 + WEB_COUNT, "the keys");
+
+static int keyOf(const char * key) {
+  int i = 0;
+  while (strcmp(KEY[i], key) != 0) ++i;
+  return i;
+}
+
+static uint32_t sum(std::string const & s) { return crc32Update(s.size(), s.data(), s.size()); }
+
+// What a setting is, to know if it changes. Passwords as they are, wherever they are kept
+void Config::sums(uint32_t (&out)[KEYS]) const {
+  Values v(*this);
+  for (int i = 0; i < KEYS; ++i) out[i] = v.value[i] ? sum(v.value[i]) : 0;
+  out[keyOf("wifi_password")] = sum(wifiPassword + (wifiPasswordInIni ? "+" : "-") + wifiSsid);
+  out[keyOf("ap_password")] = sum(apPassword + (apPasswordInIni ? "+" : "-"));
+  out[keyOf("ftp_password")] = sum(ftpPassword + (ftpPasswordInIni ? "+" : "-"));
+}
+
+void Config::remember(const char * key) const {
+  uint32_t now[KEYS];
+  sums(now);
+  for (int i = 0; i < KEYS; ++i)
+    if (!key || strcmp(KEY[i], key) == 0) known[i] = now[i];
+}
+
+bool Config::readOnly() { return access(INI, F_OK) == 0 && access(INI, W_OK) != 0; }
+
+bool Config::save() const {
+  Values v(*this);
+  const char ** values = v.value;
+  bool done[KEYS] = {}, ours[KEYS];
+  if (unread || (absent && !missing(INI)) || readOnly()) return false;
+  const bool replaced = revision != iniRevision;
+  uint32_t now[KEYS];
+  sums(now);
+  for (int i = 0; i < KEYS; ++i) ours[i] = !replaced || now[i] != known[i];
+  // a line end inside a value would write another setting: the line of the file stays, and it is not saved
+  bool all = iniTextOk(wifiSsid) && iniTextOk(wifiPassword) && iniTextOk(apPassword);
+  for (int i = 0; i < KEYS; ++i)
+    if (values[i] && !iniTextOk(values[i])) ours[i] = all = false;
+  if (replaced && missing(INI)) {  // deleted: as in a first start
+    std::string text;
+    writeTemplate(text);
+  }
   // line by line from loader.ini to loader.tmp: a copy of the whole file (13 KB, and more while it
   // grows) did not fit next to Bluetooth on a board without PSRAM, and the loader stopped there
   FILE * f = fopen(TMP, "wb");
@@ -416,43 +592,48 @@ bool Config::save() const {
   bool ok = in || missing(INI);
   std::string line, key, value;
   auto put = [&](std::string const & text) { ok = ok && fwrite(text.data(), 1, text.size(), f) == text.size(); };
-  auto copy = [&]() {
-    int found = -1;
-    if (parse(line, key, value))
-      for (int i = 0; i < KEYS; ++i)
-        if (key == keys[i]) found = i;
-    if (found < 0)
-      put(line + "\n");
-    else if (!done[found]) {
-      done[found] = true;
-      if (values[found])
-        put(std::string(keys[found]) + "=" + values[found] + "\n");
-      else if (passwordKey(key))
-        put((passwordNote ? "" : NOTE) + (";" + key) + "=\n");
-    }
-    line.clear();
-  };
   if (in) {
-    char b[128];
-    while (fgets(b, sizeof(b), in)) {
-      size_t n = strlen(b);
-      bool end = n && b[n - 1] == '\n';
-      line.append(b, end ? n - 1 : n);
-      if (end) copy();
+    IniReader lines(in);
+    if (lines.bom) put("\xEF\xBB\xBF");
+    while (ok && lines.next(line)) {
+      int found = -1;
+      if (!lines.cut && parse(line, key, value))
+        for (int i = 0; i < KEYS; ++i)
+          if (key == KEY[i]) found = i;
+      if (found < 0 || !ours[found]) {
+        if (found >= 0) done[found] = true;
+        put(line);
+        while (ok && lines.cut) {  // a long one goes as it is, in pieces
+          lines.rest(line);
+          put(line);
+        }
+        put(*lines.end ? lines.end : "\n");
+      } else if (!done[found]) {
+        done[found] = true;
+        if (values[found])
+          put(std::string(KEY[found]) + "=" + values[found] + "\n");
+        else if (passwordKey(key))
+          put((passwordNote ? "" : NOTE) + (";" + key) + "=\n");
+      }
     }
-    if (!line.empty()) copy();
-    ok = ok && !ferror(in);
+    ok = ok && lines.whole();  // a loader.ini in UTF-16 may have been put there since it was read: left as it is
     fclose(in);
   }
   for (int i = 0; i < KEYS; ++i)
-    if (!done[i] && values[i]) put(std::string(keys[i]) + "=" + values[i] + "\n");
+    if (!done[i] && ours[i] && values[i]) put(std::string(KEY[i]) + "=" + values[i] + "\n");
   ok = (fclose(f) == 0) && ok;
   if (!ok) {
     remove(TMP);
     return false;
   }
-  remove(INI);
+  if (remove(INI) != 0 && !missing(INI)) {  // it stays as it was
+    remove(TMP);
+    return false;
+  }
   ok = rename(TMP, INI) == 0;
-  if (ok) absent = false;
-  return ok;
+  if (!ok) return false;
+  absent = false;
+  for (int i = 0; i < KEYS; ++i)
+    if (ours[i]) known[i] = now[i];
+  return all;
 }

@@ -49,7 +49,7 @@ const EmulatorInfo * findEmulator(std::string const & key) {
 }
 
 bool parseExtraEmulator(std::string const & value, EmulatorInfo & out) {
-  std::vector<std::string> f = split(value, '|', true);
+  std::vector<std::string> f = split(value, '|', true, 7);
   out = EmulatorInfo();
   out.extra = true;
   for (char c : f[0]) {
@@ -64,7 +64,7 @@ bool parseExtraEmulator(std::string const & value, EmulatorInfo & out) {
   if (f.size() > 3) out.models = f[3];
   if (f.size() > 4) out.repo = f[4];
   if (f.size() > 5)
-    for (auto const & file : split(f[5], ',', true)) {
+    for (auto const & file : split(f[5], ',', true, MAX_EXTRA_FILES)) {
       if (file.empty()) continue;
       size_t colon = file.find(':');
       std::string name = trim(file.substr(0, colon)),

@@ -32,6 +32,12 @@ const VideoSignal VIDEO_SIGNAL[VIDEO_COUNT] = {
   { "\"720x576@50\" 13.5217 360 366 398 432 288 290 293 312 -HSync -VSync DoubleScan", 320, 240 },
 };
 
+VideoMode VideoScan::mode() const {
+  static const VideoMode ORDER[COUNT] = { V_VGA400_60, V_CRT384,    V_VGA720X576_50, V_VGA384_60, V_VGA720_60,
+                                          V_VGA400_50, V_VGA384_50, V_VGA720_50,     V_CRT768 };
+  return ORDER[step % COUNT];
+}
+
 int videoFromKeys(int digit, char letter) {
   if (digit == 4) return letter == 'W' ? V_VGA720X576_50 : -1;
   if (digit < 1 || digit > 3) return -1;

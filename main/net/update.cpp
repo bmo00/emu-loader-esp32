@@ -7,6 +7,7 @@
 #include "catalog.h"
 #include "expand.h"
 #include "logger.h"
+#include "sdcard.h"
 #include "versions.h"
 
 SystemResult installSystem(std::string const & part, AppInfo & app) {
@@ -25,8 +26,8 @@ SystemResult installSystem(std::string const & part, AppInfo & app) {
     LOG("update rejected, %s %s", ok ? app.project.c_str() : "not a complete app image", ok ? app.version.c_str() : "");
     return SYSTEM_REJECTED;
   }
-  remove(UPDATE_BIN);
-  if (rename(part.c_str(), UPDATE_BIN) != 0) return SYSTEM_FAILED;
+  sdWritable(UPDATE_BIN);  // one put there by hand may not let it be replaced
+  if (!replaceFile(part, UPDATE_BIN)) return SYSTEM_FAILED;
   FILE * f = fopen(NETWORK_START, "wb");
   if (f) fclose(f);
   LOG("loader %s received, installing it", app.version.c_str());

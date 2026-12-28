@@ -1,5 +1,6 @@
 // Small text helpers shared by the modules. Plain C++, tested on the PC (tests/).
 #pragma once
+#include <stdint.h>
 #include <string>
 #include <vector>
 
@@ -14,4 +15,5 @@ bool endsWithNoCase(std::string const & s, const char * end);
 
 // The parts of the text between the separators; an empty text gives one empty part.
 // trimParts: each part without the spaces at both ends.
-std::vector<std::string> split(std::string const & s, char separator, bool trimParts = false);
+// most: what is after that many parts is left out
+std::vector<std::string> split(std::string const & s, char separator, bool trimParts = false, size_t most = SIZE_MAX);

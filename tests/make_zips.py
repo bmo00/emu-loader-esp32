@@ -104,6 +104,26 @@ def main() -> None:
     with zipfile.ZipFile(out / "comment.zip", "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("a/MSPX.0.40.alpha.bin", other)
         z.comment = bytes(rnd.randrange(32, 127) for _ in range(3000))  # end record before the last 1 KB
+    with zipfile.ZipFile(out / "names.zip", "w", zipfile.ZIP_STORED) as z:
+        for name in ("1.4: a", "1.4? a", "1.4\x7f", "1.4|" + "x" * 80, "..", "1.4.7 good"):
+            z.writestr(f"a/{name}.bin", b"x")
+    # what macOS adds for each file, and hidden ones
+    with zipfile.ZipFile(out / "macos.zip", "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("__MACOSX/._MSPX.0.50.alpha.bin", b"x")
+        z.writestr("a/__MACOSX/MSPX.0.51.alpha.bin", b"x")
+        z.writestr("a/.MSPX.0.52.alpha.bin", b"x")
+        z.writestr("a.b/MSPX.0.53.alpha.bin", data)
+    # an image that says it is bigger than any flash
+    with zipfile.ZipFile(out / "huge.zip", "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("MSPX.0.60.alpha.bin", bytes(16 * 1024 * 1024 + 1))
+    # a directory of 500 KB, longer than the memory of a board without PSRAM
+    with zipfile.ZipFile(out / "big.zip", "w", zipfile.ZIP_STORED) as z:
+        for i in range(500):
+            info = zipfile.ZipInfo(f"{i:03}.bin" if i != 7 else "n" * 3000)
+            info.extra = b"\x99\x99\xf0\x01" + bytes([i & 255]) * 496
+            info.comment = b"c" * 500
+            z.writestr(info, f"image {i}")
+        z.comment = b"z" * 60000
     # a name in codepage 437, as old zip programs write it, and the same one in UTF-8
     info = zipfile.ZipInfo("Año/Nº1 ESPectrum.1.4.bin")
     with zipfile.ZipFile(out / "utf8.zip", "w", zipfile.ZIP_STORED) as z:

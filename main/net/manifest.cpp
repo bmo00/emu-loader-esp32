@@ -8,7 +8,29 @@
 
 namespace {
 
-// Reads a JSON text and keeps every scalar by its path: "version", "builds/0/parts/1/path".
+// A number of the path, below `most`, and what must come after it
+bool numbered(const char *& p, int most, const char * after) {
+  char * end;
+  if (!isdigit((unsigned char)*p) || strtol(p, &end, 10) >= most) return false;
+  size_t n = strlen(after);
+  if (strncmp(end, after, n) != 0) return false;
+  p = end + n;
+  return true;
+}
+
+// What is used of a manifest: nothing else is kept, whatever else it has
+constexpr int MOST_BUILDS = 8, MOST_PARTS = 32;
+constexpr size_t LONGEST = 1024;  // of a value: an address
+bool used(std::string const & path) {
+  if (path == "name" || path == "version") return true;
+  const char * p = path.c_str();
+  if (strncmp(p, "builds/", 7) != 0 || !numbered(p += 7, MOST_BUILDS, "/")) return false;
+  if (strcmp(p, "chipFamily") == 0) return true;
+  return strncmp(p, "parts/", 6) == 0 && numbered(p += 6, MOST_PARTS, "/") &&
+         (strcmp(p, "path") == 0 || strcmp(p, "offset") == 0);
+}
+
+// Reads a JSON text and keeps the scalars used by their path: "version", "builds/0/parts/1/path".
 // Strings are unescaped (\uXXXX only below 0x80, enough for names, versions and paths).
 class JsonPaths {
 public:
@@ -27,6 +49,12 @@ private:
   std::string const & s;
   size_t i = 0;
   int depth = 0;
+
+  bool keep(std::string const & path, std::string const & text) {
+    if (text.size() > LONGEST) return false;
+    values[path] = text;
+    return true;
+  }
 
   void space() {
     while (i < s.size() && isspace((unsigned char)s[i])) ++i;
@@ -106,12 +134,12 @@ private:
     } else if (c == '"') {
       std::string text;
       ok = string(text);
-      values[path] = text;
+      if (used(path)) ok = ok && keep(path, text);
     } else {
       size_t start = i;
       while (i < s.size() && (isalnum((unsigned char)s[i]) || strchr("+-.", s[i]))) ++i;
       ok = i > start;
-      values[path] = s.substr(start, i - start);
+      if (used(path)) ok = ok && keep(path, s.substr(start, i - start));
     }
     --depth;
     return ok;
@@ -131,7 +159,7 @@ bool parseManifest(std::string const & json, WebManifest & out) {
   out.name = get("name");
   out.version = get("version");
   if (out.version.empty()) return false;
-  for (int b = 0; b < 8; ++b) {
+  for (int b = 0; b < MOST_BUILDS; ++b) {
     std::string build = "builds/" + std::to_string(b);
     if (strcasecmp(get(build + "/chipFamily").c_str(), "ESP32") != 0) continue;
     int parts = 0, chosen = -1;

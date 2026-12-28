@@ -4,6 +4,9 @@
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+
+#include "room.h"
 
 static bool validName(std::string const & s) {
   if (s.empty() || s.size() > 15) return false;
@@ -60,38 +63,54 @@ static std::vector<std::string> fields(std::string const & line) {
   }
 }
 
-bool nvsEditsParse(std::string const & text, std::vector<NvsEdit> & out, std::string & bad) {
-  size_t start = 0;
-  while (start < text.size()) {
-    size_t end = text.find('\n', start);
-    std::string line = text.substr(start, end == std::string::npos ? std::string::npos : end - start);
-    start = end == std::string::npos ? text.size() : end + 1;
-    if (!line.empty() && line.back() == '\r') line.pop_back();
-    if (line.empty()) continue;
-    std::vector<std::string> p = fields(line);
-    if (p.size() != 5 || (p[0] != "set" && p[0] != "erase")) {
+// Adds the change of a line to `out`; false if it is wrong
+static bool parseLine(std::string line, std::vector<NvsEdit> & out, std::string & bad) {
+  if (!line.empty() && line.back() == '\r') line.pop_back();
+  if (line.empty()) return true;
+  std::vector<std::string> p = fields(line);
+  if (p.size() != 5 || (p[0] != "set" && p[0] != "erase")) {
+    bad = "line";
+    return false;
+  }
+  NvsEdit e = { p[0] == "erase", p[1], p[2], p[3], p[4] };
+  bad = nvsEditCheck(e);
+  if (bad.empty() && !addWithRoom(out, std::move(e), ROOM_SERVERS, line.size())) bad = "memory";
+  return bad.empty();
+}
+
+// The longest line that is right: "erase", two names of 15, a type and a text of 255, and what separates them
+static constexpr size_t LONGEST_LINE = 400;
+
+bool nvsEditsParse(const char * text, size_t size, std::vector<NvsEdit> & out, std::string & bad) {
+  for (const char *end = text + size, *next; text < end; text = next + 1) {
+    next = (const char *)memchr(text, '\n', end - text);
+    if (!next) next = end;
+    if (next - text > (ptrdiff_t)LONGEST_LINE) {
       bad = "line";
       return false;
     }
-    NvsEdit e = { p[0] == "erase", p[1], p[2], p[3], p[4] };
-    bad = nvsEditCheck(e);
-    if (!bad.empty()) return false;
-    out.push_back(e);
+    if (!parseLine(std::string(text, next), out, bad)) return false;
   }
   return true;
 }
 
-std::vector<NvsEdit> nvsEditsRead(std::string const & path) {
+std::vector<NvsEdit> nvsEditsRead(std::string const & path, bool * noRoom) {
   std::vector<NvsEdit> out;
+  if (noRoom) *noRoom = false;
   FILE * f = fopen(path.c_str(), "r");
   if (!f) return out;
-  std::string text;
-  char buf[512];
-  size_t n;
-  while ((n = fread(buf, 1, sizeof(buf), f)) > 0) text.append(buf, n);
-  fclose(f);
+  char line[LONGEST_LINE + 2];
   std::string bad;
-  if (!nvsEditsParse(text, out, bad)) out.clear();  // a damaged file changes nothing
+  while (bad.empty() && fgets(line, sizeof(line), f)) {
+    size_t n = strcspn(line, "\n");
+    if (!line[n] && !feof(f))
+      bad = "line";  // longer than any that is right
+    else
+      parseLine(std::string(line, n), out, bad);
+  }
+  fclose(f);
+  if (noRoom) *noRoom = bad == "memory";
+  if (!bad.empty()) out.clear();  // a damaged file changes nothing
   return out;
 }
 
@@ -114,23 +133,26 @@ static bool sameKey(NvsEdit const & e, std::string const & space, std::string co
 }
 
 bool nvsEditsAdd(std::string const & path, std::vector<NvsEdit> const & add) {
-  std::vector<NvsEdit> edits = nvsEditsRead(path);
+  bool noRoom;
+  std::vector<NvsEdit> edits = nvsEditsRead(path, &noRoom);
+  if (noRoom) return false;  // the ones there would be lost
   for (auto const & e : add) {
     edits.erase(
         std::remove_if(edits.begin(), edits.end(), [&](NvsEdit const & x) { return sameKey(x, e.space, e.key); }),
         edits.end());
-    edits.push_back(e);
+    if (!addWithRoom(edits, NvsEdit(e), ROOM_SERVERS, e.value.size())) return false;
   }
   return write(path, edits);
 }
 
 bool nvsEditsForget(std::string const & path, std::string const & space, std::string const & key) {
-  std::vector<NvsEdit> edits = nvsEditsRead(path);
+  bool noRoom = false;
+  std::vector<NvsEdit> edits;
+  if (!key.empty()) edits = nvsEditsRead(path, &noRoom);
+  if (noRoom) return false;
   if (!key.empty())
     edits.erase(std::remove_if(edits.begin(), edits.end(), [&](NvsEdit const & x) { return sameKey(x, space, key); }),
                 edits.end());
-  else
-    edits.clear();
   return write(path, edits);
 }
 

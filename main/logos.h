@@ -16,5 +16,5 @@ static const size_t LOGO_MAX_SIZE = 2 * LOGO_MAX_W * LOGO_MAX_H + 8;
 bool checkLogo(const uint8_t * data, size_t size, int & w, int & h);
 // /.loader/logos/<key>.img, or empty for a key that is not a folder name
 std::string logoPath(std::string const & key);
-// The file of a logo, read and checked; empty if there is none or it is not valid
-std::string readLogo(std::string const & key);
+// The file of a logo, read and checked; empty if there is none or it is not valid, or with no memory for it (noRoom)
+std::string readLogo(std::string const & key, bool * noRoom = nullptr);

@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "charset.h"
 #include "config.h"
 
 int textChars(const char * s) {
@@ -85,6 +86,39 @@ std::vector<KeyCell> menuKeys(Lang lang, bool membrane, PadKind pad) {
   else
     cells.push_back({ membrane ? "EDIT" : "F1", textOf(S_F_HELP, lang), 0, 0 });
   return cells;
+}
+
+// The characters of the line that starts 'text' (Latin-1): whole pieces, which end after a space or, if 'inside' or
+// there is no space, after '/', '.', '_' or '-'
+static size_t lineOf(std::string const & text, size_t chars, bool inside) {
+  if (text.size() <= chars) return text.size();
+  size_t space = text.rfind(' ', chars), part = text.find_last_of("/._-", chars - 1);
+  space = space == std::string::npos ? 0 : space + 1;
+  part = part == std::string::npos ? 0 : part + 1;
+  size_t take = inside || !space ? std::max(space, part) : space;
+  return take ? take : chars;
+}
+
+std::vector<std::string> wrapText(std::string const & text, int lines, int chars) {
+  std::vector<std::string> rows;
+  for (int inside = 0; inside < 2; ++inside) {
+    rows.clear();
+    std::string rest = latin1(text);
+    while (!rest.empty() && (int)rows.size() < lines) {
+      size_t take = lineOf(rest, chars, inside);
+      std::string row = rest.substr(0, take);
+      if ((int)rows.size() == lines - 1 && take < rest.size()) {
+        if (!inside) break;                       // tried again, cut anywhere it can be
+        row = rest.substr(0, chars - 3) + "...";  // the last line: as much as fits
+        take = rest.size();
+      }
+      rest = rest.substr(take);
+      while (!row.empty() && row.back() == ' ') row.pop_back();
+      rows.push_back(utf8(row));
+    }
+    if (rest.empty()) break;
+  }
+  return rows;
 }
 
 std::vector<KeyCell> keysOf(std::string const & text) {

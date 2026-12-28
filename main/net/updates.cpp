@@ -110,9 +110,9 @@ static void findOnCard(std::vector<Offer> & offers, Target target) {
   cardLock();
   eachFirmware(emulators()[target - 1].key, [&](std::string const & path) {
     found(path);
-    std::vector<ZipEntry> entries;
-    if (endsWithNoCase(path, ".zip") && zipEntries(FIRMWARES_DIR "/" + path, entries))
-      for (auto const & z : entries) found(z.name);
+    ZipDir zip;
+    if (endsWithNoCase(path, ".zip") && zip.open(FIRMWARES_DIR "/" + path))
+      for (ZipEntry z; zip.next(z);) found(z.name);
   });
   cardUnlock();
 }
@@ -209,8 +209,7 @@ static void updateList(size_t step, ScanResult & r) {
       err = "firmware.db has another revision";
     }
     if (ok) {
-      remove(DB_CARD);
-      ok = rename(part.c_str(), DB_CARD) == 0 && dbUseFile(DB_CARD, info);
+      ok = replaceFile(part, DB_CARD) && dbUseFile(DB_CARD, info);
       if (!ok) err = "firmware.db not used: " + info.error;
     } else
       remove(part.c_str());
@@ -337,7 +336,9 @@ static void scan() {
       WebManifest manifest;
       auto read = [&]() {
         return s.web ? readManifest(s.repo, manifest, stats, err)
-                     : githubReleases(s.repo, wanted, releases, stats, err);
+                     : githubReleases(
+                           s.repo, wanted, [&s](std::string const & name) { return offersAsset(s.kind, name); },
+                           releases, stats, err);
       };
       bool ok = read();
       // a connection that did not open (connect 0x7002) is tried once more, and twice without PSRAM: there, a moment
@@ -653,6 +654,11 @@ GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const
       asked = false;
       if (!written) break;
     }
+    if (got && o.size && stats.bytes != o.size) {
+      // not the file of the list: published again since, or something else in its place
+      error = "size " + std::to_string(stats.bytes) + ", not " + std::to_string(o.size);
+      got = false;
+    }
     stats.ms = msSince(start);
     cardLock();
     written = f->close() && written;
@@ -679,13 +685,14 @@ GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const
       remove(part.c_str());
     } else if (emulator) {
       if (stage) stage(N_CHECKING);
-      Content c = checkContent(part, o.file);
-      if (c != CONTENT_OK) {
+      // without a SHA-256 to compare, the image itself says whether it came whole; a zip has its directory at the end
+      bool whole = checkContent(part, o.file) == CONTENT_OK &&
+                   (!o.sha256.empty() || endsWithNoCase(o.file, ".zip") || wholeImage(part));
+      if (!whole) {
         error = "content";
         remove(part.c_str());
       } else {
-        remove(dest.c_str());
-        if (rename(part.c_str(), dest.c_str()) == 0)
+        if (replaceFile(part, dest))
           res = GET_SAVED;
         else
           error = "write";

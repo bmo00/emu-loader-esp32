@@ -36,6 +36,10 @@ std::vector<KeyCell> menuKeys(Lang lang, bool membrane, PadKind pad);
 // The ones of a text, "N Networks   U Check versions": parted by two spaces or more, the key goes first
 std::vector<KeyCell> keysOf(std::string const & text);
 
+// A text over up to 'lines' lines of 'chars' characters. Cut between words, so a file name or a path stays whole; if it
+// does not fit that way, or a word is longer than a line, also between folders or the parts of a file name
+std::vector<std::string> wrapText(std::string const & utf8, int lines, int chars);
+
 // "640 KB", "32 MB", "4.2 GB": the units of the web page
 std::string sizeText(uint64_t bytes);
 
