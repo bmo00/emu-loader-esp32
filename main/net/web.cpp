@@ -1629,7 +1629,8 @@ static std::string settingsJson(Config const & c) {
          ",\"board_sync\":" + (c.boardSync ? "1" : "0") + ",\"start_msg_off\":" + (c.startMsgOff ? "1" : "0") +
          ",\"audio_in\":" + decimal(audioInputPin(hostBoard.board) ? audioInputPin(hostBoard.board) : c.audioIn) +
          ",\"audio_on\":" + (c.audioOn ? "1" : "0") + ",\"audio_pins\":[" + audioPins(c) + "]" +
-         ",\"loader_offer\":" + (c.loaderOffer ? "1" : "0") + ",\"csync\":" + (c.compositeSync ? "1" : "0") +
+         ",\"loader_offer\":" + (c.loaderOffer ? "1" : "0") + ",\"crt\":" + (videoIsCrt() ? "1" : "0") +
+         ",\"csync\":" + (c.compositeSync && videoIsCrt() ? "1" : "0") +
          ",\"wifi_start\":" + (c.wifiStart ? "1" : "0") + ",\"wifi_menu\":" + (bigStacksInPsram() ? "1" : "0") +
          ",\"bluetooth\":" + (c.bluetooth ? "1" : "0") + ",\"bluetooth_share\":" + (c.bluetoothShare ? "1" : "0") +
          ",\"log\":" + (c.log ? "1" : "0") + ",\"prereleases\":" + (c.updatePrereleases ? "1" : "0") +
@@ -1692,7 +1693,7 @@ static esp_err_t settingsApi(httpd_req_t * r) {
     flag("loader_offer", c.loaderOffer);
     flag("update_check", c.updateCheck);
     flag("db_update", c.dbUpdate);
-    flag("csync", c.compositeSync);
+    if (videoIsCrt()) flag("csync", c.compositeSync);  // the other modes do not have it: what loader.ini has is kept
     if (bigStacksInPsram()) flag("wifi_start", c.wifiStart);  // the other boards cannot
     flag("bluetooth", c.bluetooth);
     flag("bluetooth_share", c.bluetoothShare);

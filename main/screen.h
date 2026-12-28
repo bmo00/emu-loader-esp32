@@ -62,6 +62,8 @@ bool expandImage(Image const & img, uint8_t * out);
 void videoStop();
 // Composite sync in the CRT modes set from now on (csync)
 void videoCompositeSync(bool on);
+// Whether the picture on the screen is in a CRT mode: only there composite sync is used and can be changed
+bool videoIsCrt();
 
 class Screen {
 public:

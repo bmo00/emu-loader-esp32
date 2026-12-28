@@ -948,8 +948,8 @@ const versionLabel = s => {
   const v = 'v' + VERSION;
   s.text(318 - v.length * 6, 229, v, GREY, true);
 };
-const checkbox = (s, x, y, on) => {
-  s.box(x, y, 10, 10, BLACK, WHITE);
+const checkbox = (s, x, y, on, usable = true) => {
+  s.box(x, y, 10, 10, BLACK, usable ? WHITE : GREY);
   if (on) s.fill(x + 2, y + 2, 6, 6, GREEN);
 };
 
@@ -1053,12 +1053,12 @@ function options(s, sel, { inside = true, moving = false, crt = moving } = {}) {
     if (y < 0) return;
     const i = OPTIONS.findIndex(l => l[2] === label),
       on = inside && (moving ? kind === 'center' : i === sel),
-      usable = crt || kind !== 'center',
+      usable = crt || (kind !== 'center' && label !== 'S_SHORT_CSYNC'),
       fg = on ? SELTEXT : usable ? WHITE : DIM;
     if (on) s.box(RX - 4, y - 4, right + 8 - RX, 17, DARK, SELLINE);
     if (kind === 'check') {
-      checkbox(s, RX, y, value);
-      s.text(RX + 16, y + 1, s.tr(label), value ? fg : on ? SELTEXT : GREY, true);
+      checkbox(s, RX, y, value && usable, usable);
+      s.text(RX + 16, y + 1, s.tr(label), value && usable ? fg : on ? SELTEXT : usable ? GREY : DIM, true);
       return;
     }
     if (kind === 'link') {

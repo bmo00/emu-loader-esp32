@@ -4570,8 +4570,10 @@
               // the socket of the board has its pin; without a pin there is nothing to listen to
               const fixed = key === 'audio_in' && settings.audio_pins && settings.audio_pins.length === 1;
               const noPin = key === 'audio_on' && !settings.audio_in;
+              // composite sync is only of the CRT modes
+              const noCrt = key === 'csync' && settings.crt !== 1;
               if (fixed) input.disabled = true;
-              if (noPsram || noMenuWifi || noBoard || noPin) {
+              if (noPsram || noMenuWifi || noBoard || noPin || noCrt) {
                 input.checked = false;
                 input.disabled = true;
                 r.classList.add('off');
@@ -4581,7 +4583,7 @@
                 try {
                   settings = await api('POST', '/api/settings?' + key + '=' + enc(v));
                   toast(tr('setsaved'));
-                  if (key === 'board_sync' || key === 'audio_in') loaderPage();
+                  if (key === 'board_sync' || key === 'audio_in' || key === 'csync') loaderPage();
                   if (key === 'language') {
                     await info();
                     texts();

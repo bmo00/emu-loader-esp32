@@ -1138,7 +1138,7 @@ void Ui::options(Config & c) {
   int first = 0;         // its first line on the screen
   static const int AUTOBOOT_STEPS[] = { 0, 1, 2, 3, 5, 10, 15, 30 };
   static const int SAVER_STEPS[] = { 0, 1, 2, 5, 10, 15, 30, 60 };
-  bool crt = VIDEO_SIGNAL[mode].w > 320;  // the position only moves the picture in the CRT modes
+  bool crt = isCrtMode(mode);  // only these have a position of the picture and composite sync
   // the arrows move inside one of the two sides: up and down in the sections or in the options of the one
   // in use, left and right from one side to the other. A section keeps its last option used.
   int section = 0, used[SECTION_COUNT] = {}, sel = 0;
@@ -1173,7 +1173,7 @@ void Ui::options(Config & c) {
   };
   const int boardAudio = audioInputPin(hostBoard.board);
   auto usable = [&](Line const & l) {
-    if (l.id == CENTER_X || l.id == CENTER_Y) return crt;
+    if (l.id == CENTER_X || l.id == CENTER_Y || l.id == CSYNC) return crt;
     if (l.id == STARTMSG) return c.boardSync;
     if (l.id == AUDIO_IN) return !boardAudio;  // the socket of the board: nothing to choose
     if (l.id == AUDIO_ON) return boardAudio || c.audioIn;
@@ -1407,7 +1407,7 @@ void Ui::options(Config & c) {
           for (int i = 0; i < COUNT; ++i)
             if (LINES[i].id == STARTMSG) row(i);
         if (l.id == CSYNC) {
-          // the picture of the menu with it at once (only the CRT modes use it)
+          // the picture of the menu with it at once
           videoCompositeSync(c.compositeSync);
           setMode(mode, c.centerX, c.centerY);
           full = true;

@@ -427,6 +427,16 @@ static void testConfig() {
   CHECK(f.autoboot == 600 && f.video == VIDEO_VGA && f.videoAuto &&
         f.lang == LANG_EN);  // video=hdmi: invalid, stays auto
 
+  // composite sync, for the CRT modes, is kept when settings are saved in a VGA one; those modes are the only
+  // ones of 15 kHz, whose lines are not doubled
+  write(SD_ROOT "/loader.ini", "video=vga720x576_50\ncsync=1\n");
+  Config sync;
+  sync.load();
+  sync.autoboot = 5;
+  CHECK(!isCrtMode(sync.video) && sync.compositeSync && sync.save());
+  CHECK(read(SD_ROOT "/loader.ini").find("csync=1") != std::string::npos);
+  for (int m = 0; m < VIDEO_COUNT; ++m)
+    CHECK(isCrtMode(m) == !strstr(VIDEO_SIGNAL[m].modeline, "DoubleScan") && isCrtMode(m) == (VIDEO_SIGNAL[m].w > 320));
   write(SD_ROOT "/loader.ini", "video=CRT768\nvideo_sync=0\n");
   Config h;
   h.load();
