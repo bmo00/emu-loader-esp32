@@ -1,7 +1,9 @@
 #include "zipedit.h"
 
 #include <algorithm>
+#include <memory>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <vector>
 
@@ -66,12 +68,15 @@ bool zipRewrite(std::string const & zip, std::string const & entry, std::string 
     fclose(in);
     return false;
   }
-  if (count == 0xFFFF || cdOffset == 0xFFFFFFFF || (long)cdOffset + cdSize > size) {
+  if (count == 0xFFFF || cdOffset == 0xFFFFFFFF || cdOffset > (uint32_t)size || cdSize > (uint32_t)size - cdOffset ||
+      count > MAX_ZIP_ENTRIES) {
     fclose(in);
     return false;
   }
-  std::vector<uint8_t> cd(cdSize);
-  if (!readAt(in, cdOffset, cd.data(), cdSize)) {
+  // asked for with malloc: a `new` that fails restarts the board
+  std::unique_ptr<uint8_t, void (*)(void *)> directory((uint8_t *)malloc(cdSize ? cdSize : 1), free);
+  uint8_t * const cd = directory.get();
+  if (!cd || !readAt(in, cdOffset, cd, cdSize)) {
     fclose(in);
     return false;
   }
@@ -79,7 +84,7 @@ bool zipRewrite(std::string const & zip, std::string const & entry, std::string 
   std::vector<Record> records;
   bool found = false;
   for (size_t p = 0; p < cdSize;) {
-    if (p + 46 > cdSize || u32(&cd[p]) != 0x02014b50) {
+    if (p + 46 > cdSize || u32(&cd[p]) != 0x02014b50 || records.size() >= MAX_ZIP_ENTRIES) {
       fclose(in);
       return false;
     }
@@ -89,7 +94,7 @@ bool zipRewrite(std::string const & zip, std::string const & entry, std::string 
       return false;
     }
     Record r;
-    r.raw.assign(cd.begin() + p, cd.begin() + p + len);
+    r.raw.assign(cd + p, cd + p + len);
     r.stored.assign((const char *)&cd[p + 46], u16(&cd[p + 28]));
     r.name = zipName(r.stored, u16(&cd[p + 8]) & 0x800);
     if (r.name == entry) found = true;

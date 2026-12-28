@@ -105,8 +105,8 @@ video=auto
 
 ; Seconds on each mode while trying them (video=auto, V at power on).
 ;   2..10
-; Default: 3
-scan_seconds=3
+; Default: 4
+scan_seconds=4
 
 ; Composite sync in the CRT modes, for SCART cables that need it: both sync pulses on
 ; the HSync pin (H xor V, active low) and VSync held high. Also given to the emulators

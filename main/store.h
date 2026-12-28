@@ -19,7 +19,10 @@ typedef std::function<bool(uint32_t offset, uint8_t * data, uint32_t len)> Reade
 typedef std::function<void(int percent)> Progress;
 
 // SAVE_UNCHANGED: the current copy already holds the same data and was checked; nothing written.
-enum SaveResult { SAVE_OK, SAVE_UNCHANGED, SAVE_SOURCE_ERROR, SAVE_WRITE_ERROR, SAVE_VERIFY_ERROR };
+// SAVE_NO_SPACE: it does not fit in the card; nothing was touched.
+enum SaveResult { SAVE_OK, SAVE_UNCHANGED, SAVE_SOURCE_ERROR, SAVE_WRITE_ERROR, SAVE_VERIFY_ERROR, SAVE_NO_SPACE };
+// Asks whether that many bytes more fit in the card (sdFits); nullptr: not asked
+extern bool (*storeFits)(uint64_t bytes);
 const uint32_t STORE_MARGIN = 65536;  // more than the file: its folder, its .crc and whole clusters
 SaveResult storeSave(std::string const & path, uint32_t size, Reader const & read, bool keepPrevious,
                      Progress const & progress);

@@ -15,6 +15,8 @@ CONFIG_ESP32_ULP_COPROC_ENABLED=y
 CONFIG_ESP32_ULP_COPROC_RESERVE_MEM=4096
 CONFIG_ESP32_DEFAULT_CPU_FREQ_240=y
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+# Measured (logMemory): 0.75 KB used
+CONFIG_ESP_TIMER_TASK_STACK_SIZE=2560
 # Same flash settings as the bootloader of the official ESPectrum and MSPX images
 CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
 CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
@@ -156,3 +158,8 @@ CONFIG_LWIP_IPV6=n
 CONFIG_VFS_SUPPORT_TERMIOS=n
 CONFIG_WS_TRANSPORT=n
 CONFIG_ESP_HTTP_CLIENT_ENABLE_DIGEST_AUTH=n
+
+# Smaller image: the bootloader says only what goes wrong (1.1 KB, and it starts sooner), and no code to read
+# and write a flash that is encrypted, which the loader never is (0.5 KB)
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
+CONFIG_SPI_FLASH_ENABLE_ENCRYPTED_READ_WRITE=n

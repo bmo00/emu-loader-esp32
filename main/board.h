@@ -37,7 +37,7 @@ struct BoardInfo {
 
 // Looks for the ZX keyboard and reads the chip; call before PS/2 starts (GPIO 26 and 27)
 BoardInfo detectBoard();
-// Decides the board once the card was tried (sdMiso set)
+// Decides the board once the card was tried (sdMiso set). Before inputStartPort1(): its test uses GPIO 27 and 2
 void classifyBoard(BoardInfo & b);
 const char * boardName(BoardInfo const & b);  // as ESPectrum names it; nullptr if unknown
 // for the foot of the menu (an ESPectrum without PSRAM says so); nullptr for BOARD_UNKNOWN

@@ -68,3 +68,28 @@ private:
   int fd = -1;
   long at = 0;  // where the file is, -1 not known
 };
+
+// Writes a new file of the card without stdio, as CardFile reads it: whole sectors in internal memory go
+// to the card with one command, and not one by one
+class CardWriter {
+public:
+  explicit CardWriter(std::string const & path) : fd(::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666)) {}
+  CardWriter(CardWriter const &) = delete;
+  CardWriter & operator=(CardWriter const &) = delete;
+  ~CardWriter() { close(); }
+
+  bool isOpen() const { return fd >= 0; }
+  bool write(const void * data, size_t n) {
+    good = good && fd >= 0 && ::write(fd, data, n) == (ssize_t)n;
+    return good;
+  }
+  bool close() {  // false if anything was not written
+    if (fd >= 0) good = ::close(fd) == 0 && good;
+    fd = -1;
+    return good;
+  }
+
+private:
+  int fd;
+  bool good = true;
+};

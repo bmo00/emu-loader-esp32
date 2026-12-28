@@ -30,6 +30,7 @@
 #include "restart.h"
 #include "sdcard.h"
 #include "slotstate.h"
+#include "stats.h"
 #include "store.h"
 #include "versions.h"
 #include "video.h"
@@ -54,7 +55,7 @@ struct Info {
 static const Failure NO_FAILURE = { S_COUNT, "" };
 
 static Failure fail(Str message, std::string const & detail) {
-  LOG("error: %s (%s)", STRINGS[message][LANG_EN], detail.c_str());
+  LOG("error: %s (%s)", textOf(message, LANG_EN), detail.c_str());
   return { message, detail };
 }
 // The image has no table of error names: the code, as in esp_err.h
@@ -266,15 +267,46 @@ static Failure saved(SaveResult r, std::string const & path, int64_t since) {
     LOG("%s %s in %d ms", path.c_str(), r == SAVE_OK ? "saved" : "unchanged", (int)(nowMs() - since));
     return NO_FAILURE;
   }
+  logMemory("save failed");
   std::string file = path.substr(sizeof(SD_ROOT) - 1);
-  return fail(r == SAVE_VERIFY_ERROR ? S_ERR_SDCHECK : r == SAVE_SOURCE_ERROR ? S_ERR_READ : S_ERR_SAVE, file);
+  return fail(r == SAVE_VERIFY_ERROR   ? S_ERR_SDCHECK
+              : r == SAVE_SOURCE_ERROR ? S_ERR_READ
+              : r == SAVE_NO_SPACE     ? S_ERR_SPACE
+                                       : S_ERR_SAVE,
+              file);
 }
+
+// Where the time of a save goes: the longest wait between two reports of its progress, and from what
+// percentage (20 to 70 is the writing, up to 100 the check; after that, the renames)
+struct SlowStep {
+  int64_t start = nowMs(), last = start;
+  int at = 0, longest = 0, longestAt = 0;
+  void now(int pc) {
+    int64_t t = nowMs();
+    if (t - last > longest) {
+      longest = (int)(t - last);
+      longestAt = at;
+    }
+    last = t;
+    at = pc;
+  }
+  void log() {
+    now(at);
+    if (last - start > 2000) LOG("slow save: %d ms of it from %d %%", longest, longestAt);
+  }
+};
 
 static Failure partToStore(const esp_partition_t * p, uint32_t len, std::string const & path, bool keepPrevious,
                            SwapUi & ui) {
   int64_t t = nowMs();
   Reader read = [p](uint32_t o, uint8_t * d, uint32_t n) { return esp_partition_read(p, o, d, n) == ESP_OK; };
-  return saved(storeSave(path, len, read, keepPrevious, progressOf(ui)), path, t);
+  SlowStep slow;
+  SaveResult r = storeSave(path, len, read, keepPrevious, [&ui, &slow](int pc) {
+    slow.now(pc);
+    ui.progress(pc);
+  });
+  slow.log();
+  return saved(r, path, t);
 }
 
 static Failure fileToStore(std::string const & from, uint32_t len, std::string const & path, SwapUi & ui) {
@@ -447,6 +479,7 @@ static Failure inspect(std::string const & path, std::string const & entry, uint
   start = appOffset(f);
   len = imageLength(f, start);
   if (!len) return fail(S_ERR_IMAGE, fileName(path, entry));
+  if (!p) return fail(S_ERR_TOO_BIG, std::to_string(len / 1024) + " KB");  // no slot it can go in
   if (len > p->size)
     return fail(S_ERR_TOO_BIG, std::to_string(len / 1024) + " KB > " + std::to_string(p->size / 1024) + " KB");
   return NO_FAILURE;
@@ -479,7 +512,8 @@ static bool knownZipImage(Version const & v, Info const & src, uint32_t & start,
   // it opens, with the memory to unzip it, and an image starts there: nothing is flashed otherwise
   BinFile f;
   uint8_t magic;
-  if (!length || length > roomFor(v.id)->size || !f.open(v.path, v.entry) || from > f.size() ||
+  const esp_partition_t * room = roomFor(v.id);
+  if (!room || !length || length > room->size || !f.open(v.path, v.entry) || from > f.size() ||
       length > f.size() - from || !f.read(from, &magic, 1) || magic != 0xE9)
     return false;
   start = from;
@@ -763,9 +797,12 @@ static void syncResetButton(Version const & version) {
 //   ESPectrum measures the PSRAM only with its start message; CPCESP always.
 // The loader writes the size of the PSRAM, and the board it found: on ESPectrum boards, which it knows
 // for sure (the membrane, the MCP23017), over any other value; elsewhere only where it is missing or 255
-// (a RobGo-RG, which it takes for another board, keeps what was chosen in the emulator). With the
+// (a RobGo-RG, which it takes for another board, keeps what was chosen in the emulator), or of a board with the
+// card on another pin (cardOn35): the settings came in a card used in an ESPectrum+, say, and the emulator found no
+// card and restarted. With the
 // board, what the emulator sets for it. The device found on the second PS/2 port, and
 // reset_button_off, are written after this. Only with board_sync (config.h).
+static bool cardOn35(int board) { return board == 1 || board == 4 || board == 6; }
 static void syncBoard(Version const & version) {
   std::string emulator = emulatorKey(version.id);
   std::string shown = version.shown();
@@ -809,7 +846,8 @@ static void syncBoard(Version const & version) {
     }
     uint8_t old = 0;
     r = nvs_get_u8(h, "Board", &old);
-    if (value >= 0 && (r == ESP_ERR_NVS_NOT_FOUND || (r == ESP_OK && (old == 255 || (sure && old != value))))) {
+    if (value >= 0 && (r == ESP_ERR_NVS_NOT_FOUND ||
+                       (r == ESP_OK && (old == 255 || (sure && old != value) || cardOn35(old) != cardOn35(value))))) {
       esp_err_t e = nvs_set_u8(h, "Board", value);
       changed = changed || e == ESP_OK;
       LOG("board sync %s: Board %d -> %d, %s", emulator.c_str(), r == ESP_OK ? old : -1, value, errName(e).c_str());
@@ -819,8 +857,9 @@ static void syncBoard(Version const & version) {
         nvs_set_u8(h, key, (uint8_t)v);
         LOG("board sync %s: %s %d", emulator.c_str(), key, v);
       };
-      if (asks || zx) set("PS2Dev2", zx ? 1 : 0);
-      if (asks || plus) {
+      bool wasPlus = r == ESP_OK && old == 4;
+      if (asks || zx || wasPlus) set("PS2Dev2", zx ? 1 : 0);
+      if (asks || plus || wasPlus) {
         set("rst_button", plus && !cpcesp ? 34 : 0);  // CPCESP leaves the button off
         set("AudioInGPIO", plus ? 36 : 0);
         if (ay) set("ayConfig", plus ? 1 : 0);
@@ -1433,6 +1472,7 @@ Failure updateLoader(SwapUi & ui) {
   ui.step(S_UPD_COPY, versions + " · " + ui.translate(S_UPD_KEEP_ON));
   uint8_t sha[32];
   const esp_partition_t * to = hasSlots() ? loaderPart() : slot0();
+  if (!to) return nothing(fail(S_ERR_TOO_BIG, std::to_string(len / 1024) + " KB"));
   if (hasSlots()) {  // what the slot held is no more
     std::unique_ptr<SlotStates> all = readStates();
     all->slot[to->subtype - SLOT_SUBTYPE] = SlotState();

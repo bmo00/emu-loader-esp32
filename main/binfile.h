@@ -16,6 +16,8 @@ struct ZipEntry {
   uint32_t compressed, size, localHeader, crc;
 };
 
+// A zip with more entries is not read: its list would not fit in a board without PSRAM
+static constexpr uint32_t MAX_ZIP_ENTRIES = 1024;
 // Entries of a zip, from its central directory. False if it is not a zip that can be read.
 bool zipEntries(std::string const & path, std::vector<ZipEntry> & entries);
 // Offset of the end of central directory record (searched backwards in small pieces, so it needs

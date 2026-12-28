@@ -41,6 +41,9 @@
 #include "logos.h"
 #include "screen.h"
 #include "sdcard.h"
+#ifdef LOADER_TEST_MEMORY
+#include "../../tools/test_memory.h"
+#endif
 #include "sha256.h"
 #include "slotstate.h"
 #include "stats.h"
@@ -175,6 +178,33 @@ static esp_err_t json(httpd_req_t * r, std::string const & body, const char * st
 static esp_err_t error(httpd_req_t * r, const char * status, const char * code) {
   return json(r, std::string("{\"error\":\"") + code + "\"}", status);
 }
+
+// A JSON answer sent in pieces while it is written: a long list is never whole in memory (without PSRAM it did not
+// always fit, and a `new` that fails restarts the board)
+class Pieces {
+public:
+  explicit Pieces(httpd_req_t * r) : r(r) {
+    httpd_resp_set_type(r, "application/json");
+    httpd_resp_set_hdr(r, "Cache-Control", "no-store");
+  }
+  void add(std::string const & s) {
+    text += s;
+    if (text.size() >= 1024) send();
+  }
+  esp_err_t end() {
+    send();
+    return ok ? httpd_resp_send_chunk(r, nullptr, 0) : ESP_FAIL;
+  }
+
+private:
+  void send() {
+    ok = ok && (text.empty() || httpd_resp_send_chunk(r, text.data(), text.size()) == ESP_OK);
+    text.clear();
+  }
+  httpd_req_t * r;
+  std::string text;
+  bool ok = true;
+};
 
 static std::string baseName(std::string const & p) { return p.substr(p.rfind('/') + 1); }
 
@@ -371,10 +401,11 @@ static esp_err_t list(httpd_req_t * r) {
         if (v.path == path && v.entry == entry) return &v;
     return nullptr;
   };
-  std::string s = "[";
+  Pieces s(r);
+  s.add("[");
   for (size_t i = 0; i < files.size(); ++i) {
-    s += std::string(i ? "," : "") + "{\"path\":" + jsonString(files[i].path) + ",\"size\":" + decimal(files[i].size) +
-         ",\"time\":" + decimal(files[i].time) + described(find(files[i].path, ""), loaded, flashed);
+    s.add(std::string(i ? "," : "") + "{\"path\":" + jsonString(files[i].path) + ",\"size\":" + decimal(files[i].size) +
+          ",\"time\":" + decimal(files[i].time) + described(find(files[i].path, ""), loaded, flashed));
     // the entries of a zip, as a subtree
     std::vector<ZipEntry> entries;
     std::string const & p = files[i].path;
@@ -383,17 +414,18 @@ static esp_err_t list(httpd_req_t * r) {
       bool ok = zipEntries(FIRMWARES_DIR "/" + p, entries);
       cardUnlock();
       if (ok) {
-        s += ",\"entries\":[";
+        s.add(",\"entries\":[");
         for (size_t k = 0; k < entries.size(); ++k)
-          s += std::string(k ? "," : "") + "{\"name\":" + jsonString(entries[k].name) +
-               ",\"size\":" + decimal(entries[k].size) + ",\"ok\":" + (zipSupported(entries[k]) ? "true" : "false") +
-               described(find(p, entries[k].name), loaded, flashed) + "}";
-        s += "]";
+          s.add(std::string(k ? "," : "") + "{\"name\":" + jsonString(entries[k].name) +
+                ",\"size\":" + decimal(entries[k].size) + ",\"ok\":" + (zipSupported(entries[k]) ? "true" : "false") +
+                described(find(p, entries[k].name), loaded, flashed) + "}");
+        s.add("]");
       }
     }
-    s += "}";
+    s.add("}");
   }
-  return json(r, s + "]");
+  s.add("]");
+  return s.end();
 }
 
 // Goes on with the CRC32 of a file on the card, read back from a place to its end; mounted again if the card stops
@@ -870,15 +902,14 @@ static esp_err_t githubTest(httpd_req_t * r) {
     // download: SHA-256 and CRC32 of what arrives, and the file on the card with save=1
     Sha256 sha;
     uint32_t crc = 0;
-    FILE * f = nullptr;
+    std::unique_ptr<CardWriter> f;
     std::string part = LOADER_DIR "/github" UPLOAD_SUFFIX;
     if (save) {
       cardLock();
-      f = fopen(part.c_str(), "wb");
+      f.reset(new CardWriter(part));
       cardUnlock();
     }
     HttpsStats dl;
-    bool written = true;
     bool got = httpsGet(
         asset->url, "application/octet-stream",
         [&](const uint8_t * d, size_t n) {
@@ -886,7 +917,7 @@ static esp_err_t githubTest(httpd_req_t * r) {
           crc = crc32Update(crc, d, n);
           if (f) {
             cardLock();
-            written = fwrite(d, 1, n, f) == n && written;
+            f->write(d, n);
             cardUnlock();
           }
           working(N_DOWNLOADING, asset->name, dl.bytes, asset->size);
@@ -903,9 +934,8 @@ static esp_err_t githubTest(httpd_req_t * r) {
     bool readBack = false;
     if (f) {
       cardLock();
-      written = fclose(f) == 0 && written;
       Piece piece;
-      readBack = written && piece.data && cardCrc(piece.data, part, 0, dl.bytes, stored) && stored == crc;
+      readBack = f->close() && piece.data && cardCrc(piece.data, part, 0, dl.bytes, stored) && stored == crc;
       remove(part.c_str());
       cardUnlock();
     }
@@ -988,6 +1018,7 @@ static esp_err_t versionsGet(httpd_req_t * r) {
   if (id.empty() || updatesState() == SCAN_RUNNING) return error(r, "400 Bad Request", "id");
   size_t index = strtoul(id.c_str(), nullptr, 10);
   std::string name, version, err;
+  uint64_t missing = 0;
   {
     // only what is needed: the whole list stays out of the memory left for TLS
     Offer o;
@@ -997,7 +1028,7 @@ static esp_err_t versionsGet(httpd_req_t * r) {
   }
   GetResult got = updatesGet(
       index, [&](uint32_t done, uint32_t total) { working(N_DOWNLOADING, name, done, total); }, err,
-      [&](NStr s) { working(s, name, 0, 0); });
+      [&](NStr s) { working(s, name, 0, 0); }, &missing);
   working(N_COUNT, "", 0, 0);
   switch (got) {
   case GET_SAVED: event(N_RECEIVED, name); return json(r, "{\"done\":\"saved\"}");
@@ -1008,6 +1039,8 @@ static esp_err_t versionsGet(httpd_req_t * r) {
     return ESP_OK;
   default:
     event(N_REJECTED, name);
+    if (err == "space")
+      return json(r, "{\"error\":\"space\",\"missing\":" + decimal(missing) + "}", "507 Insufficient Storage");
     return error(r, "500 Internal Server Error",
                  err == "sha256"    ? "sha256"
                  : err == "ftp"     ? "ftp"
@@ -1033,18 +1066,20 @@ static esp_err_t sdFiles(httpd_req_t * r) {
   if (!post && op == "list") {
     std::string dir = sdPath(query(r, "dir"), false);
     if (dir.empty()) return error(r, "400 Bad Request", "path");
-    std::vector<SdEntry> entries;
-    {
-      std::lock_guard<std::recursive_mutex> g(card);
-      cardCheck();
-      if (!sdList(dir, entries)) return error(r, "404 Not Found", "missing");
-    }
-    std::string s = "[";
-    for (size_t i = 0; i < entries.size(); ++i)
-      s += std::string(i ? "," : "") + "{\"name\":" + jsonString(entries[i].name) +
-           (entries[i].dir ? ",\"dir\":true" : "") + ",\"size\":" + decimal(entries[i].size) +
-           ",\"time\":" + decimal(entries[i].time) + "}";
-    return json(r, s + "]");
+    // entry by entry as the card gives them, in no order: the page sorts them. A folder with thousands of files
+    // did not fit in memory as a list
+    std::lock_guard<std::recursive_mutex> g(card);
+    cardCheck();
+    SdDir folder;
+    if (!folder.open(dir)) return error(r, "404 Not Found", "missing");
+    Pieces s(r);
+    s.add("[");
+    SdEntry e;
+    for (bool first = true; folder.next(e); first = false)
+      s.add(std::string(first ? "" : ",") + "{\"name\":" + jsonString(e.name) + (e.dir ? ",\"dir\":true" : "") +
+            ",\"size\":" + decimal(e.size) + ",\"time\":" + decimal(e.time) + "}");
+    s.add("]");
+    return s.end();
   }
   std::string rel = query(r, "path"), path = sdPath(rel, post);
   if (path.empty())
@@ -1268,14 +1303,16 @@ static esp_err_t shots(httpd_req_t * r) {
       closedir(d);
     }
     std::sort(names.begin(), names.end());
-    std::string s = "[";
+    Pieces s(r);
+    s.add("[");
     for (size_t i = 0; i < names.size(); ++i) {
-      struct stat st;
-      stat((std::string(SHOTS "/") + names[i]).c_str(), &st);
-      s += std::string(i ? "," : "") + "{\"name\":" + jsonString(names[i]) + ",\"size\":" + decimal(st.st_size) +
-           ",\"time\":" + decimal(st.st_mtime) + "}";
+      struct stat st = {};
+      if (stat((std::string(SHOTS "/") + names[i]).c_str(), &st) != 0) st = {};  // deleted since it was listed
+      s.add(std::string(i ? "," : "") + "{\"name\":" + jsonString(names[i]) + ",\"size\":" + decimal(st.st_size) +
+            ",\"time\":" + decimal(st.st_mtime) + "}");
     }
-    return json(r, s + "]");
+    s.add("]");
+    return s.end();
   }
   if (!shotName(name)) return error(r, "400 Bad Request", "path");
   std::string path = std::string(SHOTS "/") + name;
@@ -1638,6 +1675,42 @@ static esp_err_t connected(httpd_handle_t, int fd) {
   return ESP_OK;
 }
 
+// Without PSRAM a `new` that fails restarts the board (there are no C++ exceptions): a request waits here for memory
+// for a moment, and is refused if there is none
+// A change asked for by a page of another site, open in a browser of the same network: browsers say where a POST
+// comes from (Origin), and it must be this board. Programs that are not browsers send no Origin.
+static bool fromOurPage(httpd_req_t * r) {
+  char origin[160], host[128];
+  if (httpd_req_get_hdr_value_len(r, "Origin") == 0) return true;
+  if (httpd_req_get_hdr_value_str(r, "Origin", origin, sizeof(origin)) != ESP_OK ||
+      httpd_req_get_hdr_value_str(r, "Host", host, sizeof(host)) != ESP_OK)
+    return false;
+  const char * from = strstr(origin, "://");
+  return from && strcasecmp(from + 3, host) == 0;
+}
+
+static esp_err_t guarded(httpd_req_t * r) {
+  const size_t FREE = 8192, BLOCK = 3072;
+  if (r->method != HTTP_GET && !fromOurPage(r)) {
+    LOG("web: a request from another site refused");
+    httpd_resp_set_status(r, "403 Forbidden");
+    httpd_resp_set_type(r, "application/json");
+    return httpd_resp_send(r, "{\"error\":\"origin\"}", HTTPD_RESP_USE_STRLEN);
+  }
+  for (int i = 0;
+       heap_caps_get_free_size(MALLOC_CAP_8BIT) < FREE || heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < BLOCK;
+       ++i) {
+    if (i == 20) {
+      LOG("web: no memory for a request, %u bytes free", (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT));
+      httpd_resp_set_status(r, "503 Service Unavailable");
+      httpd_resp_set_type(r, "application/json");
+      return httpd_resp_send(r, "{\"error\":\"memory\"}", HTTPD_RESP_USE_STRLEN);
+    }
+    vTaskDelay(pdMS_TO_TICKS(100));
+  }
+  return ((esp_err_t (*)(httpd_req_t *))r->user_ctx)(r);
+}
+
 void webShareCard() { logCardLock(cardTryLock, cardUnlock); }
 
 bool webStart(Lang lang, int kHz) {
@@ -1696,7 +1769,15 @@ bool webStart(Lang lang, int kHz) {
     { "/api/nvs", HTTP_POST, nvsEditApi, nullptr },
     { "/api/stats", HTTP_GET, statsApi, nullptr },
   };
-  for (auto const & u : uris) httpd_register_uri_handler(server, &u);
+  for (httpd_uri_t u : uris) {
+    u.user_ctx = (void *)u.handler;
+    u.handler = guarded;
+    httpd_register_uri_handler(server, &u);
+  }
+#ifdef LOADER_TEST_MEMORY
+  const httpd_uri_t memtest = { "/api/memtest", HTTP_GET, testMemoryApi, nullptr };
+  httpd_register_uri_handler(server, &memtest);
+#endif
   return true;
 }
 

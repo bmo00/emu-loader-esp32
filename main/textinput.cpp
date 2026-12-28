@@ -40,7 +40,7 @@ void Screen::drawOskPlace(Osk const & k, int row, int col, bool shown) {
   static const int FIRST[OSK_KEYS + 1] = { 0, 2, 4, 6, 7, 8, 9, 10 };
   std::string label = col == OSK_SHIFT     ? (k.page == OSK_UPPER ? "abc" : "ABC")
                       : col == OSK_SYMBOLS ? (k.page == OSK_SYMBOL ? "abc" : "#+=")
-                      : col == OSK_SPACE   ? std::string(NSTRINGS[N_OSK_SPACE][lang])
+                      : col == OSK_SPACE   ? std::string(netTextOf(N_OSK_SPACE, lang))
                       : col == OSK_DELETE  ? "<-"
                       : col == OSK_SHOW    ? (shown ? "***" : "abc")
                       : col == OSK_EXIT    ? "ESC"
@@ -96,7 +96,7 @@ bool Screen::input(std::string const & title, std::string & value, size_t maxLen
     if (help != drawnHelp) {
       drawnHelp = help;
       box(0, 160, 320, 30, BLACK, BLACK, 0);
-      std::string h = keyed(NSTRINGS[pad ? N_OSK_HELP : N_INPUT_HELP][lang]);
+      std::string h = keyed(netTextOf(pad ? N_OSK_HELP : N_INPUT_HELP, lang));
       if (pad) {
         // the text has the buttons of a DB9 pad: the ones of this pad that do the same
         static const struct {
@@ -114,7 +114,7 @@ bool Screen::input(std::string const & title, std::string & value, size_t maxLen
         }
       }
       centered(160, 164, h, GREY, true);
-      if (!pad) centered(160, 178, format(NSTRINGS[N_LAYOUT][lang], KEYBOARDS[keyboard].name), GREY, true);
+      if (!pad) centered(160, 178, format(netTextOf(N_LAYOUT, lang), KEYBOARDS[keyboard].name), GREY, true);
     }
     fabgl::VirtualKeyItem item;
     auto got = [&]() {

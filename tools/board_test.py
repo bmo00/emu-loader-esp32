@@ -24,16 +24,29 @@ Commands:
                                               the build of tools/build_nopsram.sh) give the two
                                               columns that no build on a PC can
 
+  edges    --host H [--quick] [--https] [--ftp-password P] [--floor KB] [--save F]
+                                              only with the build of tools/build_edges.sh: leaves the
+                                              board short of memory on purpose, level by level, and
+                                              uses the page, the card, FTP and (--https) GitHub in each
+                                              one. What does not fit may be refused; it fails if the
+                                              board restarts, stops answering, gives other bytes or
+                                              does not come back to normal. Writes and deletes
+                                              /_board_test on the card. --floor also fails if the
+                                              memory went under it with nothing taken on purpose
+
 Every line the loader logs also goes out of the serial port at 115200 baud, with or without the log
 file. pyserial and esptool come with ESP-IDF (. .tools/env.sh), or: pip install pyserial esptool
 """
 
 import argparse
 import contextlib
+import ftplib
+import http.client
 import importlib.util
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 import time
@@ -378,6 +391,187 @@ def cmd_memory(args: argparse.Namespace) -> None:
         Path(args.save).write_text(json.dumps(now, indent=1) + "\n")
 
 
+# ---- Short memory on purpose (tools/test_memory.cpp) ----
+
+# what is left at each level, in KB: internal RAM free, its longest piece, PSRAM free
+EDGES = {"free": [40, 30, 20, 15, 10, 6], "largest": [16, 8, 4], "psram": [512, 128, 32]}
+EDGES_QUICK = {"free": [20, 10], "largest": [8], "psram": [128]}
+EDGE_FILE_SIZE = 300000
+NO_ANSWER = (OSError, http.client.HTTPException, ftplib.Error, EOFError)
+
+
+class Edges:
+    """The board of the test build, and what is done with it at each level."""
+
+    def __init__(self, args: argparse.Namespace) -> None:
+        self.api = Api(args.host)
+        self.https = args.https
+        self.password = args.ftp_password
+        self.settle = args.settle
+        self.host = urllib.parse.urlsplit(self.api.base).hostname or args.host
+        self.ftp_port = args.ftp_port
+        status, settings = self.api.call("GET", "/api/settings")
+        self.settings = settings if status == 200 and isinstance(settings, dict) else {}
+        self.data = os.urandom(EDGE_FILE_SIZE)
+        self.normal: dict[str, str] = {}  # with all its memory
+        self.ftp_open = bool(self.settings.get("ftp")) and self.reaches_ftp()
+
+    def reaches_ftp(self) -> bool:
+        """Tells if the port of the FTP server can be reached from this computer (a firewall may not let it)."""
+        try:
+            socket.create_connection((self.host, self.ftp_port), timeout=5).close()
+        except OSError as e:
+            print(f"FTP is not tested: port {self.ftp_port} cannot be reached from here ({e})")
+            return False
+        return True
+
+    def memory(self, **asked: int) -> dict:
+        """Asks for a level (or nothing) and returns the memory before it is applied."""
+        path = "/api/memtest" + ("?" + query(**asked) if asked else "")
+        status, answer = self.api.call("GET", path, timeout=10)
+        if status != 200 or not isinstance(answer, dict):
+            sys.exit(f"/api/memtest: HTTP {status}. Is it the build of tools/build_edges.sh?")
+        return answer
+
+    def wait(self, seconds: float) -> dict | None:
+        """Returns the memory once the board answers, or None if it does not in that time."""
+        end = time.time() + seconds
+        while time.time() < end:
+            with contextlib.suppress(*NO_ANSWER):
+                return self.memory()
+            time.sleep(min(1, self.settle))
+        return None
+
+    def page(self) -> str:
+        """The web page and what it asks for first."""
+        for path in ("/", "/api/info", "/api/sd?" + query(op="list", dir="")):
+            status, _ = self.api.call("GET", path, timeout=20)
+            if status != 200:
+                return f"refused ({status})"
+        return "ok"
+
+    def card(self) -> str:
+        """A file to the card and back."""
+        path = f"{TEST_FOLDER}/edge.bin"
+        self.api.call("POST", "/api/sd?" + query(op="mkdir", path=TEST_FOLDER))
+        self.api.call("POST", "/api/sd?" + query(op="delete", path=path))  # of the level before
+        status, answer = upload(self.api, path, self.data, zlib.crc32(self.data))
+        if status != 200:
+            return f"refused ({status} {answer.get('error') if isinstance(answer, dict) else ''})"
+        status, back = self.api.call("GET", "/api/sd?" + query(op="get", path=path), timeout=60)
+        if status != 200:
+            return f"refused ({status})"
+        return "ok" if back == self.data else "OTHER BYTES"
+
+    def ftp(self) -> str:
+        """Two FTP connections at once, as the programs open them."""
+        sessions = []
+        try:
+            for _ in range(2):
+                session = ftplib.FTP(timeout=20)
+                sessions.append(session)
+                session.connect(self.host, self.ftp_port)
+                session.login(self.settings.get("ftp_user") or "anonymous", self.password or "")
+                session.nlst()
+        finally:
+            for session in sessions:
+                session.close()
+        return "ok"
+
+    def github(self) -> str:
+        """The list of releases over HTTPS, which takes the longest piece of memory."""
+        status, answer = self.api.call(
+            "GET",
+            "/api/github/test?" + query(repo="bmo00/emu-loader-esp32", count=1, asset="none"),
+            timeout=60,
+        )
+        if status != 200 or not isinstance(answer, dict):
+            return f"refused ({status})"
+        why = answer.get("error", "no asset")  # none is asked for
+        return "ok" if why == "no asset" else f"refused ({why})"
+
+    def use(self) -> dict[str, str]:
+        """Does everything and returns how each thing went; not answering is not a failure by itself."""
+        steps: dict[str, Callable[[], str]] = {"page": self.page, "card": self.card}
+        if self.ftp_open and (self.password or not self.settings.get("ftp_password")):
+            steps["ftp"] = self.ftp
+        if self.https:
+            steps["https"] = self.github
+        results = {}
+        for name, step in steps.items():
+            try:
+                results[name] = step()
+            except (*NO_ANSWER, ValueError) as e:  # ValueError: an answer cut short
+                results[name] = f"refused ({type(e).__name__})"
+        return results
+
+    def level(self, kind: str, kb: int) -> tuple[bool, str]:
+        """Leaves the board with that memory, uses it, gives it back and checks that it is well."""
+        before = self.memory(**{kind: kb})
+        time.sleep(self.settle)
+        held = self.wait(10)
+        results = self.use()
+        # it gives the memory back on its own after 90 s, if it cannot be asked
+        try:
+            self.memory(clear=1)
+        except NO_ANSWER:
+            held = None
+        time.sleep(self.settle)
+        after = self.wait(120)
+        text = ", ".join(f"{name} {result}" for name, result in results.items())
+        if after is None:
+            return False, "STOPPED ANSWERING; " + text
+        if after["boot"] != before["boot"]:
+            return False, f"RESTARTED (reason {after['reset']}); " + text
+        if "OTHER BYTES" in results.values():
+            return False, text
+        again = self.use()
+        # what already failed with all its memory is told once, in "normal"
+        if any(result != "ok" and self.normal.get(name) == "ok" for name, result in again.items()):
+            return False, text + "; WITH THE MEMORY BACK: " + ", ".join(f"{n} {r}" for n, r in again.items())
+        left = (
+            f"{held['free'] // 1024} KB free, longest {held['largest'] // 1024}" if held else "not measured"
+        )
+        return True, f"{left}; {text}"
+
+
+def cmd_edges(args: argparse.Namespace) -> None:
+    """Leaves the board short of memory, level by level, and checks that it refuses instead of failing."""
+    board, checks = Edges(args), Checks()
+    start = board.memory(clear=1)
+    info = {}
+    with contextlib.suppress(*NO_ANSWER, ValueError):  # without PSRAM it can be cut short already
+        _, answer = board.api.call("GET", "/api/info")
+        info = answer if isinstance(answer, dict) else {}
+    print(f"{info.get('board')}, {info.get('version')}, PSRAM {info.get('psram')} KB", flush=True)
+    results = board.normal = board.use()
+    now = board.wait(10) or start
+    enough = not args.floor or now["lowest"] >= args.floor * 1024
+    checks.check(
+        "normal",
+        enough and all(result == "ok" for result in results.values()),
+        f"lowest {now['lowest'] // 1024} KB; " + ", ".join(f"{n} {r}" for n, r in results.items()),
+    )
+    report = {"board": info.get("board"), "version": info.get("version"), "normal": now, "levels": {}}
+    for kind, levels in (EDGES_QUICK if args.quick else EDGES).items():
+        for kb in levels:
+            if now[kind] <= kb * 1024:
+                continue  # it has no more than that already
+            ok, text = board.level(kind, kb)
+            checks.check(f"{kind} {kb} KB", ok, text)
+            report["levels"][f"{kind} {kb}"] = {"ok": ok, "result": text}
+            if not ok:
+                if board.wait(60) is None:
+                    checks.check("the board answers", False)
+                    checks.finish()
+                break  # with less it would be the same
+    with contextlib.suppress(*NO_ANSWER):
+        board.api.call("POST", "/api/sd?" + query(op="delete", path=TEST_FOLDER))
+    if args.save:
+        Path(args.save).write_text(json.dumps(report, indent=1) + "\n")
+    checks.finish()
+
+
 # ---- Command line ----
 
 COMMANDS: dict[str, Callable[[argparse.Namespace], None]] = {
@@ -390,6 +584,7 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], None]] = {
     "flash": cmd_flash,
     "log": cmd_log,
     "memory": cmd_memory,
+    "edges": cmd_edges,
 }
 
 
@@ -430,6 +625,17 @@ def parse_arguments() -> argparse.Namespace:
     command.add_argument("--host", required=True, help="address of the board")
     command.add_argument("--save", help="write the numbers to this JSON file")
     command.add_argument("--baseline", help="JSON file of an earlier --save to compare with")
+    command = commands.add_parser("edges", help="short memory on purpose (tools/build_edges.sh)")
+    command.add_argument("--host", required=True, help="address of the board")
+    command.add_argument("--quick", action="store_true", help="fewer levels")
+    command.add_argument("--https", action="store_true", help="also GitHub, over the Internet")
+    command.add_argument(
+        "--ftp-password", help="of the FTP server, if it has one (without it, FTP is not used)"
+    )
+    command.add_argument("--ftp-port", type=int, default=21, help=argparse.SUPPRESS)
+    command.add_argument("--floor", type=int, default=0, help="KB of internal RAM it must never go under")
+    command.add_argument("--save", help="write the results to this JSON file")
+    command.add_argument("--settle", type=float, default=1, help=argparse.SUPPRESS)
     return parser.parse_args()
 
 

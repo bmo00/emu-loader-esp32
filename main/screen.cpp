@@ -8,6 +8,7 @@
 
 #include "driver/gpio.h"
 #include "esp_attr.h"
+#include "esp_heap_caps.h"
 #include "esp_ota_ops.h"
 #include "esp_private/esp_clk.h"
 
@@ -532,6 +533,7 @@ void Screen::smallLogo(int x, int y, RGB888 back, RGB888 name) {
 std::vector<uint8_t> Screen::bigLogo(int & w, int & h) {
   w = 222;
   h = 28;
+  if (heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < (size_t)(w * h + 2048)) return {};  // no room for it
   std::vector<uint8_t> px(w * h, 0);
   auto code = [](RGB888 c) {
     c = ink(c);
@@ -623,7 +625,7 @@ std::string Screen::keys(const char * text) {
   return keyNames(text, membrane, pad ? (padKind ? padKind : PADKIND_DB9) : PADKIND_NONE, keysOn);
 }
 
-const char * Screen::tr(Str s) { return keyed(STRINGS[s][lang]); }
+const char * Screen::tr(Str s) { return keyed(textOf(s, lang)); }
 
 // A text with the key names of the membrane or of a joystick. Most have none and are returned as
 // they are; the others are made when asked for and kept in a few slots, the oldest one reused: enough
@@ -813,7 +815,7 @@ void Screen::wifiStep(int step, StepState state) {
 }
 
 void Screen::wifiPage(bool full, bool keys) {
-  auto t = [this](NStr s) { return keyed(NSTRINGS[s][lang]); };
+  auto t = [this](NStr s) { return keyed(netTextOf(s, lang)); };
   static const NStr NAME[WifiSteps::COUNT] = { N_START_CARD, N_START_RADIO, N_START_WEB, N_START_FTP, N_START_NETWORK };
   static StepState drawn[WifiSteps::COUNT];
   const int X = 28, W = 264, TOP = 74, STEP = 22;

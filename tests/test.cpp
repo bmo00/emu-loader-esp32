@@ -332,7 +332,7 @@ static void testPasswords() {
 static void testConfig() {
   Config c;
   c.load();
-  CHECK(exists(SD_ROOT "/loader.ini") && c.created && c.videoAuto && c.verify && c.scanSeconds == 3);
+  CHECK(exists(SD_ROOT "/loader.ini") && c.created && c.videoAuto && c.verify && c.scanSeconds == 4);
   Config c2;
   c2.load();
   CHECK(!c2.created);
@@ -669,6 +669,11 @@ static void testStore() {
   CHECK(read(p) == two && read(p + ".prev") == one);
   CHECK(save(p, two) == SAVE_UNCHANGED);  // unchanged: nothing written, the previous copy stays
   CHECK(read(p + ".prev") == one);
+  // each new copy is written over the oldest one, and nothing is left of it
+  CHECK(save(p, three) == SAVE_OK && read(p) == three && read(p + ".prev") == two);
+  CHECK(save(p, one) == SAVE_OK && save(p, two) == SAVE_OK && read(p) == two && read(p + ".prev") == one);
+  CHECK(storeFind(p + ".prev", 10000, chosen, sum) == FOUND_CURRENT && exists(p + ".prev.crc"));
+  CHECK(!exists(p + ".tmp") && !exists(p + ".tmp.crc"));
 
   std::string bad = two;
   bad[5000] = 'z';
@@ -701,7 +706,32 @@ static void testStore() {
   CHECK(
       storeSave(q, 10000, [](uint32_t, uint8_t *, uint32_t) { return false; }, true, [](int) {}) == SAVE_SOURCE_ERROR);
   CHECK(read(q) == two && !exists(q + ".tmp"));
+  int reads = 0;  // nor one that fails halfway, with the oldest copy already given up
+  CHECK(storeSave(
+            q, 10000, [&reads](uint32_t, uint8_t * d, uint32_t n) { return memset(d, 'd', n) && ++reads < 5; }, true,
+            [](int) {}) == SAVE_SOURCE_ERROR);
+  CHECK(storeFind(q, 10000, chosen, sum) == FOUND_CURRENT && read(q) == two && !exists(q + ".tmp"));
   CHECK(save(SD_ROOT "/missing/x.bin", one) == SAVE_WRITE_ERROR);
+
+  // a full card: nothing is touched, unless the oldest copy leaves room for the new one
+  static uint64_t room, asked;
+  storeFits = [](uint64_t bytes) { return (asked = bytes) <= room; };
+  std::string r = SD_ROOT "/full.bin", big(20000, 'e');
+  room = 0;
+  CHECK(save(r, one) == SAVE_NO_SPACE && !exists(r) && !exists(r + ".tmp") && asked == 10000 + STORE_MARGIN);
+  room = 10000 + STORE_MARGIN;
+  CHECK(save(r, one) == SAVE_OK);
+  room = 0;
+  CHECK(save(r, two) == SAVE_NO_SPACE && read(r) == one && !exists(r + ".prev"));
+  CHECK(save(r, one) == SAVE_UNCHANGED);
+  room = 10000 + STORE_MARGIN;
+  CHECK(save(r, two) == SAVE_OK);
+  room = 0;
+  CHECK(save(r, three) == SAVE_OK && read(r) == three && read(r + ".prev") == two);
+  CHECK(save(r, big) == SAVE_NO_SPACE && read(r) == three && read(r + ".prev") == two && exists(r + ".prev.crc"));
+  CHECK(asked == 10000 + STORE_MARGIN);
+  CHECK(save(r, two, false) == SAVE_NO_SPACE && read(r) == three);
+  storeFits = nullptr;
 }
 
 static void testSpaceMark() {
@@ -1409,6 +1439,13 @@ static void testCardFile() {
   CHECK(f.read(100, &got[0], 50) && data.compare(100, 50, got, 0, 50) == 0);  // back
   CHECK(f.size() == 10000 && f.read(150, &got[0], 50) && data.compare(150, 50, got, 0, 50) == 0);
   CHECK(!f.open(SD_ROOT "/nothing.bin") && !f.isOpen() && f.size() == -1 && f.readSome(0, &got[0], 1) == -1);
+  // written over the longer file that was there
+  CardWriter w(path);
+  CHECK(w.isOpen() && w.write(data.data(), 4096) && w.write(data.data() + 4096, 904));
+  CHECK(w.close() && w.close() && read(path) == data.substr(0, 5000));
+  CHECK(!w.write(data.data(), 1) && !w.close());
+  CardWriter none(SD_ROOT "/nothing/file.bin");
+  CHECK(!none.isOpen() && !none.write(data.data(), 1) && !none.close());
   remove(path.c_str());
 }
 
@@ -1491,6 +1528,8 @@ static void testSdExplorer() {
   CHECK(sdPath(".p/x.tzx", true) == S + "/.p/x.tzx");  // hidden folders of the emulators are fine
   CHECK(sdPath(".loader/firmwares/espectrum/a.bin", false) == S + "/.loader/firmwares/espectrum/a.bin");
   CHECK(sdPath(".loader/x", true).empty() && sdPath(".LOADER", true).empty());  // the files of the loader: read only
+  // FAT drops the dots a name ends with: these would be /.loader itself
+  CHECK(sdPath(".loader.", true).empty() && sdPath(".loader./x", true).empty() && sdPath("a/b.", true).empty());
   CHECK(sdPath("../x", false).empty() && sdPath("a/../b", false).empty() && sdPath("a//b", false).empty());
   CHECK(sdPath("a/b:c", true).empty() && sdPath("a/x" UPLOAD_SUFFIX, true).empty() && sdPath("a/b ", true).empty());
   CHECK(sdPath("1/2/3/4/5/6/7/8/9/10", true) == S + "/1/2/3/4/5/6/7/8/9/10" &&
@@ -2043,7 +2082,7 @@ static void testTextWidths() {
     for (int k = 0; k < 2 * PADKIND_COUNT; ++k) {
       PadKind pad = (PadKind)(k / 2);
       std::vector<KeyCell> rows[] = { menuKeys(l, k & 1, pad),
-                                      keysOf(keyNames(NSTRINGS[N_HELP][l], k & 1, pad, PADSCREEN_WIFI)) };
+                                      keysOf(keyNames(netTextOf(N_HELP, l), k & 1, pad, PADSCREEN_WIFI)) };
       for (auto & row : rows) {
         int width = placeKeys(row) + KEYS_GAP * ((int)row.size() - 1);
         if (width <= KEYS_ROOM) continue;
@@ -2052,83 +2091,83 @@ static void testTextWidths() {
       }
     }
     // big font (8 pixels, 40 characters): titles and the countdown in place of the subtitle
-    for (Str s : { S_SELECT, S_OPTIONS, S_KEYS, S_VIDEO_TITLE }) fits("title", l, STRINGS[s][l], 40);
-    fits("countdown", l, fill(STRINGS[S_AUTOBOOT][l], "30"), 40);
+    for (Str s : { S_SELECT, S_OPTIONS, S_KEYS, S_VIDEO_TITLE }) fits("title", l, textOf(s, l), 40);
+    fits("countdown", l, fill(textOf(S_AUTOBOOT, l), "30"), 40);
     // menu without emulator images: centred where the cards go (320 pixels)
-    fits("no images", l, STRINGS[S_NO_BIN][l], 38);
-    fits("no images hint", l, STRINGS[S_NO_BIN_HINT][l], 52);
+    fits("no images", l, textOf(S_NO_BIN, l), 38);
+    fits("no images hint", l, textOf(S_NO_BIN_HINT, l), 52);
     // options, from x 106: checkboxes, their text from x 122 to 318; values, right-aligned at 312 (the
     // longest one of the row, "< ... >" while the picture moves), with a space before
     // the integrations scroll, with a bar at the right: up to x 304
     for (Str s : { S_SHORT_SYNC, S_SHORT_AUDIO_ON, S_SHORT_JOYSYNC, S_BT_SHARE, S_SHORT_BOARD_SYNC, S_SHORT_STARTMSG,
                    S_SHORT_RSTOFF })
-      fits("integration", l, STRINGS[s][l], (304 - 122) / 6);
-    fits("integration", l, std::string(STRINGS[S_SHORT_AUDIO_IN][l]) + " GPIO 34", (302 - 106) / 6);
+      fits("integration", l, textOf(s, l), (304 - 122) / 6);
+    fits("integration", l, std::string(textOf(S_SHORT_AUDIO_IN, l)) + " GPIO 34", (302 - 106) / 6);
     for (Str s : { S_SEC_VIDEO, S_GROUP_AUDIO, S_GROUP_PADS, S_GROUP_BOARD, S_GROUP_ROMS })
-      fits("group", l, STRINGS[s][l], 28);
+      fits("group", l, textOf(s, l), 28);
     for (Str s : { S_SHORT_LOG, S_SHORT_CSYNC, S_SHORT_VERIFY, S_SHORT_FTP, S_SHORT_LOADER_OFFER, S_SHORT_UPDATE_CHECK,
                    S_SHORT_DB_UPDATE, S_SHORT_PRERELEASES })
-      fits("option", l, STRINGS[s][l], (318 - 122) / 6);
-    std::string off = STRINGS[S_OFF][l];
+      fits("option", l, textOf(s, l), (318 - 122) / 6);
+    std::string off = textOf(S_OFF, l);
     struct {
       Str label;
       std::string value;
     } rows[] = { { S_OPT_AUTOBOOT, textChars(off) > 4 ? off : std::string("30 s") },
-                 { S_OPT_SAVER, fill(STRINGS[S_MINUTES][l], "60") },
+                 { S_OPT_SAVER, fill(textOf(S_MINUTES, l), "60") },
                  { S_SHORT_SCAN, "10 s" },
                  { S_SHORT_CENTER_X, "< -16 >" },
                  { S_SHORT_CENTER_Y, "< -16 >" } };
     for (auto const & r : rows)
-      fits("option with value", l, std::string(STRINGS[r.label][l]) + " " + r.value, (312 - 106) / 6);
+      fits("option with value", l, std::string(textOf(r.label, l)) + " " + r.value, (312 - 106) / 6);
     for (int f = 0; f < FILTER_COUNT; ++f)
-      fits("option with value", l, std::string(STRINGS[S_OPT_VERSIONS][l]) + " " + filterName(l, f), (312 - 106) / 6);
+      fits("option with value", l, std::string(textOf(S_OPT_VERSIONS, l)) + " " + filterName(l, f), (312 - 106) / 6);
     for (auto const & v : VIDEO_INFO)
-      fits("option with value", l, std::string(STRINGS[S_H_VIDEO][l]) + " " + v.name, (312 - 106) / 6);
-    for (Str s : { S_H_INFO, S_H_CREDITS, S_H_SLOTS }) fits("option", l, STRINGS[s][l], (300 - 106) / 6);
-    fits("option", l, STRINGS[S_H_STATS][l], (318 - 122) / 6);
+      fits("option with value", l, std::string(textOf(S_H_VIDEO, l)) + " " + v.name, (312 - 106) / 6);
+    for (Str s : { S_H_INFO, S_H_CREDITS, S_H_SLOTS }) fits("option", l, textOf(s, l), (300 - 106) / 6);
+    fits("option", l, textOf(S_H_STATS, l), (318 - 122) / 6);
     for (int m = S_MENU_LIST; m <= S_MENU_MINIMAL; ++m)
-      fits("option with value", l, std::string(STRINGS[S_OPT_MENU][l]) + " " + STRINGS[m][l], (312 - 106) / 6);
+      fits("option with value", l, std::string(textOf(S_OPT_MENU, l)) + " " + textOf((Str)m, l), (312 - 106) / 6);
     // help (F1): from x 96; rows with a joystick button stop at its column (x 280)
-    fits("help row", l, std::string(STRINGS[S_H_ROMS][l]) + " (ESPectrum)", (318 - 118) / 6);
+    fits("help row", l, std::string(textOf(S_H_ROMS, l)) + " (ESPectrum)", (318 - 118) / 6);
     // the information screen (I): panels of 24 letters, a label and its value
-    fits("help row", l, STRINGS[S_H_INFO][l], 29);
-    fits("information", l, STRINGS[S_I_WIFI_ONLY][l], 24);
-    fits("information", l, "DB9 1 " + std::string(STRINGS[S_I_PRESS][l]), 24);
-    fits("information", l, std::string(STRINGS[S_I_USED][l]) + " 14.9 GB (30%)", 24);
-    fits("information", l, std::string(STRINGS[S_I_SIZE][l]) + " 119.2 GB (128 GB)", 24);
-    fits("information", l, std::string(STRINGS[S_I_EMULATORS][l]) + " 26 (103 ver.)", 24);
-    fits("information", l, std::string(STRINGS[S_I_KEYBOARD][l]) + " ZX (MCP23017)", 24);
-    fits("information", l, std::string(STRINGS[S_I_VIDEO][l]) + " VGA 384x288 60Hz", 24);
+    fits("help row", l, textOf(S_H_INFO, l), 29);
+    fits("information", l, textOf(S_I_WIFI_ONLY, l), 24);
+    fits("information", l, "DB9 1 " + std::string(textOf(S_I_PRESS, l)), 24);
+    fits("information", l, std::string(textOf(S_I_USED, l)) + " 14.9 GB (30%)", 24);
+    fits("information", l, std::string(textOf(S_I_SIZE, l)) + " 119.2 GB (128 GB)", 24);
+    fits("information", l, std::string(textOf(S_I_EMULATORS, l)) + " 26 (103 ver.)", 24);
+    fits("information", l, std::string(textOf(S_I_KEYBOARD, l)) + " ZX (MCP23017)", 24);
+    fits("information", l, std::string(textOf(S_I_VIDEO, l)) + " VGA 384x288 60Hz", 24);
     // the custom ROMs
-    fits("title", l, std::string(STRINGS[S_H_ROMS][l]) + ": 128K", 29);
-    fits("option", l, STRINGS[S_H_ROMS][l], (300 - 106) / 6);
-    fits("custom ROMs", l, STRINGS[S_ROM_NOTE][l], 5 * 46 - 40);
-    fits("question", l, STRINGS[S_ROM_Q_REMOVE][l], 33);
-    fits("title", l, STRINGS[S_ROM_JOIN][l], 33);
-    fits("no ROMs", l, STRINGS[S_ROM_EMPTY][l], 48);
+    fits("title", l, std::string(textOf(S_H_ROMS, l)) + ": 128K", 29);
+    fits("option", l, textOf(S_H_ROMS, l), (300 - 106) / 6);
+    fits("custom ROMs", l, textOf(S_ROM_NOTE, l), 5 * 46 - 40);
+    fits("question", l, textOf(S_ROM_Q_REMOVE, l), 33);
+    fits("title", l, textOf(S_ROM_JOIN, l), 33);
+    fits("no ROMs", l, textOf(S_ROM_EMPTY, l), 48);
     for (Str s : { S_ROM_SIZE_16, S_ROM_SIZE_32, S_ROM_LEFT, S_ROM_NO_BASIC })
-      fits("notice", l, STRINGS[s][l], 2 * 44 - 10);
+      fits("notice", l, textOf(s, l), 2 * 44 - 10);
     for (int r = 0; r < 13; ++r) {
       bool button = r == 0 || r == 1 || r == 4 || r == 9 || r == 11;
-      fits("help row", l, STRINGS[S_H_EMULATOR + r][l], button ? (280 - 96) / 6 : (318 - 96) / 6);
+      fits("help row", l, textOf((Str)(S_H_EMULATOR + r), l), button ? (280 - 96) / 6 : (318 - 96) / 6);
     }
     for (int r = 0; r < 4; ++r)
-      fits("help row of the list", l, STRINGS[S_HL_COLUMN + r][l], r < 2 ? 23 : (318 - 118) / 6);
+      fits("help row of the list", l, textOf((Str)(S_HL_COLUMN + r), l), r < 2 ? 23 : (318 - 118) / 6);
     // Bluetooth screen: rows from x 44 to 300, a pad with its name (24) and its state at the right
-    fits("title", l, STRINGS[S_H_BLUETOOTH][l], 40);
-    fits("title", l, STRINGS[S_FIRST_LANG_TITLE][l], 40);
-    fits("first language help", l, STRINGS[S_FIRST_LANG_HELP][l], 53);
-    fits("first language time", l, fill(STRINGS[S_FIRST_LANG_LEFT][l], "10"), 46);
+    fits("title", l, textOf(S_H_BLUETOOTH, l), 40);
+    fits("title", l, textOf(S_FIRST_LANG_TITLE, l), 40);
+    fits("first language help", l, textOf(S_FIRST_LANG_HELP, l), 53);
+    fits("first language time", l, fill(textOf(S_FIRST_LANG_LEFT, l), "10"), 46);
     for (Str s :
          { S_SEC_GENERAL, S_SEC_VIDEO, S_SEC_INTEGRATIONS, S_SEC_UPDATES, S_SEC_BLUETOOTH, S_SEC_FTP, S_SEC_SYSTEM })
-      fits("section", l, STRINGS[s][l], 15);
-    fits("option", l, STRINGS[S_H_BLUETOOTH][l], (288 - 26) / 6);
+      fits("section", l, textOf(s, l), 15);
+    fits("option", l, textOf(S_H_BLUETOOTH, l), (288 - 26) / 6);
     // the options of the FTP server: the label and its value, from x 106 to 312
     for (Str s : { S_FTP_WITH_USER, S_FTP_ANONYMOUS })
-      fits("FTP access", l, std::string(STRINGS[S_FTP_ACCESS][l]) + " " + STRINGS[s][l], (312 - 106) / 6);
-    fits("FTP user", l, std::string(STRINGS[S_FTP_USER][l]) + " " + std::string(18, 'x'), (312 - 106) / 6);
-    fits("FTP user", l, std::string(STRINGS[S_FTP_USER][l]) + " " + STRINGS[S_FTP_ANY][l], (312 - 106) / 6);
-    fits("FTP password", l, std::string(STRINGS[S_FTP_PASSWORD][l]) + " " + STRINGS[S_FTP_NONE][l], (312 - 106) / 6);
+      fits("FTP access", l, std::string(textOf(S_FTP_ACCESS, l)) + " " + textOf(s, l), (312 - 106) / 6);
+    fits("FTP user", l, std::string(textOf(S_FTP_USER, l)) + " " + std::string(18, 'x'), (312 - 106) / 6);
+    fits("FTP user", l, std::string(textOf(S_FTP_USER, l)) + " " + textOf(S_FTP_ANY, l), (312 - 106) / 6);
+    fits("FTP password", l, std::string(textOf(S_FTP_PASSWORD, l)) + " " + textOf(S_FTP_NONE, l), (312 - 106) / 6);
     // what each option does: up to four lines of 34, cut between words
     for (Str s : { S_HELP_LANGUAGE,    S_HELP_AUTOBOOT,     S_HELP_LOG,          S_HELP_HELP_LINK,    S_HELP_THEME,
                    S_HELP_MENU,        S_HELP_SAVER,        S_HELP_SCAN,         S_HELP_SYNC,         S_HELP_CSYNC,
@@ -2138,7 +2177,7 @@ static void testTextWidths() {
                    S_HELP_PRERELEASES, S_HELP_BT_ON,        S_HELP_BT_SHARE,     S_HELP_INTEGRATIONS, S_HELP_AUDIO_IN,
                    S_HELP_AUDIO_ON,    S_HELP_VERSIONS,     S_HELP_VIDEO_MODE,   S_HELP_INFO,         S_HELP_STATS,
                    S_HELP_CREDITS,     S_HELP_SLOTS }) {
-      std::string all = latin1(STRINGS[s][l]);
+      std::string all = latin1(textOf(s, l));
       int lines = 0;
       for (; !all.empty(); ++lines) {
         size_t n = all.size() <= 34 ? all.size() : all.rfind(' ', 34);
@@ -2148,19 +2187,18 @@ static void testTextWidths() {
       }
       CHECK(lines <= 4);
     }
-    for (Str s : { S_FTP_USER_PROMPT, S_FTP_PASS_PROMPT }) fits("title", l, STRINGS[s][l], 20);
-    fits("state of FTP", l, NSTRINGS[N_FTP_CLIENT][l], 29);
-    fits("bluetooth row", l, std::string(STRINGS[S_BT_PAIR][l]) + " 60 s", (300 - 44) / 6);
-    fits("bluetooth row", l, STRINGS[S_BT_NONE][l], (300 - 44) / 6);
-    fits("bluetooth pad", l, std::string(STRINGS[S_BT_CONNECTED][l]) + " (2)",
+    for (Str s : { S_FTP_USER_PROMPT, S_FTP_PASS_PROMPT }) fits("title", l, textOf(s, l), 20);
+    fits("state of FTP", l, netTextOf(N_FTP_CLIENT, l), 29);
+    fits("bluetooth row", l, std::string(textOf(S_BT_PAIR, l)) + " 60 s", (300 - 44) / 6);
+    fits("bluetooth row", l, textOf(S_BT_NONE, l), (300 - 44) / 6);
+    fits("bluetooth pad", l, std::string(textOf(S_BT_CONNECTED, l)) + " (2)",
          (300 - 16 - 44) / 6 - 24 - 1);  // and its battery
-    fits("bluetooth pad", l, STRINGS[S_BT_NOT_CONNECTED][l], (300 - 44) / 6 - 24 - 1);
-    fits("bluetooth heading", l, STRINGS[S_BT_PAIRED][l], 48);
-    for (Str s : { S_BT_PAIR_HINT, S_BT_FAILED, S_BT_STARTING, S_BT_OFF })
-      fits("bluetooth state", l, STRINGS[s][l], 53);
-    fits("question", l, STRINGS[S_BT_Q_FORGET][l], 33);
+    fits("bluetooth pad", l, textOf(S_BT_NOT_CONNECTED, l), (300 - 44) / 6 - 24 - 1);
+    fits("bluetooth heading", l, textOf(S_BT_PAIRED, l), 48);
+    for (Str s : { S_BT_PAIR_HINT, S_BT_FAILED, S_BT_STARTING, S_BT_OFF }) fits("bluetooth state", l, textOf(s, l), 53);
+    fits("question", l, textOf(S_BT_Q_FORGET, l), 33);
     for (Str s : { S_Q_FORCE, S_BT_Q_RESTART, S_FTP_Q_ANON })
-      fits("question over two lines", l, STRINGS[s][l], 2 * 44 - 10);
+      fits("question over two lines", l, textOf(s, l), 2 * 44 - 10);
     // lines of help at the bottom, small font across the screen, with every device: keyboard, membrane,
     // DB9 joystick, Bluetooth pad (with or without the membrane); each text on its screen
     for (int k = 0; k < 6; ++k) {
@@ -2169,38 +2207,38 @@ static void testTextWidths() {
       auto named = [&](const char * text, PadScreen screen) { return keyNames(text, membrane, pad, screen); };
       for (Str s : { S_OPT_HELP, S_OPT_MOVE_HELP, S_VIDEO_HELP, S_VIDEO_BOOTKEYS, S_H_CLOSE, S_BT_HELP,
                      S_BT_HELP_FORGET, S_ROM_HELP, S_ROM_PICK_HELP })
-        fits("help line", l, named(STRINGS[s][l], PADSCREEN_OTHER), 53);
-      fits("menu hint", l, named(STRINGS[S_NO_BIN_HINT][l], PADSCREEN_MENU), 53);
+        fits("help line", l, named(textOf(s, l), PADSCREEN_OTHER), 53);
+      fits("menu hint", l, named(textOf(S_NO_BIN_HINT, l), PADSCREEN_MENU), 53);
       for (NStr s : { N_LIST_HELP, N_VERSIONS_HELP, N_INPUT_HELP, N_OSK_HELP })
-        fits("network help line", l, named(NSTRINGS[s][l], PADSCREEN_OTHER), 53);
+        fits("network help line", l, named(netTextOf(s, l), PADSCREEN_OTHER), 53);
       if (pad != PADKIND_BLUETOOTH) {  // the WiFi mode has no Bluetooth: a keyboard or a DB9 joystick
-        fits("network help line", l, named(NSTRINGS[N_HELP][l], PADSCREEN_WIFI), 53);
+        fits("network help line", l, named(netTextOf(N_HELP, l), PADSCREEN_WIFI), 53);
         {
-          std::string line = named(NSTRINGS[N_FOUND_NEW][l], PADSCREEN_WIFI);
+          std::string line = named(netTextOf(N_FOUND_NEW, l), PADSCREEN_WIFI);
           line.replace(line.find("%d"), 2, "12");
           fits("versions line", l, line, 53);
         }
       }
-      fits("yes / no", l, named(STRINGS[S_YES_NO][l], PADSCREEN_OTHER), 40);
+      fits("yes / no", l, named(textOf(S_YES_NO, l), PADSCREEN_OTHER), 40);
       // the video mode: START sets it in the emulators too, from x 48
-      fits("video sync", l, (pad ? std::string("START") : "") + (STRINGS[S_VIDEO_SYNC][l] + (pad ? 1 : 0)),
+      fits("video sync", l, (pad ? std::string("START") : "") + (textOf(S_VIDEO_SYNC, l) + (pad ? 1 : 0)),
            (320 - 48) / 6);
     }
     // steps of the search for versions (network app): title 13, state 19 characters (8 pixels)
-    fits("search step", l, NSTRINGS[N_SCAN_CLOCK][l], 13);
-    fits("search line", l, NSTRINGS[N_SCAN_CLOCK_LONG][l], 53);
-    fits("start-up step", l, STRINGS[S_STEP_FINGERPRINTS][l], 53);
-    fits("notice of a new loader", l, NSTRINGS[N_LOADER_NEW][l], 48);
-    for (NStr s : { N_LOADER_ASK, N_FIRST_ASK }) fits("question keys", l, NSTRINGS[s][l], 53);
-    for (NStr s : { N_FIT_UNKNOWN, N_FIT_NO }) fits("version label", l, NSTRINGS[s][l], 15);
+    fits("search step", l, netTextOf(N_SCAN_CLOCK, l), 13);
+    fits("search line", l, netTextOf(N_SCAN_CLOCK_LONG, l), 53);
+    fits("start-up step", l, textOf(S_STEP_FINGERPRINTS, l), 53);
+    fits("notice of a new loader", l, netTextOf(N_LOADER_NEW, l), 48);
+    for (NStr s : { N_LOADER_ASK, N_FIRST_ASK }) fits("question keys", l, netTextOf(s, l), 53);
+    for (NStr s : { N_FIT_UNKNOWN, N_FIT_NO }) fits("version label", l, netTextOf(s, l), 15);
     for (NStr s : { N_FIT_WHY_UNKNOWN, N_FIT_WHY_PSRAM, N_FIT_WHY_KEYBOARD, N_FIT_WHY_LAYOUT, N_FIT_ASK, N_FIT_KEYS })
-      fits("version warning", l, NSTRINGS[s][l], 48);
+      fits("version warning", l, netTextOf(s, l), 48);
     for (NStr s : { N_FIT_WHY_UNKNOWN2, N_FIT_WHY_PSRAM2, N_FIT_WHY_KEYBOARD2, N_FIT_WHY_LAYOUT2 })
-      fits("version warning, second line", l, NSTRINGS[s][l], 50);
-    for (NStr s : { N_SCAN_WAITING, N_SCAN_CONNECTING, N_SCAN_ERROR }) fits("search state", l, NSTRINGS[s][l], 19);
-    fits("search state", l, fill(NSTRINGS[N_SCAN_RECEIVING][l], "1023 KB"), 19);
+      fits("version warning, second line", l, netTextOf(s, l), 50);
+    for (NStr s : { N_SCAN_WAITING, N_SCAN_CONNECTING, N_SCAN_ERROR }) fits("search state", l, netTextOf(s, l), 19);
+    fits("search state", l, fill(netTextOf(N_SCAN_RECEIVING, l), "1023 KB"), 19);
     char found[64];
-    snprintf(found, sizeof(found), NSTRINGS[N_SCAN_FOUND][l], 99, 99);
+    snprintf(found, sizeof(found), netTextOf(N_SCAN_FOUND, l), 99, 99);
     fits("search state", l, found, 19);
   }
   CHECK(bad == 0);

@@ -18,6 +18,7 @@
 #include "fatfree.h"
 #include "logger.h"
 #include "netmem.h"
+#include "store.h"
 
 // SD pins: MISO depends on the board
 static const gpio_num_t MISO_PINS[] = { GPIO_NUM_2, GPIO_NUM_35 };
@@ -79,6 +80,7 @@ static void placeAgain() {
 bool sdMount(int kHz) {
   if (card) return true;
   SmallInternal hold;  // the driver of the SPI bus
+  storeFits = sdFits;  // the copies ask before they are written
   host.slot = HSPI_HOST;
   host.max_freq_khz = kHz;
   bool ok = false;

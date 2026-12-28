@@ -2,21 +2,28 @@
 
 What is checked: the release notes and their date, the plan of CI (which parts a change asks for and
 what it does to the releases), the size table and its limits, and that the files generated from
-others (the fingerprint table, the default loader.ini) are the ones the tools write now.
+others (the fingerprint table, the default loader.ini) are the ones the tools write now, and that the
+test of a board short of memory tells a refusal from a failure (with a board made here).
 """
 
+import contextlib
 import hashlib
+import http.server
+import io
 import json
 import sys
 import tempfile
+import threading
 import unittest
+import urllib.parse
 from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
-import check_sizes  # noqa: E402  (tools/ is not a package)
+import board_test  # noqa: E402  (tools/ is not a package)
+import check_sizes  # noqa: E402
 import ci_plan  # noqa: E402
 import make_db  # noqa: E402
 import make_ini  # noqa: E402
@@ -294,6 +301,125 @@ class Generated(unittest.TestCase):
         for text in ("let a = `x", "<pre>", "<textarea id=a>"):
             with self.assertRaises(SystemExit):
                 make_page.smaller(text)
+
+
+class FakeBoard(http.server.BaseHTTPRequestHandler):
+    """The part of the web API that board_test.py edges uses. crash: KB free under which it restarts."""
+
+    crash = 0
+    corrupt = 0
+    boot = 1
+    free = 60
+    file = b""
+
+    def log_message(self, *_: object) -> None:
+        """Nothing on the screen."""
+
+    def answer(self, data: object, status: int = 200) -> None:
+        """Sends JSON, or bytes as they are."""
+        body = data if isinstance(data, bytes) else json.dumps(data).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "text/plain" if isinstance(data, bytes) else "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self) -> None:
+        """Memory, settings, the page and the file."""
+        board = type(self)
+        url = urllib.parse.urlsplit(self.path)
+        asked = dict(urllib.parse.parse_qsl(url.query))
+        if url.path == "/api/memtest":
+            kb = board.free * 1024
+            self.answer(
+                {
+                    "boot": board.boot,
+                    "reset": 4,
+                    "free": kb,
+                    "largest": kb,
+                    "lowest": kb,
+                    "psram": 0,
+                    "held": 0,
+                }
+            )
+            if "clear" in asked:
+                board.free = 60
+            elif "free" in asked:
+                board.free = int(asked["free"])
+        elif url.path == "/api/settings":
+            self.answer({"ftp": 0})
+        elif asked.get("op") == "get":
+            self.answer(
+                board.file[:-1] + bytes([board.file[-1] ^ 1]) if board.free <= board.corrupt else board.file
+            )
+        else:
+            self.answer({"version": "1", "board": "fake", "psram": 0})
+
+    def do_POST(self) -> None:
+        """The card. Short of memory it refuses, or restarts."""
+        board = type(self)
+        data = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if board.free <= board.crash:
+            board.boot += 1
+            board.free = 60
+            self.close_connection = True
+            return
+        if "op=upload" in self.path:
+            if board.free <= 10 and not board.corrupt:
+                self.answer({"error": "memory"}, 500)
+                return
+            board.file = data
+        self.answer({})
+
+
+class BoardEdges(unittest.TestCase):
+    """board_test.py edges against a board that refuses, restarts or gives other bytes."""
+
+    def run_edges(self, **board: int) -> tuple[int, str]:
+        """Returns the exit code and the output."""
+        handler = type("Board", (FakeBoard,), board)
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        output = io.StringIO()
+        arguments = [
+            "board_test.py",
+            "edges",
+            "--host",
+            f"127.0.0.1:{server.server_port}",
+            "--settle",
+            "0.01",
+        ]
+        with (
+            mock.patch.object(sys, "argv", arguments),
+            contextlib.redirect_stdout(output),
+            self.assertRaises(SystemExit) as end,
+        ):
+            board_test.main()
+        server.shutdown()
+        server.server_close()
+        return end.exception.code, output.getvalue()
+
+    def test_refuses(self) -> None:
+        """Refusing what does not fit is right."""
+        code, output = self.run_edges()
+        self.assertEqual(code, 0, output)
+        self.assertIn("ok   free 6 KB", output)
+        self.assertIn("card refused (500 memory)", output)
+
+    def test_restarts(self) -> None:
+        """A restart fails, and lower levels are not tried."""
+        code, output = self.run_edges(crash=15)
+        self.assertEqual(code, 1, output)
+        self.assertIn("ok   free 20 KB", output)
+        self.assertIn("FAIL free 15 KB: RESTARTED", output)
+        self.assertNotIn("free 10 KB", output)
+
+    def test_other_bytes(self) -> None:
+        """A file that comes back different fails."""
+        code, output = self.run_edges(corrupt=20)
+        self.assertEqual(code, 1, output)
+        self.assertIn("FAIL free 20 KB", output)
+        self.assertIn("OTHER BYTES", output)
 
 
 if __name__ == "__main__":

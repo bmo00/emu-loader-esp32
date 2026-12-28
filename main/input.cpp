@@ -10,11 +10,13 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "soc/rtc_cntl_reg.h"
+#include "soc/rtc_io_periph.h"
 
 #include "capture.h"
 #include "esp32/ulp.h"
 #include "hid.h"
 #include "logger.h"
+#include "ulppin.h"
 
 static fabgl::Keyboard * port0 = nullptr;  // port 0: its queue is the one the screens read
 static std::atomic<int> seen(0);
@@ -38,6 +40,7 @@ static std::atomic<bool> watching(false);
 static bool startingKey(int p, fabgl::Keyboard * dev, fabgl::VirtualKey vk);
 static bool port0Answered = false, port0Checked = false;
 static bool port1Free = false, port1Started = false;
+static bool port1OnGpio2 = false;  // RobGo-RG+
 // The screen shown, for what the buttons do (pad.h), and what sent the last button
 static std::atomic<int> padScreen(PADSCREEN_OTHER), padKind(PADKIND_NONE);
 
@@ -478,8 +481,26 @@ bool inputPortKeyboard(int port) {
   return portKind[0] == 0 || (portKind[0] == -2 && keyboard && !port1Keyboard);
 }
 
-void inputStartPort1() {
+// The test of the RobGo-RG+ (classifyBoard) takes GPIO 27 out of the PS/2 coprocessor: it goes back to it. On that
+// board the clock is on GPIO 2, and GPIO 26 is audio.
+static void port1Pins(Board board) {
+  if (board == BOARD_ROBGO_RG_PLUS) {
+    int from = rtc_io_number_get(GPIO_NUM_26), to = rtc_io_number_get(GPIO_NUM_2);
+    rtc_gpio_init(GPIO_NUM_2);
+    int changed = ulpMovePin(RTC_SLOW_MEM, CONFIG_ESP32_ULP_COPROC_RESERVE_MEM / 4,
+                             { from, rtc_io_desc[from].reg, rtc_io_desc[from].ie },
+                             { to, rtc_io_desc[to].reg, rtc_io_desc[to].ie });
+    rtc_gpio_deinit(GPIO_NUM_26);
+    port1OnGpio2 = true;
+    LOG("second PS/2 port on GPIO 2 and 27 (%d instructions)", changed);
+  }
+  rtc_gpio_init(GPIO_NUM_27);
+  fabgl::PS2Controller::enableRX(1);  // the coprocessor sets both pins as inputs
+}
+
+void inputStartPort1(BoardInfo const & board) {
   if (!port1Free || port1Started) return;
+  if (board.board == BOARD_ROBGO_RG_PLUS || board.board == BOARD_OLIMEX) port1Pins(board.board);
   port1Started = true;
   xTaskCreate(port1Task, "port1", 3072, new fabgl::Keyboard, 5, nullptr);
 }
@@ -493,6 +514,7 @@ void inputStop() {
   for (int i = 0; i < CONFIG_ESP32_ULP_COPROC_RESERVE_MEM / 4; ++i) RTC_SLOW_MEM[i] = ULP_HALT;
   for (gpio_num_t pin : { GPIO_NUM_33, GPIO_NUM_32, GPIO_NUM_26, GPIO_NUM_27 })
     if (rtc_gpio_is_valid_gpio(pin)) rtc_gpio_deinit(pin);
+  if (port1OnGpio2) rtc_gpio_deinit(GPIO_NUM_2);
 }
 
 int inputPadPorts() { return padPorts; }

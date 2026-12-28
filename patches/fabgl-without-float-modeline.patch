@@ -1,0 +1,84 @@
+The clock of a modeline and its numbers are read by hand: sscanf with %g was the only use of the floating
+point reader of the C library, which the loader now leaves out (main/smallc.c, 17 KB of flash). The clock
+is the same float as before: its digits divided by a power of ten, both exact.
+
+diff --git a/src/dispdrivers/vgabasecontroller.cpp b/src/dispdrivers/vgabasecontroller.cpp
+index 269b8cdf..f21f5c9c 100644
+--- a/src/dispdrivers/vgabasecontroller.cpp
++++ b/src/dispdrivers/vgabasecontroller.cpp
+@@ -237,16 +237,72 @@ bool VGABaseController::setDMABuffersCount(int buffersCount)
+ 
+ // modeline syntax:
+ //   "label" clock_mhz hdisp hsyncstart hsyncend htotal vdisp vsyncstart vsyncend vtotal [(+HSync | -HSync) (+VSync | -VSync)] [DoubleScan | QuadScan] [FrontPorchBegins | SyncBegins | BackPorchBegins | VisibleBegins] [MultiScanBlank]
++// The numbers of a modeline, read by hand: sscanf with %g brings the floating point reader of the C library
++// (17 KB of flash). A number without sign, after the spaces before it; false if there is none.
++static bool modelineInt(char const * & p, int * value)
++{
++  while (*p == ' ')
++    ++p;
++  if (*p < '0' || *p > '9')
++    return false;
++  int v = 0;
++  while (*p >= '0' && *p <= '9')
++    v = v * 10 + (*p++ - '0');
++  *value = v;
++  return true;
++}
++
++
+ bool VGABaseController::convertModelineToTimings(char const * modeline, VGATimings * timings)
+ {
+-  float freq;
++  float freq = 0;
+   int hdisp, hsyncstart, hsyncend, htotal, vdisp, vsyncstart, vsyncend, vtotal;
+   char HSyncPol = 0, VSyncPol = 0;
+   int pos = 0;
+ 
+-  int count = sscanf(modeline, "\"%[^\"]\" %g %d %d %d %d %d %d %d %d %n", timings->label, &freq, &hdisp, &hsyncstart, &hsyncend, &htotal, &vdisp, &vsyncstart, &vsyncend, &vtotal, &pos);
++  // "label"
++  char const * p = modeline;
++  bool ok = *p++ == '"' && *p != '"';
++  size_t labelLen = 0;
++  while (ok && *p && *p != '"') {
++    if (labelLen < sizeof(timings->label) - 1)
++      timings->label[labelLen++] = *p;
++    ++p;
++  }
++  ok = ok && *p++ == '"';
++  // clock_mhz: its digits as a whole number and the power of ten they are divided by. Both are exact as float, and
++  // so their division is the float nearest to the number written, the same one %g gave
++  if (ok) {
++    timings->label[labelLen] = 0;
++    while (*p == ' ')
++      ++p;
++    uint32_t digits = 0, scale = 1;
++    int count = 0;
++    bool fraction = false;
++    for (; (*p >= '0' && *p <= '9') || (*p == '.' && !fraction); ++p) {
++      if (*p == '.') {
++        fraction = true;
++      } else if (count < 7) {
++        digits = digits * 10 + (*p - '0');
++        if (fraction)
++          scale *= 10;
++        ++count;
++      } else if (!fraction) {
++        ok = false;  // more digits than a float holds: no clock is written so
++      }
++    }
++    ok = ok && count > 0;
++    freq = (float) digits / (float) scale;
++  }
++  ok = ok && modelineInt(p, &hdisp) && modelineInt(p, &hsyncstart) && modelineInt(p, &hsyncend) && modelineInt(p, &htotal) &&
++             modelineInt(p, &vdisp) && modelineInt(p, &vsyncstart) && modelineInt(p, &vsyncend) && modelineInt(p, &vtotal);
++  if (ok) {
++    while (*p == ' ')
++      ++p;
++    pos = p - modeline;
++  }
+ 
+-  if (count == 10 && pos > 0) {
++  if (ok && pos > 0) {
+ 
+     timings->frequency      = freq * 1000000;
+     timings->HVisibleArea   = hdisp;

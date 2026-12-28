@@ -24,12 +24,15 @@ const EMU = ['espectrum', 'cpcesp', 'mspx'];
 const files = new Map([
   [
     'espectrum/Stable/ESPectrum.1.4.11.bin',
-    [1572864, 1735000000, { v: '1.4.11', stage: 4, check: 3, origin: 1, loaded: true }],
+    [1572864, 1735000000, { v: '1.4.11', stage: 4, check: 3, origin: 1, loaded: true, fit: 0 }],
   ],
-  ['espectrum/Betas/ESPectrum.1.5.rc6.bin', [1616000, 1764000000, { v: '1.5.rc6', stage: 3, check: 3, origin: 4 }]],
+  [
+    'espectrum/Betas/ESPectrum.1.5.rc6.bin',
+    [1616000, 1764000000, { v: '1.5.rc6', stage: 3, check: 3, origin: 4, fit: 0 }],
+  ],
   [
     'espectrum/Beta/firmware-1.5pr2-1.5pr3.upg',
-    [1290000, 1760000000, { v: '1.5.pr3', stage: 2, check: 3, origin: 4, upg: true }],
+    [1290000, 1760000000, { v: '1.5.pr3', stage: 2, check: 3, origin: 4, upg: true, fit: -1 }],
   ],
   ['cpcesp/CPCESP-1.0.zip', [812000, 1763000000, {}]],
   ['cpcesp/all.zip', [5400000, 1764800000, {}]],
@@ -146,6 +149,8 @@ const db = [
   [sha(knownZx), 'espectrum', '1.5', 1, 1],
   [sha(knownCpc), 'cpcesp', '0.90.pr9', 1, 2],
 ];
+// the piece of a file a request asks for (at= and len=), as the board gives it
+const partOf = (data, q) => (q('len') ? data.subarray(+q('at'), +q('at') + +q('len')) : data);
 let settings = {
   language: lang,
   theme: 'grafito',
@@ -157,13 +162,18 @@ let settings = {
   joystick_sync: 1,
   board_sync: 1,
   start_msg_off: 0,
+  audio_in: 0,
+  audio_on: 0,
+  audio_pins: [0, 34, 39, 26, 27],
   loader_offer: 1,
+  wifi_start: 1,
+  wifi_menu: 0,
   bluetooth: 1,
   bluetooth_share: 1,
   log: 0,
   prereleases: 0,
   update_check: 0,
-  scan_seconds: 3,
+  scan_seconds: 4,
   db_update: 1,
   ftp: 0,
   ftp_user: '',
@@ -298,9 +308,33 @@ const NVS = {
 };
 let nvsUndo = null;
 
+const pieces = new Map(); // files that come in pieces: address without at= -> what came
 const server = http.createServer(function answer(req, res) {
   const u = new URL(req.url, 'http://x'),
     q = k => u.searchParams.get(k) || '';
+  // a file in pieces: answered one by one, and attended as one request with the last
+  if (req.method === 'POST' && u.searchParams.has('total')) {
+    const at = Number(q('at')),
+      key = u.href.replace(/&at=\d+/, ''),
+      parts = [];
+    req.on('data', d => parts.push(d));
+    req.on('end', () => {
+      const before = at ? pieces.get(key) : Buffer.alloc(0);
+      pieces.delete(key);
+      if (!before || before.length !== at) return json(res, 400, { error: 'net' });
+      const all = Buffer.concat([before, ...parts]);
+      if (all.length < Number(q('total'))) {
+        pieces.set(key, all);
+        return json(res, 200, {});
+      }
+      const whole = require('stream').Readable.from(all.length ? [all] : []);
+      whole.method = 'POST';
+      whole.url = req.url.replace(/&at=\d+&total=\d+/, '');
+      whole.headers = req.headers;
+      answer(whole, res);
+    });
+    return;
+  }
   // the new name of a file comes in the body
   if ((u.pathname === '/api/rename' || q('op') === 'rename') && req.to === undefined) {
     const parts = [];
@@ -331,6 +365,7 @@ const server = http.createServer(function answer(req, res) {
         { key: 'espectrum', title: 'ESPectrum' },
         { key: 'cpcesp', title: 'CPCESP' },
         { key: 'mspx', title: 'MSPX' },
+        { key: 'coco', title: 'CoCo', extra: true },
       ],
     });
   if (u.pathname === '/api/list')
@@ -469,7 +504,7 @@ const server = http.createServer(function answer(req, res) {
     if (req.method === 'GET' && op === 'get') {
       if (!card.get(at)) return json(res, 404, { error: 'missing' });
       res.writeHead(200, { 'Content-Disposition': `attachment; filename="${at.split('/').pop()}"` });
-      return res.end(card.get(at));
+      return res.end(partOf(card.get(at), q));
     }
     if (cardRo(at) || (op === 'rename' && cardRo(req.to))) return json(res, 400, { error: 'readonly' });
     if (op === 'upload') {
@@ -874,6 +909,35 @@ const server = http.createServer(function answer(req, res) {
   check(!(await p.isVisible('#banner')), 'no banner once it is back');
   check(bootSlot === '4', 'flashed in the slot chosen');
 
+  // the board, and the versions that do not run on it
+  check((await p.textContent('#fits')).includes('PSRAM'), 'what the board has');
+  check((await p.$$('#fits .item')).length === 2, 'the versions by what they need of the board');
+  await p.click('#t_fits');
+  // on an ESPectrum without PSRAM, with a version of each kind
+  await p.evaluate(() => {
+    const keep = [files, last];
+    last = { ...last, board: 'ESPectrum', psram: 0, zx: true };
+    files = [
+      ['1.4.11', 0],
+      ['1.4.15', 0],
+      ['1.0rc1', 1],
+      ['1.5', 2],
+      ['1.5.rc6', 2],
+      ['1.3', 3],
+      ['1.6', -1],
+    ].map(([v, fit]) => ({ path: 'espectrum/' + v + '.bin', v, fit }));
+    fitDraw();
+    [files, last] = keep;
+  });
+  check((await p.$$('#fits .item')).length === 5, 'the versions that do not run there, and why');
+  await p.locator('#fitbox').screenshot({ path: path.join(ROOT, `out/preview/web-fits-${lang}.png`) });
+  await p.evaluate(() => fitDraw());
+  await p.click('#t_fits');
+  await p.click('#emus button:nth-child(4)');
+  await p.waitForFunction(() => document.querySelector('#fits p.hint'));
+  check(true, 'an extra emulator has no integrations, said there');
+  await p.click('#emus button:nth-child(1)');
+  await p.waitForSelector('#fits .item', { state: 'attached' });
   // the slots: what each one has, and one emptied
   await p.click('#t_slots');
   check((await p.$$('#slots .item')).length === 8, 'a row for each slot');
@@ -1156,6 +1220,10 @@ const server = http.createServer(function answer(req, res) {
   await tab(3);
   await tab(4);
   await p.waitForFunction(() => document.getElementById('set_ftp_password')?.value === '********');
+  check(
+    await p.$eval('#set_wifi_start', i => i.disabled && !i.checked),
+    'no WiFi behind the menu on a board that cannot, even if loader.ini has it',
+  );
   await part(3);
 
   // settings of the emulators: one source, then the differences with another
@@ -1285,9 +1353,12 @@ const server = http.createServer(function answer(req, res) {
   await p.waitForSelector('#files .item');
   await p.setViewportSize({ width: 390, height: 844 });
   check(await p.evaluate(() => document.documentElement.scrollWidth <= 392), 'no horizontal scroll on a phone');
-  await p.evaluate(() => {
+  // as before the update of the loader tested above, which is what the documentation shows
+  await p.evaluate(v => {
     document.getElementById('toasts').textContent = '';
-  });
+    document.getElementById('ver').textContent = `v${v}`;
+    document.getElementById('loadernotice').hidden = true;
+  }, CUR);
   await p.screenshot({ path: path.join(ROOT, `out/preview/web-phone-${lang}.png`), fullPage: true });
   await p.setViewportSize({ width: 1000, height: 780 });
 

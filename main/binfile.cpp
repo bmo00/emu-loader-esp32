@@ -50,7 +50,7 @@ bool zipEntries(std::string const & path, std::vector<ZipEntry> & entries) {
   long size = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
   if (size >= 22 && zipEnd(f, size, e) >= 0) {
     uint32_t count = u16(e + 10), dirSize = u32(e + 12), dirStart = u32(e + 16);
-    if ((long)dirStart + dirSize <= size) {
+    if (dirStart <= (uint32_t)size && dirSize <= (uint32_t)size - dirStart && count <= MAX_ZIP_ENTRIES) {
       uint8_t * dir = (uint8_t *)malloc(dirSize ? dirSize : 1);
       if (dir && fseek(f, dirStart, SEEK_SET) == 0 && fread(dir, 1, dirSize, f) == dirSize) {
         ok = true;

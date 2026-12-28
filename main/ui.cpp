@@ -189,7 +189,7 @@ void Ui::screensaver(bool (*wake)()) {
   int x = (w - lw) / 2, y = (h - lh) / 2, dx = 1, dy = 1;
   ps2->keyboard()->emptyVirtualKeyQueue();
   for (;;) {
-    pixels(x - ox, y - oy, lw, lh, px.data(), true);
+    if (!px.empty()) pixels(x - ox, y - oy, lw, lh, px.data(), true);  // without memory for it, only black
     bool down = false;
     auto k = waitKeyOf(ps2->keyboard(), &down, 40);
     if ((k != fabgl::VK_NONE && down) || wake()) break;
@@ -736,6 +736,10 @@ void Ui::credits() {
   ps2->keyboard()->emptyVirtualKeyQueue();
   int lw, lh;
   std::vector<uint8_t> logoPx = bigLogo(lw, lh);  // the name of the loader, in the colours of the theme
+  if (logoPx.empty()) {
+    delete demo;
+    return;
+  }
   const uint8_t * logoPixels = logoPx.data();
   int lx = ox + (320 - lw) / 2;
   int64_t start = esp_timer_get_time();

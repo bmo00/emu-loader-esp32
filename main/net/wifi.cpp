@@ -124,6 +124,8 @@ bool wifiBegin(std::string const & hostname) {
       (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
   if (e != ESP_OK) {
     LOG("wifi: init failed, 0x%x", (unsigned)e);
+    esp_netif_destroy_default_wifi(sta);  // not left behind: the next try makes another
+    sta = nullptr;
     return false;
   }
   esp_wifi_set_storage(WIFI_STORAGE_RAM);
@@ -223,8 +225,11 @@ std::vector<Network> wifiScan() {
   sc.show_hidden = false;
   if (esp_wifi_scan_start(&sc, true) == ESP_OK) {
     uint16_t n = 32;
-    wifi_ap_record_t * rec = new wifi_ap_record_t[n];
-    if (esp_wifi_scan_get_ap_records(&n, rec) == ESP_OK)
+    // asked for with malloc: a `new` that fails restarts the board
+    wifi_ap_record_t * rec = (wifi_ap_record_t *)malloc(n * sizeof(wifi_ap_record_t));
+    if (!rec)
+      esp_wifi_clear_ap_list();
+    else if (esp_wifi_scan_get_ap_records(&n, rec) == ESP_OK)
       for (int i = 0; i < n; ++i) {
         std::string ssid((const char *)rec[i].ssid);
         if (ssid.empty()) continue;
@@ -234,7 +239,7 @@ std::vector<Network> wifiScan() {
         else
           same->rssi = std::max(same->rssi, (int)rec[i].rssi);
       }
-    delete[] rec;
+    free(rec);
   }
   std::sort(out.begin(), out.end(), [](Network const & a, Network const & b) { return a.rssi > b.rssi; });
   if (was == WIFI_ACCESS_POINT) esp_wifi_set_mode(WIFI_MODE_AP);

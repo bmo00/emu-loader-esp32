@@ -45,10 +45,6 @@ enum NStr {
   N_SEARCHING,
   N_FOUND_NEW,
   N_NONE_NEW,
-  N_STATE_NEW,
-  N_STATE_ON_CARD,
-  N_STATE_INSTALLED,
-  N_STATE_OLDER,
   N_VERSIONS_HELP,
   N_GET_FAILED,
   N_NO_INTERNET,
@@ -88,6 +84,7 @@ enum NStr {
   N_SUM_KEYS,
   N_FTP_CLIENT,
   N_FTP_BUSY,
+  N_NO_SPACE,
   N_STARTING,
   N_START_CARD,
   N_START_RADIO,
@@ -97,4 +94,5 @@ enum NStr {
   N_COUNT
 };
 
-extern const char * const NSTRINGS[N_COUNT][LANG_COUNT];
+// A text of the WiFi mode in a language
+const char * netTextOf(NStr s, Lang lang);

@@ -67,9 +67,13 @@ static std::string readAll(const char * path) {
   std::string s;
   FILE * f = fopen(path, "rb");
   if (!f) return s;
+  // in one piece: growing on its own it takes three times the file, and with two dozen emulators and the picture
+  // kept from the WiFi mode there was no room for that (ESPectrum without PSRAM)
+  struct stat st;
+  if (stat(path, &st) == 0 && st.st_size > 0) s.reserve(std::min<size_t>(st.st_size, 65536));
   char b[128];
   size_t r;
-  while ((r = fread(b, 1, sizeof(b), f)) > 0 && s.size() < 65536) s.append(b, r);  // the reference file is ~6 KB
+  while ((r = fread(b, 1, sizeof(b), f)) > 0 && s.size() < 65536) s.append(b, r);
   fclose(f);
   return s;
 }

@@ -112,9 +112,26 @@ void zxSetup(ZxKind k) {
   i2cReady = true;
 }
 
+// A restart in the middle of a read leaves the expander sending a byte, deaf to its address: with the
+// data line released, 9 clocks take it to the end of the byte, and the stop to its start
+static void i2cRecover() {
+  sda(1);
+  for (int i = 0; i < 9; ++i) {
+    scl(0);
+    scl(1);
+  }
+  scl(0);
+  i2cStop();
+}
+
 bool zxMcpFound() {
-  // port A outputs (columns), port B inputs with pull-ups (half rows)
-  return i2cReady && mcpWrite(0x00, 0x00) && mcpWrite(0x01, 0xFF) && mcpWrite(0x0C, 0x00) && mcpWrite(0x0D, 0xFF);
+  if (!i2cReady) return false;
+  for (int tries = 0; tries < 2; ++tries) {
+    i2cRecover();
+    // port A outputs (columns), port B inputs with pull-ups (half rows)
+    if (mcpWrite(0x00, 0x00) && mcpWrite(0x01, 0xFF) && mcpWrite(0x0C, 0x00) && mcpWrite(0x0D, 0xFF)) return true;
+  }
+  return false;
 }
 
 void zxRelease() {
@@ -332,7 +349,7 @@ static void task(void *) {
 void zxStop() {
   if (stopped) return;
   stopping = true;
-  while (!stopped) vTaskDelay(pdMS_TO_TICKS(5));
+  for (int i = 0; i < 40 && !stopped; ++i) vTaskDelay(pdMS_TO_TICKS(5));  // a scan takes some ms
 }
 
 void zxStart(fabgl::Keyboard * keyboard, ZxKind k) {

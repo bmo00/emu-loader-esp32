@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <map>
+#include <memory>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "sha256.h"
@@ -72,18 +74,21 @@ static std::string integer(uint8_t type, const uint8_t * data) {
 
 bool nvsSettings(NvsReader const & read, uint32_t size, std::vector<NvsSetting> & out) {
   out.clear();
-  std::vector<uint8_t> page(PAGE_SIZE);
+  // asked for with malloc: a `new` that fails restarts the board
+  std::unique_ptr<uint8_t, void (*)(void *)> buffer((uint8_t *)malloc(PAGE_SIZE), free);
+  if (!buffer) return false;
+  uint8_t * const page = buffer.get();
   std::map<uint8_t, std::string> spaces;              // namespace index -> name
   std::vector<std::pair<uint8_t, NvsSetting>> found;  // namespace index, setting
   // where the chunks of each blob are (offset, length), by index: read again at the end for their digest,
   // not kept (the pairings of Bluetooth and others did not fit in a board without PSRAM)
   std::map<std::pair<uint8_t, std::string>, std::map<uint8_t, std::pair<uint32_t, uint32_t>>> blobs;
   for (uint32_t start = 0; start + PAGE_SIZE <= size; start += PAGE_SIZE) {
-    if (!read(start, page.data(), PAGE_SIZE)) return false;
-    if (little(page.data(), 4) == PAGE_UNUSED) continue;
-    const uint8_t * bitmap = page.data() + 32;
+    if (!read(start, page, PAGE_SIZE)) return false;
+    if (little(page, 4) == PAGE_UNUSED) continue;
+    const uint8_t * bitmap = page + 32;
     for (int index = 0; index < ENTRIES_PER_PAGE;) {
-      const uint8_t * entry = page.data() + FIRST_ENTRY + index * ENTRY_SIZE;
+      const uint8_t * entry = page + FIRST_ENTRY + index * ENTRY_SIZE;
       int state = (bitmap[index / 4] >> ((index % 4) * 2)) & 3;
       int span = entry[2] ? entry[2] : 1;
       if (state != ENTRY_WRITTEN) {
