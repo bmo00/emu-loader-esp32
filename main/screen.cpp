@@ -211,8 +211,10 @@ bool expandImage(Image const & img, uint8_t * out) {
 
 static fabgl::VGAController * running = nullptr;
 static bool compositeSync = false;
+static bool crtShown = false;               // the last setMode()
 static RTC_NOINIT_ATTR uint64_t stoppedAt;  // videoStop(), in the clock a restart does not stop
 
+bool videoIsCrt() { return crtShown; }
 void videoCompositeSync(bool on) { compositeSync = on; }  // the picture on the VGA port, for videoStop()
 
 // The DMA of the picture keeps reading its buffers until the chip is reset: across a restart they
@@ -299,7 +301,8 @@ bool Screen::resume(fabgl::PS2Controller * p) {
 
 void Screen::setMode(VideoMode m, int centerX, int centerY) {
   mode = m;
-  fabgl::VGABaseController::compositeSync = compositeSync && isCrtMode(m);  // patches/fabgl-composite-sync.patch
+  crtShown = isCrtMode(m);
+  fabgl::VGABaseController::compositeSync = compositeSync && crtShown;  // patches/fabgl-composite-sync.patch
   int col, row;
   place(centerX, centerY, col, row);
   fabgl::VGABaseController::viewPortCol = col;  // patches/fabgl-viewport-position.patch

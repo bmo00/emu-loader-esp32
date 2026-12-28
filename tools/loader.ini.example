@@ -111,6 +111,7 @@ scan_seconds=4
 ; Composite sync in the CRT modes, for SCART cables that need it: both sync pulses on
 ; the HSync pin (H xor V, active low) and VSync held high. Also given to the emulators
 ; that have the setting (ESPectrum 1.5 on, CPCESP 1.0 on) when video_sync is on.
+; Kept, but not used, in the VGA modes.
 ;   0 = separate H and V sync, 1 = composite sync
 ; Default: 0
 csync=0
