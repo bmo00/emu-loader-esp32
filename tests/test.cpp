@@ -2736,6 +2736,27 @@ static void testDbFile() {
   dbUseBuiltIn();                 // back to the list built in, and the card list can be used again
   CHECK(!dbFromCard() && dbRevision() == built && dbCount() == before && !dbFind(sha));
   CHECK(dbUseFile(path, info) && dbFromCard());
+  dbUseBuiltIn();
+  // a board without PSRAM keeps only the first new lines of a list with hundreds of them
+  std::string many;
+  for (int i = 0; i < 300; ++i) {
+    char hex[65];
+    snprintf(hex, sizeof(hex), "%064x", i + 1);
+    many += std::string(hex) + ",mspx,9." + std::to_string(i) + ",known,web,release,20270101,,ok\n";
+  }
+  write(path, head(built + 1) + many);
+  dbKeepMost(DB_KEEP_NO_PSRAM);
+  CHECK(dbUseFile(path, info) && info.lines == 300 && info.differ == 300 &&
+        dbCount() == before + (int)DB_KEEP_NO_PSRAM);
+  memset(sha, 0, sizeof(sha));
+  sha[31] = 1;
+  CHECK(dbFind(sha) && std::string(dbFind(sha)->version) == "9.0" && std::string(dbFind(sha)->emulator) == "mspx");
+  sha[31] = DB_KEEP_NO_PSRAM + 1;
+  CHECK(!dbFind(sha));
+  dbUseBuiltIn();
+  dbKeepMost(100000);
+  CHECK(dbUseFile(path, info) && dbCount() == before + 300 && dbFind(sha));
+  dbUseBuiltIn();
   remove(path.c_str());
   // what the web installer says of the list it publishes
   DbRemote r;

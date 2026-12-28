@@ -1,0 +1,47 @@
+--- a/src/dispdrivers/vgabasecontroller.cpp
++++ b/src/dispdrivers/vgabasecontroller.cpp
+@@ -385,7 +385,7 @@
+   m_HLineSize = m_timings.HFrontPorch + m_timings.HSyncPulse + m_timings.HBackPorch + m_timings.HVisibleArea;
+ 
+   m_HBlankLine_withVSync = (uint8_t*) heap_caps_malloc(m_HLineSize, MALLOC_CAP_DMA);
+-  m_HBlankLine           = (uint8_t*) heap_caps_malloc(m_HLineSize, MALLOC_CAP_DMA);
++  m_HBlankLine           = (uint8_t*) heap_caps_malloc(m_HLineSize * 2, MALLOC_CAP_DMA);  // Loader: twice (fillVertBuffers)
+ 
+   m_viewPortWidth  = ~3 & (viewPortWidth <= 0 || viewPortWidth >= m_timings.HVisibleArea ? m_timings.HVisibleArea : viewPortWidth); // view port width must be 32 bit aligned
+   m_viewPortHeight = viewPortHeight <= 0 || viewPortHeight >= m_timings.VVisibleArea ? m_timings.VVisibleArea : viewPortHeight;
+@@ -540,7 +540,7 @@
+       break;
+     case VGAScanStart::VisibleArea:
+       // VISIBLEAREA -> FRONTPORCH -> SYNC -> BACKPORCH
+-      buffersCount += m_timings.scanCount * (m_viewPortCol > 0 ? viewPortHeight : 0);
++      buffersCount += m_viewPortCol > 0 ? 1 : 0;  // Loader: one for the whole picture, see fillVertBuffers
+       break;
+   }
+ 
+@@ -587,6 +587,7 @@
+ 
+   fill(m_HBlankLine,           syncPos, m_timings.HSyncPulse, 0, 0, 0, true,  false);
+   fill(m_HBlankLine_withVSync, syncPos, m_timings.HSyncPulse, 0, 0, 0, true,   true);
++  memcpy((void*)(m_HBlankLine + m_HLineSize), (void*)m_HBlankLine, m_HLineSize);
+ }
+ 
+ 
+@@ -661,10 +662,16 @@
+               break;
+             case VGAScanStart::VisibleArea:
+               // VISIBLEAREA -> FRONTPORCH -> SYNC -> BACKPORCH
+-              if (m_viewPortCol > 0)
++              // Loader: what is on the right of a line and on the left of the next one go in one buffer, out of two blank
++              // lines in a row: 5.2 KB less in the VGA modes, and 2.3 KB in the CRT ones
++              if (m_viewPortCol > 0 && visibleAreaLine == m_viewPortRow && scan == 0)
+                 setDMABufferBlank(DMABufIdx++, m_HBlankLine, m_viewPortCol, scan, isStartOfVertFrontPorch);
+               setDMABufferView(DMABufIdx++, visibleAreaLine - m_viewPortRow, scan, isStartOfVertFrontPorch);
+-              setDMABufferBlank(DMABufIdx++, m_HBlankLine + m_timings.HVisibleArea - rightPadSize, HInvisibleAreaSize + rightPadSize, scan, isStartOfVertFrontPorch);
++              {
++                bool last = visibleAreaLine == m_viewPortRow + m_viewPortHeight - 1 && scan == m_timings.scanCount - 1;
++                setDMABufferBlank(DMABufIdx++, m_HBlankLine + m_timings.HVisibleArea - rightPadSize,
++                                  HInvisibleAreaSize + rightPadSize + (last ? 0 : m_viewPortCol), scan, isStartOfVertFrontPorch);
++              }
+               break;
+           }
+ 

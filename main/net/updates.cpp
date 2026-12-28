@@ -136,6 +136,11 @@ static bool readManifest(std::string const & url, WebManifest & m, HttpsStats & 
   return true;
 }
 
+// What httpsGet says of a connection that did not open
+static bool notOpened(std::string const & err) {
+  return err.compare(0, 7, "connect") == 0 || err.compare(0, 9, "no memory") == 0;
+}
+
 static bool loaderOnlyScan = false;
 static std::atomic<bool> cancelled(false);  // updatesCancel()
 
@@ -292,13 +297,13 @@ static void scan() {
     LOG("versions: no memory for the search, %u bytes free", (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT));
     setStep(0, STEP_FAILED);
     std::lock_guard<std::mutex> g(lock);
-    r.errors.push_back("no memory for the search");
+    r.errors.push_back(ERROR_SEARCH_MEMORY);
     r.serial = result.serial + 1;
     result = std::move(r);
     return;
   }
   if (!githubClock(15000)) {
-    r.errors.push_back("clock: no answer from pool.ntp.org");
+    r.errors.push_back(ERROR_SEARCH_CLOCK);
     LOG("versions: no search, pool.ntp.org did not answer");
     setStep(0, STEP_FAILED);
   } else {
@@ -337,8 +342,7 @@ static void scan() {
       bool ok = read();
       // a connection that did not open (connect 0x7002) is tried once more, and twice without PSRAM: there, a moment
       // without memory for TLS made one source of six fail now and then
-      auto notOpened = [&]() { return err.compare(0, 7, "connect") == 0 || err.compare(0, 9, "no memory") == 0; };
-      for (int again = noPsram ? 2 : 1; !ok && again && !cancelled && notOpened(); --again) {
+      for (int again = noPsram ? 2 : 1; !ok && again && !cancelled && notOpened(err); --again) {
         LOG("versions: %s, %s, trying again", s.repo.c_str(), err.c_str());
         vTaskDelay(pdMS_TO_TICKS(1000));
         waitMemory(RETRY_MEMORY, 15000);

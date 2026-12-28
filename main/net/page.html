@@ -2231,6 +2231,20 @@
           'spazio insufficiente sulla scheda SD',
           'espace insuffisant sur la carte SD',
         ],
+        e_search_memory: [
+          'Not enough memory to search. Restart the board and try again',
+          'Sin memoria para buscar. Reinicia la placa y prueba otra vez',
+          'Sem memória para procurar. Reinicie a placa e tente de novo',
+          'Memoria insufficiente per la ricerca. Riavvia la scheda e riprova',
+          'Mémoire insuffisante pour chercher. Redémarrez la carte et réessayez',
+        ],
+        e_search_clock: [
+          'No answer from the time server (pool.ntp.org)',
+          'El servidor de hora no responde (pool.ntp.org)',
+          'O servidor da hora não responde (pool.ntp.org)',
+          "Il server dell'ora non risponde (pool.ntp.org)",
+          "Le serveur de l'heure ne répond pas (pool.ntp.org)",
+        ],
         e_content: [
           'not a firmware image',
           'no es una imagen de firmware',
@@ -3716,7 +3730,7 @@
         const box = $('vlist');
         box.textContent = '';
         $('vstate').textContent = '';
-        for (const e of v.errors) $('vstate').append(el('div', e, 'bad'));
+        for (const e of v.errors) $('vstate').append(el('div', T['e_' + e] ? tr('e_' + e) : e, 'bad'));
         const fresh = v.offers.filter(o => o.state === 'new');
         $('vlast').textContent =
           v.offers.length && !v.partial ? tr('vlast', fresh.length, v.offers.length) : tr('vnever');

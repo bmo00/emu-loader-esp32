@@ -46,6 +46,10 @@ bool dbCheckFile(std::string const & path, DbFileInfo & info);
 // Uses the list of the card (path) when it is good and newer than the one in use; true if it is used now.
 // The list used before stays in memory (a few KB), as versions found before point into it.
 bool dbUseFile(std::string const & path, DbFileInfo & info);
+// The most lines a list of the card may add to memory: the ones after them are left out, and their images are not known.
+// On boards without PSRAM, DB_KEEP_NO_PSRAM (3 KB)
+void dbKeepMost(size_t lines);
+static constexpr size_t DB_KEEP_NO_PSRAM = 30;
 // Back to the list built in (the file of the card is the caller's to delete)
 void dbUseBuiltIn();
 // The list in use: its revision, lines, and whether it is the one of the card

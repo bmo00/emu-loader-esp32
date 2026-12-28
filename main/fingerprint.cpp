@@ -4,12 +4,13 @@
 #include "emulators.h"
 #include "versions.h"
 #ifdef ESP_PLATFORM
+#include "esp_heap_caps.h"
 #include "esp_timer.h"
 
 #include "logger.h"
 #endif
 #include <atomic>
-#include <deque>
+#include <list>
 #include <mutex>
 #include <new>
 #include <stdio.h>
@@ -23,13 +24,14 @@
 
 // ---- SHA-256 (FIPS 180-4)
 // ---- The list of the card: only its lines that the built-in list does not have, or has otherwise
-// (a few KB), and every entry of both in order for those who go through all of them
+// (a few of them). Nothing for each entry of the built-in one: without PSRAM, 1.5 KB less was a search that did not start
 struct CardList {
   uint32_t revision = 0;
   int lines = 0;
-  std::deque<std::string> texts;  // the emulators and versions of `extra` (a deque does not move them)
+  std::list<std::string> texts;  // the emulators and versions of `extra` (a list does not move them)
   std::vector<DbEntry> extra;
-  std::vector<const DbEntry *> all;
+  std::vector<int> places;  // of each one, the entry of the built-in list it changes, or -1: a new one
+  int added = 0;            // the new ones
 };
 static std::atomic<CardList *> card(nullptr);
 // The lists used before: kept, as versions found before may point into them (a few KB each, and only a
@@ -45,13 +47,22 @@ static void retire(CardList * next) {
 
 static const int BUILT_IN = sizeof(DB) / sizeof(DB[0]);
 
+// The most lines of the card kept in memory (some 100 bytes each)
+static size_t most = 100000;
+void dbKeepMost(size_t lines) { most = lines; }
+
 int dbCount() {
   CardList * c = card;
-  return c ? (int)c->all.size() : BUILT_IN;
+  return BUILT_IN + (c ? c->added : 0);
 }
 DbEntry const & dbEntry(int i) {
   CardList * c = card;
-  return c ? *c->all[i] : DB[i];
+  if (!c) return DB[i];
+  // the new ones come after the built-in list
+  int n = i - BUILT_IN;
+  for (size_t k = 0; k < c->extra.size(); ++k)
+    if (i < BUILT_IN ? c->places[k] == i : c->places[k] < 0 && n-- == 0) return c->extra[k];
+  return DB[i];
 }
 
 const DbEntry * dbFind(const uint8_t sha[32]) {
@@ -226,9 +237,16 @@ static bool readList(std::string const & path, DbFileInfo & info, CardList * kee
     const DbEntry * same = builtIn(e.sha);
     if (same && sameEntry(*same, e)) continue;
     ++info.differ;
-    if (keep) {
-      keep->texts.push_back(emulator);
-      e.emulator = keep->texts.back().c_str();
+    if (keep && keep->extra.size() < most) {
+      // the name of an emulator of the built-in list is there already
+      const char * known = nullptr;
+      for (auto const & x : DB)
+        if (emulator == x.emulator) known = x.emulator;
+      if (!known) {
+        keep->texts.push_back(emulator);
+        known = keep->texts.back().c_str();
+      }
+      e.emulator = known;
       keep->texts.push_back(version);
       e.version = keep->texts.back().c_str();
       keep->extra.push_back(e);
@@ -248,6 +266,10 @@ void dbUseBuiltIn() { retire(nullptr); }
 
 void dbStart() {
   DbFileInfo info;
+#ifdef ESP_PLATFORM
+  // without PSRAM a list with hundreds of new lines left no memory to start with, each time
+  if (!heap_caps_get_total_size(MALLOC_CAP_SPIRAM)) dbKeepMost(DB_KEEP_NO_PSRAM);
+#endif
   bool used = dbUseFile(DB_CARD, info);
 #ifdef ESP_PLATFORM
   if (used)
@@ -274,13 +296,13 @@ bool dbUseFile(std::string const & path, DbFileInfo & info) {
   }
   next->revision = info.revision;
   next->lines = info.lines;
-  // every entry: the built-in ones the card does not change, then those of the card
-  for (auto const & e : DB) {
-    bool changed = false;
-    for (auto const & x : next->extra) changed = changed || memcmp(x.sha, e.sha, 32) == 0;
-    if (!changed) next->all.push_back(&e);
+  next->extra.shrink_to_fit();
+  next->places.reserve(next->extra.size());
+  for (auto const & x : next->extra) {
+    const DbEntry * same = builtIn(x.sha);
+    next->places.push_back(same ? same - DB : -1);
+    if (!same) ++next->added;
   }
-  for (auto const & x : next->extra) next->all.push_back(&x);
   retire(next);
   return true;
 }
