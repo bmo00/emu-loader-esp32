@@ -1698,7 +1698,7 @@ function qr(s, text) {
   );
 }
 // NetUi::status: a QR code on the left, the network and the addresses on the right, what is going on below
-function wifi(s, { ssid, ip, host = 'esp32loader', receiving, percent, events = [], pad, ap }) {
+function wifi(s, { ssid, ip, host = 'esp32loader', receiving, percent, events = [], pad, ap, ftp = 'on' }) {
   s.fill(0, 0, 320, 240, BLACK);
   header(s, s.tr('N_TITLE'), WHITE);
   foot(s, { keyboard: true });
@@ -1721,9 +1721,14 @@ function wifi(s, { ssid, ip, host = 'esp32loader', receiving, percent, events = 
     qr(s, `http://${ip}/`);
     right(36, s.tr('N_CONNECTED').replace('%s', ssid), GREEN);
   }
-  right(72, s.tr('N_OPEN_BROWSER'), GREY);
-  right(86, `${host}.local`, CYAN);
-  right(98, ip, WHITE);
+  const address = (y, scheme, name, c) => right(y, `  ${2 + scheme.length + name.length > 29 ? '' : scheme}${name}`, c);
+  right(68, 'Web:', GREY);
+  address(80, 'http://', `${host}.local`, CYAN);
+  address(92, 'http://', ip, WHITE);
+  if (ftp) {
+    right(112, ftp === 'client' ? s.tr('N_FTP_CLIENT') : 'FTP:', ftp === 'client' ? GREEN : GREY);
+    address(124, 'ftp://', ip, CYAN);
+  }
   if (receiving) {
     s.centered(160, 150, s.tr('N_RECEIVING').replace('%s', receiving), WHITE, true);
     s.box(40, 163, 240, 8, PANEL, DIM);
