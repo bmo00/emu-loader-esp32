@@ -342,8 +342,8 @@ Object.assign(CPC_PAD, { '.': 'f.', Intro: 'ENTER' });
 function cpcesp(k, lang) {
   const L = k.label;
   if (k.pad) return CPC_PAD[L] ? labelled('machine', L, CPC_PAD[L]) : off(L);
-  if (L === 'Alt Gr') return labelled('joy', L, `${FIRE[lang]} 2`);
-  if (L === 'Win' && k.right) return labelled('joy', L, `${FIRE[lang]} 1`);
+  if (L === 'Alt Gr') return labelled('joy', L, `${FIRE[lang]} 1`);
+  if (L === 'Win' && k.right) return labelled('joy', L, `${FIRE[lang]} 2`);
   if (CPC[L]) return shifted(corner(L, CPC[L][0]), ...CPC[L]);
   if (CPC_FN[lang][L]) return labelled('fn', L, CPC_FN[lang][L]);
   if (CPC_KEYS[L]) return labelled('special', L, CPC_KEYS[L]);

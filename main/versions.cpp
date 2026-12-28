@@ -77,6 +77,11 @@ bool sameReleaseLine(std::string const & a, std::string const & b) {
   return x[0] == y[0] && x[1] == y[1];
 }
 
+bool settingsCarryOver(std::string const & emulator, std::string const & from, std::string const & to) {
+  if (!sameReleaseLine(from, to) || compareVersions(from, to) > 0) return false;
+  return emulator != "cpcesp" || versionBefore(to, "1.0") || !versionBefore(from, "1.0");
+}
+
 int compareVersions(std::string const & a, std::string const & b) {
   return compareKeys(parseVersion(a), parseVersion(b));
 }

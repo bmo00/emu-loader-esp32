@@ -228,7 +228,8 @@ void Config::load() {
       } else if (key == "repo_espectrum") {
         emulatorRepo[0] = value;
       } else if (key == "repo_cpcesp") {
-        emulatorRepo[1] = value;
+        // its name until 1.0, which GitHub redirects
+        emulatorRepo[1] = value == "EremusOne/CPCESP_alpha" ? "EremusOne/CPCESP" : value;
       } else if (key == "repo_mspx") {
         emulatorRepo[2] = value;
       } else if (key.compare(0, 4, "web_") == 0) {
