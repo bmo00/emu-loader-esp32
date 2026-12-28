@@ -452,6 +452,13 @@ void Screen::box(int x, int y, int w, int h, RGB888 fill, RGB888 border, int thi
   cv.waitCompletion(false);
 }
 
+void Screen::band(int y, int h, RGB888 fill) {
+  fabgl::Canvas cv(&vga);
+  cv.setBrushColor(ink(fill));
+  cv.fillRectangle(0, oy + y, cv.getWidth() - 1, oy + y + h - 1);
+  cv.waitCompletion(false);
+}
+
 void Screen::image(int x, int y, Image const & img, bool opaque, int scale) {
   if (!img.data) return;
   fabgl::Canvas cv(&vga);
@@ -491,8 +498,8 @@ void Screen::version() {
 }
 
 void Screen::header(std::string const & right, RGB888 color) {
-  box(0, 0, 320, 22, theme->bar, theme->bar, 0);
-  box(0, 22, 320, 1, theme->barLine, theme->barLine, 0);
+  band(0, 22, theme->bar);
+  band(22, 1, theme->barLine);
   // a cartridge: the label in the colour of the bar, the pins below
   RGB888 c = theme->accent;
   box(6, 4, 14, 11, c, c, 0);
@@ -847,8 +854,8 @@ void Screen::wifiPage(bool full, bool keys) {
 }
 
 void Screen::foot() {
-  box(0, 214, 320, 26, theme->bar, theme->bar, 0);
-  box(0, 214, 320, 1, theme->barLine, theme->barLine, 0);
+  band(214, 26, theme->bar);
+  band(214, 1, theme->barLine);
   // left: the board and the video mode
   text(2, 220, board.empty() ? tr(S_BOARD_SHORT_UNKNOWN) : board, WHITE, true);
   text(2, 230, VIDEO_INFO[mode].name, GREY, true);

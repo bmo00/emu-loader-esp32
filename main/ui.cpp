@@ -919,8 +919,8 @@ void Ui::help() {
         iconsSection();
       else
         versionsSection();
-      box(0, 214, 320, 26, theme->bar, theme->bar, 0);
-      box(0, 214, 320, 1, theme->barLine, theme->barLine, 0);
+      band(214, 26, theme->bar);
+      band(214, 1, theme->barLine);
       text(4, 222, tr(S_HELP_NAV), GREY, true);
       version();
       full = false;
@@ -1325,8 +1325,8 @@ void Ui::options(Config & c) {
       box(101, 26, 1, 184, DIM, DIM, 0);
       sections();
       side();
-      box(0, 214, 320, 26, theme->bar, theme->bar, 0);
-      box(0, 214, 320, 1, theme->barLine, theme->barLine, 0);
+      band(214, 26, theme->bar);
+      band(214, 1, theme->barLine);
       text(4, 222, tr(moving ? S_OPT_MOVE_HELP : S_OPT_HELP), GREY, true);
       full = false;
     }

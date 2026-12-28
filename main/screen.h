@@ -170,6 +170,8 @@ protected:
   // what was there without clearing first, so nothing flickers
   void line(int x, int y, int chars, std::string const & utf8, RGB888 color, bool small);
   void centered(int cx, int y, std::string const & utf8, RGB888 color, bool small = false);
+  // A bar from side to side of the picture: in CRT it is 4 points wider than the 320 of the layout (screen.cpp)
+  void band(int y, int h, RGB888 fill);
   void box(int x, int y, int w, int h, RGB888 fill, RGB888 border, int thickness = 1);
   // opaque: transparent pixels painted black (an image that moves leaves nothing behind)
   // The logo of the loader in 82 x 27: the cartridge, and its name in two lines
