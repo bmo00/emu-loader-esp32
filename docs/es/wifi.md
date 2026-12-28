@@ -8,12 +8,22 @@ sin extraerla: imágenes de los emuladores, juegos, actualizaciones y ajustes.
 <img src="../images/wifi.png" width="480" alt="Pantalla del modo WiFi">
 
 1. Pulsar **W** en el menú. La primera vez, seleccionar la red y escribir su contraseña ([Red](#red)).
+   La pantalla muestra cada paso mientras se inicia.
 2. Abrir la página en un navegador de la misma red, de una de estas formas:
    - escanear con el móvil el código QR de la pantalla;
    - escribir **`http://esp32loader.local`**;
    - si ese nombre no funciona (ocurre en algunos móviles Android y algunas redes), escribir la dirección
      que muestra la pantalla.
 3. **ESC** en la placa vuelve al menú (también F12 y Ctrl+Alt+Supr).
+
+**Con o sin reinicio.** En una placa con PSRAM y un ESP32 de revisión 3 ([cuáles](boards.md#qué-puede-hacer-cada-placa)),
+W abre el WiFi como una pantalla más del menú: los mandos Bluetooth siguen conectados y no hay reinicio. ESC apaga el
+WiFi. En las demás, W reinicia el loader en el modo WiFi, sin Bluetooth, y ESC lo reinicia de vuelta.
+
+**WiFi siempre activo en el menú.** En esas mismas placas, la opción [*WiFi activo en el menú*](loader-ini.md#wifi)
+inicia el WiFi, la página y, si está activado, el FTP detrás del menú, sin pulsar W. Requiere una red ya elegida. Una
+marca en el pie lo indica, la tarjeta va más lenta mientras tanto, y se detiene antes de arrancar un emulador. Está
+desactivada por defecto.
 
 Teclas en la placa: **N** redes, **U** versiones en GitHub, **X** panel de diagnóstico, **Impr Pant** captura de pantalla.
 
@@ -23,14 +33,14 @@ Teclas en la placa: **N** redes, **U** versiones en GitHub, **X** panel de diagn
 
 ## La página
 Está en el idioma del loader. Arriba, el estado de la placa: red, placa, emulador cargado y espacio
-libre. Si la placa deja de responder (se está reiniciando, o está fuera de alcance), se muestra
+libre, con una barra de lo ocupado. Si la placa deja de responder (se está reiniciando, o está fuera de alcance), se muestra
 un aviso y la página sigue intentando la conexión.
 
 ### Emuladores
 <img src="../images/web.png" width="640" alt="Pestaña Emuladores">
 
 Las imágenes de cada emulador, de la más nueva a la más antigua, con los mismos datos que el
-[menú](menu.md#información-en-pantalla): versión, tipo, *cargada*, origen y marca de huella.
+[menú](menu.md#información-en-pantalla): versión, tipo, *cargada* o *grabada*, origen y marca de huella.
 
 **Logo**: el de la tarjeta del menú. *Cambiar logo* acepta cualquier imagen (PNG, JPG...): la página
 elimina los márgenes transparentes, la ajusta a 92x28 puntos de los 64 colores del menú y la guarda
@@ -41,6 +51,12 @@ arranca. Sin logo, la tarjeta muestra el nombre del emulador.
 **ROMs personalizadas** (ESPectrum): las [ROMs 48K, 128K y TK](emulator-settings.md#roms-personalizadas) con las que
 se flashea. *Subir* envía un `.rom` desde el ordenador, *De la tarjeta* elige uno que ya está en ella, y *Quitar*
 lo retira.
+
+**Huecos de la flash**, solo en las placas que [los tienen](menu.md#huecos-de-la-flash): qué hay en cada uno, con su
+tamaño. *Arrancar* inicia su emulador y *Vaciar* libera el hueco.
+
+**Compatibilidad con esta placa**: la placa, su PSRAM y su teclado, y qué versiones de ese emulador
+[pueden arrancar en ella](boards.md#qué-puede-arrancar) y cuáles no, con el motivo.
 
 **Para añadir imágenes**: *Subir ficheros*, o arrastrarlas a cualquier parte de la página; se guardan
 en la carpeta seleccionada. Antes de enviar un fichero, la página lo identifica:
@@ -62,6 +78,9 @@ exactamente lo que se envió. Si ya hay un fichero con ese nombre, solicita conf
 | Flashear y seguir en WiFi | la placa la flashea y vuelve al modo WiFi, en aproximadamente un minuto. La página espera y la marca como cargada |
 | Renombrar o mover | otro nombre, u otra carpeta |
 | Borrar | solicita confirmación. La configuración guardada de esa versión se conserva en la tarjeta |
+
+En una placa con [huecos de la flash](menu.md#huecos-de-la-flash), ambas permiten además elegir el hueco. Con *Automático*
+lo elige el loader.
 
 No es necesario estar junto a la placa mientras flashea: si la versión aún no tiene configuración,
 recibe la de la última versión del mismo emulador.
@@ -102,7 +121,7 @@ las tiene. *Descargar* la guarda en la carpeta de su emulador, y *Descargar las 
   - *Sin probar*, en ámbar: el loader todavía no conoce esa versión, normalmente porque es muy reciente.
     Alguna función puede fallar.
   - *No compatible*, en rojo: necesita PSRAM y la placa no tiene, no lee el teclado de la ESPectrum+, o usa
-    unas [particiones antiguas](sd-card.md#qué-puede-arrancar).
+    unas [particiones antiguas](boards.md#qué-puede-arrancar).
 - Necesita una red con Internet (no la red propia de la placa). Las descargas alcanzan unos
   100 KB/s y se comprueban con el SHA-256 que da GitHub.
 - Solo se encuentran las releases de GitHub y la versión de cada instalador web. Las versiones de
@@ -111,7 +130,8 @@ las tiene. *Descargar* la guarda en la carpeta de su emulador, y *Descargar las 
   puede ser automática al arrancar el modo WiFi. Las dos cosas están en [Ajustes](loader-ini.md#versiones-nuevas),
   con los repositorios y los instaladores web.
 
-En la placa, **U** muestra la misma lista: Enter descarga una versión y R vuelve a buscar.
+En la placa, **U** busca y después muestra solo las nuevas: las versiones de los emuladores que no están en la
+tarjeta y un loader más moderno que el actual. Enter descarga una versión y R vuelve a buscar.
 
 <img src="../images/versions.png" width="480" alt="Versiones en GitHub, en la placa">
 

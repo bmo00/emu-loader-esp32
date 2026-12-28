@@ -5,8 +5,8 @@
 | Dispositivo | Dónde funciona | Requisitos |
 |---|---|---|
 | Teclado PS/2 | menú y modo WiFi | el primer puerto PS/2 (en las ESPectrum, el [conector USB-A](#teclados-usb)) |
-| Teclado ZX Spectrum | menú y modo WiFi | una placa ESPectrum o ESPectrum+ |
-| Joysticks DB9 | menú y modo WiFi | un [adaptador DB9](#joysticks-db9) (de DB9 a PS/2): ESPjoy, PowaJoy |
+| Teclado ZX Spectrum | menú y modo WiFi | una placa ESPectrum, ESPectrum+ o RobGo-RG+ |
+| Joysticks DB9 | menú y modo WiFi | un [adaptador DB9](#joysticks-db9) (de DB9 a PS/2): ESPjoy, PowaJoy, PS2x2Pico-Joysticks |
 | Mandos y teclado Bluetooth | menú, y los emuladores que tienen Bluetooth (ESPectrum 1.5, MSPX 0.1) | en el menú, ninguno; en los emuladores, una placa con PSRAM |
 
 ### Marcas en la pantalla
@@ -43,17 +43,40 @@ listas, teclado en pantalla), A es sí y B es volver.
 | Joystick DB9 (Mega Drive) | Mando Bluetooth | Menú | Modo WiFi | Otras pantallas |
 |---|---|---|---|---|
 | direcciones | cruceta o stick izquierdo | flechas | | flechas |
-| A (disparo) | A (el botón de abajo) | arrancar | versiones (actualizar) | Enter: elegir, sí |
-| B | B (el de la derecha) | modo de vídeo | volver al menú | ESC: volver, no |
+| A (disparo) | A | arrancar | versiones (actualizar) | Enter: elegir, sí |
+| B | B | | volver al menú | ESC: volver, no |
 | START | START | opciones | | opciones |
 | MODE | SELECT | modo WiFi | redes | |
 | Y | Y | Bluetooth | | (mando Bluetooth: ESC) |
 | Z | X | filtro | | (mando Bluetooth: Enter) |
 | C | CAPTURE | captura | captura | captura |
 
+### Mandos Bluetooth por marca
+Las pantallas nombran los botones como están impresos en el mando que se está usando. Los nombres de la tabla anterior
+son los de un mando que el loader no reconoce.
+
+| Función en el menú | Xbox | Nintendo, 8BitDo | PlayStation 3 | PlayStation 4 | PlayStation 5 |
+|---|---|---|---|---|---|
+| arrancar (aceptar, en las demás pantallas) | A | A | ✕ | ✕ | ✕ |
+| volver, en las demás pantallas | B | B | ○ | ○ | ○ |
+| opciones | ≡ | + | START | OPTIONS (≡) | Options (≡) |
+| modo WiFi | Vista (dos ventanas) | - | SELECT | SHARE | Crear (tres rayas) |
+| Bluetooth | Y | Y | △ | △ | △ |
+| filtro | X | X | □ | □ | □ |
+| captura de pantalla | SHARE | CAPTURE | | | MUTE |
+
+- En los mandos de Nintendo cuenta la letra, no el sitio: A, a la derecha, arranca, y B, abajo, vuelve. En los demás
+  arranca el botón de abajo.
+- Los mandos 8BitDo, y otros, pueden presentarse como de otra marca según el modo en que se encienden. Los nombres son
+  entonces los de esa marca.
+- Dentro de los emuladores no cambia nada: cada uno tiene sus propios botones.
+
+### Notas
+- La B no hace nada en el menú, para que al volver una vez de más no se abra nada.
 - La X de un mando de Mega Drive no hace nada a propósito: está encima de la A y era fácil arrancar un
   emulador por error.
 - En algunos mandos, dos botones envían el mismo código. Por ejemplo, la L de un 8BitDo M30 es su Z.
+- El 8BitDo 64 funciona con su interruptor en **D**. En **S** se empareja, pero sus botones no responden.
 
 **Joysticks tipo Atari.** Tienen uno o dos botones de disparo, que el loader denomina 1 y 2. Para las
 demás funciones, se mantiene pulsado el 2 y se mueve la palanca o se pulsa el 1:
@@ -76,6 +99,8 @@ Con un joystick o un mando también se pueden escribir la contraseña del WiFi y
 [Red](wifi.md#red).
 
 ## Teclado ZX Spectrum
+El de la RobGo-RG+ funciona de otra forma, con dos páginas: ver [RobGo-RG+](boards.md#robgo-rg).
+
 El teclado integrado de las placas ESPectrum y ESPectrum+. Funciona a la vez que un teclado PS/2 en
 su conector USB-A, y las pantallas muestran sus teclas (BREAK, EDIT, EXT):
 
@@ -102,10 +127,10 @@ Las placas solo admiten PS/2. El conector USB-A de las ESPectrum también es PS/
 |---|---|
 | PS/2 | ninguno; en las ESPectrum, un adaptador para el conector USB-A |
 | USB compatible con PS/2 | ninguno en las ESPectrum; en las demás, un adaptador para el conector PS/2 |
-| solo USB | un conversor de USB a PS/2, como el [USB2PS2](https://github.com/destroyer-dcf/usb2ps2) de Destroyer |
+| solo USB | un conversor de USB a PS/2, como el [USB2PS2](https://github.com/destroyer-dcf/usb2ps2) de Destroyer, o el [PS2x2Pico-Joysticks](#joysticks-db9) |
 
-El USB2PS2 está diseñado para ESPectrum y admite teclado y ratón USB. Su revisión 1.2 añade una botonera de
-cassette.
+El USB2PS2 está diseñado para ESPectrum y admite teclado y ratón USB. Su firmware 1.2, que también usa
+la [placa 2.0](https://destroyer.me/usb2ps2-rev-2.0), añade una botonera de casete, que necesita ESPectrum 1.4.pr6.12 o posterior.
 
 ## Joysticks DB9
 Los joysticks DB9 (Atari, Mega Drive de 3 o 6 botones) se conectan con un adaptador que los convierte en
@@ -116,6 +141,13 @@ de ESPectrum (en los emuladores, la opción *Teclado / Adapt. DB9*):
 |---|---|---|
 | [ESPjoy](https://antoniovillena.es/store/product/espjoy/) | placa de Antonio Villena; firmware [DB9_2_Keyboard](https://github.com/dacarsoft/DB9_2_Keyboard) de David Carrión | dos joysticks; su firmware también envía códigos de teclado USB si se conecta a un ordenador |
 | [PowaJoy](https://github.com/hash6iron/PowaJoy) | Antonio Tamairón, para montar con un Arduino Pro Mini o Nano; firmware derivado de DB9_2_Keyboard | solo PS/2; añade un botón de reset (F11 en ESPectrum) |
+| [PS2x2Pico-Joysticks](https://github.com/leorrr/ps2x2pico-JoySticks/tree/ESPectrumSpecialKeyCodes) | Leo Croms, para montar con una RP2040 Zero; en fase beta | dos joysticks DB9, y además teclado, ratón y mandos USB (también de Xbox 360). Para conectar varios dispositivos USB se necesita un hub |
+
+El PS2x2Pico-Joysticks no se ha probado con el loader: según su código, envía los mismos códigos de joystick.
+
+**Mandos inalámbricos por DB9.** El [8BitDo Retro Receiver](https://www.8bitdo.com/retro-receiver-genesis-mega-drive/) para Mega Drive recibe mandos Bluetooth
+y se conecta a uno de estos adaptadores como un mando de Mega Drive. Sirve también en los emuladores sin Bluetooth y en las
+placas sin PSRAM. No se ha probado con el loader.
 
 | Placa | Conexión del adaptador |
 |---|---|
@@ -153,9 +185,13 @@ Se pueden usar dos mandos y un teclado. Son compatibles los mandos de Xbox, Dual
 U, 8BitDo y los demás que admite [Bluepad32](https://github.com/ricardoquesada/bluepad32), sean Bluetooth
 clásico o BLE.
 
-Su pantalla se abre con **B** en el menú, o con *Dispositivos Bluetooth* en las opciones:
+En la sección *Bluetooth* de las [opciones](menu.md#opciones) se puede desactivar (el loader se reinicia para
+aplicarlo, y antes pide confirmación) y [compartir con los emuladores](#compartidos-con-los-emuladores).
 
-<img src="../images/bluetooth.png" width="480" alt="Pantalla de Bluetooth">
+Los dispositivos tienen su propia pantalla, que se abre con **B** en el menú, o con *Dispositivos Bluetooth* en esa
+sección:
+
+<img src="../images/bluetooth.png" width="480" alt="Pantalla de dispositivos Bluetooth">
 
 **Para emparejar un dispositivo:**
 
@@ -167,8 +203,6 @@ Su pantalla se abre con **B** en el menú, o con *Dispositivos Bluetooth* en las
 
 | Fila | Enter |
 |---|---|
-| Bluetooth | encender o apagar; el loader se reinicia para aplicarlo, y antes pide confirmación |
-| Compartir emparejamientos con emuladores | encender o apagar (más abajo) |
 | Emparejar un dispositivo nuevo | inicia o detiene el emparejamiento |
 | cada dispositivo emparejado (hasta 4), con su estado y batería | olvidarlo (solicita confirmación) |
 
@@ -183,7 +217,7 @@ Su pantalla se abre con **B** en el menú, o con *Dispositivos Bluetooth* en las
   los emuladores* y no permanecen conectados al loader.
 
 ### Compartidos con los emuladores
-Con *Compartir emparejamientos con emuladores* basta con emparejar una vez. El emulador recibe los
+Con *Compartir mandos Bluetooth* (en las opciones, en Bluetooth) basta con emparejar una vez. El emulador recibe los
 dispositivos del loader al arrancar, y al volver el loader incorpora los emparejados en el emulador.
 Si se olvida uno en un lado, se olvida también en el otro. Funciona con ESPectrum 1.5, MSPX 0.1 y otros emuladores
 que usen el mismo software de Bluetooth.
@@ -199,8 +233,9 @@ En ESPectrum 1.5 y MSPX 0.1, además, el loader deja configurado lo siguiente:
 Funcionamiento interno: [Emparejamientos Bluetooth](technical.md#emparejamientos-bluetooth).
 
 ### En placas sin PSRAM
-En el menú el Bluetooth funciona igual, pero la memoria disponible es limitada. Por ello, para flashear
-una imagen contenida en un `.zip`, el menú se reinicia temporalmente sin Bluetooth.
+En el menú el Bluetooth funciona igual si hay memoria para él, unos 64 KB, lo que depende de cuántos emuladores
+tenga la tarjeta. Si no, el menú arranca sin Bluetooth. Para flashear una imagen
+contenida en un `.zip`, el menú se reinicia temporalmente sin Bluetooth.
 
 En los emuladores no se puede usar: todos los que tienen Bluetooth necesitan PSRAM para usarlo, y el
 loader lo deja desactivado.

@@ -17,7 +17,7 @@ con Chrome, Edge u Opera en un ordenador (Firefox, Safari y los navegadores móv
 
 <img src="../images/installer.png" width="640" alt="Instalador web">
 
-1. **Versión**: por defecto, la última publicada.
+1. **Versión**: por defecto, la última publicada; se puede elegir entre las tres últimas.
 2. **Conexión**: marcar *La tarjeta microSD está fuera de la placa*, pulsar **Conectar** y seleccionar el
    puerto de la placa.
    - Si no aparece, falta el driver de su chip USB:
@@ -42,6 +42,8 @@ release.
 
        esptool.py --chip esp32 read_flash 0 0x400000 backup.bin
 
+   En una placa con 16 MB y [huecos de la flash](menu.md#huecos-de-la-flash), `0x1000000` en lugar de `0x400000`.
+
 2. **Flashear el loader**. Este paso borra toda la flash:
 
        esptool.py --chip esp32 erase_flash
@@ -64,6 +66,10 @@ La versión en uso está en el pie del menú, a la derecha.
 |---|---|
 | Sin cable | desde la página web de la placa o desde GitHub: ver [Actualizaciones del loader](wifi.md#loader). La configuración guardada y la tarjeta no cambian |
 | Por USB | el [instalador web](https://bmo00.github.io/emu-loader-esp32/install/) (borra toda la flash, también los emparejamientos Bluetooth; la tarjeta debe extraerse antes de la placa), o `esptool.py --chip esp32 --baud 460800 write_flash 0x220000 loader-<versión>.bin` |
+
+En una placa con [huecos de la flash](menu.md#huecos-de-la-flash), por USB solo deben usarse el instalador web o
+`loader-full-<versión>.bin`: el loader ya no está siempre en `0x220000`. La placa vuelve a tener un solo emulador, y el
+loader ofrece de nuevo los huecos.
 
 ## Ficheros de una release
 | Fichero | Dirección | Uso |

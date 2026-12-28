@@ -6,6 +6,8 @@ What is behind the screens, for whoever wants to know or to change the loader. U
 in the other pages.
 
 - [Overview](#overview)
+- [Parts of the program](#parts-of-the-program)
+- [Start-up and states](#start-up-and-states)
 - [Flash layout](#flash-layout)
 - [Menu and WiFi mode](#menu-and-wifi-mode)
 - [Flashing an emulator](#flashing-an-emulator)
@@ -13,6 +15,8 @@ in the other pages.
 - [Fingerprints](#fingerprints)
 - [Bluetooth pairings](#bluetooth-pairings)
 - [Memory](#memory)
+- [Size of each part](#size-of-each-part)
+- [Times and speeds](#times-and-speeds)
 - [FTP server](#ftp-server)
 - [Web API](#web-api)
 
@@ -48,6 +52,100 @@ The loader lives in its own partition and never runs at the same time as an emul
 version chosen into `esp0`, with the settings that version had (kept on the card, one copy per
 version), and restarts into it. Power on, the reset button or the loader's own restart bring the
 menu back.
+
+## Parts of the program
+
+One program holds the menu and the WiFi mode. Its code is in `main/` (the menu and what it needs) and `main/net/`
+(what only the WiFi mode uses); the libraries are in `components/` (`tools/get_components.sh`).
+
+```mermaid
+flowchart TB
+  subgraph hw["Board"]
+    vga["VGA or CRT output"]
+    keys["PS/2, ZX keyboard, DB9"]
+    radio["WiFi and Bluetooth radio"]
+    sd["SD card"]
+    fl["Flash"]
+  end
+  subgraph libs["Libraries"]
+    fabgl["FabGL<br/>picture, PS/2"]
+    bp["Bluepad32 + BTstack<br/>pads"]
+    idf["ESP-IDF<br/>WiFi, lwIP, mbedTLS, HTTP, FAT, NVS"]
+  end
+  subgraph ui["Menu (main/)"]
+    main["main<br/>start-up and the loop of the menu"]
+    screen["screen, ui, layout, info<br/>what is drawn"]
+    input["input, zxkeyboard, pad, bt<br/>keys and pads as one"]
+    catalog["catalog, fingerprint, versions<br/>what the card has"]
+    swap["swap, flashsync, store, slots<br/>flash an emulator, keep its settings"]
+    config["config, sdcard, logger<br/>loader.ini, card, log"]
+  end
+  subgraph net["WiFi mode (main/net/)"]
+    netmain["net_main, netui, wifi<br/>screens and connection"]
+    web["web, files, zipedit<br/>page and API"]
+    ftp["ftp, ftpserver"]
+    upd["updates, github, releases, offers<br/>new versions"]
+  end
+  main --> screen & input & catalog & swap & config
+  main -- "W" --> netmain
+  netmain --> web & ftp & upd
+  web & ftp & upd --> catalog
+  web -- "boot request" --> swap
+  screen --> fabgl --> vga
+  input --> fabgl & bp
+  fabgl --> keys
+  bp --> radio
+  netmain & upd --> idf --> radio
+  catalog & config & swap --> sd
+  swap --> fl
+```
+
+The tasks, besides those of ESP-IDF, FabGL and Bluepad32 (`logMemory()` writes the stack left of each one in the log,
+and the diagnosis panel of the menu shows it):
+
+| Task | Stack | What it does |
+|---|---:|---|
+| `main` | 8192 | the start-up, the menu and the screens of the WiFi mode |
+| `httpd` | 6144 | the web server, one request at a time, on core 0 (core 1 generates the picture) |
+| `ftp` | 6144 | one for each FTP client |
+| `versions`, `github` | 9216 | HTTPS: the search of versions and a download; only while they run |
+| `bt` | 6144 | Bluepad32 and BTstack, where Bluetooth starts |
+| `port0`, `port1`, `ps2watch` | 3072 | the PS/2 ports and the devices plugged in later |
+| `zxkeyb` | 2304 | the keyboard of a ZX Spectrum, on core 1 |
+| `capture` | 4096 | a screenshot to the card |
+| `flash` | 2560 | the accesses to the flash of the tasks whose stack is in PSRAM (`main/bigstack.cpp`) |
+
+## Start-up and states
+
+```mermaid
+stateDiagram-v2
+  [*] --> Bootloader: power on, reset
+  Bootloader --> Loader: always, unless the loader left an emulator to start
+  Bootloader --> Emulator: the start the loader asked for
+  Loader --> Menu
+  Menu --> WiFi: W (a restart of the loader, or none with PSRAM and a chip of revision 3)
+  WiFi --> Menu: ESC, or the page asks to flash a version
+  Menu --> Emulator: Enter (flash if it is another version, restore its settings, restart)
+  Emulator --> Bootloader: reset or power on
+```
+
+What the loader does from power on until the menu shows, in order (`app_main`, `main/main.cpp`; the log has the time
+of each step):
+
+```mermaid
+flowchart TB
+  a["Flash voltage and speaker<br/>(vddsdio, board)"] --> b{"WiFi mode<br/>asked for?"}
+  b -- yes --> n["Picture as it was, then card, WiFi,<br/>web page, FTP (net_main)"]
+  b -- no --> c["Picture and keyboard<br/>(the card is listed meanwhile)"]
+  c --> d["loader.ini applied:<br/>video mode, language, theme"]
+  d --> e{"Loader update<br/>half done?"}
+  e -- yes --> u["Copy itself to its partition,<br/>restart (Loader updates)"]
+  e -- no --> f["Slots offered once<br/>on a 16 MB board"]
+  f --> g["Card read: emulators, versions,<br/>fingerprints kept on the card"]
+  g --> h["update.bin on the card, or a version<br/>the page asked to flash: done now"]
+  h --> i["Bluetooth started, or its<br/>memory back to the heap"]
+  i --> j["Menu drawn; auto boot<br/>if a version is loaded"]
+```
 
 ## Flash layout
 
@@ -103,7 +201,8 @@ switched on would otherwise start the emulator. A reset by the RTC watchdog (`rs
 a power on whose first try to read the flash failed, or ESPectrum restarting itself (F12, a change of
 machine). The bootloader leaves a mark in the last words of the RTC slow memory when it starts an
 emulator; the mark is lost without power, so without it the menu opens, and with it the emulator starts
-again. Both cases need the bootloader of 1.0.9, which is only written by a USB install.
+again. Both cases need the bootloader of 1.0.9, which is only written by a USB install
+or when the [flash slots](#boards-with-16-mb) are made.
 
 ### Layouts of the official images
 Each official image carries its own partition table at 0x8000; the loader only flashes its program
@@ -135,10 +234,55 @@ be found` of ESP-IDF):
 Until an image of A or B has been read it is shown as *old partitions*. The test versions of
 ESPectrum not on GitHub are not in this table (the loader reads the table of each image anyway).
 
+### Boards with 16 MB
+The [flash slots](menu.md#flash-slots) are another partition table, written by the loader itself once the user
+accepts (`main/expand.cpp`, `main/slots.cpp`). The table of 4 MB never changes, and the program is the same one
+for both.
+
+    address    partition        size      contents
+    0x009000   nvs, otadata     220 KB    as on 4 MB
+    0x040000   slot0           1920 KB    \
+    0x220000   slot1           1920 KB     |
+    0x400000   slot2           1920 KB     | the loader, ESPectrum, CPCESP, MSPX
+    0x5E0000   slot3           1920 KB     | and a free one
+    0x7C0000   slot4           1920 KB     |
+    0x9A0000   slot5           1920 KB    /
+    0xB80000   slot6           2240 KB    other emulators: whole, or as slot8 (1088 KB) and slot9 (1152 KB)
+    0xDB0000   slot7           2304 KB    other emulators: whole, or as slot10 and slot11 (1152 KB each)
+    0xFF0000   ldrstate          16 KB    what each slot holds, and the boot record
+    0xFF4000   ldrnvs            48 KB    as on 4 MB
+
+`slot12` (4544 KB) is `slot6` and `slot7` as one. The partitions that overlap are different ways to divide the same
+flash: when one is written, those that share flash with it stop counting.
+
+- **Making the slots.** It is offered only if the chip says 16 MB, the table is the one of `partitions.csv` and
+  the flash above 4 MB does not read the same as the one below. The start of the flash is saved to the card
+  (`/.loader/flash-start.bin`), `ldrstate` and `ldrnvs` are copied to the end, and then the bootloader and
+  the table are written, read back, and undone if a write fails. The new bootloader also starts the old table,
+  so only a power cut during one of those two writes needs a USB cable. A chip of 8 MB has a table prepared,
+  which is not offered because it has not been tested.
+- **Boot record** (`main/bootrecord.h`): the slot of the loader, the one of a new loader on trial and the one of the
+  emulator, in two copies written in turns. The bootloader reads it instead of `otadata`.
+- **Which slot** (`main/slotstate.cpp`): a new version goes into a free slot, or over the one of a replaced
+  version, and the old one is kept until its place is needed. Other emulators take the smallest of their slots
+  in which they fit. One slot is always left for the next loader.
+- **Protection.** The slots are apps with a subtype of their own (0x40 + number) and are not called `esp0` or
+  `esp1`: an emulator that looks for its second partition to update itself finds none.
+
 ## Menu and WiFi mode
 They are one program (`main/` and `main/net/`). W restarts it with a mark in RTC memory that selects
 the WiFi mode, so WiFi, the web server and HTTPS start with all the memory; leaving it, or any
 reset, comes back to the menu. Only one of the two runs at a time.
+
+**With PSRAM and a chip of revision 3** there is no restart (`networkPage`, `main/net/net_main.cpp`): the stacks of the
+network and Bluetooth tasks go to PSRAM (`main/bigstack.cpp`), which leaves internal memory for both radios. Older
+chips have a fault in the PSRAM cache that makes this unsafe. The rest of this section is about the other boards.
+
+The restart is the only moment without a picture. Right before it, the one that leaves writes down in RTC memory
+how the screen is (video mode, position, theme, language, board: `Screen::keep`), and the next one starts the
+picture with that before the keyboard and the card (`Screen::resume`). The page of the WiFi mode is there from
+the beginning and says which step it is in: card, WiFi, web page, FTP, network. The log has how long there was no
+picture. After power on or a fault nothing is kept, and the settings are read from the card first.
 
 ## Flashing an emulator
 
@@ -158,7 +302,10 @@ sequenceDiagram
 ```
 1. The NVS partition of the emulator loaded is saved to the card (read back and compared, size and
    CRC32; the previous copy is kept as `nvs.bin.prev`; a copy that did not change is not written
-   again). If the emulator changed its own program, that is saved too (`app.bin`) and used instead of
+   again). The new copy is written over the oldest one, once the current one is known to be good: FatFs uses its
+   clusters again, while for a new file it can read the whole FAT looking for a free one (3 s with 1 GB used in
+   clusters of 4 KB). A copy that does not fit in the card is not started: the change of emulator stops there,
+   with nothing written. If the emulator changed its own program, that is saved too (`app.bin`) and used instead of
    the file on the card until that file changes.
 2. The image is read once, from start to end (decompressed on the way if it is inside a zip, with
    the inflate code of miniz compiled into the loader: the copy in the ROM of the ESP32 reads wrong
@@ -244,6 +391,11 @@ the version before counts the tries in `/.loader/update.tries` and, after two, d
 and says so. A bootloader installed from 1.0.0 on (it is only written by a USB install) also goes
 back to the `loader` partition after three starts of `esp0` that did not get to install it.
 
+**With [slots](#boards-with-16-mb)** nothing is copied twice: the new loader is written once, into a free slot, and
+starts from there on trial. When it works it notes itself down in the boot record, and the slot of the old one is
+free. After three starts that do not get that far, the bootloader goes back to the old one. The emulators stay
+where they are. Versions up to 1.0.9 are rejected, because they do not know this table.
+
 ## Fingerprints
 The SHA-256 of each image is computed, with the SHA accelerator of the ESP32, while the menu waits
 for keys (the selected version first), kept in `/.loader/cache/fingerprints.cache` and looked up in a list built into the loader,
@@ -264,7 +416,9 @@ does it. For an image the list knows, the loader takes them from the list: it kn
 needs, and whether it can be flashed, without opening the file again (a zip has to be unzipped for
 that). An image the list does not know, or a line without them, is read by the loader as below.
 
-It holds 151 fingerprints: 91 versions of ESPectrum, 20 of CPCESP and 3 of MSPX, every whole image
+It holds 219 fingerprints: 91 versions of ESPectrum, 20 of CPCESP, 3 of MSPX and 68 images of
+[extra emulators](extra-emulators.md) (Amiga 500, Apple II, Atari 800, C64, Classic99, CoCo, ESPeccy,
+Mac Plus, Master System, MC-1000, NES, PC/XT and Vectrex). For ESPectrum it has every whole image
 with the `.upg` of its app when ESPectrum publishes one (1.2 on), and the date each one was published.
 The update files of the Patreon posts (`firmware.upg`) are there by their fingerprint, whatever their
 name.
@@ -272,11 +426,17 @@ name.
 | Images | Origin |
 |---|---|
 | the releases of ESPectrum and CPCESP on GitHub | `github` |
+| the extra emulators, in the repository of each one | `github` |
 | ESPectrum 1.5, CPCESP 1.0, MSPX 0.1 alpha | `web` |
 | the test versions and the versions for patrons of ESPectrum (1.0rc2.pr1 to 1.4.pr6.12, 1.0.4 to 1.4.14), CPCESP 0.84, 0.90.pr3, pr4, pr8, pr9 and 1.0.rc1 to rc3, MSPX 0.27.683 and 0.27.683.1 | `patreon` |
 | the test versions of ESPectrum 1.5 and those of CPCESP without a Patreon post (0.85.pr1 to 0.90.pr2, 0.90.pr5) | `private` |
 
-The notes of each of these versions: [ESPectrum](../changelogs/espectrum.md), [CPCESP](../changelogs/cpcesp.md),
+The images of the extra emulators are listed under the folders of their page. In a folder with another
+name they are recognised too, unless the menu also has the one of that page. A version name without
+numbers (`#last` of NES) belongs to a release that its author replaces: an image with that name and
+other contents is unknown, not different.
+
+The notes of each version of the main emulators: [ESPectrum](../changelogs/espectrum.md), [CPCESP](../changelogs/cpcesp.md),
 [MSPX](../changelogs/mspx.md).
 
 `tools/make_db.py add <folders>` adds more, as `known`, with the `.upg` of every `.bin` of ESPectrum
@@ -352,7 +512,7 @@ ESP32 chips before revision 3) and with the Bluetooth controller.
 
 | Who | What happens to the memory |
 |---|---|
-| Boards with PSRAM | allocations of 4 KB or more go there by themselves (TLS buffers, the zip window, the buffers of transfers, of BTstack and Bluepad32), and those of WiFi and lwIP when they can |
+| Boards with PSRAM | nearly every allocation goes there (`smallToPsram()` in `main/netmem.cpp`, once the picture, the keyboard and the card run); the drivers of the card and of the Bluetooth controller, and the FTP sessions, stay in the internal RAM, and those of WiFi and lwIP when they can |
 | Where Bluetooth does not start (turned off, WiFi mode) | the 56 KB kept for its controller and the static memory of its libraries, BTstack and Bluepad32 go back to the heap |
 | The menu, which never starts WiFi | the static memory of the WiFi code (lwIP, the WiFi driver, mDNS, WPA, the dummy certificate of TLS, 15 KB) goes to the heap (`main/linker.lf`, `main/netmem.cpp`) |
 
@@ -381,6 +541,61 @@ found, to measure on a board that has it):
 | Lowest while looking for versions (HTTPS) | 78 to 84 KB | 6 to 13 KB |
 | Menu, Bluetooth off | | 121 KB |
 | Menu, Bluetooth on | | 47 KB (the controller keeps 56 KB of its own and takes 45 KB more when it starts) |
+
+## Size of each part
+
+The image of 1.1.0, measured on the link map of a build (`build/emu-loader-esp32.map`; without the logos of the extra
+emulators, 4 KB). `tools/check_sizes.py` checks every build against `tools/size_budget.json`: the image may take
+1,710,000 bytes of the 1,900,544 of its partition.
+
+| Part | KB | % |
+|---|---:|---:|
+| **The loader itself** (`main/`, next table) | 507 | 32 |
+| Bluetooth: the controller of ESP-IDF, BTstack and Bluepad32 | 304 | 19 |
+| WiFi: driver, radio and WPA | 257 | 16 |
+| The rest of ESP-IDF: FreeRTOS, drivers, NVS, flash, C and C++ libraries | 198 | 12 |
+| HTTPS: mbedTLS, the HTTP client and 40 root certificates (15 KB) | 146 | 9 |
+| TCP/IP, the name on the network (mDNS) and the HTTP server | 99 | 6 |
+| FabGL: picture, PS/2 and fonts | 55 | 3 |
+| SD card: FAT and its driver | 39 | 2 |
+| **Image** | **1604** | |
+
+| Part of the loader | KB | Files of `main/` |
+|---|---:|---|
+| Menu and screens | 79 | `ui`, `screen`, `menu`, `layout`, `info`, `textinput`, `themes`, `charset`, `logos`, `video`, `capture`, `stats` |
+| Starting an emulator: flash, settings, slots, custom ROMs, zip | 61 | `swap`, `flashsync`, `slots`, `slotstate`, `expand`, `store`, `customrom`, `binfile`, `nvsread`, `nvsedit`, miniz |
+| Web server and its API | 58 | `net/web`, `net/files`, `net/zipedit` |
+| Texts in five languages | 55 | `i18n`, `net/net_i18n` |
+| Page of the WiFi mode, compressed | 44 | `net/page.html` |
+| Start-up, settings, card, log, faults | 43 | `main`, `config`, `sdcard`, `logger`, `board`, `fault`, `faultlog`, `netmem`, `bigstack`, `smallrt`, `smallc` |
+| Catalogue of the card and fingerprints (12 KB are the list of known images) | 41 | `catalog`, `emulators`, `versions`, `fingerprint`, `sha256` |
+| Screens of the WiFi mode, WiFi, QR code | 35 | `net/net_main`, `net/netui`, `net/wifi`, `net/qrcodegen` |
+| Versions from GitHub and the web installers | 29 | `net/updates`, `net/update`, `net/github`, `net/releases`, `net/offers`, `net/manifest` |
+| Keyboards, joysticks and Bluetooth pads | 26 | `input`, `zxkeyboard`, `pad`, `hid`, `bt`, `btshare` |
+| FTP server | 15 | `net/ftp`, `net/ftpserver` |
+| Copy of the bootloader, compressed (for the boards with slots) | 15 | `bootloader_components/` |
+| Screensaver | 6 | `demo` |
+
+Static memory of the same build (ESP-IDF's `idf_size.py`): 52 KB of static RAM (limit 57,000 bytes) and 102 KB of IRAM
+(limit 108,500 bytes; 128 KB in all, where the Bluetooth controller lives). What is left free in each mode is in
+[Memory](#memory).
+
+## Times and speeds
+
+Measured on the boards of the author with test builds of 1.1.0 in December 2026, by hand or from the log; they depend on
+the card, the network and what is plugged in, and were not measured again for every build. The log of the loader
+(`/loader.log`, or the page of the WiFi mode) has the time of each step, to measure any board: `video mode ready in`,
+`emulators found in`, `card read in`, `image verified in`, `swap took`, `fingerprint ... KB/s`, `ms without a picture`.
+
+| What | Time or speed | Where |
+|---|---|---|
+| Power on to the menu | about 2.1 s (2.9 s when a PS/2 device answers) | ESPectrum+ |
+| Power on to the menu, without PSRAM | about 2.6 s | ESPectrum, Bluetooth not started |
+| An emulator already flashed, from Enter to its start | 2.5 to 5 s (CPCESP: 3.6 s) | ESPectrum+ |
+| Upload to the card from the web page | about 210 KB/s | ESPectrum+ |
+| Download from GitHub (HTTPS) | 100 to 125 KB/s | ESPectrum+ |
+| Looking for a free cluster for a new file | 3 s with 1 GB used in clusters of 4 KB; avoided by writing over an old copy | a card |
+| PC tests (`tests/run.sh`) | under 20 s | a PC |
 
 ## FTP server
 `main/net/ftp.cpp` holds the conversation with the client, in plain C++ with sockets, so `tests/test_ftp.py`
@@ -413,7 +628,7 @@ What the page asks the board. Errors answer with JSON, `{"error": "<code>"}`.
 
 | Request | Use |
 |---|---|
-| `GET /api/info` | version, board, PSRAM, network (name and signal, or the own network), emulator loaded, screenshots, language, free space, emulators |
+| `GET /api/info` | version, board, PSRAM, network (name and signal, or the own network), emulator loaded, screenshots, language, free space, emulators (`extra`: not one of the three built in); `zx`: the board has a ZX Spectrum keyboard |
 | `GET /api/settings`, `POST /api/settings?<key>=<value>...` | the settings the page changes; answers with all of them |
 | `GET /api/roms` | the custom ROMs of ESPectrum: name and size of the one in each place, the size it takes and whether the 48 BASIC was added (`joined`) |
 | `POST /api/roms?slot=<48k\|128k\|tk>&op=<upload\|choose\|delete>&path=<path>` | the ROM of a place: the body, with its name in `path` (and `crc`, as in an upload), a file of the card, or none |
@@ -428,19 +643,24 @@ What the page asks the board. Errors answer with JSON, `{"error": "<code>"}`.
 
 | Request | Use |
 |---|---|
-| `GET /api/list?emu=<emulator>` | the files of an emulator and the entries of each zip, with what the menu knows of each image: `v` version, `stage`, `check`, `origin`, `upg`, `loaded`, `psram` |
+| `GET /api/list?emu=<emulator>` | the files of an emulator and the entries of each zip, with what the menu knows of each image: `v` version, `stage`, `check`, `origin`, `upg`, `loaded`, `flashed`, `psram`, `fit` (on this board: -1 not checked, 0 no problems, 1 old partitions, 2 needs PSRAM, 3 does not read the keyboard of the board) |
 | `GET /api/db` | the fingerprint list, `[sha256, emulator, version, official, origin, stage]`, so the page recognises a file before sending it |
 | `POST /api/upload?path=<path>&mtime=<seconds>&crc=<crc32>[&replace=1]` | the body is the file; checked, and its fingerprint recorded |
 | `GET /api/download?path=<path>[&entry=<name>]` | the file, or an entry of a zip |
 | `POST /api/rename?path=<path>[&entry=<name>]` | rename or move a file, or rename an entry of a zip; the new path goes in the body |
 | `POST /api/delete?path=<path>[&entry=<name>]` | delete a file, or an entry of a zip |
-| `POST /api/boot?path=<path>[&entry=<name>]&then=boot\|flash` | flash a version at the next start of the menu, then start it (`boot`) or come back to the WiFi mode (`flash`); answers with its `id` and `version` |
+| `POST /api/boot?path=<path>[&entry=<name>]&then=boot\|flash[&slot=<n>]` | flash a version at the next start of the menu, then start it (`boot`) or come back to the WiFi mode (`flash`); answers with its `id` and `version`. `id=<id>` instead of `path` for a version by its id; `slot`, the flash slot to use |
+| `GET /api/slots` | the flash slots, `{n, name, size, use, id}`: `name` is the one shown (6a is 8); `use` is 0 free, 1 replaced, 2 flashed, 3 loaded, 4 the loader, 5 the spare one. Empty on a board without them |
+| `POST /api/slots?op=free&slot=<n>` | empty a slot; answers with the list |
+
+A `POST` that a browser sends from a page of another site (its `Origin` is not the address of the board) is refused
+with 403 and `origin`. Programs that send no `Origin` are not affected.
 
 **The whole card** (paths from its root; nothing inside `/.loader` is changed: `readonly`)
 
 | Request | Use |
 |---|---|
-| `GET /api/sd?op=list&dir=<dir>` | what a folder holds (`name`, `dir`, `size`, `time`), folders first |
+| `GET /api/sd?op=list&dir=<dir>` | what a folder holds (`name`, `dir`, `size`, `time`), in the order of the card: the page sorts it |
 | `GET /api/sd?op=get&path=<path>` | a file |
 | `POST /api/sd?op=upload&path=<path>&mtime=<seconds>&crc=<crc32>[&replace=1]` | the body is the file, of any kind |
 | `POST /api/sd?op=mkdir\|delete\|rename&path=<path>` | a new folder; deleting a file or a folder with everything inside; renaming or moving (the new path goes in the body) |

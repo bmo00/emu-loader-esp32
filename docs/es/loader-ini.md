@@ -9,7 +9,6 @@ editar en un ordenador: los comentarios se conservan.
 La columna *Se cambia desde* indica dónde se puede cambiar cada ajuste, además de en el fichero:
 
 - **O**: las [opciones](menu.md#opciones) del menú.
-- **B**: la [pantalla de Bluetooth](controllers.md#bluetooth).
 - **web**: la pestaña *Loader* de la [página web](wifi.md#loader).
 - Otra letra: esa tecla del menú.
 
@@ -23,18 +22,16 @@ En los ajustes que solo admiten 0 o 1, 1 es activado y 0 desactivado.
 | Idioma | `language` | `en`, `es`, `pt`, `it`, `fr`; se pregunta en el [primer arranque](menu.md#primer-arranque) | `en` | O, web |
 | Tema | `theme` | los colores de las pantallas: `grafito` (negro y cian), `noche` (azul oscuro y magenta), `grises` (solo grises), `spectrum`, `amstrad`, `msx` | `grafito` | O, web |
 | Salvapantallas | `screensaver` | minutos sin actividad antes de que el logo se mueva sobre fondo negro; 0 nunca | 5 | O, web |
-| Versiones mostradas | `filter` | `all`, `release`, `rc`, `prerelease`, `beta`, `alpha` | `all` | F |
-| Comprobar si son oficiales | `verify` | 1 muestra la [marca de huella](menu.md#huellas-y-origen) de cada imagen | 1 | O, web |
+| Versiones mostradas | `filter` | `all`, `release`, `rc`, `prerelease`, `beta`, `alpha` | `all` | F, O |
 | Fichero de log | `log` | 1 escribe `/loader.log` (también el modo WiFi) | 0 | O, web |
 | Velocidad de la tarjeta | `sd_khz` | reloj de la tarjeta en kHz, de 400 a 40000 (ESPectrum usa 19000) | 19000 | |
 
 ## Vídeo
 | Ajuste | En `loader.ini` | Valores | Por defecto | Se cambia desde |
 |---|---|---|---|---|
-| [Modo de vídeo](menu.md#modos-de-vídeo) | `video` | `auto`, `vga384_60`, `vga400_60`, `vga720_60`, `vga384_50`, `vga400_50`, `vga720_50`, `crt384`, `crt384_2e`, `crt768`, `vga720x576_50`, o su número | `auto` | V |
-| Segundos por modo (búsqueda) | `scan_seconds` | de 2 a 10 | 3 | O, web |
+| [Modo de vídeo](menu.md#modos-de-vídeo) | `video` | `auto`, `vga384_60`, `vga400_60`, `vga720_60`, `vga384_50`, `vga400_50`, `vga720_50`, `crt384`, `crt384_2e`, `crt768`, `vga720x576_50`, o su número | `auto` | V, O |
+| Segundos por modo (búsqueda) | `scan_seconds` | de 2 a 10 | 4 | O, web |
 | Imagen, horizontal / vertical (CRT) | `center_x`, `center_y` | de -16 a 16 | 0 | O |
-| Mismo vídeo en los emuladores | `video_sync` | 1 arranca el emulador en el modo del menú | 1 | O, web |
 | Sincronismo compuesto en los modos CRT | `csync` | 1 para los [cables de euroconector](#sincronismo-compuesto) que lo necesitan | 0 | O, web |
 
 ### Sincronismo compuesto
@@ -45,16 +42,29 @@ nivel bajo) y la de VSync permanece fija a 1, igual que en ESPectrum.
 Si también está activado `video_sync`, el loader aplica el mismo valor en ESPectrum desde la 1.5 y en CPCESP desde
 la 1.0.
 
+## Integraciones
+Lo que el loader configura en ESPectrum, CPCESP y MSPX antes de arrancarlos, explicado en
+[Integraciones](emulator-settings.md#integraciones). No se aplica a los [emuladores extra](#emuladores-extra).
+
+| Ajuste | En `loader.ini` | Valores | Por defecto | Se cambia desde |
+|---|---|---|---|---|
+| Mismo vídeo en los emuladores | `video_sync` | 1 arranca el emulador en el modo del menú | 1 | O, web |
+| Entrada de audio | `audio_in` | GPIO de la [entrada de cintas](emulator-settings.md#entrada-de-audio): 0 (ninguno), 34, 39, 26 o 27. No se usa en las placas con toma propia | 0 | O, web |
+| Activar al arrancar | `audio_on` | 1 activa la entrada de audio desde el arranque del emulador; 0 no lo modifica | 0 | O, web |
+| Detectar la placa | `board_sync` | 1 indica a los emuladores [en qué placa se ejecutan](emulator-settings.md#placa) y cuánta PSRAM tiene; en la ESPectrum+, también la entrada de cintas, el botón de reset y el chip AY | 1 | O, web |
+| Configurar DB9 y ratón | `joystick_sync` | 1 selecciona en el emulador el [adaptador DB9](controllers.md#joysticks-db9) o el [ratón PS/2](controllers.md#ratón-ps2) que haya encontrado el loader | 1 | O, web |
+| Quitar el mensaje de inicio | `start_msg_off` | 1 quita el [mensaje de inicio](emulator-settings.md#mensaje-de-inicio) de los emuladores; 0 no lo modifica. Necesita `board_sync=1` | 0 | O, web |
+| Arrancar sin botón de reset | `reset_button_off` | 1 desactiva el [botón de reset](emulator-settings.md#botón-de-reset) del siguiente emulador que se arranque. Después vuelve automáticamente a 0 | 0 | O, web |
+
+Las [ROMs personalizadas](emulator-settings.md#roms-personalizadas) de ESPectrum también son una integración, pero no
+están en `loader.ini`: el loader las guarda en la tarjeta.
+
 ## Mandos
 | Ajuste | En `loader.ini` | Valores | Por defecto | Se cambia desde |
 |---|---|---|---|---|
-| Configurar DB9 y ratón | `joystick_sync` | 1 selecciona en el emulador el [adaptador DB9](controllers.md#joysticks-db9) o el [ratón PS/2](controllers.md#ratón-ps2) que haya encontrado el loader | 1 | O, web |
-| Arrancar sin botón de reset | `reset_button_off` | 1 desactiva el [botón de reset](emulator-settings.md#botón-de-reset) del siguiente emulador que se arranque. Después vuelve automáticamente a 0 | 0 | O, web |
-| Indicar la placa al emulador | `board_sync` | 1 indica a los emuladores [en qué placa se ejecutan](emulator-settings.md#placa) y cuánta PSRAM tiene | 1 | O, web |
-| Quitar el mensaje de inicio | `start_msg_off` | 1 quita el [mensaje de inicio](emulator-settings.md#mensaje-de-inicio) de los emuladores; 0 no lo modifica. Necesita `board_sync=1` | 0 | O, web |
 | Segundo puerto PS/2 | `ps2_port2` | `auto` lo escucha donde la placa lo tiene libre; `off` no lo usa | `auto` | |
-| Bluetooth | `bluetooth` | 1 lo activa en el menú | 1 | B, web |
-| Compartir emparejamientos con emuladores | `bluetooth_share` | 1 [comparte los dispositivos emparejados](controllers.md#compartidos-con-los-emuladores) con los emuladores que tienen Bluetooth. En placas sin PSRAM no se aplica | 1 | B, web |
+| Bluetooth | `bluetooth` | 1 lo activa en el menú | 1 | O, web |
+| Compartir mandos Bluetooth | `bluetooth_share` | 1 [comparte los dispositivos emparejados](controllers.md#compartidos-con-los-emuladores) con los emuladores que tienen Bluetooth. Necesita `bluetooth=1` y una placa con PSRAM | 1 | O, web |
 
 ## WiFi
 | Ajuste | En `loader.ini` | Valores | Por defecto | Se cambia desde |
@@ -64,6 +74,7 @@ la 1.0.
 | Tipo de red | `wifi_mode` | `station` se conecta a `wifi_ssid`; `ap` crea la red propia de la placa | `station` | N en el modo WiFi |
 | Contraseña de la red propia | `ap_password` | de 8 a 63 caracteres. Comentada: se genera una y se [guarda en la flash](wifi.md#dónde-se-guarda-la-contraseña) | la de la flash | |
 | Nombre en la red | `hostname` | la página está en `http://<hostname>.local` | `esp32loader` | |
+| WiFi activo en el menú | `wifi_start` | 1 inicia la página y el servidor FTP [detrás del menú](wifi.md). Requiere PSRAM y un chip de revisión 3 | 0 | O, web |
 | Distribución del teclado al escribir | `keyboard` | `us`, `uk`, `es`, `it`, `fr`, `de`, `be`, `no`; vacío: según el idioma | vacío | F2 al escribir |
 
 ## FTP
@@ -82,6 +93,7 @@ El [servidor FTP](wifi.md#ftp) del modo WiFi.
 | Buscar emuladores nuevos | `update_check` | 1 los busca todos al entrar; 0 solo cuando se solicita (U, o *Buscar versiones* en la web) | 0 | O, web |
 | Actualizar lista de versiones | `db_update` | 1 descarga la [lista de imágenes conocidas](technical.md#la-lista-en-la-tarjeta) si hay una más reciente; 0 usa solo la incluida en el loader | 1 | O, web |
 | Incluir versiones de prueba | `update_channel` | `release`: solo versiones finales; `prerelease`: también las de prueba, del loader y de los emuladores | `release` | O, web |
+| Comprobar si son oficiales | `verify` | 1 muestra la [marca de huella](menu.md#huellas-y-origen) de cada imagen | 1 | O, web |
 | Repositorio del loader | `update_repo` | `propietario/repo` en GitHub | `bmo00/emu-loader-esp32` | |
 | Repositorios de los emuladores | `repo_espectrum`, `repo_cpcesp`, `repo_mspx` | `propietario/repo`; vacío: ninguno | `EremusOne/ESPectrum`, `EremusOne/CPCESP_alpha`, vacío | |
 | Instaladores web de los emuladores | `web_espectrum`, `web_cpcesp`, `web_mspx` | la dirección del `manifest.json` del instalador web oficial de cada emulador; vacío: no se busca en él | las oficiales, más abajo | |
@@ -99,8 +111,8 @@ Las direcciones son siempre las oficiales. Si el fichero tiene otra, el loader l
 
 ## Emuladores extra
 Cualquier otra carpeta de `/.loader/firmwares` aparece en el menú con su nombre. Para darle nombre,
-sistema y un origen donde buscar versiones, se añade una línea a `loader.ini`. Se admiten 16, de `extra_emulator1` a
-`extra_emulator16`:
+sistema y un origen donde buscar versiones, se añade una línea a `loader.ini`. Se admiten 32, de `extra_emulator1` a
+`extra_emulator32`:
 
     extra_emulator1=<carpeta> | <nombre> | <sistema> | <modelos> | <propietario/repo> | <ficheros> | <instalador web>
 
@@ -122,7 +134,7 @@ Por ejemplo, un emulador que publica `firmware.bin` y `firmware_lite.bin` en cad
     extra_emulator1=miemu | MiEmu | ZX Spectrum | 48K · 128K | propietario/miemu | firmware.bin, firmware_lite.bin:lite
 
 El loader [guarda y restaura](emulator-settings.md) la configuración de los emuladores extra como la de
-los demás, pero no escribe nada en ella: ni el modo de vídeo, ni el adaptador DB9, ni el Bluetooth. Las
+los demás, pero no tienen [integraciones](#integraciones): no escribe en ella el modo de vídeo, la placa, el adaptador DB9 ni el Bluetooth. Las
 imágenes que no pueden funcionar en la placa se marcan igual que las demás.
 
 **Logo.** Sin logo, la tarjeta muestra el nombre. Se puede añadir desde la [página web](wifi.md#emuladores)

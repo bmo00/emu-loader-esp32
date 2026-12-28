@@ -12,17 +12,19 @@ const VERSION = process.env.PREVIEW_VERSION || read('version.txt').toString().tr
 const LANGS = ['en', 'es', 'pt', 'it', 'fr'];
 const i18n = read('main/i18n.h').toString();
 const names = i18n.match(/enum Str \{([\s\S]*?)S_COUNT/)[1].match(/S_\w+/g);
-const texts = read('main/i18n.cpp').toString();
+// a long text is in two pieces in the source (clang-format)
+const joined = src => src.replace(/"\s*\n\s*"/g, '');
+const texts = joined(read('main/i18n.cpp').toString());
 const table = texts.slice(texts.indexOf('STRINGS['));
-const rows = [...table.matchAll(/^\s*\{ ((?:"[^"]*",?\s*)+)\},/gm)].map(m =>
+const rows = [...table.matchAll(/^\s*T\(((?:"[^"]*",?\s*)+)\),/gm)].map(m =>
   [...m[1].matchAll(/"([^"]*)"/g)].map(s => s[1]),
 );
 const STR = Object.fromEntries(names.map((n, i) => [n, rows[i]]));
 // strings of the WiFi mode
 const netI18n = read('main/net/net_i18n.h').toString();
 const netNames = netI18n.match(/enum NStr \{([\s\S]*?)N_COUNT/)[1].match(/N_\w+/g);
-const netTexts = read('main/net/net_i18n.cpp').toString();
-const netRows = [...netTexts.slice(netTexts.indexOf('NSTRINGS[')).matchAll(/^\s*\{ ((?:"[^"]*",?\s*)+)\},/gm)].map(m =>
+const netTexts = joined(read('main/net/net_i18n.cpp').toString());
+const netRows = [...netTexts.slice(netTexts.indexOf('NSTRINGS[')).matchAll(/^\s*T\(((?:"[^"]*",?\s*)+)\),/gm)].map(m =>
   [...m[1].matchAll(/"([^"]*)"/g)].map(s => s[1]),
 );
 netNames.forEach((n, i) => {
@@ -336,6 +338,20 @@ const EXTRA = LIST.concat([
   { key: 'esp32-c64-fabgl2', system: 'Commodore 64', models: '', versions: ['0.19.2-app', '0.19.1-app'] },
   { key: 'classic99', system: 'TI-99/4A', models: '', versions: ['0.2.0-standalone-app'] },
   { key: 'amiga', system: 'Amiga', models: '', versions: ['build-20261105-8c5ad37'] },
+  { key: 'nes', system: 'Nintendo NES', models: '', versions: ['last'] },
+  { key: 'sms', system: 'Sega 8 bits', models: 'Master System · Game Gear', versions: ['last'] },
+  { key: 'ttgo-vga32-atari800', system: 'Atari 8 bits', models: '', versions: ['1.0.0'] },
+  { key: 'vectrex', system: 'Vectrex', models: '', versions: ['1.0'] },
+  { key: 'doom', system: 'PC', models: 'Doom · Doom II · Freedoom', versions: ['2026-10-16'] },
+  { key: 'msx', system: 'MSX', models: 'MSX1', versions: ['1.0.8'] },
+  { key: 'msx2', system: 'MSX', models: 'MSX2 · MSX2+', versions: ['1.0.8'] },
+  { key: 'markiii', system: 'Sega 8 bits', models: 'Mark III · Master System · SG-1000', versions: ['1.0.8'] },
+  { key: 'megadrive', system: 'Sega Mega Drive', models: '', versions: ['1.0.8'] },
+  { key: 'pcengine', system: 'NEC PC Engine', models: '', versions: ['1.0.8'] },
+  { key: 'pc88', system: 'NEC PC-8801', models: 'PC-8801mkIISR', versions: ['1.0.8'] },
+  { key: 'x1', system: 'Sharp X1', models: '', versions: ['1.0.8'] },
+  { key: 'x1turbo', system: 'Sharp X1', models: 'X1turbo', versions: ['1.0.8'] },
+  { key: 'mz2500', system: 'Sharp MZ', models: 'MZ-2500', versions: ['1.0.8'] },
 ]);
 const index = (n, v) => {
   const i = LIST[n].versions.indexOf(v);
@@ -423,13 +439,16 @@ function menu(
     pads = 0,
     mouse = false,
     keys = 'kbd',
-    filter,
+    filter, // how many versions it lets through
     bt = 0,
     btConnected = 0,
+    card, // the space of the card (foot)
+    problem = '', // of the version, in the list
     origin,
     upg,
     date,
     layout = 'list',
+    versions = false, // the list: the arrows are on the versions
   },
 ) {
   header(s);
@@ -438,7 +457,6 @@ function menu(
     s.centered(160, 92, s.tr('S_NO_BIN'), AMBER);
     s.centered(160, 112, s.tr('S_NO_BIN_HINT'), GREY, true);
     footer(s, {
-      layout: 'A',
       keys,
       board,
       video,
@@ -449,7 +467,7 @@ function menu(
       mouse,
       bt,
       btConnected,
-      filter,
+      card,
       countdown,
     });
     return;
@@ -457,13 +475,13 @@ function menu(
   if (layout === 'cards' || layout === 'minimal') {
     // minimal: the cards without "Select an emulator" nor the keys, taller, and a taller version box
     const M = layout === 'minimal',
-      cy = M ? 32 : 66,
-      ch = M ? 118 : 80,
-      by = M ? 160 : 151,
-      bh = M ? 46 : 34,
+      cy = M ? 32 : 69,
+      ch = M ? 118 : 82,
+      by = M ? 160 : 157,
+      bh = M ? 46 : 36,
       l1 = by + (M ? 8 : 4),
       l2 = by + (M ? 26 : 20);
-    if (!M) s.centered(160, 40, s.tr('S_SELECT'), GREY);
+    if (!M) s.centered(160, 41, s.tr('S_SELECT'), GREY);
     // a card per emulator with images, up to three centred, scrolling when there are more (as Ui::menu)
     const first = Math.max(0, Math.min(sel - 1, list.length - 3));
     const shown = Math.min(list.length, 3);
@@ -528,8 +546,10 @@ function menu(
       ['S_STAGE_ALPHA', 'S_STAGE_BETA', 'S_STAGE_PRERELEASE', 'S_STAGE_RC', 'S_STAGE_RELEASE'][parseVersion(v).stage],
     );
     // second line, as Ui::menu: the position on the left; centred, kind, problem or (upg), loaded, mark
-    const pos = `${ver + 1}/${e.versions.length}`;
-    s.text(22, l2, pos, GREY, true);
+    const pos = filter
+      ? `${Math.min(ver + 1, filter)}/${filter} (${e.versions.length})`
+      : `${ver + 1}/${e.versions.length}`;
+    s.text(22, l2, pos, filter ? AMBER : GREY, true);
     const pieces = [[stageName[0].toUpperCase() + stageName.slice(1), WHITE]];
     if (bad) pieces.push([s.tr('S_INCOMPATIBLE'), RED]);
     else if (upg) pieces.push(['(upg)', CYAN]);
@@ -569,13 +589,14 @@ function menu(
     };
     const STAGE_SHORT = ['Alpha', 'Beta', 'Pre', 'RC', 'Release'];
     const checkColor = c => (c === 'ok' ? GREEN : c === 'known' ? AMBER : c === 'bad' ? RED : GREY);
-    // marks: the carousel; the list has them in the line under the table (Ui::versionLine)
-    const versionRow = (x0, y, w, r, on, marks = true) => {
-      s.box(x0, y - 3, w, 15, on ? DARK : PANEL, on ? SELLINE : PANEL, on ? 1 : 0);
+    // marks: the carousel; the list does not have them
+    const versionRow = (x0, y, w, r, selected, marks = true, lit = true) => {
+      const on = selected && lit;
+      s.box(x0, y - 3, w, 15, on ? DARK : PANEL, on ? SELLINE : selected ? DIM : PANEL, selected ? 1 : 0);
       const room = marks ? 10 : 14;
       const name =
         r.v.length > room ? r.v.slice(0, Math.ceil(room / 2)) + '~' + r.v.slice(-Math.floor((room - 1) / 2)) : r.v;
-      s.text(x0 + 6, y, name, on ? SELTEXT : r.loaded ? GREEN : GREY, true);
+      s.text(x0 + 6, y, name, on ? SELTEXT : r.loaded ? GREEN : selected ? WHITE : GREY, true);
       if (marks) {
         icon(s, x0 + 70, y + 1, 'origin:' + r.origin);
         icon(s, x0 + 80, y + 1, r.check, checkColor(r.check));
@@ -598,49 +619,51 @@ function menu(
       const first = Math.max(0, Math.min(sel - 1, list.length - 3));
       list.slice(first, first + 3).forEach((em, i) => {
         const n = first + i,
-          y = 28 + i * 48,
+          y = 28 + i * 53,
           on = n === sel,
+          lit = on && !versions,
           art = img(em.key),
           num = String(em.versions.length);
-        s.box(4, y, 104, 46, on ? DARK : PANEL, on ? SELLINE : DIM, on ? 2 : 1);
-        s.fill(8, y + 3, 96, 29, INK);
-        s.image(8 + Math.floor((96 - art.w) / 2), y + 3 + Math.floor((29 - art.h) / 2), art);
-        s.text(10, y + 34, em.system.slice(0, 15 - num.length), on ? SELTEXT : GREY, true);
-        s.text(102 - num.length * 6, y + 34, num, on ? SELTEXT : CYAN, true);
+        s.box(2, y, 104, 51, lit ? DARK : PANEL, on ? SELLINE : DIM, lit ? 2 : 1);
+        s.fill(6, y + 3, 96, 33, INK);
+        s.image(6 + Math.floor((96 - art.w) / 2), y + 3 + Math.floor((33 - art.h) / 2), art);
+        s.text(
+          8,
+          y + 38,
+          em.system.length + num.length > 15 ? em.system.slice(0, 14 - num.length) : em.system,
+          lit ? SELTEXT : on ? WHITE : GREY,
+          true,
+        );
+        s.text(100 - num.length * 6, y + 38, num, lit ? SELTEXT : CYAN, true);
       });
-      s.box(112, 28, 204, 142, PANEL, DIM);
+      // Ui::scrollBar: where the selected emulator is, when there are more than fit
+      if (list.length > 3) {
+        const thumb = Math.max(4, Math.floor((142 * 3) / list.length));
+        s.fill(108, 28, 2, 142, DIM);
+        s.fill(108, 28 + Math.floor(((142 - thumb) * sel) / (list.length - 1)), 2, thumb, CYAN);
+      }
+      s.box(112, 28, 204, 157, PANEL, DIM);
       s.text(118, 32, s.tr('S_COL_VERSION'), CYAN, true);
       s.text(204, 32, s.tr('S_COL_TYPE'), CYAN, true);
       s.text(254, 32, s.tr('S_COL_DATE'), CYAN, true);
       s.fill(116, 43, 196, 1, DIM);
-      const ROWS = 7,
+      const ROWS = 8,
         top = Math.max(0, Math.min(ver - 3, e.versions.length - ROWS));
       for (let r = 0; r < ROWS && top + r < e.versions.length; r++)
-        versionRow(114, 50 + r * 16, 192, rowOf(e.key, e.versions[top + r], top + r), top + r === ver, false);
+        versionRow(114, 50 + r * 16, 192, rowOf(e.key, e.versions[top + r], top + r), top + r === ver, false, versions);
       if (e.versions.length > 1) {
-        const H = 118,
+        const H = 133,
           thumb = Math.min(H, Math.max(4, Math.floor((H * ROWS) / e.versions.length)));
         s.fill(310, 47, 2, H, DIM);
         s.fill(310, 47 + Math.floor(((H - thumb) * ver) / (e.versions.length - 1)), 2, thumb, CYAN);
       }
-      // Ui::versionLine: the position on the left; centred, the marks, the name, a problem or (upg), loaded
-      const r = rowOf(e.key, v, ver),
-        pos = `${ver + 1}/${e.versions.length}`,
-        extra = bad ? [s.tr('S_INCOMPATIBLE'), RED] : upg ? ['(upg)', CYAN] : null,
-        isLoaded = loaded === `${e.key}-${v}`;
-      s.text(112, 174, pos, GREY, true);
-      const width = 4 + v.length + (extra ? 3 + extra[0].length : 0) + (isLoaded ? 3 + s.tr('S_LOADED').length : 0);
-      let c = Math.max(pos.length + 2, Math.floor((34 - width) / 2));
-      icon(s, 112 + c * 6 + 2, 175, 'origin:' + r.origin);
-      icon(s, 112 + (c + 2) * 6 + 2, 175, r.check, checkColor(r.check));
-      c += 4;
-      const put = (str, col) => {
-        s.text(112 + c * 6, 174, str, col, true);
-        c += str.length;
-      };
-      put(v, WHITE);
-      if (extra) (put(' · ', GREY), put(...extra));
-      if (isLoaded) (put(' · ', GREY), put(s.tr('S_LOADED'), GREEN));
+      // Ui::versionLine: the position on the left; against the right edge, what keeps it from starting
+      const pos = filter
+        ? `${Math.min(ver + 1, filter)}/${filter} (${e.versions.length})`
+        : `${ver + 1}/${e.versions.length}`;
+      s.text(112, 188, pos, filter ? AMBER : GREY, true);
+      const why = bad ? s.tr('S_INCOMPATIBLE') : problem;
+      if (why) s.text(316 - why.length * 6, 188, why, bad ? RED : AMBER, true);
     } else {
       // Ui::menuCarousel: one big card, the ones next to it at the edges, three versions under it
       if (sel > 0) s.box(-1, 36, 22, 76, PANEL, DIM);
@@ -673,10 +696,9 @@ function menu(
     s.text(314 - t.length * 6, 7, t, PURE_AMBER, true);
   }
   if (layout === 'minimal') {
-    foot(s, { board, video, keyboard, membrane, btKeyboard, pads, mouse, bt, btConnected });
+    foot(s, { board, video, keyboard, membrane, btKeyboard, pads, mouse, bt, btConnected, card });
   } else
     footer(s, {
-      layout: 'A',
       keys,
       board,
       video,
@@ -687,13 +709,27 @@ function menu(
       mouse,
       bt,
       btConnected,
-      filter,
+      card,
     });
 }
 const panel = s => s.box(20, 70, 280, 110, PANEL, SELLINE, 2);
 function ask(s, from) {
   panel(s);
   s.centered(160, 96, s.tr('S_COPY_Q').replace('%s', from.slice(0, 18)), WHITE, true);
+  s.centered(160, 142, s.tr('S_YES_NO'), AMBER);
+}
+// Ui::confirmReplace, with the most emulators a slot can take the place of
+function askReplace(s) {
+  panel(s);
+  const words = s.tr('S_Q_REPLACE').split(' '),
+    lines = [''];
+  for (const w of words)
+    if ((lines.at(-1) + w).length > 44) lines.push(w + ' ');
+    else lines[lines.length - 1] += w + ' ';
+  lines.forEach((l, i) => s.centered(160, 76 + i * 10, l.trim(), WHITE, true));
+  ['NES.#last', 'Master System.SMS', 'TTGO-VGA32-Atari800-v0.3.1-standalone', 'Vectrex.2022-06-27'].forEach((n, i) =>
+    s.centered(160, 100 + i * 10, n, CYAN, true),
+  );
   s.centered(160, 142, s.tr('S_YES_NO'), AMBER);
 }
 function keepMode(s) {
@@ -706,7 +742,8 @@ function keepMode(s) {
 
 // Ui::help: the sections as marks on the left, the one in use on the right (section 0 keys, 1 pads,
 // 2 marks of the foot, 3 marks of the versions)
-function help(s, section = 0) {
+// list: with the list on, what the arrows do is different
+function help(s, section = 0, list = false, brand = 'bt') {
   const RX = 40,
     TOP = 28,
     TITLES = ['S_HS_KEYS', 'S_HS_PADS', 'S_HS_ICONS', 'S_HS_VERSIONS'];
@@ -731,51 +768,29 @@ function help(s, section = 0) {
   };
   if (section === 0) {
     const keys = [
-      '',
-      '',
-      'PgUp PgDn',
-      'Home End',
-      'ENTER',
-      '1-9',
-      'DEL',
-      'F',
-      'Ctrl+Alt+Del',
-      'V',
-      'O',
-      'C',
-      'W',
-      'B',
-      'R',
-      '1-4+Q/W/E',
-      'X',
-      'PrtScr',
+      ['', 'S_H_EMULATOR'],
+      ['', 'S_H_VERSION'],
+      ['PgUp PgDn', 'S_H_JUMP'],
+      ['Home End', 'S_H_ENDS'],
+      ['ENTER', 'S_H_BOOT'],
+      ['1-9', 'S_H_NUMBER'],
+      ['1-4+Q/W/E', 'S_H_BOOT_KEYS'],
+      ['O', 'S_H_OPTIONS'],
+      ['W', 'S_H_WIFI'],
+      ['V', 'S_H_VIDEO'],
+      ['F', 'S_H_FILTER'],
+      ['B', 'S_H_BLUETOOTH'],
+      ['I', 'S_H_INFO'],
+      ['DEL', 'S_H_RESET'],
+      ['PrtScr', 'S_H_CAPTURE'],
+      ['Ctrl+Alt+Del', 'S_H_RESTART'],
     ];
-    const names = [
-      'EMULATOR',
-      'VERSION',
-      'JUMP',
-      'ENDS',
-      'BOOT',
-      'NUMBER',
-      'RESET',
-      'FILTER',
-      'RESTART',
-      'VIDEO',
-      'OPTIONS',
-      'CREDITS',
-      'WIFI',
-      'BLUETOOTH',
-      'ROMS',
-      'BOOT_KEYS',
-      'STATS',
-      'CAPTURE',
-    ];
-    keys.forEach((k, i) => {
-      const y = TOP - 1 + i * 10;
+    keys.forEach(([k, what], i) => {
+      const y = TOP - 1 + i * 11;
       if (i < 2) ARROWS(RX, y, i === 0 ? 0 : 2, i === 0 ? 1 : 3);
       else s.text(RX, y, k, CYAN, true);
-      const label = s.tr(`S_H_${names[i]}`) + (names[i] === 'ROMS' ? ' (ESPectrum)' : '');
-      s.text(RX + 78, y, label, i % 2 ? GREY : WHITE, true);
+      const label = list && i < 4 ? ['S_HL_COLUMN', 'S_HL_MOVE', 'S_HL_PAGE', 'S_HL_ENDS'][i] : what;
+      s.text(RX + 78, y, s.tr(label), i % 2 ? GREY : WHITE, true);
     });
   } else if (section === 1) {
     const COL = [186, 230, 274];
@@ -783,41 +798,29 @@ function help(s, section = 0) {
     padMark(s, COL[1] + 10, TOP + 1);
     btPadMark(s, COL[2] + 8, TOP + 3);
     s.fill(RX, TOP + 13, 316 - RX, 1, DIM);
-    // as main/pad.cpp: Mega Drive pad, Atari joystick, Bluetooth pad ('<>' and '^v': the arrows)
+    // Mega Drive pad, Atari joystick, and the Bluetooth pad in use
+    const bt = buttons(brand);
     const rows = [
-      ['S_H_EMULATOR', '<>', '<>', '<>'],
-      ['S_H_VERSION', '^v', '^v', '^v'],
-      ['S_H_BOOT', 'A', '1', 'A'],
-      ['S_H_VIDEO', 'B', '2+v', 'B'],
-      ['S_H_OPTIONS', 'START', '2', 'START'],
-      ['S_H_WIFI', 'MODE', '2+^', 'SELECT'],
-      ['S_H_BLUETOOTH', 'Y', '2+>', 'Y'],
-      ['S_H_FILTER', 'Z', '2+<', 'X'],
-      ['S_H_CAPTURE', 'C', '2+1', 'CAPTURE'],
-      ['S_HP_ACCEPT', 'A', '1', 'A'],
-      ['S_HP_BACK', 'B', '2', 'B'],
+      [list ? 'S_HL_COLUMN' : 'S_H_EMULATOR', '<>', '<>', '<>'],
+      [list ? 'S_HL_MOVE' : 'S_H_VERSION', '^v', '^v', '^v'],
+      ['S_H_BOOT', 'A', '1', bt.boot],
+      ['S_H_VIDEO', null, '2+v', null],
+      ['S_H_OPTIONS', 'START', '2', bt.options],
+      ['S_H_WIFI', 'MODE', '2+^', bt.wifi],
+      ['S_H_BLUETOOTH', 'Y', '2+>', bt.bluetooth],
+      ['S_H_FILTER', 'Z', '2+<', bt.filter],
+      ['S_H_CAPTURE', 'C', '2+1', bt.capture],
+      ['S_HP_ACCEPT', 'A', '1', bt.boot],
+      ['S_HP_BACK', 'B', '2', bt.back],
     ];
-    const DIR = { '^': 2, v: 3, '<': 0, '>': 1 };
     rows.forEach(([label, ...names], r) => {
       const y = TOP + 18 + r * 15;
       let l = s.tr(label);
       if (l.length > 23) l = l.slice(0, 22) + '~';
       s.text(RX, y, l, WHITE, true);
       names.forEach((n, k) => {
-        const x = COL[k] + 20 - n.length * 3;
-        [...n].forEach((c, i) => {
-          if (c in DIR) {
-            const cx = x + i * 6 + 2,
-              cy = y + 4,
-              d = DIR[c];
-            for (let q = 0; q < 3; q++) {
-              if (d === 2) s.fill(cx - q, cy - 1 + q, 2 * q + 1, 1, PURE_AMBER);
-              if (d === 3) s.fill(cx - q, cy + 1 - q, 2 * q + 1, 1, PURE_AMBER);
-              if (d === 0) s.fill(cx - 1 + q, cy - q, 1, 2 * q + 1, PURE_AMBER);
-              if (d === 1) s.fill(cx + 1 - q, cy - q, 1, 2 * q + 1, PURE_AMBER);
-            }
-          } else s.text(x + i * 6, y, c, PURE_AMBER, true);
-        });
+        const name = n || '-'; // none; Nintendo has a button "-"
+        signed(s, COL[k] + 20 - name.length * 3, y, name, n ? PURE_AMBER : DIM);
       });
     });
   } else if (section === 2) {
@@ -862,6 +865,68 @@ function help(s, section = 0) {
   versionLabel(s);
 }
 
+// The buttons of each pad in the menu, and back in the other screens (main/pad.cpp)
+function buttons(pad) {
+  const ALL = {
+    pad: ['A', 'START', 'MODE', 'Y', 'Z', 'C', 'B'],
+    atari: ['1', '2', '2+^', '2+>', '2+<', '2+1', '2'],
+    bt: ['A', 'START', 'SELECT', 'Y', 'X', 'CAPTURE', 'B'],
+    xbox: ['A', '≡', '⧉', 'Y', 'X', 'SHARE', 'B'],
+    nintendo: ['A', '+', '-', 'Y', 'X', 'CAPTURE', 'B'],
+    ps3: ['✕', 'START', 'SELECT', '△', '□', null, '○'],
+    ps4: ['✕', '≡', 'SHARE', '△', '□', null, '○'],
+    ps5: ['✕', '≡', '⚟', '△', '□', 'MUTE', '○'],
+  };
+  const [boot, options, wifi, bluetooth, filter, capture, back] = ALL[pad];
+  return { boot, options, wifi, bluetooth, filter, capture, back };
+}
+
+// A text of the small font with arrows ('<>', '^v') and the signs of the pads: Screen::signs
+function signed(s, x, y, str, color) {
+  const DIR = { '^': 2, v: 3, '<': 0, '>': 1 };
+  const SIGNS = {
+    '✕': [0x41, 0x22, 0x14, 0x08, 0x14, 0x22, 0x41],
+    '○': [0x1c, 0x22, 0x41, 0x41, 0x41, 0x22, 0x1c],
+    '□': [0x7f, 0x41, 0x41, 0x41, 0x41, 0x41, 0x7f],
+    '△': [0x08, 0x08, 0x14, 0x14, 0x22, 0x22, 0x7f],
+    '≡': [0x00, 0x7f, 0x00, 0x7f, 0x00, 0x7f, 0x00],
+    '⧉': [0x7c, 0x44, 0x5f, 0x55, 0x7d, 0x11, 0x1f],
+    '⚟': [0x08, 0x49, 0x2a, 0x00, 0x00, 0x00, 0x00],
+  };
+  [...str].forEach((c, i) => {
+    const left = x + i * 6,
+      cx = left + 2,
+      cy = y + 4,
+      d = DIR[c];
+    if (SIGNS[c])
+      SIGNS[c].forEach((row, j) => {
+        for (let b = 0; b < 7; b++) if ((row >> (6 - b)) & 1) s.fill(left + b, y + 1 + j, 1, 1, color);
+      });
+    else if (d === undefined) s.text(left, y, c, color, true);
+    else
+      for (let q = 0; q < 3; q++) {
+        if (d === 2) s.fill(cx - q, cy - 1 + q, 2 * q + 1, 1, color);
+        if (d === 3) s.fill(cx - q, cy + 1 - q, 2 * q + 1, 1, color);
+        if (d === 0) s.fill(cx - 1 + q, cy - q, 1, 2 * q + 1, color);
+        if (d === 1) s.fill(cx + 1 - q, cy - q, 1, 2 * q + 1, color);
+      }
+  });
+}
+
+// Screen::keysRow and placeKeys (main/layout.cpp): [key, what it does]
+function keysRow(s, cells) {
+  const width = cells.reduce((n, [key, label]) => n + (key.length + label.length) * 6 + 5, 0),
+    gap = Math.max(6, Math.min(48, Math.floor((316 - width) / (cells.length - 1))));
+  let x = Math.max(2, Math.floor((320 - width - (cells.length - 1) * gap) / 2));
+  s.fill(0, 199, 320, 14, BLACK);
+  for (const [key, label] of cells) {
+    signed(s, x, 201, key, CYAN);
+    x += key.length * 6 + 5;
+    s.text(x, 201, label, GREY, true);
+    x += label.length * 6 + gap;
+  }
+}
+
 function scan(s) {
   s.fill(0, 0, 320, 240, BLACK);
   s.box(0, 0, 320, 240, BLACK, WHITE, 2);
@@ -893,18 +958,23 @@ const OPTIONS = [
   [0, 'link', 'S_OPT_HELP_LINK', null, 'S_HELP_HELP_LINK'],
   [1, 'value', 'S_OPT_THEME', s => s.tr('S_THEME_GRAFITO'), 'S_HELP_THEME'],
   [1, 'value', 'S_OPT_MENU', s => s.tr('S_MENU_LIST'), 'S_HELP_MENU'],
+  [1, 'value', 'S_OPT_VERSIONS', s => s.tr('S_F_ALL'), 'S_HELP_VERSIONS'],
   [1, 'value', 'S_OPT_SAVER', s => s.tr('S_MINUTES').replace('%d', 5), 'S_HELP_SAVER'],
+  [2, 'value', 'S_H_VIDEO', s => 'VGA 400x300 60Hz', 'S_HELP_VIDEO_MODE'],
   [2, 'value', 'S_SHORT_SCAN', s => '3 s', 'S_HELP_SCAN'],
-  [2, 'check', 'S_SHORT_SYNC', true, 'S_HELP_SYNC'],
   [2, 'check', 'S_SHORT_CSYNC', false, 'S_HELP_CSYNC'],
   [2, 'center', 'S_SHORT_CENTER_X', s => '+0', 'S_HELP_CENTER'],
   [2, 'center', 'S_SHORT_CENTER_Y', s => '+0', 'S_HELP_CENTER'],
-  [3, 'check', 'S_SHORT_VERIFY', true, 'S_HELP_VERIFY'],
-  [3, 'check', 'S_SHORT_JOYSYNC', true, 'S_HELP_JOYSYNC'],
-  [3, 'check', 'S_SHORT_RSTOFF', false, 'S_HELP_RSTOFF'],
-  [3, 'check', 'S_SHORT_BOARD_SYNC', true, 'S_HELP_BOARD_SYNC'],
-  [3, 'check', 'S_SHORT_STARTMSG', true, 'S_HELP_STARTMSG'],
-  [3, 'link', 'S_H_ROMS', null, 'S_HELP_ROMS'],
+  [3, 'check', 'S_SHORT_SYNC', true, 'S_HELP_SYNC', 'S_SEC_VIDEO'],
+  [3, 'value', 'S_SHORT_AUDIO_IN', s => 'GPIO 34', 'S_HELP_AUDIO_IN', 'S_GROUP_AUDIO'],
+  [3, 'check', 'S_SHORT_AUDIO_ON', false, 'S_HELP_AUDIO_ON', 'S_GROUP_AUDIO'],
+  [3, 'check', 'S_SHORT_JOYSYNC', true, 'S_HELP_JOYSYNC', 'S_GROUP_PADS'],
+  [3, 'check', 'S_SHORT_BOARD_SYNC', true, 'S_HELP_BOARD_SYNC', 'S_GROUP_BOARD'],
+  [3, 'check', 'S_SHORT_STARTMSG', true, 'S_HELP_STARTMSG', 'S_GROUP_BOARD'],
+  [3, 'check', 'S_SHORT_RSTOFF', false, 'S_HELP_RSTOFF', 'S_GROUP_BOARD'],
+  [3, 'link', 'S_H_ROMS', null, 'S_HELP_ROMS', 'S_GROUP_ROMS'],
+  [4, 'check', 'S_SEC_BLUETOOTH', true, 'S_HELP_BT_ON'],
+  [4, 'check', 'S_BT_SHARE', true, 'S_HELP_BT_SHARE'],
   [4, 'link', 'S_H_BLUETOOTH', null, 'S_HELP_BLUETOOTH'],
   [5, 'check', 'S_SHORT_FTP', true, 'S_HELP_FTP'],
   [5, 'value', 'S_FTP_ACCESS', s => s.tr('S_FTP_WITH_USER'), 'S_HELP_FTP_ACCESS'],
@@ -912,17 +982,23 @@ const OPTIONS = [
   [5, 'value', 'S_FTP_PASSWORD', s => '******', 'S_HELP_FTP_PASSWORD'],
   [6, 'check', 'S_SHORT_LOADER_OFFER', true, 'S_HELP_LOADER_OFFER'],
   [6, 'check', 'S_SHORT_UPDATE_CHECK', false, 'S_HELP_UPDATE_CHECK'],
-  [6, 'check', 'S_SHORT_DB_UPDATE', true, 'S_HELP_DB_UPDATE'],
   [6, 'check', 'S_SHORT_PRERELEASES', false, 'S_HELP_PRERELEASES'],
+  [6, 'check', 'S_SHORT_DB_UPDATE', true, 'S_HELP_DB_UPDATE'],
+  [6, 'check', 'S_SHORT_VERIFY', true, 'S_HELP_VERIFY'],
+  [7, 'link', 'S_H_INFO', null, 'S_HELP_INFO'],
+  [7, 'check', 'S_H_STATS', false, 'S_HELP_STATS'],
+  [7, 'link', 'S_H_CREDITS', null, 'S_HELP_CREDITS'],
+  [7, 'link', 'S_H_SLOTS', null, 'S_HELP_SLOTS'],
 ];
 const SECTIONS = [
   'S_SEC_GENERAL',
   'S_SEC_LOOK',
   'S_SEC_VIDEO',
-  'S_SEC_EMULATORS',
+  'S_SEC_INTEGRATIONS',
   'S_SEC_BLUETOOTH',
   'S_SEC_FTP',
   'S_SEC_UPDATES',
+  'S_SEC_SYSTEM',
 ];
 function options(s, sel, { inside = true, moving = false, crt = moving } = {}) {
   const NAMES = { en: 'English', es: 'Español', pt: 'Português', it: 'Italiano', fr: 'Français' };
@@ -939,13 +1015,42 @@ function options(s, sel, { inside = true, moving = false, crt = moving } = {}) {
     if (on) s.box(4, y - 4, 94, 17, inside ? BLACK : DARK, inside ? DIM : SELLINE);
     s.text(9, y + 1, s.tr(name), !on ? GREY : inside ? WHITE : SELTEXT, true);
   });
-  OPTIONS.filter(l => l[0] === section).forEach(([, kind, label, value], n) => {
-    const y = TOP + n * STEP,
-      i = OPTIONS.findIndex(l => l[2] === label),
+  // the integrations, in groups, scroll: as place() and side() of the firmware
+  const lines = OPTIONS.filter(l => l[0] === section),
+    groups = !!lines[0][5],
+    right = groups ? 302 : 312,
+    at = OPTIONS.indexOf(lines[0]);
+  let first = 0;
+  const named = n => n === first || lines[n][5] !== lines[n - 1][5];
+  const place = n => {
+    if (!groups) return TOP + n * STEP;
+    let y = TOP - 4;
+    for (let j = first; j <= n; j++) y += 17 + (named(j) ? 14 : 0);
+    return n < first || y > 153 ? -1 : y - 13;
+  };
+  while (place(sel - at) < 0) first++;
+  if (groups) {
+    let last = first;
+    for (let n = first; n < lines.length && place(n) >= 0; n++) {
+      last = n;
+      if (!named(n)) continue;
+      const name = s.tr(lines[n][5]),
+        x = RX + name.length * 6 + 5;
+      s.text(RX, place(n) - 14, name, CYAN, true);
+      s.fill(x, place(n) - 10, 304 - x, 1, DIM);
+    }
+    const bar = n => Math.floor((122 * n) / lines.length);
+    s.fill(312, TOP - 2, 2, 122, DIM);
+    s.fill(311, TOP - 2 + bar(first), 4, bar(last - first + 1), CYAN);
+  }
+  lines.forEach(([, kind, label, value], n) => {
+    const y = place(n);
+    if (y < 0) return;
+    const i = OPTIONS.findIndex(l => l[2] === label),
       on = inside && (moving ? kind === 'center' : i === sel),
       usable = crt || kind !== 'center',
       fg = on ? SELTEXT : usable ? WHITE : DIM;
-    if (on) s.box(RX - 4, y - 4, 320 - RX, 17, DARK, SELLINE);
+    if (on) s.box(RX - 4, y - 4, right + 8 - RX, 17, DARK, SELLINE);
     if (kind === 'check') {
       checkbox(s, RX, y, value);
       s.text(RX + 16, y + 1, s.tr(label), value ? fg : on ? SELTEXT : GREY, true);
@@ -953,7 +1058,7 @@ function options(s, sel, { inside = true, moving = false, crt = moving } = {}) {
     }
     if (kind === 'link') {
       s.text(RX, y + 1, s.tr(label), fg, true);
-      s.tri(306, y + 5, 1, on ? SELTEXT : CYAN);
+      s.tri(right - 6, y + 5, 1, on ? SELTEXT : CYAN);
       return;
     }
     let lx = RX,
@@ -965,12 +1070,13 @@ function options(s, sel, { inside = true, moving = false, crt = moving } = {}) {
     } else v = value(s);
     s.text(lx, y + 1, s.tr(label), fg, true);
     if (moving && kind === 'center') v = `< ${v} >`;
-    s.text(312 - v.length * 6, y + 1, v, on ? SELTEXT : usable ? CYAN : DIM, true);
+    s.text(right - v.length * 6, y + 1, v, on ? SELTEXT : usable ? CYAN : DIM, true);
   });
   // what the selected option does: up to four lines of 34 characters
-  if (inside) s.box(RX - 4, 146, 320 - RX - 2, 62, PANEL, DIM);
-  let all = inside ? s.tr(OPTIONS[sel][4]) : '',
-    y = 151;
+  const note = !inside && SECTIONS[section] === 'S_SEC_INTEGRATIONS';
+  if (inside || note) s.box(RX - 4, 155, 320 - RX - 2, 53, PANEL, DIM);
+  let all = inside ? s.tr(OPTIONS[sel][4]) : note ? s.tr('S_HELP_INTEGRATIONS') : '',
+    y = 160;
   while (all && y < 200) {
     let n = all.length <= 34 ? all.length : all.lastIndexOf(' ', 34);
     if (n <= 0) n = Math.min(34, all.length);
@@ -1018,27 +1124,20 @@ function firstLanguage(s, sel, left) {
 
 // Bluetooth controllers (B), as Ui::bluetooth. pads: [name, seat (-1 not connected, 2 keyboard),
 // keyboard, battery or -1]; left: seconds of pairing
-function bluetooth(s, { on = true, share = true, pads = [], sel = 0, left = 0, state } = {}) {
+function bluetooth(s, { pads = [], sel = 0, left = 0, state } = {}) {
   s.fill(0, 0, 320, 240, BLACK);
   header(s, s.tr('S_H_BLUETOOTH'), WHITE);
-  s.text(26, 92, s.tr('S_BT_PAIRED'), CYAN, true);
-  if (!pads.length) s.text(44, 113, s.tr('S_BT_NONE'), GREY, true);
-  const rowY = i => (i < 3 ? 34 + i * 16 : 112 + (i - 3) * 16),
-    usable = on;
-  for (let i = 0; i < 3 + pads.length; i++) {
+  s.text(26, 68, s.tr('S_BT_PAIRED'), CYAN, true);
+  if (!pads.length) s.text(44, 89, s.tr('S_BT_NONE'), GREY, true);
+  const rowY = i => (i < 1 ? 40 : 88 + (i - 1) * 16);
+  for (let i = 0; i < 1 + pads.length; i++) {
     const y = rowY(i);
     if (i === sel) s.box(12, y - 4, 296, 16, DARK, CYAN);
     if (i === 0) {
-      checkbox(s, 26, y, usable);
-      s.text(44, y + 1, 'Bluetooth', usable ? WHITE : GREY, true);
-    } else if (i === 1) {
-      checkbox(s, 26, y, usable && share);
-      s.text(44, y + 1, s.tr('S_BT_SHARE'), usable && share ? WHITE : GREY, true);
-    } else if (i === 2) {
-      s.text(44, y + 1, s.tr('S_BT_PAIR'), usable && !state ? WHITE : GREY, true);
+      s.text(44, y + 1, s.tr('S_BT_PAIR'), !state ? WHITE : GREY, true);
       if (left) s.text(300 - `${left} s`.length * 6, y + 1, `${left} s`, AMBER, true);
     } else {
-      const [name, seat, kbd, bat] = pads[i - 3],
+      const [name, seat, kbd, bat] = pads[i - 1],
         live = seat >= 0;
       if (kbd) kbdMark(s, 26, y + 1, 'bt');
       else btPadMark(s, 27, y + 1);
@@ -1058,9 +1157,138 @@ function bluetooth(s, { on = true, share = true, pads = [], sel = 0, left = 0, s
   }
   if (state) s.centered(160, 190, s.tr(state), state === 'S_BT_FAILED' ? RED : AMBER, true);
   else if (left) s.centered(160, 190, s.tr('S_BT_PAIR_HINT'), AMBER, true);
-  s.centered(160, 212, s.tr(sel >= 3 ? 'S_BT_HELP_FORGET' : 'S_BT_HELP'), GREY, true);
+  s.centered(160, 212, s.tr(sel >= 1 ? 'S_BT_HELP_FORGET' : 'S_BT_HELP'), GREY, true);
   versionLabel(s);
 }
+
+// The information screen (I), as Ui::info
+function info(s, d) {
+  s.fill(0, 0, 320, 240, BLACK);
+  header(s, s.tr('S_H_INFO'), WHITE);
+  const WIDE = 154;
+  let x0, y;
+  const panel = (x, top, w, h, title) => {
+    s.box(x, top, w, h, PANEL, DIM);
+    s.text(x + 5, top + 3, s.tr(title), CYAN, true);
+    x0 = x;
+    y = top + 14;
+  };
+  const row = (label, value, color = WHITE) => {
+    s.text(x0 + 5, y, label, GREY, true);
+    s.text(x0 + WIDE - 5 - value.length * 6, y, value, color, true);
+    y += 10;
+  };
+  panel(4, 27, WIDE, 77, 'S_I_BOARD');
+  s.text(x0 + 5, y, d.board, WHITE, true);
+  y += 10;
+  row('Chip', d.chip);
+  row('CPU', '2 x 240 MHz');
+  row('Flash', d.flash);
+  row(s.tr('S_I_KEYBOARD'), d.keyboard);
+  row(s.tr('S_I_VIDEO'), d.video);
+
+  panel(4, 107, WIDE, 57, 'S_I_MEMORY');
+  const free = s.tr('S_SLOT_FREE');
+  row(`RAM, ${free}`, d.ram[0]);
+  row(s.tr('S_I_LOWEST'), d.ram[1]);
+  if (d.psram) {
+    row('PSRAM', d.psram[0], GREEN);
+    row(`PSRAM, ${free}`, d.psram[1]);
+  } else row('PSRAM', s.tr('S_OFF'), AMBER);
+
+  panel(162, 27, WIDE, 77, 'S_I_CARD');
+  s.text(x0 + 5, y, d.card, WHITE, true);
+  s.text(x0 + WIDE - 5 - d.made.length * 6, y, d.made, GREY, true);
+  y += 10;
+  row(s.tr('S_I_SIZE'), d.size);
+  row(s.tr('S_I_USED'), `${d.used} (${d.percent}%)`);
+  row(s.tr('S_I_FREE'), d.free, GREEN);
+  row('FAT32', d.bus);
+  row(s.tr('S_I_EMULATORS'), d.emulators);
+  const bx = x0 + 11 + s.tr('S_I_CARD').length * 6,
+    bw = x0 + WIDE - 5 - bx;
+  s.box(bx, 32, bw, 6, BLACK, DIM);
+  s.fill(bx + 1, 33, Math.floor(((bw - 2) * d.percent) / 100), 4, CYAN);
+
+  panel(162, 107, WIDE, 57, 'S_I_NETWORK');
+  if (d.wifi) {
+    row('WiFi', d.wifi[0], GREEN);
+    row('IP', d.wifi[1]);
+    row(s.tr('S_I_SIGNAL'), `${d.wifi[2]} dBm`, GREEN);
+    row(s.tr('S_I_CHANNEL'), d.wifi[3]);
+  } else {
+    row('WiFi', s.tr('S_OFF'), GREY);
+    s.text(x0 + 5, y, s.tr('S_I_WIFI_ONLY'), GREY, true);
+    y += 10;
+    row('MAC', d.mac);
+  }
+
+  panel(4, 167, WIDE, 58, 'S_I_INPUTS');
+  d.inputs.forEach(([label, what]) =>
+    row(
+      label,
+      what.replace(/S_\w+/, k => s.tr(k)),
+      /OFF|PRESS/.test(what) ? GREY : GREEN,
+    ),
+  );
+
+  panel(162, 167, WIDE, 58, 'S_SEC_BLUETOOTH');
+  if (!d.bt) s.text(x0 + WIDE - 5 - s.tr('S_OFF').length * 6, 170, s.tr('S_OFF'), GREY, true);
+  (d.bt || []).forEach(([name, on, battery]) => {
+    row('', !on ? '-' : battery ? `${battery}%` : 'OK', on ? GREEN : GREY);
+    s.text(x0 + 5, y - 10, name, on ? GREEN : GREY, true);
+  });
+  versionLabel(s);
+}
+const INFO_PLUS = {
+  board: 'ESPectrum+',
+  chip: 'D0WD-V3 rev. 3',
+  flash: '16 MB (A14018)',
+  keyboard: 'ZX (MCP23017)',
+  video: 'CRT 768x288 50Hz',
+  ram: ['46K', '44K'],
+  psram: ['4.0M', '3.8M'],
+  card: 'SanDisk SL08G',
+  made: '03/2019',
+  size: '5.3 GB (8 GB)',
+  emulators: '26 (103 ver.)',
+  used: '1.1 GB',
+  percent: 21,
+  free: '4.1 GB',
+  bus: '19 MHz, GPIO 35',
+  wifi: ['Home', '192.168.1.57', -50, '6'],
+  inputs: [
+    ['PS/2 1', 'DB9'],
+    ['DB9 1', 'Mega Drive'],
+    ['DB9 2', 'S_I_PRESS'],
+  ],
+  bt: [
+    ['8BitDo SN30 Pro', true, 80],
+    ['Logitech K380', false],
+  ],
+};
+const INFO_SMALL = {
+  board: 'ESPectrum (No PSRAM)',
+  chip: 'D0WDQ6 rev. 1',
+  flash: '4 MB (5E4016)',
+  keyboard: 'ZX',
+  video: 'VGA 400x300 60Hz',
+  ram: ['62K', '48K'],
+  card: 'SanDisk SU16G',
+  made: '07/2021',
+  size: '14.9 GB (16 GB)',
+  emulators: '26 (103 ver.)',
+  used: '4.5 GB',
+  percent: 30,
+  free: '10.3 GB',
+  bus: '20 MHz, GPIO 2',
+  mac: '24:0A:C4:12:34:56',
+  inputs: [
+    ['PS/2 1', 'S_I_KEYBOARD'],
+    ['DB9 1', 'S_I_PRESS'],
+    ['DB9 2', 'S_I_PRESS'],
+  ],
+};
 
 // The custom ROMs of ESPectrum (R), as Ui::customRoms: [name, size] of each place, null without one
 function customRoms(s, roms, sel) {
@@ -1089,41 +1317,52 @@ function customRoms(s, roms, sel) {
 
 // The slots of the flash (S), as Ui::slots. list: [KB, use, emulator, version]; use as SlotUse (swap.h)
 const SLOTS = [
-  [1920, 4, '', '1.0.10'],
+  [1920, 4, '', VERSION],
   [1920, 3, 'espectrum', '1.5'],
   [1920, 2, 'cpcesp', '1.0'],
   [1920, 2, 'mspx', '0.27.683'],
   [1920, 1, 'espectrum', '1.4.15'],
-  [1920, 0],
-  [2240, 2, 'nes', '1.0'],
-  [2304, 0],
+  [1920, 5],
+  [1088, 2, 'nes', '1.3', '6a'],
+  [1152, 0, '', '', '6b'],
+  [2304, 2, 'coco', '0.24.0', '7'],
 ];
-const SLOT_TITLE = { espectrum: 'ESPectrum', cpcesp: 'CPCESP', mspx: 'MSPX', nes: 'NES' };
+const SLOT_TITLE = { espectrum: 'ESPectrum', cpcesp: 'CPCESP', mspx: 'MSPX', coco: 'CoCo', nes: 'NES' };
+// The logo of the loader in a slot, as Screen::smallLogo
+function smallLogo(s, x, y, back, name) {
+  s.fill(x, y, 26, 20, CYAN);
+  s.fill(x + 4, y + 4, 18, 9, back);
+  s.fill(x + 4, y + 20, 18, 7, CYAN);
+  for (let i = 0; i < 4; i++) s.fill(x + 6 + i * 4, y + 23, 2, 4, back);
+  s.text(x + 34, y, 'EMU', CYAN);
+  s.text(x + 34, y + 14, 'LOADER', name);
+}
 function slots(s, sel, actions, at = -1) {
-  const USE = ['S_SLOT_FREE', 'S_SLOT_BEFORE', 'S_FLASHED', 'S_LOADED'],
-    COLOR = [GREY, AMBER, CYAN, GREEN, WHITE];
+  const USE = ['S_SLOT_FREE', 'S_SLOT_BEFORE', 'S_FLASHED', 'S_LOADED', '', 'S_SLOT_SPARE'],
+    COLOR = [GREY, AMBER, CYAN, GREEN, WHITE, GREY];
   s.fill(0, 0, 320, 240, BLACK);
   header(s, s.tr('S_H_SLOTS'), WHITE);
-  SLOTS.forEach(([kb, use, key, v], i) => {
+  s.tri(312, 194, 3, CYAN); // more slots below
+  SLOTS.slice(0, 8).forEach(([kb, use, key, v, name], i) => {
     const x = 4 + (i % 2) * 158,
       y = 28 + (i >> 1) * 40,
       on = i === sel;
     s.box(x, y, 154, 38, on ? DARK : key ? PANEL : BLACK, on ? SELLINE : DIM, on ? 2 : 1);
-    const logo = key && key !== 'nes' && img(key);
-    if (use === 4) s.centered(x + 52, y + 15, 'Emu Loader', on ? SELTEXT : WHITE);
-    else if (!use) s.centered(x + 52, y + 15, String(i), DIM);
+    const logo = key && !['coco', 'nes'].includes(key) && img(key);
+    if (use === 4) smallLogo(s, x + 11, y + 5, on ? DARK : BLACK, on ? SELTEXT : WHITE);
+    else if (!use || use === 5) s.centered(x + 52, y + 15, name || String(i), DIM);
     else if (logo) s.image(x + 4 + ((96 - logo.w) >> 1), y + 3 + ((32 - logo.h) >> 1), logo);
     else s.centered(x + 52, y + 15, SLOT_TITLE[key], WHITE);
     const side = (dy, t, color) => s.text(x + 103, y + dy, t.slice(0, 8), on ? SELTEXT : color, true);
     side(4, use === 4 ? 'loader' : s.tr(USE[use]), COLOR[use]);
-    if (use) side(15, v, WHITE);
+    if (key || use === 4) side(15, v, WHITE);
     side(26, `${kb} KB`, GREY);
   });
-  const [kb, , key, v] = SLOTS[sel];
+  const [kb, , key, v, name = String(sel)] = SLOTS[sel];
   s.centered(
     160,
     190,
-    s.tr('S_SLOT_N').replace('%d', sel) + ` · ${kb} KB` + (key ? ` · ${SLOT_TITLE[key]} ${v}` : ''),
+    s.tr('S_SLOT_N').replace('%s', name) + ` · ${kb} KB` + (key ? ` · ${SLOT_TITLE[key]} ${v}` : ''),
     WHITE,
     true,
   );
@@ -1270,6 +1509,7 @@ function foot(
     mouse = false,
     bt = 0,
     btConnected = 0,
+    card = ['4.2 GB', 4], // free, and rows of the icon filled
   } = {},
 ) {
   // pads: a number of joysticks (Atari type), or what each one is: 'atari', 'md' or 'bt'
@@ -1292,6 +1532,18 @@ function foot(
     types.reduce((w, k) => w + (k === 'atari' ? 10 : 13), 0) +
     (bt ? 7 + (count ? 2 + count.length * 6 : 0) : 0);
   let mx = 318 - width + (bt ? 0 : 2);
+  // the space of the card (Screen::cardMark): red with less than 50 MB, amber with less than 10 %
+  if (card) {
+    const [free, rows, level] = card;
+    const color = level === 'full' ? RED : level === 'short' ? AMBER : CYAN;
+    const x = width ? mx - 13 : 309;
+    s.box(x, 218, 9, 11, BLACK, GREY);
+    s.fill(x + 1, 228 - rows, 7, rows, color);
+    s.fill(x + 7, 218, 2, 1, BAR);
+    s.fill(x + 8, 219, 1, 1, BAR);
+    s.fill(x + 7, 219, 1, 1, GREY);
+    s.text(x - 3 - free.length * 6, 220, free, level ? color : GREY, true);
+  }
   for (const [, kind] of kbs) {
     kbdMark(s, mx, 221, kind);
     mx += 14;
@@ -1442,16 +1694,16 @@ function wifi(s, { ssid, ip, host = 'esp32loader', receiving, percent, events = 
   s.fill(0, 0, 320, 240, BLACK);
   header(s, s.tr('N_TITLE'), WHITE);
   foot(s, { keyboard: true });
-  // with a pad ('pad' DB9, 'bt' Bluetooth): its buttons on this screen (main/pad.cpp)
-  // keyNames (main/layout.cpp): the keys named as the buttons of this screen
-  const help = pad
-    ? s
-        .tr('N_HELP')
-        .replace(/^N /, (pad === 'bt' ? 'SELECT' : 'MODE') + ' ')
-        .replace(/ U /, ' A ')
-        .replace(/ ESC /, ' B ')
-    : s.tr('N_HELP');
-  s.centered(160, 203, help, GREY, true);
+  // the keys, or the buttons of the pad on this screen (main/pad.cpp)
+  const b = pad && buttons(pad),
+    keys = pad && [b.wifi, b.boot, b.back];
+  keysRow(
+    s,
+    s
+      .tr('N_HELP')
+      .split(/ {2,}/)
+      .map((t, i) => [keys ? keys[i] : t.split(' ')[0], t.replace(/^\S+ /, '')]),
+  );
   const right = (y, t, c) => s.text(140, y, t.length > 29 ? t.slice(0, 28) + '~' : t, c, true);
   if (ap) {
     qr(s, `WIFI:T:WPA;S:${ap.ssid};P:${ap.password};;`);
@@ -1472,6 +1724,23 @@ function wifi(s, { ssid, ip, host = 'esp32loader', receiving, percent, events = 
   events.slice(-3).forEach(([what, name], i, a) => {
     const c = what === 'N_REJECTED' ? RED : i === a.length - 1 ? GREEN : GREY;
     s.centered(160, 172 + (i + 3 - a.length) * 10, s.tr(what).replace('%s', name), c, true);
+  });
+}
+// Screen::wifiPage: the WiFi mode starting. states: of the card, the WiFi, the web page, FTP and the network
+function wifiStart(s, { states, ssid, keys }) {
+  s.fill(0, 0, 320, 240, BLACK);
+  header(s, s.tr('N_TITLE'), WHITE);
+  s.centered(160, 44, s.tr('N_STARTING'), AMBER);
+  const names = ['N_START_CARD', 'N_START_RADIO', 'N_START_WEB', 'N_START_FTP', 'N_START_NETWORK'];
+  s.box(28, 64, 264, states.length * 22 + 14, PANEL, DIM);
+  foot(s, { keyboard: true });
+  if (keys) s.centered(160, 203, s.tr('N_HELP'), GREY, true);
+  states.forEach((st, i) => {
+    const y = 74 + i * 22,
+      value = i === 4 ? ssid : st === 'done' ? 'OK' : '';
+    stateMark(s, 38, y + 2, st);
+    s.text(54, y, s.tr(names[i]), st === 'wait' ? GREY : WHITE);
+    s.text(282 - value.length * 6, y + 2, value, st === 'done' ? GREEN : st === 'work' ? YELLOW : GREY, true);
   });
 }
 function networks(s, list, sel, current) {
@@ -1555,13 +1824,12 @@ function step(s, title, detail, percent) {
   s.centered(160, 150, percent + '%', WHITE);
 }
 
-// Proposal for the foot of the menu: keys and functions in a grid above a Spectrum stripe, then the
-// foot (marks of keyboard and joysticks, board, site, version; video mode and filter under them).
-// layout 'A': keys in cyan; 'B': keys drawn as key caps. keys: 'kbd', 'zx' (membrane) or 'pad'.
+// The bottom of the menu: a row of keys and what they do, above a Spectrum stripe, then the foot (marks of
+// keyboard and joysticks, board, site, version; video mode under them). keys: 'kbd', 'zx' (membrane), or a pad
+// (buttons())
 function footer(
   s,
   {
-    layout,
     keys,
     board,
     video,
@@ -1572,94 +1840,24 @@ function footer(
     mouse = false,
     bt = 0,
     btConnected = 0,
-    filter,
+    card,
     countdown,
   },
 ) {
-  s.fill(0, 186, 320, 54, BLACK);
+  s.fill(0, 199, 320, 41, BLACK);
   if (countdown) {
     // the auto boot countdown takes the place of "Select an emulator"
     s.fill(0, 46, 320, 15, BLACK);
     s.centered(160, 48, s.tr('S_AUTOBOOT').replace('%d', countdown), YELLOW);
   }
-  const L = LANGS.indexOf(s.lang);
-  const short = {
-    vid: ['Video', 'Vídeo', 'Vídeo', 'Video', 'Vidéo'][L],
-    wifi: 'WiFi',
-    help: ['Help', 'Ayuda', 'Ajuda', 'Aiuto', 'Aide'][L],
-    filter: filter || s.tr('S_F_FILTER'),
-  };
-  const label = {
-    emu: s.tr('S_H_EMULATOR'),
-    ver: s.tr('S_H_VERSION'),
-    boot: s.tr('S_H_BOOT'),
-    opt: s.tr('S_H_OPTIONS'),
-    ...short,
-  };
-  const enter = s.lang === 'fr' ? 'ENTRÉE' : 'ENTER';
-  // a pad ('pad' a DB9 joystick, 'bt' a Bluetooth pad): the buttons of the menu (main/pad.cpp)
-  const pad = keys === 'pad' || keys === 'bt';
-  const key = {
-    emu: '<>',
-    ver: '^v',
-    boot: pad ? 'A' : enter,
-    vid: pad ? 'B' : 'V',
-    opt: pad ? 'START' : 'O',
-    wifi: keys === 'pad' ? 'MODE' : keys === 'bt' ? 'SELECT' : 'W',
-    help: pad ? 'Y' : keys === 'zx' ? 'EDIT' : 'F1',
-    filter: keys === 'pad' ? 'Z' : keys === 'bt' ? 'X' : 'F',
-  };
-  if (pad) label.help = 'Bluetooth';
-  const cols = [
-    ['emu', 'vid'],
-    ['ver', 'opt'],
-    ['boot', 'wifi'],
-    ['help', 'filter'],
-  ];
-  const cap = layout === 'B' ? 4 : 0;
-  const kw = k => (key[k].length === 2 && /[<^]/.test(key[k][0]) ? 14 : key[k].length * 6) + cap;
-  // the filter cell is as wide as its longest name (Ui::keysGrid): the grid does not move when it changes
-  const filterNames = [
-    label.filter,
-    s.tr('S_F_FILTER'),
-    s.tr('S_STAGE_RELEASE'),
-    'RC',
-    'PR',
-    s.tr('S_STAGE_BETA'),
-    s.tr('S_STAGE_ALPHA'),
-  ];
-  const lw = x => (x === 'filter' ? Math.max(...filterNames.map(n => n.length)) * 6 : label[x].length * 6);
-  const widths = cols.map(c => {
-    const k = Math.max(...c.map(kw)),
-      l = Math.max(...c.map(lw));
-    return [k, l, k + 4 + l];
-  });
-  const total = widths.reduce((n, w) => n + w[2], 0),
-    gap = Math.floor((316 - total) / 3);
-  let x = 2 + Math.floor((316 - total - 3 * gap) / 2);
-  const rows = layout === 'B' ? [189, 201] : [190, 202];
-  cols.forEach((c, ci) => {
-    c.forEach((k, r) => {
-      const y = rows[r],
-        w = kw(k);
-      let kx = x;
-      if (cap) {
-        s.box(x, y - 2, w, 12, DARK, DIM);
-        kx += 2;
-      }
-      const color = cap ? WHITE : CYAN;
-      if (k === 'emu') {
-        s.tri(kx + 3, y + 4, 0, color);
-        s.tri(kx + 11, y + 4, 1, color);
-      } else if (k === 'ver') {
-        s.tri(kx + 3, y + 4, 2, color);
-        s.tri(kx + 11, y + 4, 3, color);
-      } else s.text(kx, y, key[k], color, true);
-      s.text(x + widths[ci][0] + 4, y, label[k], k === 'filter' && filter ? AMBER : GREY, true);
-    });
-    x += widths[ci][2] + gap;
-  });
-  foot(s, { board, video, keyboard, membrane, btKeyboard, pads, mouse, bt, btConnected });
+  const b = keys !== 'kbd' && keys !== 'zx' && buttons(keys);
+  keysRow(s, [
+    [b ? b.boot : s.lang === 'fr' ? 'ENTRÉE' : 'ENTER', s.tr('S_H_BOOT')],
+    [b ? b.options : 'O', s.tr('S_H_OPTIONS')],
+    [b ? b.wifi : 'W', 'WiFi'],
+    b ? [b.bluetooth, 'Bluetooth'] : [keys === 'zx' ? 'EDIT' : 'F1', s.tr('S_F_HELP')],
+  ]);
+  foot(s, { board, video, keyboard, membrane, btKeyboard, pads, mouse, bt, btConnected, card });
 }
 
 // Ui::message: the logo and one line (no card, no files)
@@ -1669,58 +1867,26 @@ function message(s, str) {
   versionLabel(s);
 }
 
-// Ui::splash and Ui::splashRow: the start-up screen, rows done so far (value '' : still working)
-// step: what it is doing (Ui::splashStep), at the bottom of the panel
-function splash(s, rows, step) {
-  const DIMC = [85, 85, 85];
-  header(s);
-  s.centered(160, 50, s.tr('S_SPLASH_TITLE'), AMBER);
-  s.box(28, 72, 264, 130, BLACK, DIMC);
-  if (step) s.centered(160, 186, s.tr(step), GREY, true);
-  rows.forEach(([label, value, color], row) => {
-    const y = 82 + row * 22,
-      name = s.tr(label),
-      shown = value === '' ? '...' : value;
-    const vx = 280 - shown.length * 8,
-      dx = 40 + name.length * 8 + 8;
-    s.text(40, y, name, WHITE);
-    if (vx - 8 > dx) s.text(dx, y, '.'.repeat(Math.floor((vx - 8 - dx) / 8)), DIMC);
-    s.text(vx, y, shown, value === '' ? AMBER : color || GREEN);
-  });
-  versionLabel(s);
-}
-
 // versions on GitHub (U key of the WiFi mode), as NetUi::chooseOffer
 // offers: [title, version, state, fit] with fit as Fit of fingerprint.h (0 fine, 1 not in the database,
 // 2 needs PSRAM, 3 no ESPectrum+ keyboard, 4 old partitions); ask: the question before a download
 function versions(s, offers, sel, ask = false) {
   s.fill(0, 0, 320, 240, BLACK);
   header(s, s.tr('N_VERSIONS'), WHITE);
-  const STATE = {
-    new: ['N_STATE_NEW', GREEN],
-    on_card: ['N_STATE_ON_CARD', GREY],
-    installed: ['N_STATE_INSTALLED', CYAN],
-    older: ['N_STATE_OLDER', GREY],
-  };
   const WHY = [null, 'N_FIT_WHY_UNKNOWN', 'N_FIT_WHY_PSRAM', 'N_FIT_WHY_KEYBOARD', 'N_FIT_WHY_LAYOUT'];
   const tint = fit => (fit === 1 ? AMBER : RED);
-  offers.forEach(([title, version, state, fit = 0], i) => {
+  offers.forEach(([title, version, fit = 0], i) => {
     const y = 46 + i * 15,
       on = i === sel;
     if (on) s.box(8, y - 3, 304, 14, DARK, CYAN);
     s.text(14, y, title, on ? WHITE : GREY, true);
     s.text(80, y, version, fit ? tint(fit) : on ? WHITE : GREY, true);
-    const [key, color] = STATE[state],
-      st = s.tr(key),
-      stX = 306 - st.length * 6;
-    s.text(stX, y, st, color, true);
     if (fit) {
-      const label = s.tr(fit === 1 ? 'N_FIT_UNKNOWN' : 'N_FIT_NO'),
-        x = Math.max(176, 80 + (version.length + 2) * 6);
-      if (x + label.length * 6 + 6 <= stX) s.text(x, y, label, tint(fit), true);
+      const label = s.tr(fit === 1 ? 'N_FIT_UNKNOWN' : 'N_FIT_NO');
+      s.text(306 - label.length * 6, y, label, tint(fit), true);
     }
   });
-  const fit = offers[sel][3] || 0;
+  const fit = offers[sel][2] || 0;
   if (fit) {
     s.box(8, 171, 304, 28, BLACK, tint(fit));
     s.centered(160, 175, s.tr(WHY[fit]), tint(fit), true);
@@ -1740,13 +1906,12 @@ function versions(s, offers, sel, ask = false) {
 const CUR = VERSION.replace(/-.*/, '');
 const NEXT = CUR.replace(/^(\d+)\.(\d+)\..*/, (m, a, b) => `${a}.${Number(b) + 1}.0`);
 const FIT_OFFERS = [
-  ['Loader', NEXT, 'new'],
-  ['ESPectrum', '1.5', 'on_card'],
-  ['ESPectrum', '1.6.pr1', 'new', 1],
-  ['ESPectrum', '1.4.15', 'on_card', 3],
-  ['CPCESP', '1.0', 'new'],
-  ['CPCESP', '0.85', 'new', 2],
-  ['ESPectrum', '1.0beta5', 'new', 4],
+  ['Loader', NEXT],
+  ['ESPectrum', '1.6.pr1', 1],
+  ['ESPectrum', '1.5'],
+  ['ESPectrum', '1.0beta5', 4],
+  ['CPCESP', '1.0'],
+  ['CPCESP', '0.85', 2],
 ];
 const ROMS_CHOSEN = [['Gosh Wonderful.rom', '16 KB'], ['Derby menu.rom', '16 KB + BASIC 48'], null];
 const ROM_PICK = {
@@ -1775,13 +1940,18 @@ const shots = [
           ['Pro Controller', 1, false, 30],
           ['Logitech K380', 2, true, 10],
         ],
-        sel: 4,
+        sel: 2,
       }),
   ],
+  ...LANGS.flatMap(l => [
+    [`36-info-${l}`, l, s => info(s, INFO_PLUS)],
+    [`36-info-no-psram-${l}`, l, s => info(s, INFO_SMALL)],
+  ]),
+  ['18-bluetooth-off-es', 'es', s => bluetooth(s, { state: 'S_BT_OFF' })],
   [
     '17-bluetooth-pairing-en',
     'en',
-    s => bluetooth(s, { pads: [['8BitDo SN30 Pro', 0, false, 100]], sel: 2, left: 47 }),
+    s => bluetooth(s, { pads: [['8BitDo SN30 Pro', 0, false, 100]], sel: 0, left: 47 }),
   ],
   [
     '20-foot-bluetooth-fr',
@@ -1799,13 +1969,22 @@ const shots = [
       foot(s, { board: 'ESPectrum (PSRAM)', video: 'CRT 384x288 50Hz', bt: 2 });
     },
   ],
-  ['19-options-bluetooth-it', 'it', s => options(s, 18)],
+  ['19-options-bluetooth-it', 'it', s => options(s, 21)],
   ...['en', 'es', 'pt', 'it', 'fr'].flatMap(l => [
     [`22-roms-${l}`, l, s => customRoms(s, ROMS_CHOSEN, 0)],
     [`23-roms-explorer-${l}`, l, s => chooseRom(s, ROM_PICK)],
-    [`24-options-roms-${l}`, l, s => options(s, 17)],
+    [`24-options-roms-${l}`, l, s => options(s, 20)],
+    [`32-options-integrations-${l}`, l, s => options(s, 13, { inside: false })],
+    [`33-options-share-${l}`, l, s => options(s, 22)],
+    [`35-options-audio-${l}`, l, s => options(s, 14)],
+    [`35-options-audio-on-${l}`, l, s => options(s, 15)],
+    [`33-options-bluetooth-${l}`, l, s => options(s, 23)],
+    [`33-options-bt-on-${l}`, l, s => options(s, 21)],
+    [`35-options-board-${l}`, l, s => options(s, 17)],
+    [`34-options-verify-${l}`, l, s => options(s, 32)],
     [`25-help-keys-${l}`, l, s => help(s)],
     [`26-slots-${l}`, l, s => slots(s, 5, ['S_SLOT_PUT'])],
+    [`28-slots-replace-${l}`, l, askReplace],
     [`27-slots-menu-${l}`, l, s => slots(s, 3, ['S_SLOT_START', 'S_SLOT_PUT', 'S_SLOT_EMPTY'], 1)],
   ]),
   ['7-help-en', 'en', help],
@@ -1865,34 +2044,7 @@ const shots = [
       ]),
   ],
   ['13-download-es', 'es', s => download(s, 'ESPectrum.1.4.15.bin', 38, '620 KB / 1.5 MB   124 KB/s')],
-  [
-    '0-splash-es',
-    'es',
-    s =>
-      splash(
-        s,
-        [
-          ['S_SPLASH_CARD', '16 GB'],
-          ['S_SPLASH_BOARD', 'TTGO VGA32', CYAN],
-          ['S_SPLASH_VIDEO', 'CRT 384x288 50Hz', CYAN],
-          ['S_SPLASH_EMULATORS', '3'],
-          ['S_SPLASH_VERSIONS', '54'],
-        ],
-        'S_STEP_BLUETOOTH',
-      ),
-  ],
-  [
-    '0-splash-reading-fr',
-    'fr',
-    s =>
-      splash(s, [
-        ['S_SPLASH_CARD', '16 GB'],
-        ['S_SPLASH_BOARD', 'TTGO VGA32', CYAN],
-        ['S_SPLASH_VIDEO', 'VGA 640x480 60Hz', CYAN],
-        ['S_SPLASH_EMULATORS', ''],
-      ]),
-  ],
-  ['readme-versions', 'en', s => versions(s, FIT_OFFERS, 2)],
+  ['readme-versions', 'en', s => versions(s, FIT_OFFERS, 1)],
   [
     '10-flash-es',
     'es',
@@ -1918,7 +2070,7 @@ const shots = [
     'es',
     s =>
       textInput(s, {
-        title: s.tr('N_PASS_PROMPT').replace('%s', 'Pacman_v11'),
+        title: s.tr('N_PASS_PROMPT').replace('%s', 'Home'),
         value: 'Contra#2026',
         shown: true,
         page: 2,
@@ -1929,7 +2081,7 @@ const shots = [
   [
     'osk-es-keyboard',
     'es',
-    s => textInput(s, { title: s.tr('N_NAME_PROMPT'), value: 'Pacman_v', pad: false, row: 1, col: 3 }),
+    s => textInput(s, { title: s.tr('N_NAME_PROMPT'), value: 'MyNetw', pad: false, row: 1, col: 3 }),
   ],
   [
     'readme-wifi',
@@ -2012,7 +2164,7 @@ const shots = [
           ['Pro Controller', 1, false, 30],
           ['Logitech K380', 2, true, 60],
         ],
-        sel: 3,
+        sel: 1,
       }),
   ],
   ['readme-help', 'en', s => help(s, 1)],
@@ -2068,6 +2220,35 @@ const shots = [
         keys: 'bt',
       }),
   ],
+  ['wifi-start-es', 'es', s => wifiStart(s, { ssid: 'Casa', states: ['done', 'work', 'wait', 'wait', 'wait'] })],
+  [
+    'wifi-join-es',
+    'es',
+    s => wifiStart(s, { ssid: 'Casa', states: ['done', 'done', 'done', 'done', 'work'], keys: true }),
+  ],
+  ...['atari', 'xbox', 'nintendo', 'ps3', 'ps4', 'ps5'].flatMap(k => [
+    [
+      `pads-menu-${k}-es`,
+      'es',
+      s =>
+        menu(s, {
+          layout: 'cards',
+          tick: 90,
+          sel: 0,
+          ver: index(0, '1.4.11'),
+          loaded: 'espectrum-1.4.11',
+          filter: 9,
+          keys: k,
+        }),
+    ],
+    [`pads-wifi-${k}-es`, 'es', s => wifi(s, { ssid: 'Casa', ip: '192.168.1.57', pad: k })],
+    [`pads-help-${k}-es`, 'es', s => help(s, 1, false, k === 'atari' ? 'bt' : k)],
+  ]),
+  ...LANGS.flatMap(l => [
+    [`37-options-versions-${l}`, l, s => options(s, 6)],
+    [`37-options-video-${l}`, l, s => options(s, 8)],
+    ...[33, 34, 35, 36].map(n => [`37-options-system-${n}-${l}`, l, s => options(s, n)]),
+  ]),
   ['pads-wifi-db9-es', 'es', s => wifi(s, { ssid: 'Casa', ip: '192.168.1.57', pad: 'pad' })],
   [
     'readme-menu-one',
@@ -2077,9 +2258,7 @@ const shots = [
   ['readme-menu-two', 'en', s => menu(s, { list: LIST.slice(0, 2), tick: 90, sel: 1, ver: 0, loaded: '' })],
   ['readme-menu-empty', 'en', s => menu(s, { list: [], sel: 0, ver: 0, loaded: '' })],
   ['readme-extras-1', 'en', s => menu(s, { list: EXTRA, tick: 60, sel: 3, ver: 0, loaded: '' })],
-  ['readme-extras-2', 'en', s => menu(s, { list: EXTRA, tick: 40, sel: 5, ver: 0, loaded: '' })],
-  ['readme-extras-3', 'en', s => menu(s, { list: EXTRA, tick: 20, sel: 8, ver: 0, loaded: '' })],
-  ['readme-extras-4', 'en', s => menu(s, { list: EXTRA, tick: 20, sel: 11, ver: 0, loaded: '' })],
+  ['readme-extras-2', 'en', s => menu(s, { list: EXTRA, tick: 20, sel: 20, ver: 0, loaded: '' })],
   ['readme-sd', 'en', s => message(s, 'S_INSERT_SD')],
   [
     'readme-menu-carousel',
@@ -2114,11 +2293,17 @@ const shots = [
         btConnected: 1,
       }),
   ],
-  ['readme-options', 'en', s => options(s, 12)],
+  ['readme-options', 'en', s => options(s, 14)],
   ['readme-video', 'en', s => videoModes(s, 6, 1, true)],
   ['8-scan-es', 'es', scan],
   ['7-help-es', 'es', help],
   ['help-pad-es', 'es', s => help(s, 1)],
+  ['list-emulators-es', 'es', s => menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11' })],
+  ['list-versions-es', 'es', s => menu(s, { versions: true, sel: 0, ver: index(0, '1.4.11'), loaded: '' })],
+  ['list-emulators-fr', 'fr', s => menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11' })],
+  ['list-versions-fr', 'fr', s => menu(s, { versions: true, sel: 0, ver: index(0, '1.4.11'), loaded: '' })],
+  ['list-help-keys-es', 'es', s => help(s, 0, true)],
+  ['list-help-pad-es', 'es', s => help(s, 1, true)],
   ['1-menu-es', 'es', s => menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', countdown: 4 })],
   ['2-prerelease-en', 'en', s => menu(s, { sel: 1, ver: index(1, '0.90.pr9'), loaded: 'espectrum-1.4.11' })],
   ['3-incompatible-fr', 'fr', s => menu(s, { sel: 0, ver: index(0, '1.0rc1.1.villena'), loaded: '' })],
@@ -2139,17 +2324,17 @@ const shots = [
     },
   ],
   ['30-options-top-es', 'es', s => options(s, 3)],
-  ['34-versions-fit-unknown-es', 'es', s => versions(s, FIT_OFFERS, 2)],
+  ['34-versions-fit-unknown-es', 'es', s => versions(s, FIT_OFFERS, 1)],
   ['35-versions-fit-no-fr', 'fr', s => versions(s, FIT_OFFERS, 3)],
   ['36-versions-fit-ask-es', 'es', s => versions(s, FIT_OFFERS, 5, true)],
   ['32-first-language-es', 'es', s => firstLanguage(s, 1, 10)],
   ['readme-first-language', 'en', s => firstLanguage(s, 0, 7)],
   ['33-first-language-fr', 'fr', s => firstLanguage(s, 4, 6)],
-  ['31-options-down-es', 'es', s => options(s, 15)],
-  ['31-options-ftp-es', 'es', s => options(s, 19)],
-  ['31-options-ftp-fr', 'fr', s => options(s, 21)],
-  ['31-options-sections-es', 'es', s => options(s, 7, { inside: false })],
-  ['31-options-moving-fr', 'fr', s => options(s, 10, { moving: true })],
+  ['31-options-down-es', 'es', s => options(s, 14)],
+  ['31-options-ftp-es', 'es', s => options(s, 24)],
+  ['31-options-ftp-fr', 'fr', s => options(s, 26)],
+  ['31-options-sections-es', 'es', s => options(s, 9, { inside: false })],
+  ['31-options-moving-fr', 'fr', s => options(s, 11, { moving: true })],
   [
     '40-menu-carousel-es',
     'es',
@@ -2238,6 +2423,36 @@ const shots = [
     'es',
     s => menu(s, { sel: 0, ver: index(0, '1.5.pr3'), loaded: '', check: 'known', origin: 'patreon', date: 20260405 }),
   ],
+  [
+    '26-card-short-es',
+    'es',
+    s => menu(s, { sel: 0, ver: 0, loaded: '', keyboard: true, card: ['410 MB', 8, 'short'] }),
+  ],
+  [
+    '27-card-full-fr',
+    'fr',
+    s =>
+      menu(s, {
+        sel: 0,
+        ver: 0,
+        loaded: '',
+        layout: 'carousel',
+        board: 'Olimex SBC',
+        keyboard: true,
+        membrane: true,
+        btKeyboard: true,
+        mouse: true,
+        pads: ['md', 'bt'],
+        bt: 1,
+        btConnected: 3,
+        card: ['32 MB', 9, 'full'],
+      }),
+  ],
+  [
+    '28-list-problem-es',
+    'es',
+    s => menu(s, { sel: 2, ver: 0, loaded: '', keyboard: true, problem: s.tr('S_NO_ZX_KEYBOARD') }),
+  ],
   ['6-crt-es', 'es', s => menu(s, { sel: 2, ver: 0, loaded: 'mspx-0.27.683.1.alpha', video: 'CRT 384x288 50Hz' })],
 ];
 for (const e of LIST) console.log(e.key + ': ' + e.versions.join(' | '));
@@ -2278,24 +2493,20 @@ for (const e of LIST) console.log(e.key + ': ' + e.versions.join(' | '));
     fs.writeFileSync(path.join(out, `${name}.png`), Buffer.from(url.split(',')[1], 'base64'));
   };
   if (process.env.FOOTER) {
-    for (const layout of ['A', 'B']) {
-      const sheet = [];
-      for (const lang of LANGS) {
-        const configs = [
-          { keys: 'kbd', board: 'TTGO VGA32', video: 'VGA 384x288 60Hz', keyboard: true, pads: 2, countdown: 3 },
-          { keys: 'zx', board: 'ESPectrum+', video: 'CRT 384x288 50Hz', filter: 'S_STAGE_RELEASE' },
-          { keys: 'pad', board: 'Olimex SBC', video: 'VGA 720x576 50Hz', keyboard: true, pads: 1, filter: 'RC' },
-        ];
-        for (const c of configs) {
-          const s = screen(lang);
-          menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', board: c.board, video: c.video });
-          footer(s, { layout, ...c, filter: c.filter && (c.filter.startsWith('S_') ? s.tr(c.filter) : c.filter) });
-          sheet.push([...s.px]);
-        }
+    const sheet = [];
+    for (const lang of LANGS) {
+      const configs = [
+        { keys: 'kbd', board: 'TTGO VGA32', video: 'VGA 384x288 60Hz', keyboard: true, pads: 2, countdown: 3 },
+        { keys: 'zx', board: 'ESPectrum+', video: 'CRT 384x288 50Hz', membrane: true },
+        { keys: 'pad', board: 'Olimex SBC', video: 'VGA 720x576 50Hz', keyboard: true, pads: 1 },
+      ];
+      for (const c of configs) {
+        const s = screen(lang);
+        menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', ...c });
+        sheet.push([...s.px]);
       }
-      await png(`footer-${layout}`, sheet, 3, 2, 140);
-      if (layout === 'A') await png('footer-A-full', sheet.slice(3, 6), 3, 2); // Spanish, whole screen
     }
+    await png('footer', sheet, 3, 2, 140);
     await browser.close();
     return;
   }

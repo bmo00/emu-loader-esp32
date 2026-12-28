@@ -68,22 +68,7 @@ candidate (`rc`), prerelease (`pr`, `pre`), beta and alpha.
 - `1.0rc2.pr3.1` is a fix of `1.0rc2.pr3`.
 
 **Selection.** The menu selects the last version booted of each emulator. If none has been booted
-yet, the newest release that works on the board.
-
-## What can run
-When a version cannot run, or not fully, the menu says so next to its name:
-
-| Warning | Meaning |
-|---|---|
-| `old partitions` (red) | it is not flashed. It is ESPectrum 1.0 rc1 or earlier, which keeps its files in a partition of the flash that does not exist here ([details](technical.md#layouts-of-the-official-images)). 1.0 rc2, rc3 and 1.0 can run |
-| `needs PSRAM` (red) | it is not flashed: the board has no PSRAM and that version needs it. Every version of CPCESP does |
-| `not compatible` (red) | it cannot be used: it is an image inside a zip the loader cannot read (encrypted, ZIP64, or with a compression other than deflate) |
-| `no ZX keyboard` (amber) | it starts, but does not read the keyboard of the ESPectrum+: a PS/2 one is needed |
-
-**Size.** The program of an emulator can take **1920 KB** at most. If it is bigger, the loader shows
-*Firmware too big for the slot* with both sizes and does not flash it. The file itself can be bigger,
-because official images also carry a bootloader that is not flashed: the one of ESPectrum 1.5.pr4 takes
-2042 KB, and its program 1786 KB.
+yet, the newest release that [works on the board](boards.md#what-can-run).
 
 ## Games and programs
 They go anywhere on the card; each emulator has its own file browser. What each one reads, taken
@@ -119,4 +104,6 @@ the table indicates is lost:
 | `update.bin` | a new loader waiting to be installed |
 | `update.tries` | how many times it was tried: given up after two |
 | `update.restore` | the emulator loaded when the update started, flashed again after it |
+| `slots.no` | the rest of the flash was not wanted: the question is not asked again |
+| `flash-start.bin` | the start of the flash (bootloader and partition table) before making the [flash slots](menu.md#flash-slots) |
 | `/loader.log` | messages, with *Log file* on (`/loader.old.log`: the previous ones) |

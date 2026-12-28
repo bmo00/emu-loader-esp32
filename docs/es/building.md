@@ -31,6 +31,8 @@ ESP-IDF 4.4.8 con Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 y su BTstack como
 | `fabgl-keyboard-joystick.patch` | los códigos de los adaptadores DB9 (de DB9 a PS/2, como el ESPjoy) como teclas de joystick |
 | `fabgl-composite-sync.patch` | sincronismo compuesto en los modos CRT como lo da ESPectrum: H xor V en la patilla de HSync, activo a nivel bajo, y la de VSync fija a 1, ajuste `csync` |
 | `fabgl-drawing-out-of-iram.patch` | el código de dibujo del controlador de 64 colores fuera de la IRAM, que necesita el controlador Bluetooth |
+| `fabgl-without-float-modeline.patch` | el reloj de un modo de vídeo leído a mano: era el único número con decimales que se leía con `sscanf`, cuyo código el loader deja fuera (`main/smallc.c`, 17 KB) |
+| `fabgl-without-unused-drawing.patch` | sin elipses, trazados, líneas gruesas, desplazamientos ni copias de un rectángulo, que el loader nunca dibuja (19 KB con la trigonometría de la biblioteca de C) |
 | `btstack-*.patch`, `bluepad32-*.patch` | solo se compila lo que necesitan los mandos y teclados (sin audio, mesh, consola ni placas de Bluepad32), buffers pequeños reservados al encender el Bluetooth, y las claves en la partición `ldrnvs` en lugar de en los ajustes del emulador |
 
 ## Tests y CI
@@ -120,9 +122,10 @@ la placa desde el navegador por Web Serial con
 [esptool-js](https://github.com/espressif/esptool-js) (`web/install/esptool-js/bundle.js`, su paquete
 npm 0.7.1, sin cambios).
 
-`.github/workflows/pages.yml` las publica con el `loader-full-<versión>.bin` de cada release y su
-lista, `versions.json` (tamaño y SHA-256, que el instalador comprueba): el navegador no puede
-descargar los ficheros de las releases desde otra web. Se ejecuta tras cada release, a mano, o cuando
+`.github/workflows/pages.yml` las publica con el `loader-full-<versión>.bin` de las tres últimas
+releases, y el de una versión de prueba posterior a ellas, y su lista, `versions.json` (tamaño y
+SHA-256, que el instalador comprueba): el navegador no puede descargar los ficheros de las releases
+desde otra web. Se ejecuta tras cada release, a mano, o cuando
 cambian `web/` o las capturas en `main`. `tools/installer_preview.js` prueba las dos páginas en un
 navegador sin placa.
 
@@ -154,7 +157,7 @@ publicar el instalador web (`tools/pages_site.py`).
 | `tools/make_db.py revision` | sube la revisión de `tools/firmware.db` tras editarla a mano (el CI lo pide) |
 | `tools/make_db.py add [--origin github\|patreon\|web\|private] <carpetas>` | añade imágenes a la base de huellas, y el `.upg` de cada `.bin` de ESPectrum desde la 1.2; `tools/make_db.py` regenera `main/firmware_db.inc` |
 | `tools/make_ini.py` | genera `main/loader_ini.inc` a partir de `tools/loader.ini.example`: el `loader.ini` que crea el loader es ese fichero, comprimido en el programa (los tests del PC comprueban que coinciden) |
-| `tools/make_page.py <page.html> <page.html.gz>` | la página del modo WiFi tal como va en el programa: sin sangrías ni comentarios, comprimida (la ejecuta la compilación) |
+| `tools/make_page.py <page.html> <page.html.gz>` | la página del modo WiFi tal como va en el programa: sin sangrías ni comentarios, comprimida (la ejecuta la compilación); con Zopfli si está instalado su paquete de Python (`pip install zopfli`), 2,5 KB menos |
 | `tools/nvs_dump.py <origen> [<otro>]` | los ajustes de una partición NVS (un `nvs.bin` que guarda el loader, o una copia completa de la flash), o solo lo que cambia entre dos |
 | `tools/make_logo.py <imagen.png> <carpeta> [<tarjeta>]` | hace el logo de un emulador para el menú, como la página web: `<tarjeta>/.loader/logos/<carpeta>.img` |
 | `tools/extra_logos.js` | dibuja los logos de [Emuladores extra](extra-emulators.md) que no tienen en `docs/extra-emulators/logos`, y los escribe junto con los publicados en `out/assets` para `preview.js` |
@@ -163,12 +166,13 @@ publicar el instalador web (`tools/pages_site.py`).
 | `tools/installer_preview.js` | sirve el instalador web con versiones simuladas, lo prueba en un navegador y guarda `out/preview/installer-<idioma>.png` |
 | `tools/keyboards.js` | dibuja los teclados de [Teclados de los emuladores](keyboards.md) en `docs/images/keyboard-<emulador>-<idioma>.png` |
 | `tools/demo_preview.sh` | dibuja fotogramas de la pantalla de agradecimientos en `out/preview/demo.png` |
-| `tools/board_test.py` | pruebas en una placa real: salida del puerto serie con resumen, chip, copia y comprobación de la flash (esptool), la API web (lectura y, con `--write`, una carpeta de prueba en la tarjeta), flasheo desde el modo WiFi, la memoria del modo WiFi en una tabla |
+| `tools/board_test.py` | pruebas en una placa real: salida del puerto serie con resumen, chip, copia y comprobación de la flash (esptool), la API web (lectura y, con `--write`, una carpeta de prueba en la tarjeta), flasheo desde el modo WiFi, la memoria del modo WiFi en una tabla, y `edges`: la placa con poca memoria a propósito, nivel a nivel |
+| `tools/build_edges.sh [nopsram]` | compilación de pruebas para `board_test.py edges`, con `/api/memtest` (`tools/test_memory.cpp`); `nopsram`, además con el chip de PSRAM no encontrado. Nunca para publicar |
 | `tools/check_sizes.py` | tamaños tras compilar, frente a los límites, a los tamaños de `main` (`--baseline`) y a la última release |
 | `tools/ci_plan.py` | qué tiene que hacer una ejecución de CI según los ficheros cambiados, y qué pasa con las releases al fusionar |
 | `tools/release_notes.py <versión> [--dated]` | muestra la sección de `CHANGELOG.md` de una versión; `--dated` falla si su título no tiene fecha |
 | `tools/package_release.sh <versión>` | empaqueta una compilación en los ficheros de una release, en `dist/`: `loader-full`, `loader`, bootloader, `loader.ini.example`, `debug-<versión>.zip`, `SHA256SUMS` |
-| `tools/pages_site.py --repo <propietario/repo>` | prepara el sitio: la página de inicio y el instalador (`web/`), sus capturas, la imagen completa de cada release y `versions.json` |
+| `tools/pages_site.py --repo <propietario/repo>` | prepara el sitio: la página de inicio y el instalador (`web/`), sus capturas, la imagen completa de las tres últimas releases y `versions.json` |
 | `tools/remove_release.py <etiqueta> [--replace]` | borra una release y su etiqueta antes de volver a publicarla (solo con `--replace` si la release existe) |
 
 Herramientas usadas solo para compilar, probar o hacer las capturas (no van en el firmware):
