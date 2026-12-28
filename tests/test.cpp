@@ -329,6 +329,24 @@ static void testPasswords() {
   secrets.clear();
 }
 
+void logf_(const char *, ...) {}
+
+// Settings the card does not give are not saved over: a folder in its place exists and cannot be read
+static void testConfigUnread() {
+  const std::string ini = SD_ROOT "/loader.ini", kept = SD_ROOT "/kept.ini";
+  write(ini, "[loader]\nlanguage=es\nwifi_ssid=home\n");
+  std::string before = read(ini);
+  Config c;
+  CHECK(rename(ini.c_str(), kept.c_str()) == 0 && mkdir(ini.c_str(), 0777) == 0);
+  c.load();
+  CHECK(c.unread && !c.created && c.wifiSsid.empty() && !c.save());
+  CHECK(rmdir(ini.c_str()) == 0 && rename(kept.c_str(), ini.c_str()) == 0);
+  CHECK(!c.save() && read(ini) == before);  // nor when the card answers again
+  c.load();
+  CHECK(!c.unread && c.lang == LANG_ES && c.wifiSsid == "home" && c.save());
+  remove(ini.c_str());
+}
+
 static void testConfig() {
   Config c;
   c.load();
@@ -2767,6 +2785,7 @@ int main() {
   static const Test tests[] = {
     { "catalog", testCatalog },
     { "config", testConfig },
+    { "config unread", testConfigUnread },
     { "menu", testMenu },
     { "store", testStore },
     { "flashSync", testFlashSync },

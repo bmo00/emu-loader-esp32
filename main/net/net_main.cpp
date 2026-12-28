@@ -318,6 +318,7 @@ void networkMain() {
     zxStart(PS2.keyboard(), board.zxKeyboard ? ZX_SHIFT_REGISTER : ZX_MCP23017);
   if (!sdMount(CARD_KHZ)) restartToMenu();  // the loader asks for the card
   net->config.load();
+  if (net->config.unread) restartToMenu();
   net->config.movePasswords();
   net->config.readPasswords();
   logToCard(net->config.log);
@@ -519,6 +520,13 @@ bool networkPage(Screen const & menu, BoardInfo const & board) {
   else {
     webShareCard();
     net->config.load();
+    if (net->config.unread) {
+      // a card left alone for hours did not answer: started again, it does
+      if (!cardClock(CARD_KHZ)) restartToMenu();
+      net->config = Config();
+      net->config.load();
+      if (net->config.unread) restartToMenu();
+    }
     net->config.readPasswords();
     net->ui.wifiFor(net->config);
     net->ui.wifi.state[Screen::WifiSteps::CARD] = STEP_WORKING;

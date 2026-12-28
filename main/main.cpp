@@ -191,6 +191,13 @@ static void showSettings() {
 // loader.ini, and what the board found, given to the screens and to the rest of the loader.
 static void applySettings(size_t netFreed) {
   config.load();
+  // the card answers, but not with the settings: tried again from its start. If they cannot be read at all, the
+  // default ones are used and never saved
+  for (int i = 0; config.unread && i < 5; ++i) {
+    sdUnmount();
+    mountCardOrWait();
+    config.load();
+  }
   config.movePasswords();
   showSettings();
   setCardClock(config.sdKHz);
@@ -784,6 +791,7 @@ static bool readSettingsAgain() {
   cardLock();  // the servers use the list of emulators it gives
   config = Config();
   config.load();
+  if (config.unread) config = was;
   cardUnlock();
   if (config.centerX != was.centerX || config.centerY != was.centerY) ui.setOrigin(config.centerX, config.centerY);
   showSettings();

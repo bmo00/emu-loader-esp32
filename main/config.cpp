@@ -2,15 +2,18 @@
 
 #include <algorithm>
 #include <ctype.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <string>
 #include <strings.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include "binfile.h"
 #include "catalog.h"
+#include "logger.h"
 #include "secret.h"
 #include "text.h"
 #include "themes.h"
@@ -63,10 +66,11 @@ static bool parse(std::string const & line, std::string & key, std::string & val
   return true;
 }
 
-static std::string readAll(const char * path) {
-  std::string s;
+// False if the card did not give it whole
+static bool readAll(const char * path, std::string & s) {
+  s.clear();
   FILE * f = fopen(path, "rb");
-  if (!f) return s;
+  if (!f) return false;
   // in one piece: growing on its own it takes three times the file, and with two dozen emulators and the picture
   // kept from the WiFi mode there was no room for that (ESPectrum without PSRAM)
   struct stat st;
@@ -74,8 +78,15 @@ static std::string readAll(const char * path) {
   char b[128];
   size_t r;
   while ((r = fread(b, 1, sizeof(b), f)) > 0 && s.size() < 65536) s.append(b, r);
+  bool ok = !ferror(f);
   fclose(f);
-  return s;
+  return ok;
+}
+
+// Whether a file is not on the card: not the same as a card that does not answer
+static bool missing(const char * path) {
+  struct stat st;
+  return stat(path, &st) != 0 && errno == ENOENT;
 }
 
 // A mode by its name in loader.ini, or by the number CPCESP uses for it; -1 if it is none
@@ -92,26 +103,39 @@ static int offset(std::string const & v) {
 }
 
 void Config::load() {
-  struct stat st;
-  if (stat(INI, &st) != 0) {
+  // Read before anything is decided: a card that failed for a moment looked like one without settings, and the next
+  // save wrote the default ones over those of the user
+  std::string text, key, value;
+  unread = false;
+  bool found = false;
+  for (int i = 0; i < 3 && !found && !missing(INI); ++i) {
+    if (i) usleep(100000);
+    found = readAll(INI, text);
+  }
+  if (!found) {
     // recover from an interrupted save, or start from the template
-    if (stat(TMP, &st) == 0)
-      rename(TMP, INI);
+    if (!missing(INI))
+      unread = true;
+    else if (!missing(TMP))
+      unread = rename(TMP, INI) != 0 || !readAll(INI, text);
     else {
       // without memory for it the defaults are used, and the next start tries again
-      std::string text;
       FILE * f = inflateText(INI_DEFLATED, sizeof(INI_DEFLATED), INI_SIZE, text) ? fopen(INI, "wb") : nullptr;
       if (f) {
         fwrite(text.data(), 1, text.size(), f);
         fclose(f);
       }
       created = true;
+      absent = !f;
     }
   }
   std::vector<EmulatorInfo> extraEmulators;  // kept once, in emulators(): two dozen take 9 KB
   wifiPasswordInIni = apPasswordInIni = ftpPasswordInIni = passwordNote = passwordLine = false;
   bool otherWeb = false;  // an address that is not the official one: the file is written again
-  std::string text = readAll(INI), key, value;
+  if (unread) {
+    LOG("loader.ini could not be read, error %d", errno);
+    text.clear();
+  }
   passwordNote = text.find(NOTE_MARK) != std::string::npos;
   for (size_t p = 0; p < text.size();) {
     size_t e = text.find('\n', p);
@@ -382,12 +406,13 @@ bool Config::save() const {
                                 emulatorWeb[2].c_str() };
   bool done[KEYS] = {};
 
+  if (unread || (absent && !missing(INI))) return false;
   // line by line from loader.ini to loader.tmp: a copy of the whole file (13 KB, and more while it
   // grows) did not fit next to Bluetooth on a board without PSRAM, and the loader stopped there
   FILE * f = fopen(TMP, "wb");
   if (!f) return false;
   FILE * in = fopen(INI, "rb");
-  bool ok = true;
+  bool ok = in || missing(INI);
   std::string line, key, value;
   auto put = [&](std::string const & text) { ok = ok && fwrite(text.data(), 1, text.size(), f) == text.size(); };
   auto copy = [&]() {
@@ -415,6 +440,7 @@ bool Config::save() const {
       if (end) copy();
     }
     if (!line.empty()) copy();
+    ok = ok && !ferror(in);
     fclose(in);
   }
   for (int i = 0; i < KEYS; ++i)
@@ -425,5 +451,7 @@ bool Config::save() const {
     return false;
   }
   remove(INI);
-  return rename(TMP, INI) == 0;
+  ok = rename(TMP, INI) == 0;
+  if (ok) absent = false;
+  return ok;
 }
