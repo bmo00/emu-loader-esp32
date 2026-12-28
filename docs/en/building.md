@@ -9,7 +9,7 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 and its BTstack 
 `tools/get_components.sh` downloads and patches (`patches/`):
 
     bash tools/get_components.sh
-    npm install playwright && npx playwright install chromium
+    npm install --prefix tools && tools/node_modules/.bin/playwright install chromium
     node tools/make_assets.js
     idf.py build
 
@@ -154,7 +154,8 @@ and `debug-<version>.zip` (the ELF and the map file, to decode the addresses of 
 | `tools/make_db.py revision` | raises the revision of `tools/firmware.db` after an edit by hand (CI asks for it) |
 | `tools/make_db.py add [--origin github\|patreon\|web\|private] <folders>` | adds images to the fingerprint database, and the `.upg` of every `.bin` of ESPectrum 1.2 or later; `tools/make_db.py` regenerates `main/firmware_db.inc` |
 | `tools/make_ini.py` | makes `main/loader_ini.inc` from `tools/loader.ini.example`: the `loader.ini` the loader creates is that file, compressed in the program (the PC tests check they match) |
-| `tools/make_page.py <page.html> <page.html.gz>` | the page of the WiFi mode as it goes in the program: without indentation and comments, compressed (the build runs it); with Zopfli when its Python package is installed (`pip install zopfli`), 2.5 KB smaller |
+| `tools/make_page.py <page.html> <page.html.gz>` | the page of the WiFi mode as it goes in the program: minified and compressed (the build runs it). It takes two optional parts, and says so when one is missing: the packages of `tools/minify_page.js` (4.7 KB less; without them, only the indentation and the comments go) and Zopfli (`pip install zopfli`, 2.5 KB less) |
+| `tools/minify_page.js` | minifies that page: HTML, CSS and script, with the texts of each language together, which compress better (`make_page.py` runs it; `npm install --prefix tools`, Node 22.13 or later) |
 | `tools/nvs_dump.py <source> [<other>]` | the settings in an NVS partition (an `nvs.bin` the loader saves, or a whole flash backup), or only what differs between two |
 | `tools/make_logo.py <image.png> <folder> [<card>]` | makes the logo of an emulator for the menu, as the web page does: `<card>/.loader/logos/<folder>.img` |
 | `tools/extra_logos.js` | draws the logos of [Extra emulators](extra-emulators.md) that have none into `docs/extra-emulators/logos`, and writes them and the published ones into `out/assets` for `preview.js` |

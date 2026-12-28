@@ -48,7 +48,7 @@ Después se escribe `LOAD ""` (o `RUN"` en CPCESP) y se pone en marcha el reprod
 
 - **Con una cinta insertada** en el emulador, la entrada de audio no se usa.
 - **Solo funciona al 100 % de velocidad**: mientras está activada no hay turbo.
-- **En una placa ESPectrum**, mientras está activada en ESPectrum no funciona una columna del teclado, porque comparte
+- **En una placa ESPectrum**, mientras está activada no funciona una columna del teclado en ESPectrum ni en CPCESP, porque comparte
   el GPIO 3. Es mejor activarla solo para cargar.
 - **GPIO 26 y 27** son el segundo puerto PS/2: al elegir uno, el loader deja de usar ese puerto desde el siguiente
   arranque.
@@ -72,6 +72,10 @@ con la imagen desincronizada o sin teclado.
   todavía no tiene ninguna elegida, o tiene una con la tarjeta en otro pin (los ajustes de una ESPectrum+ en
   una TTGO VGA32).
 - La RobGo-RG+ no se escribe: la detecta o la pregunta el emulador.
+- Una Olimex sin nada en su segundo puerto PS/2 también podría ser una RobGo-RG+. ESPectrum desde la 1.5.rc6 y CPCESP
+  preguntan entonces la placa en su primer arranque; en las demás versiones se escribe la Olimex.
+- Una RobGo-RG se toma por una TTGO VGA32 y se escribe como tal. Para elegirla en el emulador, hay que desactivar
+  *Detectar la placa* y borrar la configuración de esa versión (Supr en el menú): la vuelve a preguntar.
 - Una ESPectrum+ se escribe como 3 si esa versión no lee su teclado.
 
 Junto con la placa, escribe los mismos valores que el propio emulador asignaría para ella:
@@ -79,7 +83,7 @@ Junto con la placa, escribe los mismos valores que el propio emulador asignaría
 | Placa | Valores |
 |---|---|
 | ESPectrum, ESPectrum+ | su único puerto PS/2 queda abierto para un teclado o un adaptador DB9 (`PS2Dev2` 1). El teclado de la placa no depende de este valor, sino de `Board` |
-| ESPectrum+ | botón de reset en el GPIO 34 (`rst_button`; en CPCESP, 0), entrada de cintas en el 36 (`AudioInGPIO`) y, en ESPectrum 1.5 y CPCESP, su chip AY (`ayConfig` 1) |
+| ESPectrum+ | botón de reset en el GPIO 34 (`rst_button`; en CPCESP es fijo y no tiene ajuste), entrada de cintas en el 36 (`AudioInGPIO`) y, en ESPectrum 1.5 y CPCESP, su chip AY (`ayConfig` 1) |
 | las demás | 0 en todos, en ESPectrum desde la 1.5.rc6 y en CPCESP |
 
 ### Adaptador DB9 y ratón
@@ -99,6 +103,8 @@ pulsado de forma permanente.
 
 La opción arranca el siguiente emulador sin botón (`rst_button` 0) y después se desactiva automáticamente.
 Funciona en ESPectrum desde la 1.4.11, CPCESP desde la 1.0.rc1 y MSPX.
+
+En CPCESP no tiene efecto en la ESPectrum+, la RobGo-RG ni la RobGo-RG+: su botón es fijo y está siempre activo.
 
 ### Mensaje de inicio
 Los emuladores muestran al arrancar su logo, un enlace a Patreon y una cuenta atrás de unos segundos, hasta
@@ -125,7 +131,7 @@ ESPectrum.
 
 <img src="../images/custom-roms.png" width="480" alt="Pantalla de ROMs personalizadas">
 
-1. Abra *ROMs personalizadas* en la sección Integraciones de las opciones.
+1. Pulse R en el menú, o abra *ROMs personalizadas* en la sección Integraciones de las opciones.
 2. Elija un hueco y pulse Enter: el explorador muestra las carpetas y los ficheros `.rom` de la tarjeta. Supr, o
    *(ninguna)* en el explorador, quita la ROM. La [página web](wifi.md#emuladores) permite lo mismo, y además
    enviar una ROM desde el ordenador.
@@ -159,7 +165,8 @@ ESPectrum.
   tarjeta, en `/.loader/settings/<emulador>/<versión>/`. Al volver a arrancar esa versión, la recupera.
 - **Una versión nueva puede heredar la anterior.** El loader ofrece copiar la configuración de la última
   versión usada de ese emulador si es más antigua y sus dos primeros números coinciden: de la 1.5.rc5 a
-  la 1.5.rc6, pero no al revés ni de la 1.4 a la 1.5.
+  la 1.5.rc6, pero no al revés ni de la 1.4 a la 1.5. Tampoco se ofrece a CPCESP 1.0 la configuración de sus
+  versiones de prueba.
 - **Para borrarla**, se pulsa Supr en el menú (*Borrar configuración*) sobre esa versión.
 - **Si una copia se daña**, se usa la anterior, que siempre se conserva. Si ninguna es válida, el
   loader solicita confirmación antes de arrancar con la configuración vacía.
@@ -205,7 +212,10 @@ La configuración está en la partición NVS de la flash, en un espacio del emul
   versiones en CRT. El motivo: puede detectar un teclado ZX que no existe y leer en él la combinación 1+Q,
   que guarda el modo VGA.
 - **CPCESP** ignora toda su configuración, incluido el modo de vídeo, si le falta el modelo de CPC (`arch`).
-  Cuando falta, el loader también lo escribe: el último modelo usado en CPCESP, o `6128`.
+  Cuando falta, el loader también lo escribe, siempre que escriba algún otro ajuste: el último modelo usado en CPCESP,
+  o `6128`.
+- **CPCESP 1.0** arranca con su modelo preferido, que es el 464 mientras no se elija otro en su menú. Empieza con la
+  configuración limpia: no se le ofrece la de sus versiones de prueba.
 - **ESPectrum 1.5** empieza con la configuración limpia: no se le ofrece la de las versiones 1.4.
 - **MSPX** lleva una BIOS libre (C-BIOS 0.29). Para usar una BIOS de MSX (BIOS + BASIC, 32 KB), se copia
   en `/.mspx/rom/` con el nombre que corresponda:
@@ -225,4 +235,4 @@ Eligen el modo de vídeo del propio emulador, cuando no hay imagen:
 | ESPectrum | 1 VGA 60 Hz, 2 VGA 50 Hz, 3 CRT | Q 4:3, W 16:9 |
 | MSPX | 1 VGA 60 Hz, 2 VGA 50 Hz (60 Hz en NTSC; desde la 0.27.683.1), 3 CRT (desde la 0.1); 320x240 | Q |
 
-ESPectrum y MSPX 0.1 también borran toda su configuración con 0+Z.
+ESPectrum, CPCESP 1.0 y MSPX 0.1 también borran toda su configuración con 0+Z.

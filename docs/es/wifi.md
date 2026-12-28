@@ -123,7 +123,8 @@ las tiene. *Descargar* la guarda en la carpeta de su emulador, y *Descargar las 
   - *No compatible*, en rojo: necesita PSRAM y la placa no tiene, no lee el teclado de la ESPectrum+, o usa
     unas [particiones antiguas](boards.md#qué-puede-arrancar).
 - Necesita una red con Internet (no la red propia de la placa). Las descargas alcanzan unos
-  100 KB/s y se comprueban con el SHA-256 que da GitHub.
+  100 KB/s y se comprueban con el SHA-256 que da GitHub. Si una se corta, sigue sola por donde iba;
+  tras varios intentos seguidos sin recibir casi nada, se abandona y hay que volver a pedirla.
 - Solo se encuentran las releases de GitHub y la versión de cada instalador web. Las versiones de
   prueba privadas o de Patreon se suben en *Emuladores*.
 - Las versiones de prueba se ofrecen con *Incluir versiones de prueba*; la búsqueda también

@@ -49,7 +49,7 @@ Then type `LOAD ""` (or `RUN"` in CPCESP) and start the player.
 
 - **With a tape inserted** in the emulator, the audio input is not used.
 - **It only works at 100 % speed**: there is no turbo while it is on.
-- **On an ESPectrum board**, a column of the keyboard does not work in ESPectrum while it is on, because it shares
+- **On an ESPectrum board**, a column of the keyboard does not work in ESPectrum or CPCESP while it is on, because it shares
   GPIO 3. It is better to turn it on only to load.
 - **GPIO 26 and 27** are the second PS/2 port: with one of them chosen, the loader stops using that port from the next
   start.
@@ -72,6 +72,10 @@ with the picture out of sync or without a keyboard.
 - On an ESPectrum or ESPectrum+ the loader always writes the board. On the others, only if the emulator has
   none chosen yet, or one with the card on another pin (the settings of an ESPectrum+ in a TTGO VGA32).
 - The RobGo-RG+ is not written: the emulator detects it or asks for it.
+- An Olimex with nothing on its second PS/2 port could also be a RobGo-RG+. ESPectrum from 1.5.rc6 and CPCESP then
+  ask for the board on their first start; the other versions get the Olimex.
+- A RobGo-RG is taken for a TTGO VGA32, and written as one. To choose it in the emulator, turn off *Detect the board*
+  and reset the settings of that version (Delete in the menu): it asks again.
 - An ESPectrum+ is written as 3 if that version does not read its keyboard.
 
 When it writes the board, it also sets what the emulator itself would set for it:
@@ -79,7 +83,7 @@ When it writes the board, it also sets what the emulator itself would set for it
 | Board | Values |
 |---|---|
 | ESPectrum, ESPectrum+ | their only PS/2 port is left open for a keyboard or a DB9 adapter (`PS2Dev2` 1). The keyboard of the board does not depend on this value, but on `Board` |
-| ESPectrum+ | reset button on GPIO 34 (`rst_button`; 0 in CPCESP), tape input on 36 (`AudioInGPIO`) and, in ESPectrum 1.5 and CPCESP, its AY chip (`ayConfig` 1) |
+| ESPectrum+ | reset button on GPIO 34 (`rst_button`; in CPCESP it is fixed and has no setting), tape input on 36 (`AudioInGPIO`) and, in ESPectrum 1.5 and CPCESP, its AY chip (`ayConfig` 1) |
 | the others | 0 in all of them, in ESPectrum from 1.5.rc6 and in CPCESP |
 
 ### DB9 adapter and mouse
@@ -99,6 +103,8 @@ the time.
 
 The option boots the next emulator without a button (`rst_button` 0) and then turns off automatically. It
 works in ESPectrum from 1.4.11, CPCESP from 1.0.rc1 and MSPX.
+
+In CPCESP it has no effect on the ESPectrum+, the RobGo-RG and the RobGo-RG+: their button is fixed and always on.
 
 ### Start message
 When they start, the emulators show their logo, a link to Patreon and a countdown of a few seconds, until it
@@ -124,7 +130,7 @@ ESPectrum.
 
 <img src="../images/custom-roms.png" width="480" alt="Custom ROMs screen">
 
-1. Open *Custom ROMs* in the Integrations section of the options.
+1. Press R in the menu, or open *Custom ROMs* in the Integrations section of the options.
 2. Choose a place and press Enter: the explorer shows the folders and the `.rom` files of the card. Delete,
    or *(none)* in the explorer, removes the ROM. The [web page](wifi.md#emulators) does the same, and can
    send a ROM from the computer.
@@ -159,7 +165,8 @@ ESPectrum.
   restores them.
 - **A new version can inherit the previous ones.** The loader offers to copy the settings of the last version
   used of that emulator if it is older and their first two numbers match: from 1.5.rc5 to 1.5.rc6, but
-  not the other way round, nor from 1.4 to 1.5.
+  not the other way round, nor from 1.4 to 1.5. The settings of the test versions of CPCESP 1.0 are not offered to
+  1.0 either.
 - **To delete them**, press Delete in the menu (*Reset settings*) on that version.
 - **If a copy is damaged**, the previous one is used, which is always kept. If neither is good, the loader
   asks before booting with empty settings.
@@ -204,7 +211,9 @@ The settings are in the NVS partition of the flash, in a namespace of the emulat
   several times on the PS/2 keyboard while it starts. The menu warns before booting one of these versions in
   CRT. The reason: it can detect a ZX keyboard that is not there and read 1+Q in it, which saves the VGA mode.
 - **CPCESP** ignores all its settings, the video mode included, if the CPC model (`arch`) is missing. When it
-  is, the loader writes it too: the last model used in CPCESP, or `6128`.
+  is, the loader writes it too, whenever it writes any other setting: the last model used in CPCESP, or `6128`.
+- **CPCESP 1.0** starts with its preferred model, which is the 464 until another one is chosen in its menu. It starts
+  with clean settings: those of its test versions are not offered to it.
 - **ESPectrum 1.5** starts with clean settings: those of the 1.4 versions are not offered to it.
 - **MSPX** has a free BIOS inside (C-BIOS 0.29). To use an MSX BIOS (BIOS + BASIC, 32 KB), copy it to
   `/.mspx/rom/` with the right name:
@@ -224,4 +233,4 @@ They choose the video mode of the emulator itself, when it shows no picture:
 | ESPectrum | 1 VGA 60 Hz, 2 VGA 50 Hz, 3 CRT | Q 4:3, W 16:9 |
 | MSPX | 1 VGA 60 Hz, 2 VGA 50 Hz (60 Hz for NTSC; from 0.27.683.1), 3 CRT (from 0.1); 320x240 | Q |
 
-ESPectrum and MSPX 0.1 also delete all their settings with 0+Z.
+ESPectrum, CPCESP 1.0 and MSPX 0.1 also delete all their settings with 0+Z.

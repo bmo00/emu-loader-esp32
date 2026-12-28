@@ -9,7 +9,7 @@ ESP-IDF 4.4.8 con Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 y su BTstack como
 `tools/get_components.sh` descarga y parchea (`patches/`):
 
     bash tools/get_components.sh
-    npm install playwright && npx playwright install chromium
+    npm install --prefix tools && tools/node_modules/.bin/playwright install chromium
     node tools/make_assets.js
     idf.py build
 
@@ -157,7 +157,8 @@ publicar el instalador web (`tools/pages_site.py`).
 | `tools/make_db.py revision` | sube la revisión de `tools/firmware.db` tras editarla a mano (el CI lo pide) |
 | `tools/make_db.py add [--origin github\|patreon\|web\|private] <carpetas>` | añade imágenes a la base de huellas, y el `.upg` de cada `.bin` de ESPectrum desde la 1.2; `tools/make_db.py` regenera `main/firmware_db.inc` |
 | `tools/make_ini.py` | genera `main/loader_ini.inc` a partir de `tools/loader.ini.example`: el `loader.ini` que crea el loader es ese fichero, comprimido en el programa (los tests del PC comprueban que coinciden) |
-| `tools/make_page.py <page.html> <page.html.gz>` | la página del modo WiFi tal como va en el programa: sin sangrías ni comentarios, comprimida (la ejecuta la compilación); con Zopfli si está instalado su paquete de Python (`pip install zopfli`), 2,5 KB menos |
+| `tools/make_page.py <page.html> <page.html.gz>` | la página del modo WiFi tal como va en el programa: minificada y comprimida (la ejecuta la compilación). Usa dos partes opcionales, y avisa si falta alguna: los paquetes de `tools/minify_page.js` (4,7 KB menos; sin ellos solo se quitan las sangrías y los comentarios) y Zopfli (`pip install zopfli`, 2,5 KB menos) |
+| `tools/minify_page.js` | minifica esa página: HTML, CSS y script, con los textos de cada idioma juntos, que se comprimen mejor (la ejecuta `make_page.py`; `npm install --prefix tools`, Node 22.13 o posterior) |
 | `tools/nvs_dump.py <origen> [<otro>]` | los ajustes de una partición NVS (un `nvs.bin` que guarda el loader, o una copia completa de la flash), o solo lo que cambia entre dos |
 | `tools/make_logo.py <imagen.png> <carpeta> [<tarjeta>]` | hace el logo de un emulador para el menú, como la página web: `<tarjeta>/.loader/logos/<carpeta>.img` |
 | `tools/extra_logos.js` | dibuja los logos de [Emuladores extra](extra-emulators.md) que no tienen en `docs/extra-emulators/logos`, y los escribe junto con los publicados en `out/assets` para `preview.js` |
