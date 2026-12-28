@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.2] - 2026-12-29
+
+- Downloads from GitHub that are cut go on by themselves where they were.
+- Boards without PSRAM: the search for new versions and the downloads work in every video mode, with less memory.
+- CPCESP 1.0 is recognised and its new versions are searched for in its new repository; the settings the loader
+  writes for it are no longer lost on its first start.
+- New keys in the menu: R opens the custom ROMs, S the flash slots, C the thanks and X the diagnosis panel.
+- A damaged card, zip, image or `loader.ini` no longer blocks the board or restarts it over and over.
+- `loader.ini` also accepts `yes`/`no` and `on`/`off`, and spaces around the `=`.
+- The WiFi screen shows the addresses for the browser and for FTP apart, and the web page takes less space.
+- Composite sync is off and greyed in the VGA modes, and other stability and performance improvements.
+
 ## [1.1.1] - 2026-12-28
 
 ### Improvements
