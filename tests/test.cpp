@@ -1,6 +1,7 @@
 // PC tests of the parts that do not depend on the ESP32: catalogue, loader.ini and card storage.
 #include <algorithm>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <stdio.h>
 #include <stdlib.h>
