@@ -419,7 +419,7 @@ imagen, y si se puede flashear, sin volver a abrir el fichero (un zip hay que de
 eso). Una imagen que la lista no conoce, o una línea sin esos datos, la lee el loader como se explica
 abajo.
 
-Tiene 238 huellas: 91 versiones de ESPectrum, 20 de CPCESP, 3 de MSPX, 86 imágenes de [emuladores
+Tiene 239 huellas: 91 versiones de ESPectrum, 21 de CPCESP, 3 de MSPX, 86 imágenes de [emuladores
 extra](extra-emulators.md) y la de [DrESPcast](extra-emulators.md#otras-imágenes). De ESPectrum tiene
 cada imagen completa con el `.upg` de su aplicación cuando ESPectrum lo publica (desde la 1.2), y la
 fecha en que se publicó cada una. Los ficheros de actualización de los posts de Patreon

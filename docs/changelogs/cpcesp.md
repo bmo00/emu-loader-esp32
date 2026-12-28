@@ -2,13 +2,13 @@
 
 [README](../../README.md) · [ESPectrum](espectrum.md) · [CPCESP](cpcesp.md) · [MSPX](mspx.md)
 
-CPCESP, the Amstrad CPC emulator. Releases on [GitHub](https://github.com/EremusOne/CPCESP_alpha/releases) (0.84.1, 0.85) and its [web page](https://cpcesp.retroespmachine.com/) (1.0); prereleases on Patreon, or private.
+CPCESP, the Amstrad CPC emulator. Releases on [GitHub](https://github.com/EremusOne/CPCESP/releases) (0.84.1, 0.85, 1.0) and its [web page](https://cpcesp.retroespmachine.com/) (1.0); prereleases on Patreon, or private.
 
 The changes of each version as the author published them, in the order they were published, newest first, in the style of [Keep a Changelog](https://keepachangelog.com/): Added, Changed, Fixed. The changes of test versions and of builds for patrons are listed once, in the version that includes them. Versions handed out privately are not listed. *Kind* is how the loader classes each version (its filter F).
 
 | Version | Kind | Where | Date | Notes |
 |---|---|---|---|---|
-| [1.0](#10---2026-11-08) | release | web | 2026-11-08 | yes |
+| [1.0](#10---2026-11-08) | release | web, GitHub | 2026-11-08 (web), 2026-12-26 (GitHub) | yes |
 | [1.0.rc3](#10rc3---2026-11-03) | release candidate | Patreon | 2026-11-03 | yes |
 | [1.0.rc2](#10rc2---2026-10-18) | release candidate | Patreon | 2026-10-18 | yes |
 | [1.0.rc1](#10rc1---2026-10-12) | release candidate | Patreon | 2026-10-12 | yes |
