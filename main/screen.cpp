@@ -419,7 +419,7 @@ void Screen::strip(int x, int y, int w, std::string const & utf8, int shift, RGB
   }
 }
 
-void Screen::line(int x, int y, int chars, std::string const & s, RGB888 color, bool small) {
+void Screen::line(int x, int y, int chars, std::string const & s, RGB888 color, bool small, RGB888 back) {
   std::string t = latin1(s);
   if ((int)t.size() > chars) t.resize(chars);
   int left = (chars - (int)t.size()) / 2;
@@ -430,7 +430,7 @@ void Screen::line(int x, int y, int chars, std::string const & s, RGB888 color, 
   fabgl::Canvas cv(&vga);
   cv.selectFont(small ? &fabgl::FONT_6x10 : &fabgl::FONT_8x13);
   cv.setGlyphOptions(GlyphOptions().FillBackground(true));
-  cv.setBrushColor(ink(BLACK));
+  cv.setBrushColor(ink(back));
   cv.setPenColor(ink(color));
   cv.drawText(ox + x, oy + y, t.c_str());
   cv.waitCompletion(false);
@@ -450,6 +450,12 @@ void Screen::box(int x, int y, int w, int h, RGB888 fill, RGB888 border, int thi
   cv.setBrushColor(ink(fill));
   cv.fillRectangle(x + thickness, y + thickness, x + w - 1 - thickness, y + h - 1 - thickness);
   cv.waitCompletion(false);
+}
+
+void Screen::roundBox(int x, int y, int w, int h, RGB888 frame) {
+  box(x + 1, y, w - 2, h, frame, frame, 0);
+  box(x, y + 1, w, h - 2, frame, frame, 0);
+  box(x + 1, y + 1, w - 2, h - 2, PANEL, PANEL, 0);
 }
 
 void Screen::band(int y, int h, RGB888 fill) {
@@ -698,13 +704,16 @@ void Screen::bar(int x, int y, int w, int h, int percent, int & drawn) {
 }
 
 void Screen::cardMark(int x, int y, int rows, RGB888 color) {
-  box(x, y, 9, CARD_ROWS + 2, BLACK, GREY);
+  box(x, y, 9, CARD_ROWS + 2, PANEL, GREY);
   if (rows > 0) box(x + 1, y + 1 + CARD_ROWS - rows, 7, rows, color, color, 0);
   // the cut corner
   box(x + 7, y, 2, 1, theme->bar, theme->bar, 0);
   box(x + 8, y + 1, 1, 1, theme->bar, theme->bar, 0);
   box(x + 7, y + 1, 1, 1, GREY, GREY, 0);
 }
+
+// The marks are over the bar at the foot, over panels and over the lines of lists: inside, they have the colour of the
+// panels, the one of the bar too in every theme
 
 // 7x9 joystick: knob, stick and base
 void Screen::padMark(int x, int y) {
@@ -719,19 +728,15 @@ void Screen::padMark(int x, int y) {
 void Screen::mouseMark(int x, int y, bool bluetooth) {
   const RGB888 BLUE_MARK(85, 170, 255);
   RGB888 frame = bluetooth ? BLUE_MARK : GREY;
-  box(x, y, 7, 9, BLACK, frame);
-  for (int c : { 0, 6 })
-    for (int r : { 0, 8 }) box(x + c, y + r, 1, 1, BLACK, BLACK, 0);  // round corners
-  box(x + 3, y + 1, 1, 3, frame, frame, 0);                           // between the buttons
+  roundBox(x, y, 7, 9, frame);
+  box(x + 3, y + 1, 1, 3, frame, frame, 0);  // between the buttons
   box(x + 1, y + 4, 5, 1, frame, frame, 0);
   box(x + 3, y + 2, 1, 1, WHITE, WHITE, 0);  // the wheel
 }
 
 // 10x7 Mega Drive pad: its rounded body, the D-pad at the left and three buttons at the right
 void Screen::megaDriveMark(int x, int y) {
-  box(x, y, 10, 7, BLACK, CYAN);
-  for (int c : { 0, 9 })
-    for (int r : { 0, 6 }) box(x + c, y + r, 1, 1, BLACK, BLACK, 0);
+  roundBox(x, y, 10, 7, CYAN);
   box(x + 2, y + 3, 3, 1, WHITE, WHITE, 0);
   box(x + 3, y + 2, 1, 3, WHITE, WHITE, 0);
   for (int b = 0; b < 3; ++b) box(x + 5 + b, y + 4 - (b == 1), 1, 1, RED, RED, 0);
@@ -740,7 +745,7 @@ void Screen::megaDriveMark(int x, int y) {
 // 10x7 Bluetooth pad: a body with two grips, the D-pad and the buttons, blue as the other Bluetooth marks
 void Screen::btPadMark(int x, int y) {
   const RGB888 BLUE_MARK(85, 170, 255);
-  box(x, y, 10, 5, BLACK, BLUE_MARK);
+  box(x, y, 10, 5, PANEL, BLUE_MARK);
   box(x, y + 5, 3, 2, BLUE_MARK, BLUE_MARK, 0);
   box(x + 7, y + 5, 3, 2, BLUE_MARK, BLUE_MARK, 0);
   box(x + 2, y + 2, 2, 1, WHITE, WHITE, 0);
@@ -753,7 +758,7 @@ void Screen::btPadMark(int x, int y) {
 void Screen::keyboardMark(int x, int y, KeyboardKind kind) {
   const RGB888 BLUE_MARK(85, 170, 255);
   RGB888 frame = kind == KB_BLUETOOTH ? BLUE_MARK : GREY;
-  box(x, y, 12, 7, BLACK, frame);
+  box(x, y, 12, 7, PANEL, frame);
   for (int r = 0; r < 2; ++r)
     for (int k = 0; k < 4; ++k) box(x + 2 + k * 2 + r, y + 2 + r * 2, 1, 1, WHITE, WHITE, 0);
   if (kind == KB_MEMBRANE) {
@@ -783,7 +788,7 @@ void Screen::bluetoothMark(int x, int y, RGB888 color) {
 // 11x6 battery: frame, tip, fill in steps of 10 %
 void Screen::batteryMark(int x, int y, int percent) {
   RGB888 c = percent <= 20 ? RED : percent <= 40 ? AMBER : GREEN;
-  box(x, y, 10, 6, BLACK, GREY);
+  box(x, y, 10, 6, PANEL, GREY);
   box(x + 10, y + 2, 1, 2, GREY, GREY, 0);
   int w = (percent * 8 + 50) / 100;
   if (w > 0) box(x + 1, y + 1, w, 4, c, c, 0);

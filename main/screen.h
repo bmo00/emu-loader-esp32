@@ -166,13 +166,15 @@ protected:
   // written straight into the frame: nothing is cleared first, so a scroller does not flicker
   void strip(int x, int y, int w, std::string const & utf8, int shift, RGB888 color, RGB888 background,
              bool small = true);
-  // Text on a black background, padded with spaces to 'chars' and centred in it: it replaces
+  // Text on a background (`back`: the one it is over), padded with spaces to 'chars' and centred in it: it replaces
   // what was there without clearing first, so nothing flickers
-  void line(int x, int y, int chars, std::string const & utf8, RGB888 color, bool small);
+  void line(int x, int y, int chars, std::string const & utf8, RGB888 color, bool small, RGB888 back = BLACK);
   void centered(int cx, int y, std::string const & utf8, RGB888 color, bool small = false);
   // A bar from side to side of the picture: in CRT it is 4 points wider than the 320 of the layout (screen.cpp)
   void band(int y, int h, RGB888 fill);
   void box(int x, int y, int w, int h, RGB888 fill, RGB888 border, int thickness = 1);
+  // The body of a mark: a box without its corners, where what is under it stays
+  void roundBox(int x, int y, int w, int h, RGB888 frame);
   // opaque: transparent pixels painted black (an image that moves leaves nothing behind)
   // The logo of the loader in 82 x 27: the cartridge, and its name in two lines
   void smallLogo(int x, int y, RGB888 back, RGB888 name);

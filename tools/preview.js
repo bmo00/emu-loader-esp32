@@ -1207,7 +1207,7 @@ function info(s, d) {
   row(s.tr('S_I_EMULATORS'), d.emulators);
   const bx = x0 + 11 + s.tr('S_I_CARD').length * 6,
     bw = x0 + WIDE - 5 - bx;
-  s.box(bx, 32, bw, 6, BLACK, DIM);
+  s.box(bx, 32, bw, 6, PANEL, DIM);
   s.fill(bx + 1, 33, Math.floor(((bw - 2) * d.percent) / 100), 4, CYAN);
 
   panel(162, 107, WIDE, 57, 'S_I_NETWORK');
@@ -1435,7 +1435,7 @@ function btRune(s, x, y, c) {
 }
 function battery(s, x, y, percent) {
   const c = percent <= 20 ? RED : percent <= 40 ? AMBER : GREEN;
-  s.box(x, y, 10, 6, BLACK, GREY);
+  s.box(x, y, 10, 6, PANEL, GREY);
   s.fill(x + 10, y + 2, 1, 2, GREY);
   const w = Math.floor((percent * 8 + 50) / 100);
   if (w > 0) s.fill(x + 1, y + 1, w, 4, c);
@@ -1446,17 +1446,22 @@ function padMark(s, x, y) {
   s.fill(x, y + 6, 7, 3, CYAN);
   s.fill(x + 5, y + 5, 1, 1, RED);
 }
+// Screen::roundBox
+function roundBox(s, x, y, w, h, frame) {
+  s.fill(x + 1, y, w - 2, h, frame);
+  s.fill(x, y + 1, w, h - 2, frame);
+  s.fill(x + 1, y + 1, w - 2, h - 2, PANEL);
+}
 // Screen::megaDriveMark, btPadMark, mouseMark
 function megaDriveMark(s, x, y) {
-  s.box(x, y, 10, 7, BLACK, CYAN);
-  for (const c of [0, 9]) for (const r of [0, 6]) s.fill(x + c, y + r, 1, 1, BLACK);
+  roundBox(s, x, y, 10, 7, CYAN);
   s.fill(x + 2, y + 3, 3, 1, WHITE);
   s.fill(x + 3, y + 2, 1, 3, WHITE);
   for (let b = 0; b < 3; b++) s.fill(x + 5 + b, y + 4 - (b === 1 ? 1 : 0), 1, 1, RED);
 }
 function btPadMark(s, x, y) {
   const blue = [85, 170, 255];
-  s.box(x, y, 10, 5, BLACK, blue);
+  s.box(x, y, 10, 5, PANEL, blue);
   s.fill(x, y + 5, 3, 2, blue);
   s.fill(x + 7, y + 5, 3, 2, blue);
   s.fill(x + 2, y + 2, 2, 1, WHITE);
@@ -1465,8 +1470,7 @@ function btPadMark(s, x, y) {
 }
 function mouseMark(s, x, y, bluetooth) {
   const frame = bluetooth ? [85, 170, 255] : GREY;
-  s.box(x, y, 7, 9, BLACK, frame);
-  for (const c of [0, 6]) for (const r of [0, 8]) s.fill(x + c, y + r, 1, 1, BLACK);
+  roundBox(s, x, y, 7, 9, frame);
   s.fill(x + 3, y + 1, 1, 3, frame);
   s.fill(x + 1, y + 4, 5, 1, frame);
   s.fill(x + 3, y + 2, 1, 1, WHITE);
@@ -1474,7 +1478,7 @@ function mouseMark(s, x, y, bluetooth) {
 // Screen::keyboardMark: 'ps2' grey, 'zx' the membrane (grey, rainbow), 'bt' Bluetooth (blue)
 function kbdMark(s, x, y, kind = 'ps2') {
   const frame = kind === 'bt' ? [85, 170, 255] : GREY;
-  s.box(x, y, 12, 7, BLACK, frame);
+  s.box(x, y, 12, 7, PANEL, frame);
   for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) s.fill(x + 2 + k * 2 + r, y + 2 + r * 2, 1, 1, WHITE);
   if (kind === 'zx') {
     [RED, YELLOW, GREEN, CYAN].forEach((c, i) => s.fill(x + 7 + i, y + 5 - (i >= 2 ? 1 : 0), 1, 1, c));
@@ -1537,7 +1541,7 @@ function foot(
     const [free, rows, level] = card;
     const color = level === 'full' ? RED : level === 'short' ? AMBER : CYAN;
     const x = width ? mx - 13 : 309;
-    s.box(x, 218, 9, 11, BLACK, GREY);
+    s.box(x, 218, 9, 11, PANEL, GREY);
     s.fill(x + 1, 228 - rows, 7, rows, color);
     s.fill(x + 7, 218, 2, 1, BAR);
     s.fill(x + 8, 219, 1, 1, BAR);
