@@ -1844,6 +1844,15 @@ static void testFiles() {
     write(part, "first");
     CHECK(replaceFile(part, to) && read(to) == "first" && !exists(part));
     CHECK(sdPath("x.txt" REPLACED_SUFFIX, false).empty());
+    // never a folder: it would be hidden with all that is in it
+    std::string folder = S + "/replaced";
+    mkdir(folder.c_str(), 0777);
+    write(folder + "/kept", "x");
+    write(part, "file");
+    CHECK(!replaceFile(part, folder) && read(folder + "/kept") == "x" && !exists(part));
+    CHECK(!exists(folder + REPLACED_SUFFIX) && !exists(note));
+    remove((folder + "/kept").c_str());
+    rmdir(folder.c_str());
     remove(to.c_str());
   }
   // a folder with thousands of files, some of them in the way

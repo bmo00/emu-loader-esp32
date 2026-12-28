@@ -352,12 +352,20 @@ static bool there(std::string const & path) {
   return stat(path.c_str(), &st) == 0;
 }
 
+// The old file, already replaced. A read-only one can be moved aside but not deleted
+static void removeOld(std::string const & old) {
+#ifdef ESP_PLATFORM
+  sdWritable(old.c_str());
+#endif
+  remove(old.c_str());
+}
+
 // Ends a replacement: the old file is aside, and the new one is in its place or was going to be
 static bool replaceEnd(std::string const & part, std::string const & path) {
   std::string old = path + REPLACED_SUFFIX;
   bool ok = rename(part.c_str(), path.c_str()) == 0;
   if (there(path))
-    remove(old.c_str());
+    removeOld(old);
   else
     rename(old.c_str(), path.c_str());
   return ok;
@@ -365,12 +373,16 @@ static bool replaceEnd(std::string const & part, std::string const & path) {
 
 bool replaceFile(std::string const & part, std::string const & path) {
   if (!there(path)) return rename(part.c_str(), path.c_str()) == 0;
+  if (isFolder(path)) {  // moved aside, what is in it would look lost
+    remove(part.c_str());
+    return false;
+  }
   if (FILE * f = fopen(REPLACING, "wb")) {
     fprintf(f, "%s\n%s\n", part.c_str(), path.c_str());
     fclose(f);
   }
   std::string old = path + REPLACED_SUFFIX;
-  remove(old.c_str());
+  removeOld(old);
   bool ok = rename(path.c_str(), old.c_str()) == 0 && replaceEnd(part, path);
   remove(REPLACING);
   return ok;
@@ -391,7 +403,7 @@ void replaceRecover() {
     if (!there(path))
       replaceEnd(part, path);
     else
-      remove((path + REPLACED_SUFFIX).c_str());
+      removeOld(path + REPLACED_SUFFIX);
   }
   remove(REPLACING);
 }
