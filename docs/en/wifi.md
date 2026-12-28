@@ -8,13 +8,21 @@ it out: emulator images, games, updates and settings.
 <img src="../images/wifi.png" width="480" alt="WiFi mode screen">
 
 1. Press **W** in the menu. The first time, choose your network and type its password
-   ([Network](#network)).
+   ([Network](#network)). The screen shows each step while it starts.
 2. Open the page in a browser on the same network, in one of these ways:
    - scan the QR code of the screen with the phone;
    - type **`http://esp32loader.local`**;
    - if that name does not work (it happens on some Android phones and some networks), type the address the
      screen shows.
 3. **ESC** on the board goes back to the menu (also F12 and Ctrl+Alt+Delete).
+
+**With or without a restart.** On a board with PSRAM and an ESP32 of revision 3 ([which ones](boards.md#what-each-board-can-do)),
+W opens WiFi as one more screen of the menu: Bluetooth pads stay connected and there is no restart. ESC switches WiFi
+off. On the others, W restarts the loader into the WiFi mode, without Bluetooth, and ESC restarts it back.
+
+**WiFi always on in the menu.** On those same boards, the option [*WiFi on in the menu*](loader-ini.md#wifi)
+starts WiFi, the page and, if it is on, FTP behind the menu, without pressing W. It needs a network already chosen. A
+mark at the foot shows it, the card works slower meanwhile, and it stops before an emulator starts. Off by default.
 
 Keys on the board: **N** networks, **U** versions on GitHub, **X** diagnosis panel, **Print Screen** screenshot.
 
@@ -24,14 +32,14 @@ Keys on the board: **N** networks, **U** versions on GitHub, **X** diagnosis pan
 
 ## The page
 It is in the language of the loader. At the top, the state of the board: network, board, the
-emulator loaded and the free space. If the board stops answering (it is restarting, or out of
+emulator loaded and the free space, with a bar of what is used. If the board stops answering (it is restarting, or out of
 range), a banner says so and the page keeps trying.
 
 ### Emulators
 <img src="../images/web.png" width="640" alt="Emulators tab">
 
 The images of each emulator, newest first, each one as the [menu](menu.md#on-screen-information)
-shows it: version, kind, *loaded*, origin and fingerprint mark.
+shows it: version, kind, *loaded* or *flashed*, origin and fingerprint mark.
 
 **Logo**: the one on the card of the menu. *Change logo* takes any image (PNG, JPG...): the page
 removes its transparent margins, fits it in 92x28 points of the 64 colours of the menu and saves it
@@ -41,6 +49,12 @@ starts. Without a logo, the card shows the name of the emulator.
 
 **Custom ROMs** (ESPectrum): the [48K, 128K and TK ROMs](emulator-settings.md#custom-roms) it is flashed with.
 *Upload* sends a `.rom` from the computer, *From the card* chooses one that is there, and *Remove* takes it away.
+
+**Flash slots**, only on boards that have [them](menu.md#flash-slots): what each one holds, with its size. *Boot it* starts
+its emulator and *Empty* frees the slot.
+
+**Compatibility with this board**: the board, its PSRAM and its keyboard, and which versions of that emulator
+[can run on it](boards.md#what-can-run) and which cannot, with the reason.
 
 **To add images**: *Upload files*, or drop them anywhere on the page, into the folder chosen.
 Before sending a file the page recognises it:
@@ -62,6 +76,8 @@ what was sent) before it replaces an older one, which it asks first.
 | Flash it, stay in WiFi | the board flashes it and comes back to the WiFi mode, in about a minute. The page waits and marks it as loaded |
 | Rename or move | a new name, or another folder |
 | Delete | asks for confirmation. The settings saved for that version stay on the card |
+
+On a board with [flash slots](menu.md#flash-slots), both also let the slot be chosen. *Automatic* leaves it to the loader.
 
 It is not necessary to be next to the board while it flashes: if the version has no settings yet, it gets those of
 the last version of the same emulator.
@@ -102,7 +118,7 @@ them. *Download* saves it into the folder of its emulator, and *Get the N new on
   - *Untested*, in amber: the loader does not know that version yet, usually because it is very new.
     Some functions may not work.
   - *Not compatible*, in red: it needs PSRAM and the board has none, it does not read the keyboard of the
-    ESPectrum+, or it uses [old partitions](sd-card.md#what-can-run).
+    ESPectrum+, or it uses [old partitions](boards.md#what-can-run).
 - It needs a network with Internet (not the own network of the board). Downloads run at about
   100 KB/s and are checked against the SHA-256 GitHub gives.
 - Only releases on GitHub and the version of each web installer are found. Test versions, private
@@ -110,7 +126,8 @@ them. *Download* saves it into the folder of its emulator, and *Get the N new on
 - Test versions are offered with *Include test versions*; the search can also run by
   itself when the WiFi mode starts. Both are in [Settings](loader-ini.md#new-versions), with the repositories and the web installers.
 
-On the board, **U** shows the same list: Enter downloads a version, R searches again.
+On the board, **U** searches and then lists only the new ones: the versions of the emulators that are not on the
+card, and a loader newer than the one running. Enter downloads a version, R searches again.
 
 <img src="../images/versions.png" width="480" alt="Versions on GitHub, on the board">
 

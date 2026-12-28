@@ -5,20 +5,29 @@
 Each emulator keeps its own settings on the board: model, video, joysticks... The loader keeps those of each
 version apart and can set some options automatically.
 
-## Saved for each version
-- **They are saved and restored automatically.** Before flashing another version, the loader copies the
-  settings to the card, in `/.loader/settings/<emulator>/<version>/`. When that version is booted again, it
-  restores them.
-- **A new version can inherit the previous ones.** The loader offers to copy the settings of the last version
-  used of that emulator if it is older and their first two numbers match: from 1.5.rc5 to 1.5.rc6, but
-  not the other way round, nor from 1.4 to 1.5.
-- **To delete them**, press Delete in the menu (*Reset settings*) on that version.
-- **If a copy is damaged**, the previous one is used, which is always kept. If neither is good, the loader
-  asks before booting with empty settings.
+## Integrations
+What the loader sets up in ESPectrum, CPCESP and MSPX before starting them, so that it does not have to be
+done in the menu of each one. They are in the *Integrations* section of the [options](menu.md#options),
+except the Bluetooth one, which is in the *Bluetooth* section, and each one can be turned off.
 
-## What the loader writes before booting
-Each of these options can be turned off in the [settings](loader-ini.md). In brackets, the name each value
-has in the settings of the emulator.
+| Integration | What the emulator gets | Emulators |
+|---|---|---|
+| [Same video in the emulators](#video) | the video mode of the menu, and the composite sync | the three; the sync, ESPectrum 1.5 and CPCESP 1.0 |
+| [Audio input](#audio-input) | the GPIO of the tape input and, if chosen, on from the start | ESPectrum from 1.4.pr6, CPCESP from 1.0.rc1 |
+| [Detect the board](#board) | the board and its PSRAM; on the ESPectrum+, also the tape input, the reset button and the AY chip | ESPectrum from 1.4.pr6, CPCESP from 1.0.rc1, MSPX |
+| [Set up DB9 and mouse](#db9-adapter-and-mouse) | the DB9 adapter or the PS/2 mouse the loader found | ESPectrum from 1.4, CPCESP from 1.0.rc2, MSPX |
+| [Share Bluetooth devices](#bluetooth) | the pads, keyboards and mice paired | ESPectrum 1.5, MSPX |
+| [Remove the start message](#start-message) | the message, as already seen | ESPectrum from 1.2, CPCESP, MSPX |
+| [Boot without the reset button](#reset-button) | no reset button, only once | ESPectrum from 1.4.11, CPCESP from 1.0.rc1, MSPX |
+| [Custom ROMs](#custom-roms) | up to three ROMs, when it is flashed | ESPectrum |
+
+- **The [extra emulators](extra-emulators.md) have no integrations.** The loader does not set up anything in
+  them: it only saves and restores their settings. The video, the board or the controllers are chosen in the menu of
+  each one.
+- **They are settings of the emulator, not pins.** Except the ROMs, the loader writes the same options that are
+  changed in the menu of the emulator. Only two hold a GPIO number: the tape input and the reset button.
+
+In the parts below, in brackets, the name each value has in the settings of the emulator.
 
 ### Video
 With *Same video in the emulators*, the emulator starts in the video mode of the menu
@@ -27,9 +36,33 @@ With *Same video in the emulators*, the emulator starts in the video mode of the
 If the menu is in a CRT mode, ESPectrum from 1.5 and CPCESP from 1.0 also get its [composite
 sync](loader-ini.md#composite-sync) (`csync`).
 
+### Audio input
+To load tapes from a player or a phone. It has two options:
+
+- **Audio input** (`audio_in`): the GPIO the [circuit](boards.md#audio-input-circuit) is connected to (`AudioInGPIO`).
+  On the TTGO VGA32 and the Olimex it is chosen among 34, 39, 26 and 27. On a board with its own socket there is nothing
+  to choose: 3 on the ESPectrum, 36 on the ESPectrum+ and 34 on the RobGo-RG+. With *off*, the emulator keeps its own.
+- **Listen from the start** (`audio_on`): the emulator listens to the input from the beginning (`AudioInMode`).
+  Without it, the loader does not change that setting: Shift+F2 turns it on and off inside the emulator.
+
+Then type `LOAD ""` (or `RUN"` in CPCESP) and start the player.
+
+- **With a tape inserted** in the emulator, the audio input is not used.
+- **It only works at 100 % speed**: there is no turbo while it is on.
+- **On an ESPectrum board**, a column of the keyboard does not work in ESPectrum while it is on, because it shares
+  GPIO 3. It is better to turn it on only to load.
+- **GPIO 26 and 27** are the second PS/2 port: with one of them chosen, the loader stops using that port from the next
+  start.
+- The loader does not write a GPIO that the emulator already uses for its reset button or its second PS/2 device.
+
+`AudioInMode` is written as each version keeps it: the text `true` (ESPectrum 1.4.pr6 to 1.5.pr3) or the number 1
+(ESPectrum from 1.5.pr4, CPCESP). MSPX does not read the audio input.
+
 ### Board
-With *Tell the emulator the board* (`board_sync`), the emulator already knows which board it runs on and
-does not have to ask. Without it, some versions can start with the picture out of sync or without a keyboard.
+With *Detect the board* (`board_sync`), the emulator already knows which board it runs on and does not
+have to ask. From it, it chooses the [pins](boards.md#gpio-reference) it uses: card, sound, second PS/2 port and
+keyboard of the board. Those of the video are the same on every board. Without this option, some versions can start
+with the picture out of sync or without a keyboard.
 
 | Value | What is written | In which versions |
 |---|---|---|
@@ -37,7 +70,7 @@ does not have to ask. Without it, some versions can start with the picture out o
 | PSRAM in KB (`psram_size`) | what the board has | ESPectrum from 1.4.pr6.11, MSPX |
 
 - On an ESPectrum or ESPectrum+ the loader always writes the board. On the others, only if the emulator has
-  none chosen yet.
+  none chosen yet, or one with the card on another pin (the settings of an ESPectrum+ in a TTGO VGA32).
 - The RobGo-RG+ is not written: the emulator detects it or asks for it.
 - An ESPectrum+ is written as 3 if that version does not read its keyboard.
 
@@ -45,8 +78,8 @@ When it writes the board, it also sets what the emulator itself would set for it
 
 | Board | Values |
 |---|---|
-| ESPectrum, ESPectrum+ | keyboard as the second PS/2 device (`PS2Dev2` 1) |
-| ESPectrum+ | reset button on GPIO 34 (`rst_button`; 0 in CPCESP), audio input on 36 (`AudioInGPIO`) and, in ESPectrum 1.5 and CPCESP, its AY chip (`ayConfig` 1) |
+| ESPectrum, ESPectrum+ | their only PS/2 port is left open for a keyboard or a DB9 adapter (`PS2Dev2` 1). The keyboard of the board does not depend on this value, but on `Board` |
+| ESPectrum+ | reset button on GPIO 34 (`rst_button`; 0 in CPCESP), tape input on 36 (`AudioInGPIO`) and, in ESPectrum 1.5 and CPCESP, its AY chip (`ayConfig` 1) |
 | the others | 0 in all of them, in ESPectrum from 1.5.rc6 and in CPCESP |
 
 ### DB9 adapter and mouse
@@ -76,7 +109,7 @@ the number 0 (ESPectrum from 1.5.pr4, MSPX). ESPectrum has it from 1.2. CPCESP a
 before.
 
 ### Bluetooth
-With *Share the pairings with the emulators*, ESPectrum 1.5 and MSPX 0.1 get the paired devices already
+With *Share Bluetooth devices*, ESPectrum 1.5 and MSPX 0.1 get the paired devices already
 assigned: see [Shared with the emulators](controllers.md#shared-with-the-emulators). The details are in
 [Bluetooth pairings](technical.md#bluetooth-pairings).
 
@@ -91,8 +124,7 @@ ESPectrum.
 
 <img src="../images/custom-roms.png" width="480" alt="Custom ROMs screen">
 
-1. In the menu, press R on a version of ESPectrum, or open *Custom ROMs* in the Emulators section of the
-   options (the way with a joystick or a pad).
+1. Open *Custom ROMs* in the Integrations section of the options.
 2. Choose a place and press Enter: the explorer shows the folders and the `.rom` files of the card. Delete,
    or *(none)* in the explorer, removes the ROM. The [web page](wifi.md#emulators) does the same, and can
    send a ROM from the computer.
@@ -120,6 +152,17 @@ ESPectrum.
   that ROM.
 
 <img src="../images/custom-roms-explorer.png" width="480" alt="Explorer of the card for a custom ROM">
+
+## Saved for each version
+- **They are saved and restored automatically.** Before flashing another version, the loader copies the
+  settings to the card, in `/.loader/settings/<emulator>/<version>/`. When that version is booted again, it
+  restores them.
+- **A new version can inherit the previous ones.** The loader offers to copy the settings of the last version
+  used of that emulator if it is older and their first two numbers match: from 1.5.rc5 to 1.5.rc6, but
+  not the other way round, nor from 1.4 to 1.5.
+- **To delete them**, press Delete in the menu (*Reset settings*) on that version.
+- **If a copy is damaged**, the previous one is used, which is always kept. If neither is good, the loader
+  asks before booting with empty settings.
 
 ## Reference
 ### Where each emulator keeps its settings

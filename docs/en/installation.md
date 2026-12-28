@@ -17,7 +17,7 @@ Edge or Opera on a computer (Firefox, Safari and mobile browsers do not support 
 
 <img src="../images/installer.png" width="640" alt="Web installer">
 
-1. **Version**: the latest published one by default.
+1. **Version**: the latest published one by default; the last three can be chosen.
 2. **Connection**: tick *The microSD card is out of the board*, press **Connect** and choose the port of the
    board.
    - If it is not listed, the driver of its USB chip is missing:
@@ -40,6 +40,8 @@ release.
 
        esptool.py --chip esp32 read_flash 0 0x400000 backup.bin
 
+   On a board with 16 MB and [flash slots](menu.md#flash-slots), `0x1000000` instead of `0x400000`.
+
 2. **Flash the loader**. This erases the whole flash:
 
        esptool.py --chip esp32 erase_flash
@@ -61,6 +63,9 @@ The version running is at the foot of the menu, on the right.
 |---|---|
 | Without a cable | from the web page of the board or from GitHub: see [Updates of the loader](wifi.md#loader). Settings and card stay as they are |
 | Over USB | the [web installer](https://bmo00.github.io/emu-loader-esp32/install/) (it erases the whole flash, the Bluetooth pairings too; take the card out of the board first), or `esptool.py --chip esp32 --baud 460800 write_flash 0x220000 loader-<version>.bin` |
+
+On a board with [flash slots](menu.md#flash-slots), over USB use only the web installer or `loader-full-<version>.bin`: the
+loader is no longer always at `0x220000`. The board goes back to one emulator, and the loader offers the slots again.
 
 ## Files of a release
 | File | Address | Use |

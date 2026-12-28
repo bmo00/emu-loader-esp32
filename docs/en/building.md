@@ -31,6 +31,8 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 and its BTstack 
 | `fabgl-keyboard-joystick.patch` | the codes of DB9 adapters (DB9 to PS/2, such as the ESPjoy) as joystick keys |
 | `fabgl-composite-sync.patch` | composite sync for the CRT modes as ESPectrum gives it: H xor V on the HSync pin, active low, and the VSync pin held at 1, setting `csync` |
 | `fabgl-drawing-out-of-iram.patch` | the drawing code of the 64 colour controller out of IRAM, which the Bluetooth controller needs |
+| `fabgl-without-float-modeline.patch` | the clock of a video mode read by hand: it was the only number with decimals read with `sscanf`, whose code the loader leaves out (`main/smallc.c`, 17 KB) |
+| `fabgl-without-unused-drawing.patch` | no ellipses, paths, wide lines, scrolls nor copies of a rectangle, which the loader never draws (19 KB with the trigonometry of the C library) |
 | `btstack-*.patch`, `bluepad32-*.patch` | only what pads and keyboards need is built (no audio, mesh, console or boards of Bluepad32), small buffers reserved when Bluetooth starts, the keys in the `ldrnvs` partition instead of the settings of the emulator |
 
 ## Tests and CI
@@ -118,9 +120,9 @@ of `docs/images/`) and, in `web/install/`, the
 board from the browser over Web Serial with [esptool-js](https://github.com/espressif/esptool-js)
 (`web/install/esptool-js/bundle.js`, its npm package 0.7.1, unchanged).
 
-`.github/workflows/pages.yml` publishes them with `loader-full-<version>.bin` of every release and
-their list, `versions.json` (size and SHA-256, checked by the installer): the browser cannot download
-the files of the releases from another site. It runs after every release, by hand, or when `web/` or
+`.github/workflows/pages.yml` publishes them with `loader-full-<version>.bin` of the latest three
+releases, and of a test version newer than them, and their list, `versions.json` (size and SHA-256,
+checked by the installer): the browser cannot download the files of the releases from another site. It runs after every release, by hand, or when `web/` or
 the screenshots change on `main`. `tools/installer_preview.js` checks both pages in a browser without
 a board.
 
@@ -152,7 +154,7 @@ and `debug-<version>.zip` (the ELF and the map file, to decode the addresses of 
 | `tools/make_db.py revision` | raises the revision of `tools/firmware.db` after an edit by hand (CI asks for it) |
 | `tools/make_db.py add [--origin github\|patreon\|web\|private] <folders>` | adds images to the fingerprint database, and the `.upg` of every `.bin` of ESPectrum 1.2 or later; `tools/make_db.py` regenerates `main/firmware_db.inc` |
 | `tools/make_ini.py` | makes `main/loader_ini.inc` from `tools/loader.ini.example`: the `loader.ini` the loader creates is that file, compressed in the program (the PC tests check they match) |
-| `tools/make_page.py <page.html> <page.html.gz>` | the page of the WiFi mode as it goes in the program: without indentation and comments, compressed (the build runs it) |
+| `tools/make_page.py <page.html> <page.html.gz>` | the page of the WiFi mode as it goes in the program: without indentation and comments, compressed (the build runs it); with Zopfli when its Python package is installed (`pip install zopfli`), 2.5 KB smaller |
 | `tools/nvs_dump.py <source> [<other>]` | the settings in an NVS partition (an `nvs.bin` the loader saves, or a whole flash backup), or only what differs between two |
 | `tools/make_logo.py <image.png> <folder> [<card>]` | makes the logo of an emulator for the menu, as the web page does: `<card>/.loader/logos/<folder>.img` |
 | `tools/extra_logos.js` | draws the logos of [Extra emulators](extra-emulators.md) that have none into `docs/extra-emulators/logos`, and writes them and the published ones into `out/assets` for `preview.js` |
@@ -161,12 +163,13 @@ and `debug-<version>.zip` (the ELF and the map file, to decode the addresses of 
 | `tools/installer_preview.js` | serves the web installer with simulated versions, checks it in a browser and saves `out/preview/installer-<language>.png` |
 | `tools/keyboards.js` | draws the keyboards of [Emulator keyboards](keyboards.md) into `docs/images/keyboard-<emulator>-<language>.png` |
 | `tools/demo_preview.sh` | renders frames of the thanks screen into `out/preview/demo.png` |
-| `tools/board_test.py` | tests on a real board: serial output with a summary, chip, backup and check of the flash (esptool), the web API (reading, and with `--write` a test folder on the card), flashing from the WiFi mode, the memory of the WiFi mode as a table |
+| `tools/board_test.py` | tests on a real board: serial output with a summary, chip, backup and check of the flash (esptool), the web API (reading, and with `--write` a test folder on the card), flashing from the WiFi mode, the memory of the WiFi mode as a table, and `edges`: the board short of memory on purpose, level by level |
+| `tools/build_edges.sh [nopsram]` | test build for `board_test.py edges`, with `/api/memtest` (`tools/test_memory.cpp`); `nopsram`, also with the PSRAM chip not found. Never for a release |
 | `tools/check_sizes.py` | sizes after a build, against the limits, the sizes of `main` (`--baseline`) and the latest release |
 | `tools/ci_plan.py` | what a run of CI has to do for the files that changed, and what merging does to the releases |
 | `tools/release_notes.py <version> [--dated]` | prints the section of `CHANGELOG.md` for a version; `--dated` fails if its heading has no date |
 | `tools/package_release.sh <version>` | packs a build into the files of a release in `dist/`: `loader-full`, `loader`, bootloader, `loader.ini.example`, `debug-<version>.zip`, `SHA256SUMS` |
-| `tools/pages_site.py --repo <owner/repo>` | builds the site: the home page and the installer (`web/`), its screenshots, the full image of every release and `versions.json` |
+| `tools/pages_site.py --repo <owner/repo>` | builds the site: the home page and the installer (`web/`), its screenshots, the full image of the latest three releases and `versions.json` |
 | `tools/remove_release.py <tag> [--replace]` | deletes a release and its tag before it is published again (only with `--replace` if the release exists) |
 
 Tools only used to build, test or make the screenshots (not in the firmware):

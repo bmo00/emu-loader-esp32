@@ -9,7 +9,6 @@ comments are kept.
 The column *Changed from* says where each setting can be changed, besides the file:
 
 - **O**: the [options](menu.md#options) of the menu.
-- **B**: the [Bluetooth screen](controllers.md#bluetooth).
 - **web**: the *Loader* tab of the [web page](wifi.md#loader).
 - Another letter: that key of the menu.
 
@@ -23,18 +22,16 @@ In the settings that are only 0 or 1, 1 is on and 0 is off.
 | Language | `language` | `en`, `es`, `pt`, `it`, `fr`; asked on the [first start](menu.md#first-start) | `en` | O, web |
 | Theme | `theme` | the colours of the screens: `grafito` (black and cyan), `noche` (dark blue and magenta), `grises` (only greys), `spectrum`, `amstrad`, `msx` | `grafito` | O, web |
 | Screen saver | `screensaver` | minutes without a key before the logo moves over a black screen; 0 never | 5 | O, web |
-| Versions shown | `filter` | `all`, `release`, `rc`, `prerelease`, `beta`, `alpha` | `all` | F |
-| Check if they are official | `verify` | 1 shows the [fingerprint mark](menu.md#fingerprints-and-origin) of each image | 1 | O, web |
+| Versions shown | `filter` | `all`, `release`, `rc`, `prerelease`, `beta`, `alpha` | `all` | F, O |
 | Log file | `log` | 1 writes `/loader.log` (the WiFi mode too) | 0 | O, web |
 | Card speed | `sd_khz` | clock of the card in kHz, 400 to 40000 (19000 is what ESPectrum uses) | 19000 | |
 
 ## Video
 | Setting | In `loader.ini` | Values | Default | Changed from |
 |---|---|---|---|---|
-| [Video mode](menu.md#video-modes) | `video` | `auto`, `vga384_60`, `vga400_60`, `vga720_60`, `vga384_50`, `vga400_50`, `vga720_50`, `crt384`, `crt384_2e`, `crt768`, `vga720x576_50`, or its number | `auto` | V |
-| Seconds per mode (search) | `scan_seconds` | 2 to 10 | 3 | O, web |
+| [Video mode](menu.md#video-modes) | `video` | `auto`, `vga384_60`, `vga400_60`, `vga720_60`, `vga384_50`, `vga400_50`, `vga720_50`, `crt384`, `crt384_2e`, `crt768`, `vga720x576_50`, or its number | `auto` | V, O |
+| Seconds per mode (search) | `scan_seconds` | 2 to 10 | 4 | O, web |
 | Picture, horizontal / vertical (CRT) | `center_x`, `center_y` | -16 to 16 | 0 | O |
-| Same video in the emulators | `video_sync` | 1 starts the emulator in the mode of the menu | 1 | O, web |
 | Composite sync in the CRT modes | `csync` | 1 for the [SCART cables](#composite-sync) that need it | 0 | O, web |
 
 ### Composite sync
@@ -44,16 +41,29 @@ CRT modes, both pulses come out together on the HSync pin (H xor V, active low) 
 
 If `video_sync` is on too, the loader sets the same in ESPectrum from 1.5 and in CPCESP from 1.0.
 
+## Integrations
+What the loader sets up in ESPectrum, CPCESP and MSPX before starting them, explained in
+[Integrations](emulator-settings.md#integrations). It does not apply to the [extra emulators](#extra-emulators).
+
+| Setting | In `loader.ini` | Values | Default | Changed from |
+|---|---|---|---|---|
+| Same video in the emulators | `video_sync` | 1 starts the emulator in the mode of the menu | 1 | O, web |
+| Audio input | `audio_in` | GPIO of the [tape input](emulator-settings.md#audio-input): 0 (none), 34, 39, 26 or 27. Not used on the boards with their own socket | 0 | O, web |
+| Listen from the start | `audio_on` | 1 turns the audio input on from the start of the emulator; 0 leaves it as it is | 0 | O, web |
+| Detect the board | `board_sync` | 1 tells the emulators [which board they run on](emulator-settings.md#board) and how much PSRAM it has; on the ESPectrum+, also the tape input, the reset button and the AY chip | 1 | O, web |
+| Set up DB9 and mouse | `joystick_sync` | 1 leaves the [DB9 adapter](controllers.md#db9-joysticks) or the [PS/2 mouse](controllers.md#ps2-mouse) the loader found selected in the emulator | 1 | O, web |
+| Remove the start message | `start_msg_off` | 1 removes the [start message](emulator-settings.md#start-message) of the emulators; 0 leaves it as it is. It needs `board_sync=1` | 0 | O, web |
+| Boot without the reset button | `reset_button_off` | 1 turns off the [reset button](emulator-settings.md#reset-button) of the next emulator booted. Then it returns to 0 automatically | 0 | O, web |
+
+The [custom ROMs](emulator-settings.md#custom-roms) of ESPectrum are an integration too, but they are not in
+`loader.ini`: the loader keeps them on the card.
+
 ## Controllers
 | Setting | In `loader.ini` | Values | Default | Changed from |
 |---|---|---|---|---|
-| Set up DB9 and mouse | `joystick_sync` | 1 leaves the [DB9 adapter](controllers.md#db9-joysticks) or the [PS/2 mouse](controllers.md#ps2-mouse) the loader found selected in the emulator | 1 | O, web |
-| Boot without the reset button | `reset_button_off` | 1 turns off the [reset button](emulator-settings.md#reset-button) of the next emulator booted. Then it returns to 0 automatically | 0 | O, web |
-| Tell the emulator the board | `board_sync` | 1 tells the emulators [which board they run on](emulator-settings.md#board) and how much PSRAM it has | 1 | O, web |
-| Remove the start message | `start_msg_off` | 1 removes the [start message](emulator-settings.md#start-message) of the emulators; 0 leaves it as it is. It needs `board_sync=1` | 0 | O, web |
 | Second PS/2 port | `ps2_port2` | `auto` listens on it where the board has it free; `off` does not use it | `auto` | |
-| Bluetooth | `bluetooth` | 1 starts it in the menu | 1 | B, web |
-| Share the pairings with the emulators | `bluetooth_share` | 1 [shares the paired devices](controllers.md#shared-with-the-emulators) with the emulators that have Bluetooth. It does not apply on boards without PSRAM | 1 | B, web |
+| Bluetooth | `bluetooth` | 1 starts it in the menu | 1 | O, web |
+| Share Bluetooth devices | `bluetooth_share` | 1 [shares the paired devices](controllers.md#shared-with-the-emulators) with the emulators that have Bluetooth. It needs `bluetooth=1` and a board with PSRAM | 1 | O, web |
 
 ## WiFi
 | Setting | In `loader.ini` | Values | Default | Changed from |
@@ -63,6 +73,7 @@ If `video_sync` is on too, the loader sets the same in ESPectrum from 1.5 and in
 | Kind of network | `wifi_mode` | `station` joins `wifi_ssid`; `ap` creates the own network of the board | `station` | N in the WiFi mode |
 | Password of the own network | `ap_password` | 8 to 63 characters. Commented out: generated and [kept in the flash](wifi.md#where-the-password-is-kept) | the one in the flash | |
 | Name on the network | `hostname` | the page is at `http://<hostname>.local` | `esp32loader` | |
+| WiFi on in the menu | `wifi_start` | 1 starts the page and the FTP server [behind the menu](wifi.md). It needs PSRAM and a chip of revision 3 | 0 | O, web |
 | Keyboard layout for typing | `keyboard` | `us`, `uk`, `es`, `it`, `fr`, `de`, `be`, `no`; empty: from the language | empty | F2 while typing |
 
 ## FTP
@@ -81,6 +92,7 @@ The [FTP server](wifi.md#ftp) of the WiFi mode.
 | Look for new emulators | `update_check` | 1 looks for everything at the start; 0 only on request (U, or *Look for versions* on the web page) | 0 | O, web |
 | Update the version list | `db_update` | 1 downloads the [list of known images](technical.md#the-list-on-the-card) if there is a newer one; 0 only uses the one built into the loader | 1 | O, web |
 | Include test versions | `update_channel` | `release`: only final versions; `prerelease`: test versions too, of the loader and of the emulators | `release` | O, web |
+| Check if they are official | `verify` | 1 shows the [fingerprint mark](menu.md#fingerprints-and-origin) of each image | 1 | O, web |
 | Repository of the loader | `update_repo` | `owner/repo` on GitHub | `bmo00/emu-loader-esp32` | |
 | Repositories of the emulators | `repo_espectrum`, `repo_cpcesp`, `repo_mspx` | `owner/repo`; empty: none | `EremusOne/ESPectrum`, `EremusOne/CPCESP_alpha`, empty | |
 | Web installers of the emulators | `web_espectrum`, `web_cpcesp`, `web_mspx` | the address of the `manifest.json` of the official web installer of each emulator; empty: it is not searched | the official ones, below | |
@@ -98,8 +110,8 @@ The addresses are always the official ones. If the file has another, the loader 
 
 ## Extra emulators
 Any other folder in `/.loader/firmwares` appears in the menu with its name. To give it a name, a system and
-a place to look for versions, add a line to `loader.ini`. There is room for 16, from `extra_emulator1` to
-`extra_emulator16`:
+a place to look for versions, add a line to `loader.ini`. There is room for 32, from `extra_emulator1` to
+`extra_emulator32`:
 
     extra_emulator1=<folder> | <name> | <system> | <models> | <owner/repo> | <files> | <web installer>
 
@@ -120,7 +132,7 @@ For example, an emulator that publishes `firmware.bin` and `firmware_lite.bin` i
     extra_emulator1=myemu | MyEmu | ZX Spectrum | 48K · 128K | owner/myemu | firmware.bin, firmware_lite.bin:lite
 
 The loader [saves and restores](emulator-settings.md) the settings of the extra emulators like those of the
-others, but writes nothing in them: not the video mode, nor the DB9 adapter, nor Bluetooth. Images that
+others, but they have no [integrations](#integrations): it does not write the video mode, the board, the DB9 adapter or Bluetooth in them. Images that
 cannot run on the board are marked like the others.
 
 **Logo.** Without one, the card shows the name. One can be added from the [web page](wifi.md#emulators)

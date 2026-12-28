@@ -69,22 +69,7 @@ release candidate (`rc`), prerelease (`pr`, `pre`), beta y alpha.
 - `1.0rc2.pr3.1` es una corrección de `1.0rc2.pr3`.
 
 **Selección.** El menú selecciona la última versión arrancada de cada emulador. Si aún no se ha arrancado
-ninguna, la release más reciente que funcione en la placa.
-
-## Qué puede arrancar
-Cuando una versión no puede arrancar, o funciona con limitaciones, el menú lo indica junto a su nombre:
-
-| Aviso | Significado |
-|---|---|
-| `particiones antiguas` (rojo) | no se flashea. Es ESPectrum 1.0 rc1 o anterior, que guarda sus ficheros en una partición de la flash que el loader no tiene ([detalles](technical.md#tablas-de-particiones-de-las-imágenes-oficiales)). 1.0 rc2, rc3 y 1.0 sí arrancan |
-| `necesita PSRAM` (rojo) | no se flashea: la placa no tiene PSRAM y esa versión la necesita. Todas las de CPCESP la necesitan |
-| `no compatible` (rojo) | no se puede usar: es una imagen dentro de un zip que el loader no puede leer (cifrado, ZIP64, o con una compresión que no es deflate) |
-| `sin teclado ZX` (ámbar) | arranca, pero no lee el teclado de la ESPectrum+: se necesita uno PS/2 |
-
-**Tamaño.** El programa de un emulador puede ocupar como máximo **1920 KB**. Si es mayor, el loader
-muestra *Firmware demasiado grande* con los dos tamaños y no lo flashea. El fichero sí puede ser mayor,
-porque las imágenes oficiales incluyen también un bootloader que no se flashea: el de ESPectrum 1.5.pr4
-ocupa 2042 KB, y su programa 1786 KB.
+ninguna, la release más reciente que [funcione en la placa](boards.md#qué-puede-arrancar).
 
 ## Juegos y programas
 Se pueden guardar en cualquier carpeta de la tarjeta; cada emulador tiene su propio explorador de
@@ -121,4 +106,6 @@ que indica la tabla:
 | `update.bin` | un loader nuevo pendiente de instalar |
 | `update.tries` | número de intentos de instalación: se cancela tras dos |
 | `update.restore` | el emulador cargado cuando empezó la actualización, que se vuelve a grabar al finalizar |
+| `slots.no` | no se quiso utilizar el resto de la flash: no se vuelve a preguntar |
+| `flash-start.bin` | el principio de la flash (bootloader y tabla de particiones) antes de crear los [huecos de la flash](menu.md#huecos-de-la-flash) |
 | `/loader.log` | mensajes, con *Fichero de log* activado (`/loader.old.log`: los anteriores) |

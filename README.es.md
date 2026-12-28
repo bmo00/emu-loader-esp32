@@ -53,18 +53,20 @@ Relación completa de las funciones del loader, por temas. Cada título enlaza c
 
 ### [Emuladores y versiones](docs/es/sd-card.md#imágenes-de-los-emuladores)
 - ESPectrum, CPCESP y MSPX. El número de versiones solo depende de la capacidad de la tarjeta.
-- Hasta 16 emuladores adicionales, configurados con una [línea en `loader.ini`](docs/es/extra-emulators.md):
-  nombre, sistema, modelos, repositorio y logo. Se incluyen nueve ejemplos listos para copiar, como ESPeccy,
+- Hasta 32 emuladores adicionales, configurados con una [línea en `loader.ini`](docs/es/extra-emulators.md):
+  nombre, sistema, modelos, repositorio y logo. Se incluyen más de veinte ejemplos listos para copiar, como ESPeccy,
   C64, Apple II o PC/XT.
 - Imágenes `.bin`, ficheros de actualización `.upg` y ficheros `.zip` con una o varias imágenes, sin necesidad de
   descomprimirlos.
 - Subcarpetas de hasta tres niveles y versiones ordenadas por fecha de publicación.
 - Solo se escriben los sectores de la flash que difieren, y se verifica el resultado. La versión ya cargada en la
   placa se inicia sin flashear.
+- En placas con 16 MB de flash, [varios emuladores grabados a la vez](docs/es/menu.md#huecos-de-la-flash): cambiar de uno
+  a otro no obliga a flashear de nuevo.
 
 ### [Identificación de imágenes](docs/es/menu.md#huellas-y-origen)
 - Cada imagen se identifica por su contenido (SHA-256), con independencia del nombre del fichero, mediante una
-  lista de más de 150 versiones.
+  lista de más de 180 versiones, incluidas las de emuladores extra.
 - Se muestran la versión real, la fecha, el tipo, el origen (GitHub, Patreon o web) y si el fichero es el oficial.
 - Se detectan los requisitos de cada imagen: PSRAM, teclado del ESPectrum+, Bluetooth y particiones antiguas.
 - Las imágenes no compatibles con la placa se señalan y no se flashean.
@@ -77,8 +79,8 @@ Relación completa de las funciones del loader, por temas. Cada título enlaza c
 - Una versión nueva puede heredar la configuración de la anterior.
 - La configuración de una versión se puede borrar desde el menú.
 
-Ajustes que el loader puede establecer en ESPectrum, CPCESP y MSPX antes de iniciarlos, en las versiones que
-disponen de cada opción:
+**[Integraciones](docs/es/emulator-settings.md#integraciones)**: ajustes que el loader puede establecer en ESPectrum,
+CPCESP y MSPX antes de iniciarlos, en las versiones que disponen de cada opción (no en los emuladores extra):
 
 - modo de vídeo del menú y sincronización compuesta para SCART;
 - modelo de placa y PSRAM;
@@ -103,8 +105,9 @@ disponen de cada opción:
 - Ajuste de la posición de la imagen y sincronización compuesta para CRT.
 
 ### [Teclados, joysticks y ratones](docs/es/controllers.md)
-- Teclado PS/2 y teclado ZX Spectrum de las placas ESPectrum, utilizables a la vez.
-- Joysticks DB9 mediante adaptador (ESPjoy, PowaJoy): Atari y Mega Drive de 3 o 6 botones, hasta dos simultáneos.
+- Teclado PS/2 y teclado ZX Spectrum de las placas ESPectrum y RobGo-RG+, utilizables a la vez.
+- Joysticks DB9 mediante adaptador (ESPjoy, PowaJoy,
+  PS2x2Pico-Joysticks): Atari y Mega Drive de 3 o 6 botones, hasta dos simultáneos.
 - Ratón PS/2, que se activa en el emulador.
 - Conexión y desconexión de teclados y ratones con la placa encendida, con una marca por cada dispositivo detectado.
 - Manejo completo del menú con un joystick o un mando, incluido un teclado en pantalla para la contraseña del WiFi.
@@ -116,7 +119,8 @@ disponen de cada opción:
 - La numeración de los mandos es fija, con independencia del orden en que se enciendan.
 - Un único emparejamiento para el loader y los emuladores con Bluetooth, en ambos sentidos (placas con PSRAM).
 - Emparejamiento de ratones para ESPectrum 1.5.
-- En el menú, el Bluetooth también está disponible en placas sin PSRAM.
+- En el menú, el Bluetooth también está disponible en placas sin PSRAM, si la tarjeta tiene pocos emuladores
+  ([qué puede hacer cada placa](docs/es/boards.md#qué-puede-hacer-cada-placa)).
 
 ### [WiFi](docs/es/wifi.md)
 - Conexión a la red local, incluidas las redes ocultas, o creación de una red propia si no hay ninguna disponible.
@@ -196,7 +200,7 @@ disponen de cada opción:
 
 ## Limitaciones
 - El programa de un emulador puede ocupar como máximo 1920 KB, y ESPectrum 1.0 rc1 y anteriores no
-  pueden arrancar ([Qué puede arrancar](docs/es/sd-card.md#qué-puede-arrancar)).
+  pueden arrancar ([Qué puede arrancar](docs/es/boards.md#qué-puede-arrancar)).
 - Los emuladores no pueden actualizarse desde sus propios menús: la imagen nueva se añade a la
   tarjeta desde la página web o desde GitHub.
 - ESPectrum tampoco puede flashear una ROM personalizada desde su menú (_Problem flashing ROM. Code = 261_).
@@ -206,9 +210,8 @@ disponen de cada opción:
 - Actualizar el loader por WiFi hace que el emulador cargado se vuelva a flashear la próxima vez que
   se arranque.
 - El WiFi solo funciona en redes de 2,4 GHz.
-- El Bluetooth funciona en el menú, no en el modo WiFi (la memoria no permite usar ambos), y recuerda 4
-  dispositivos; en los emuladores, solo en los que lo tienen (ESPectrum 1.5, MSPX 0.1) y en placas
-  con PSRAM.
+- El Bluetooth recuerda 4 dispositivos. Con el WiFi encendido solo funciona en placas con PSRAM y un ESP32 de revisión 3,
+  como la ESPectrum+ ([qué puede hacer cada placa](docs/es/boards.md#qué-puede-hacer-cada-placa)).
 
 ## Licencias
 Este proyecto tiene licencia GNU General Public License versión 3 ([`LICENSE`](LICENSE)).

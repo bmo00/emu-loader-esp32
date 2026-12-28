@@ -5,7 +5,7 @@
 <img src="../images/menu-cards.png" width="480" alt="Main menu">
 
 1. Choose an emulator with Left and Right.
-2. Choose a version with Up and Down.
+2. Choose a version with Up and Down (in the list view, [another way](#views)).
 3. Press Enter.
 
 The loader saves the settings of the previous emulator, flashes the one chosen, restores the
@@ -44,7 +44,8 @@ The selected card scrolls through the computers it emulates (in every view but t
 
 <img src="../images/menu-minimal.png" width="480" alt="Minimal view">
 
-**List**: the emulators in a column, the versions of the selected one in a table.
+**List**: the emulators in a column, the versions of the selected one in a table. Left and Right change
+column; Up and Down move in it. The column in use has its selection lit.
 
 <img src="../images/menu.png" width="480" alt="List view">
 
@@ -58,6 +59,9 @@ The colours of every screen: Graphite (the default), Night, Greys, Spectrum, Ams
 <img src="../images/themes.png" width="640" alt="The six themes">
 
 ## Keys
+The menu shows the four most used: Enter, O, W and F1 (with a pad, [its buttons](controllers.md#buttons-of-joysticks-and-pads)).
+The others work without being on the screen, and what they open is in the [options](#options) too.
+
 The help on the board shows them too, with the buttons of each pad and the meaning of the marks on the
 screen. Open it with F1, with EDIT on the ZX keyboard, or with a pad in Options > General > Help. The
 arrows change the section.
@@ -66,8 +70,8 @@ arrows change the section.
 
 | Key | Action |
 |---|---|
-| Left / Right | emulator |
-| Up / Down | version (Page Up / Page Down: 10 at a time; Home / End: newest / oldest) |
+| Left / Right | emulator (in the [list view](#views), from the emulators to the versions and back) |
+| Up / Down | version (Page Up / Page Down: 10 at a time; Home / End: newest / oldest). In the list view, move in the column in use |
 | Enter | boot the version |
 | 1-9 | boot the emulator of that card, without pressing Enter ([below](#number-keys)) |
 | digit + letter together | boot the version with the [boot keys of the emulator](#boot-keys-of-the-emulators) |
@@ -77,9 +81,7 @@ arrows change the section.
 | O | [options](#options) |
 | W | [WiFi mode and web page](wifi.md) |
 | B | [Bluetooth](controllers.md#bluetooth) |
-| R | [custom ROMs](emulator-settings.md#custom-roms), on ESPectrum |
-| C | thanks screen |
-| X | [diagnosis panel](#diagnosis-panel) |
+| I | [board information](#board-information) |
 | F1 | help, with these keys |
 | Print Screen | screenshot to `/.loader/screenshots/` (any screen; the top left corner flashes) |
 | Ctrl+Alt+Delete, F12 | restart the loader |
@@ -104,7 +106,7 @@ use](#boot-keys-of-the-emulators). Digits held while switching the board on choo
 mode](#video-modes), not an emulator.
 
 ### Diagnosis panel
-X opens and closes it, in the WiFi mode too, and the web page has the same one. It shows:
+Options > System > *Diagnosis panel* shows and hides it; in the WiFi mode, X. The web page has the same one. It shows:
 
 - the internal memory: free, largest block and the lowest it has been;
 - the PSRAM;
@@ -112,6 +114,20 @@ X opens and closes it, in the WiFi mode too, and the web page has the same one. 
 - the two tasks with the least free stack.
 
 Values that are running short are in amber or red.
+
+### Board information
+I, or Options > System, shows on one screen what the loader knows of the board:
+
+<img src="../images/info.png" width="480" alt="Board information screen">
+
+- **Board**: its name, the chip and its revision, the flash (size and id), the keyboard and the video mode.
+- **Memory**: free RAM, the lowest it has been, and the PSRAM.
+- **SD card**: maker, model and date (as the card reports them), size, used and free space, format, clock and pin, and how many emulators and versions it has.
+- **Network**: WiFi network, IP, signal and channel. Only with WiFi on in the menu, which needs PSRAM.
+- **Inputs**: what is on each PS/2 port, and the DB9 joysticks. A DB9 adapter shows once a button is pressed.
+- **Bluetooth**: the paired devices, in green the ones connected, with their battery.
+
+Any key closes it.
 
 ## On-screen information
 **Each version** shows:
@@ -126,15 +142,19 @@ fingerprint](#fingerprints-and-origin)) and some of these texts:
 | Text | Meaning |
 |---|---|
 | `11/31` | it is number 11 of the 31 versions |
-| `4/9 (31)` | the same with a filter on: number 4 of the 9 shown, out of 31 |
+| `4/9 (31)` | the same, in amber, with a filter on: number 4 of the 9 shown, out of 31 |
 | `(upg)` | it is an [update file](sd-card.md#emulator-images) |
 | `loaded` | it is already on the board: it boots immediately, without flashing |
-| `needs PSRAM`, `old partitions`, `no ZX keyboard` | it cannot run, or will not work fully: see [What can run](sd-card.md#what-can-run) |
+| `flashed` | it is in another of the [flash slots](#flash-slots): it boots without flashing, once the settings are changed |
+| `needs PSRAM`, `old partitions`, `no ZX keyboard` | it cannot run, or will not work fully: see [What can run](boards.md#what-can-run) |
 
-In the list view these are under the table; in the cards and minimal views, in the version box.
+In the cards, minimal and carousel views they are with the version. The list view only has, under the table, the
+number of the version and what keeps it from running; a name that does not fit scrolls in its row, which is
+green if the version is loaded and cyan if it is flashed.
 
-**The foot** has the board and the video mode on the left. On the right, the keyboards and joysticks
-found, the Bluetooth mark and the version of the loader.
+**The foot** has the board and the video mode on the left. On the right, the free
+space of the card with an icon filled as the card is (amber with less than 10 % free, red with less than 50 MB),
+the keyboards and joysticks found, the Bluetooth mark and the version of the loader.
 
 ### Fingerprints and origin
 The loader has a list of known images and recognises them by their contents (their SHA-256
@@ -170,8 +190,8 @@ the web page.
 ## Options
 <img src="../images/options.png" width="480" alt="Options screen">
 
-O opens them. The sections are on the left (General, Appearance, Video, Emulators, Bluetooth, FTP
-and Updates), the options of the section on the right, and the explanation of the selected option under them.
+O opens them. The sections are on the left (General, Appearance, Video, Integrations, Bluetooth, WiFi and
+FTP, Updates and System), the options of the section on the right, and the explanation of the selected option under them.
 
 | Key | Action |
 |---|---|
@@ -184,15 +204,80 @@ and Updates), the options of the section on the right, and the explanation of th
 *Picture, horizontal* and *vertical* (CRT modes) move the picture with the four arrows: Enter accepts it
 and ESC leaves it as it was.
 
+*Integrations* gathers what the loader [sets up in ESPectrum, CPCESP and MSPX](emulator-settings.md#integrations)
+before starting them, in groups: Video, Audio, Controllers and mouse, Board and start, and ROMs. The list scrolls with
+the arrows. It does not apply to the extra emulators.
+
+*System* has the [board information](#board-information), the [diagnosis panel](#diagnosis-panel), the thanks screen
+and, on boards that have them, the [flash slots](#flash-slots). The [custom ROMs](emulator-settings.md#custom-roms) are
+in Integrations.
+
+<img src="../images/options-system.png" width="480" alt="Options screen, the section System">
+
 The full list of options and their values is in [Settings](loader-ini.md).
+
+## Flash slots
+The ESPectrum+, with 16 MB of flash, can keep **up to 7 emulators loaded at once**. Changing from one to another
+does not flash it again: only the settings are saved and restored. The other boards, with 4 MB, keep one, as always
+([what each board can do](boards.md#what-each-board-can-do)).
+
+**What they are for.** A slot is a part of the flash where one emulator stays. For example, with ESPectrum, CPCESP, MSPX
+and CoCo each in its slot, going from one to another takes a few seconds, against the time of erasing and writing
+the program each time. The images and the settings are still on the card: the slots only save flashing again.
+
+**The first time.** The loader asks whether to use the rest of the flash. No USB cable is needed, and the
+settings, the WiFi passwords and the paired devices are kept.
+
+- **The board must not be switched off while the flash is being prepared.** If the power fails at that
+  moment, it may have to be [installed again over USB](installation.md).
+- The question is asked once. If auto boot is on, 20 seconds without an answer count as *no*.
+- It can be done later in Options > System > *Flash slots*.
+- Afterwards, versions of the loader up to 1.0.9 cannot be installed from the board: only [over
+  USB](installation.md#updating).
+
+**Afterwards** there is nothing to choose: Enter boots a version as always, and the loader finds a slot
+for it. Six slots of 1920 KB are for the loader, ESPectrum, CPCESP and MSPX, with one kept free for the next
+version of the loader. Two bigger ones are for the [extra emulators](extra-emulators.md): each is divided in
+two for small ones, or joined with the other for a program of up to 4544 KB. They are shown as 6 and 7; divided, 6a
+and 6b, 7a and 7b; and joined, 6+7.
+
+If a new version needs the place of other emulators, the loader names them and asks first. Their settings
+stay on the card.
+
+<img src="../images/slots.png" width="480" alt="Flash slots screen">
+
+The screen of the slots is in Options > System > *Flash slots*. Each slot shows its emulator, its version, its
+size and one of these texts:
+
+| Text | Meaning |
+|---|---|
+| `loaded` | the emulator that starts now |
+| `flashed` | another emulator, ready to start |
+| `before` | a version replaced by another one of the same emulator: it can still start, and its slot is the first to be used again |
+| `free` | empty |
+| `spare` | empty, and where the next version of the loader will go. It is not always the same one: the one the loader had is then left free. If a new version of an emulator takes it first, the spare is another one |
+| `loader` | the loader itself. It changes to another slot with each update |
+
+**Managing them** is optional. Enter shows what can be done with the slot selected:
+
+- **Start its emulator**, without going through the menu.
+- **Flash there the version selected in the menu**, to choose its place instead of leaving it to the loader.
+- **Empty it**, to make room: any slot but the one of the loader. This does not delete the image nor the settings of the
+  card, and those of the emulator loaded are saved there first.
+
+The loader always keeps one slot for its own updates.
+
+The [web page](wifi.md#emulators) shows the slots too. The layout is in [How the loader
+works](technical.md#boards-with-16-mb).
 
 ## Video modes
 There are three ways to choose the mode:
 
 1. **Automatically, the first time** (and whenever `video=auto`). The loader shows the modes one after
-   another, a few seconds each, the most compatible ones first. Press Enter when the picture is
+   another, a few seconds each, first the usual one of a VGA
+   monitor, of a CRT TV and of an HDMI converter, then the rest. Press Enter when the picture is
    displayed correctly.
-2. **With V, in the menu.** Choose a mode from the list and the loader tries it. If the picture is correct,
+2. **With V in the menu, or in Options > Video > *Video mode*.** Choose a mode from the list and the loader tries it. If the picture is correct,
    press Enter within 10 seconds. If not, the previous mode is restored automatically.
 3. **While switching the board on, if there is no picture.** Hold a digit and a letter of the table
    while you switch it on. V alone starts the automatic search of point 1.
@@ -217,7 +302,7 @@ They are the modes of CPCESP 1.0, with the same numbers, keys and timing.
 - **CRT** modes are for TV sets at 15 kHz. If the picture is not centred, move it with *Picture,
   horizontal (CRT)* and *vertical* in the options.
 - With the option *Same video in the emulators*, the emulators start in the same mode: see
-  [Emulator settings](emulator-settings.md#what-the-loader-writes-before-booting).
+  [Integrations](emulator-settings.md#integrations).
 
 ### Boot keys of the emulators
 Each emulator has its own keys to choose the video mode at power on. When it is started from the loader

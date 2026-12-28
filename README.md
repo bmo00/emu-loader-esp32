@@ -52,16 +52,18 @@ Complete list of the functions of the loader, by subject. Each title links to th
 
 ### [Emulators and versions](docs/en/sd-card.md#emulator-images)
 - ESPectrum, CPCESP and MSPX. The number of versions is limited only by the capacity of the card.
-- Up to 16 additional emulators, each configured with a [line in `loader.ini`](docs/en/extra-emulators.md): name,
-  system, models, repository and logo. Nine examples are included, such as ESPeccy, C64, Apple II or PC/XT.
+- Up to 32 additional emulators, each configured with a [line in `loader.ini`](docs/en/extra-emulators.md): name,
+  system, models, repository and logo. More than twenty are ready to copy, such as ESPeccy, C64, Apple II or PC/XT.
 - `.bin` images, `.upg` update files and `.zip` files with one or several images, with no need to unzip them.
 - Subfolders up to three levels deep, and versions sorted by date of publication.
 - Only the flash sectors that differ are written, and the result is verified. The version already loaded on the
   board starts without flashing.
+- On boards with 16 MB of flash, [several emulators flashed at once](docs/en/menu.md#flash-slots): changing from one to
+  another does not flash again.
 
 ### [Image identification](docs/en/menu.md#fingerprints-and-origin)
 - Each image is identified by its contents (SHA-256), regardless of the file name, against a list of more than
-  150 versions.
+  180 versions, extra emulators included.
 - The actual version, date, type and origin (GitHub, Patreon or web) are shown, and whether the file is the
   official one.
 - The requirements of each image are detected: PSRAM, ESPectrum+ keyboard, Bluetooth and old partitions.
@@ -74,8 +76,8 @@ Complete list of the functions of the loader, by subject. Each title links to th
 - A new version can inherit the settings of the previous one.
 - The settings of a version can be deleted from the menu.
 
-Settings that the loader can establish in ESPectrum, CPCESP and MSPX before starting them, in the versions that
-have each option:
+**[Integrations](docs/en/emulator-settings.md#integrations)**: settings that the loader can establish in ESPectrum,
+CPCESP and MSPX before starting them, in the versions that have each option (not in the extra emulators):
 
 - video mode of the menu, and composite sync for SCART;
 - board model and PSRAM;
@@ -100,8 +102,9 @@ have each option:
 - Adjustment of the picture position and composite sync for CRT.
 
 ### [Keyboards, joysticks and mice](docs/en/controllers.md)
-- PS/2 keyboard and ZX Spectrum keyboard of the ESPectrum boards, usable at the same time.
-- DB9 joysticks through an adapter (ESPjoy, PowaJoy): Atari and Mega Drive with 3 or 6 buttons, up to two at once.
+- PS/2 keyboard and ZX Spectrum keyboard of the ESPectrum and RobGo-RG+ boards, usable at the same time.
+- DB9 joysticks through an adapter (ESPjoy, PowaJoy,
+  PS2x2Pico-Joysticks): Atari and Mega Drive with 3 or 6 buttons, up to two at once.
 - PS/2 mouse, enabled in the emulator.
 - Keyboards and mice can be connected and disconnected with the board on, with a mark for each device detected.
 - Full operation of the menu with a joystick or a pad, including an on-screen keyboard for the WiFi password.
@@ -113,7 +116,8 @@ have each option:
 - The numbering of the pads is fixed, regardless of the order in which they are switched on.
 - A single pairing for the loader and the emulators with Bluetooth, in both directions (boards with PSRAM).
 - Pairing of mice for ESPectrum 1.5.
-- In the menu, Bluetooth is also available on boards without PSRAM.
+- In the menu, Bluetooth is also available on boards without PSRAM, if the card has few emulators
+  ([what each board can do](docs/en/boards.md#what-each-board-can-do)).
 
 ### [WiFi](docs/en/wifi.md)
 - Connection to the local network, hidden networks included, or creation of its own when none is available.
@@ -191,7 +195,7 @@ have each option:
 
 ## Limitations
 - The program of an emulator can take at most 1920 KB, and ESPectrum 1.0 rc1 and earlier cannot run
-  ([What can run](docs/en/sd-card.md#what-can-run)).
+  ([What can run](docs/en/boards.md#what-can-run)).
 - The emulators cannot update themselves from their own menus: add the new image to the card, from
   the web page or from GitHub.
 - ESPectrum cannot flash a custom ROM from its menu either (_Problem flashing ROM. Code = 261_): the
@@ -199,9 +203,8 @@ have each option:
   emulator in the flash, and [the loader takes that room](docs/en/technical.md#flash-layout).
 - Updating the loader over WiFi flashes the emulator loaded again the next time it is booted.
 - WiFi works on 2.4 GHz networks only.
-- Bluetooth works in the menu, not in the WiFi mode (the memory does not allow both), and remembers 4 devices; in
-  the emulators, only those that have it (ESPectrum 1.5, MSPX 0.1) and on boards with
-  PSRAM.
+- Bluetooth remembers 4 devices. With WiFi on it only works on boards with PSRAM and an ESP32 of revision 3, such as the
+  ESPectrum+ ([what each board can do](docs/en/boards.md#what-each-board-can-do)).
 
 ## Licenses
 This project is licensed under the GNU General Public License version 3 ([`LICENSE`](LICENSE)).
