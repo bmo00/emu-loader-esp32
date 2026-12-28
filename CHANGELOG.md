@@ -15,6 +15,7 @@
 - A download cut before its end is told as such, and not as a wrong checksum.
 - When the card did not answer for a moment, the loader started with the default settings and saved them over those of
   `loader.ini`: the network, the language or the video mode were lost.
+- CRT video modes: a strip of the background was left at one side of the title bar and of the bottom bar.
 
 ## [1.1.0] - 2026-12-28
 

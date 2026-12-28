@@ -31,7 +31,7 @@ void NetUi::footer() {
   footLeft = 108;
   if (!sumKeys) return;
   box(0, 214, 200, 26, theme->bar, theme->bar, 0);  // the keys over the board, as in the other screens
-  box(0, 214, 320, 1, theme->barLine, theme->barLine, 0);
+  band(214, 1, theme->barLine);
   text(4, 222, t(N_SUM_KEYS), GREY, true);
 }
 
