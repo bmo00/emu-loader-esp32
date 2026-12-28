@@ -342,19 +342,24 @@ void sortByDate(std::vector<Version> & versions) {
       [](std::pair<uint32_t, size_t> const & a, std::pair<uint32_t, size_t> const & b) { return a.first > b.first; });
   std::vector<Version> sorted;
   sorted.reserve(versions.size());
-  for (auto const & o : order) sorted.push_back(versions[o.second]);
+  for (auto const & o : order) sorted.push_back(std::move(versions[o.second]));
   versions.swap(sorted);
 }
 
-Emulator scanFile(std::string const & key, std::string const & path) {
+Emulator scanFiles(std::string const & key, std::vector<ScanFile> const & files) {
   const EmulatorInfo * k = findEmulator(key);
-  Emulator m = { key, k ? k->title : key, k ? k->system : "", k ? k->models : "", {} };
-  size_t slash = path.rfind('/');
-  addFile(m, path, slash == std::string::npos ? path : path.substr(slash + 1));
-  std::vector<Emulator> one = { m };
+  std::vector<Emulator> one(1);
+  Emulator & m = one[0];
+  m.key = key;
+  m.title = k ? k->title : key;
+  if (k) m.system = k->system, m.models = k->models;
+  m.versions.reserve(files.size());
+  for (auto const & f : files) addFile(m, f.path, f.path.substr(f.path.rfind('/') + 1), f.size, f.time);
   loadCompatCache(one);
-  return one[0];
+  return std::move(m);
 }
+
+Emulator scanFile(std::string const & key, std::string const & path) { return scanFiles(key, { { path, 0, 0 } }); }
 
 std::vector<Emulator> scanCatalog(std::string const & only) {
   std::vector<Emulator> list;
