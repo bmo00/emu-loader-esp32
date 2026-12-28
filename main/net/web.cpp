@@ -179,6 +179,25 @@ static esp_err_t error(httpd_req_t * r, const char * status, const char * code) 
   return json(r, std::string("{\"error\":\"") + code + "\"}", status);
 }
 
+// Without PSRAM a `new` that fails restarts the board (there are no C++ exceptions): a request waits here for memory
+// for a moment (a TLS connection takes nearly all of it), and is refused if there is none
+static bool waitForMemory() {
+  const size_t FREE = 8192, BLOCK = 3072;
+  for (int i = 0;
+       heap_caps_get_free_size(MALLOC_CAP_8BIT) < FREE || heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < BLOCK;
+       ++i) {
+    if (i == 20) {
+      LOG("web: no memory for a request, %u bytes free", (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT));
+      return false;
+    }
+    vTaskDelay(pdMS_TO_TICKS(100));
+  }
+  return true;
+}
+
+// How long a request waits for the end of a connection of the search (TlsMemory): each takes about 6 s
+static constexpr int TURN_MS = 15000;
+
 // A JSON answer sent in pieces while it is written: a long list is never whole in memory (without PSRAM it did not
 // always fit, and a `new` that fails restarts the board)
 class Pieces {
@@ -384,16 +403,31 @@ static std::string described(Version const * v, std::string const & loaded, std:
 
 static esp_err_t list(httpd_req_t * r) {
   std::string emu = query(r, "emu");
+  TlsMemory alone(TURN_MS);
+  if (alone.ok && !heap_caps_get_total_size(MALLOC_CAP_SPIRAM)) httpsDrop();
+  if (!alone.ok || !waitForMemory()) return error(r, "503 Service Unavailable", "memory");
   cardLock();
   cardCheck();
   std::vector<FileInfo> files = listFirmwares(emu);
-  // the catalogue of the menu, with the fingerprints it cached: of that emulator alone (the whole card
-  // took 3.5 s for each list of the page)
-  std::vector<Emulator> catalog = scanCatalog(emu);
-  loadFingerprints(catalog);
   std::string loaded = loadedId();
   std::vector<std::string> flashed = flashedIds();
   cardUnlock();
+  if (files.empty()) return json(r, "[]");
+  // What the menu knows of them, with the fingerprints it cached: of that emulator alone (the whole card took 3.5 s
+  // for each list of the page). Without PSRAM a few files at a time: those of ESPectrum at once did not fit, and a
+  // `new` that fails restarts the board
+  const size_t together = heap_caps_get_total_size(MALLOC_CAP_SPIRAM) ? files.size() : 12;
+  std::vector<Emulator> catalog;
+  auto look = [&](size_t from) {
+    catalog.clear();
+    std::vector<ScanFile> some;
+    for (size_t i = from; i < files.size() && i < from + together; ++i)
+      some.push_back({ FIRMWARES_DIR "/" + files[i].path, files[i].size, (uint32_t)files[i].time });
+    cardLock();
+    catalog.push_back(scanFiles(emu, some));
+    loadFingerprints(catalog);
+    cardUnlock();
+  };
   auto find = [&](std::string const & rel, std::string const & entry) -> Version const * {
     std::string path = FIRMWARES_DIR "/" + rel;
     for (auto const & e : catalog)
@@ -404,6 +438,11 @@ static esp_err_t list(httpd_req_t * r) {
   Pieces s(r);
   s.add("[");
   for (size_t i = 0; i < files.size(); ++i) {
+    if (i % together == 0) {
+      // cut short, and the page says that it could not be read
+      if (!waitForMemory()) return ESP_FAIL;
+      look(i);
+    }
     s.add(std::string(i ? "," : "") + "{\"path\":" + jsonString(files[i].path) + ",\"size\":" + decimal(files[i].size) +
           ",\"time\":" + decimal(files[i].time) + described(find(files[i].path, ""), loaded, flashed));
     // the entries of a zip, as a subtree
@@ -1174,6 +1213,9 @@ static esp_err_t bootRequest(httpd_req_t * r) {
   bool stay = query(r, "then") == "flash";
   std::string id = query(r, "id");  // or the id of a version, instead of its file
   if (path.empty() && id.empty()) return error(r, "400 Bad Request", "path");
+  TlsMemory alone(TURN_MS);  // before the card: a search waits for it with the card free
+  if (!alone.ok) return error(r, "503 Service Unavailable", "memory");
+  if (!heap_caps_get_total_size(MALLOC_CAP_SPIRAM)) httpsDrop();
   std::lock_guard<std::recursive_mutex> g(card);
   cardCheck();
   std::vector<Emulator> catalog = scanCatalog(emulatorKey(id.empty() ? rel : id));  // its emulator alone
@@ -1674,15 +1716,52 @@ static esp_err_t settingsApi(httpd_req_t * r) {
   return json(r, settingsJson(*settings));
 }
 
+// What the server sends leaves in whole packets. ESP-IDF sends each header and the ends of each chunk on their own, and
+// each of those pieces, of 2 bytes some, takes 1.5 KB until the browser says that it has it: 13 KB for an answer of 1.
+// Without PSRAM that left nothing for TLS, nor for the WiFi to hear the browser. The requests go one at a time, so a
+// single buffer does, only while one is answered (guarded)
+static constexpr size_t SEND_PACKET = 1436;  // of the 1440 of a packet
+static char * sendBuffer = nullptr;
+static size_t sendsHeld = 0;
+static bool gathering = false;
+
+static int sendNow(int fd, const char * data, size_t size) {
+  int n = send(fd, data, size, 0);
+  return n < 0 ? (errno == EAGAIN || errno == EINTR ? HTTPD_SOCK_ERR_TIMEOUT : HTTPD_SOCK_ERR_FAIL) : n;
+}
+
+static bool sendHeld(int fd) {
+  size_t done = 0;
+  while (done < sendsHeld) {
+    int n = sendNow(fd, sendBuffer + done, sendsHeld - done);
+    if (n <= 0) break;
+    done += n;
+  }
+  bool all = done == sendsHeld;
+  sendsHeld = 0;
+  return all;
+}
+
+static int sendGathered(httpd_handle_t, int fd, const char * data, size_t size, int) {
+  if (!data) return HTTPD_SOCK_ERR_INVALID;
+  // at the first piece: a download from GitHub, before its answer, needs all there is
+  if (gathering && !sendBuffer) sendBuffer = (char *)heap_caps_malloc(SEND_PACKET, MALLOC_CAP_8BIT);
+  if (!gathering || !sendBuffer) return sendNow(fd, data, size);
+  if (sendsHeld + size > SEND_PACKET && !sendHeld(fd)) return HTTPD_SOCK_ERR_FAIL;
+  if (size >= SEND_PACKET) return sendNow(fd, data, size);
+  memcpy(sendBuffer + sendsHeld, data, size);
+  sendsHeld += size;
+  return size;
+}
+
 // Each piece of an answer goes at once, not after the browser acknowledges the one before
-static esp_err_t connected(httpd_handle_t, int fd) {
+static esp_err_t connected(httpd_handle_t hd, int fd) {
   int yes = 1;
   setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof(yes));
+  httpd_sess_set_send_override(hd, fd, sendGathered);
   return ESP_OK;
 }
 
-// Without PSRAM a `new` that fails restarts the board (there are no C++ exceptions): a request waits here for memory
-// for a moment, and is refused if there is none
 // A change asked for by a page of another site, open in a browser of the same network: browsers say where a POST
 // comes from (Origin), and it must be this board. Programs that are not browsers send no Origin.
 static bool fromOurPage(httpd_req_t * r) {
@@ -1696,25 +1775,26 @@ static bool fromOurPage(httpd_req_t * r) {
 }
 
 static esp_err_t guarded(httpd_req_t * r) {
-  const size_t FREE = 8192, BLOCK = 3072;
   if (r->method != HTTP_GET && !fromOurPage(r)) {
     LOG("web: a request from another site refused");
     httpd_resp_set_status(r, "403 Forbidden");
     httpd_resp_set_type(r, "application/json");
     return httpd_resp_send(r, "{\"error\":\"origin\"}", HTTPD_RESP_USE_STRLEN);
   }
-  for (int i = 0;
-       heap_caps_get_free_size(MALLOC_CAP_8BIT) < FREE || heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < BLOCK;
-       ++i) {
-    if (i == 20) {
-      LOG("web: no memory for a request, %u bytes free", (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT));
-      httpd_resp_set_status(r, "503 Service Unavailable");
-      httpd_resp_set_type(r, "application/json");
-      return httpd_resp_send(r, "{\"error\":\"memory\"}", HTTPD_RESP_USE_STRLEN);
-    }
-    vTaskDelay(pdMS_TO_TICKS(100));
+  for (int ms = TURN_MS; tlsOpening() && ms > 0; ms -= portTICK_PERIOD_MS) vTaskDelay(1);
+  if (!waitForMemory()) {
+    httpd_resp_set_status(r, "503 Service Unavailable");
+    httpd_resp_set_type(r, "application/json");
+    return httpd_resp_send(r, "{\"error\":\"memory\"}", HTTPD_RESP_USE_STRLEN);
   }
-  return ((esp_err_t (*)(httpd_req_t *))r->user_ctx)(r);
+  sendsHeld = 0;
+  gathering = true;
+  esp_err_t e = ((esp_err_t (*)(httpd_req_t *))r->user_ctx)(r);
+  gathering = false;
+  if (!sendHeld(httpd_req_to_sockfd(r))) e = ESP_FAIL;
+  heap_caps_free(sendBuffer);
+  sendBuffer = nullptr;
+  return e;
 }
 
 void webShareCard() { logCardLock(cardTryLock, cardUnlock); }

@@ -90,6 +90,12 @@ std::vector<Emulator> scanCatalog(std::string const & only = "");  // only: the 
 // The versions in one file of the card (a .bin, .upg or .zip) of the emulator `key`, as scanCatalog
 // would list them: one Emulator, without versions when the file is not there
 Emulator scanFile(std::string const & key, std::string const & path);
+// The same of several files at once, their size and time given when they are known (0 if not). In no order
+struct ScanFile {
+  std::string path;
+  uint32_t size, time;
+};
+Emulator scanFiles(std::string const & key, std::vector<ScanFile> const & files);
 // Version::compat: what the partition table of an image allows
 enum { COMPAT_SPIFFS = 0, COMPAT_OK = 1, COMPAT_UNREADABLE = 2 };
 // False for images whose table has SPIFFS and for unreadable zip entries; reads the file the first

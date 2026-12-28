@@ -5,11 +5,13 @@
 ### Improvements
 
 - The search for new versions asks GitHub about every emulator through a single connection: it takes much less time.
+- The web page sends its answers in whole packets instead of many small ones.
 
 ### Fixes
 
 - Boards without PSRAM: the search for new versions and the downloads from GitHub failed, and could restart the board
   or leave it out of the network, for lack of memory.
+- Boards without PSRAM: the list of files of the web page could restart the board when an emulator had many versions.
 - A download cut before its end is told as such, and not as a wrong checksum.
 
 ## [1.1.0] - 2026-12-28
