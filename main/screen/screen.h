@@ -180,7 +180,19 @@ protected:
   // opaque: transparent pixels painted black (an image that moves leaves nothing behind)
   // The logo of the loader in 82 x 27: the cartridge, and its name in two lines
   void smallLogo(int x, int y, RGB888 back, RGB888 name);
-  void image(int x, int y, Image const & img, bool opaque = false, int scale = 1);
+  // A card with its border, for what is drawn over the one before without clearing it
+  struct Card {
+    int x, y, w, h;
+    RGB888 fill, border;
+    int thickness;
+  };
+  // under: the card behind an opaque image, whose transparent pixels take its colours (black without it)
+  void image(int x, int y, Image const & img, bool opaque = false, int scale = 1, Card const * under = nullptr);
+  void behind(Card const & c, int x, int y, int w, int h);  // the part of a card in this rectangle
+  // A row h high, as wide as the card, with a text over it, centred
+  void rowText(Card const & c, int y, int h, std::string const & utf8, RGB888 color, bool small);
+  // A text in a space w wide, from its left, and the rest of the space
+  void field(int x, int y, int w, std::string const & utf8, RGB888 color, RGB888 back);
   void triangle(int cx, int cy, int dir, RGB888 color);  // dir: 0 left, 1 right, 2 up, 3 down
   void panel();
   // The bar at the top of the screens: the cartridge, EMU LOADER and ESP32, the stripes of the theme,

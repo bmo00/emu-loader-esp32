@@ -475,19 +475,59 @@ void Screen::band(int y, int h, RGB888 fill) {
   cv.waitCompletion(false);
 }
 
-void Screen::image(int x, int y, Image const & img, bool opaque, int scale) {
+void Screen::behind(Card const & c, int x, int y, int w, int h) {
+  // a rectangle with nothing in it is a line for FabGL
+  auto part = [&](int x1, int y1, int x2, int y2, RGB888 color) {
+    x1 = std::max(x1, x);
+    y1 = std::max(y1, y);
+    x2 = std::min(x2, x + w);
+    y2 = std::min(y2, y + h);
+    if (x1 < x2 && y1 < y2) box(x1, y1, x2 - x1, y2 - y1, color, color, 0);
+  };
+  int t = c.thickness, right = c.x + c.w, bottom = c.y + c.h;
+  part(c.x, c.y, right, c.y + t, c.border);
+  part(c.x, bottom - t, right, bottom, c.border);
+  part(c.x, c.y + t, c.x + t, bottom - t, c.border);
+  part(right - t, c.y + t, right, bottom - t, c.border);
+  part(c.x + t, c.y + t, right - t, bottom - t, c.fill);
+}
+
+void Screen::rowText(Card const & c, int y, int h, std::string const & s, RGB888 color, bool small) {
+  int chars = latin1(s).size(), w = chars * (small ? 6 : 8), tall = small ? 10 : 13, middle = c.x + c.w / 2,
+      x = middle - w / 2;
+  if (!chars || x < c.x + c.thickness || x + w > c.x + c.w - c.thickness) {  // over the border
+    behind(c, c.x, y, c.w, h);
+    if (chars) centered(middle, y, s, color, small);
+    return;
+  }
+  behind(c, c.x, y, x - c.x, h);
+  behind(c, x + w, y, c.x + c.w - x - w, h);
+  behind(c, x, y + tall, w, h - tall);
+  line(x, y, chars, s, color, small, c.fill);
+}
+
+void Screen::field(int x, int y, int w, std::string const & s, RGB888 color, RGB888 back) {
+  int chars = std::min<int>(latin1(s).size(), w / 6);
+  if (chars) line(x, y, chars, s, color, true, back);
+  if (w > chars * 6) box(x + chars * 6, y, w - chars * 6, 10, back, back, 0);
+}
+
+void Screen::image(int x, int y, Image const & img, bool opaque, int scale, Card const * under) {
   if (!img.data) return;
   fabgl::Canvas cv(&vga);
   cv.waitCompletion(false);  // nothing queued: the pixels go straight into the frame buffer
   uint8_t raw[64];           // RGB222 -> signal byte
   for (int i = 0; i < 64; ++i) raw[i] = rawPixel(vga, RGB888((i & 3) * 85, (i >> 2 & 3) * 85, (i >> 4 & 3) * 85));
+  uint8_t fill = under ? rawPixel(vga, under->fill) : raw[0], border = under ? rawPixel(vga, under->border) : raw[0];
+  // the columns that are over the fill of the card, not over its border
+  int from = under ? under->x + under->thickness - x : 0, to = under ? from + under->w - 2 * under->thickness : img.w;
   Pixels p(img);
   for (int row = 0; row < img.h; ++row) {
     for (int col = 0; col < img.w; ++col) {
       uint8_t v;
       if (!p.next(v)) return;
       if (!(v >> 6) && !opaque) continue;  // alpha 0: transparent
-      uint8_t px = v >> 6 ? raw[v & 63] : raw[0];
+      uint8_t px = v >> 6 ? raw[v & 63] : col >= from && col < to ? fill : border;
       for (int dy = 0; dy < scale; ++dy) {
         uint8_t * line = lineAt(y + row * scale + dy);
         for (int dx = 0; line && dx < scale; ++dx) line[(ox + x + col * scale + dx) ^ 2] = px;

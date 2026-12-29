@@ -133,4 +133,6 @@ private:
   std::vector<Art> art;      // one per emulator
   std::vector<int> artRead;  // the ones in memory
   Image const & logo(int n);
+  // in the rows y to y + h of the card; spot: how far down the title goes
+  void drawLogo(Card const & c, int y, int h, int spot, int n, std::string const & title, RGB888 color);
 };
