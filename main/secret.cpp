@@ -35,9 +35,12 @@ private:
 
 std::string secretRead(const char * key) {
   Secrets s(NVS_READONLY);
-  char value[128];  // a name of 32, a line end and a password of 64
-  size_t size = sizeof(value);
-  return s.open && nvs_get_str(s.handle, key, value, &size) == ESP_OK ? value : "";
+  size_t size = 0;  // with its end. Any length: loader.ini can bring one that is too long, and it is not lost
+  if (!s.open || nvs_get_str(s.handle, key, nullptr, &size) != ESP_OK || !size) return "";
+  std::string value(size, 0);
+  if (nvs_get_str(s.handle, key, &value[0], &size) != ESP_OK) return "";
+  value.resize(size - 1);
+  return value;
 }
 
 bool secretWrite(const char * key, std::string const & value) {
