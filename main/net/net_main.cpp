@@ -594,8 +594,10 @@ static bool start(BoardInfo const & board, bool screen) {
   keyboard = keyboardFor(net->config.keyboard, net->config.lang);
   PS2.keyboard()->setLayout(KEYBOARDS[keyboard].layout);
   static bool cleaned = false;  // once: a transfer that does not end takes its file away (web.cpp)
-  if (!cleaned)
-    for (auto const & e : emulators()) removePartial(e.key);  // left by a transfer that a power cut interrupted
+  if (!cleaned) {               // left by a transfer that a power cut interrupted
+    for (auto const & e : emulators()) removePartial(e.key);
+    removeNotedUploads();
+  }
   cleaned = true;
   step(Screen::WifiSteps::CARD, STEP_DONE);
   githubReserve();

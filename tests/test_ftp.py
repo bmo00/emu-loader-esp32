@@ -120,7 +120,8 @@ class Session(Ftp):
         self.ftp.rename("/loader.ini", "/other.ini")
         self.ftp.delete("/other.ini")
         self.assertEqual(names(ROOT), [".loader"])
-        self.assertEqual(names(ROOT / ".loader"), ["firmwares"])
+        # no replacement left half done; the folders written to are noted until the next start
+        self.assertEqual(names(ROOT / ".loader"), ["firmwares", "uploads.pending"])
         seen = [self.server.stdout.readline().strip() for _ in range(7)]
         changed = [s.rsplit("/", 1)[1] for s in seen if s.startswith("changed: ")]
         self.assertEqual(changed, ["loader.ini", "loader.ini", "loader.ini", "other.ini", "other.ini"], seen)

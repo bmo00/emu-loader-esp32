@@ -40,6 +40,10 @@ bool makeParents(std::string const & absolute);
 void removeEmptyParents(std::string const & absolute);
 // Deletes the partial files of an interrupted upload
 void removePartial(std::string const & emulator);
+// The same in the rest of the card, where they do not show: the folder of each upload is noted down before it starts,
+// and the next start looks only in those. With the card locked
+void noteUpload(std::string const & part);
+void removeNotedUploads();
 
 // The whole card, for the explorer of the page. relative: "" for the root, "games/x.tap"...
 // Absolute path, or empty if it is not allowed: "." or ".." or empty parts, characters FAT does not

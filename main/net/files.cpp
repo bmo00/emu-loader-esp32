@@ -101,6 +101,43 @@ void removePartial(std::string const & emulator) {
        });
 }
 
+#define UPLOADING LOADER_DIR "/uploads.pending"
+static std::string notedFolder;  // the last one: a folder sent whole is noted once
+
+void noteUpload(std::string const & part) {
+  std::string folder = part.substr(0, part.rfind('/'));
+  if (folder == notedFolder) return;
+  FILE * f = fopen(UPLOADING, "ab");
+  if (!f) return;
+  if (fprintf(f, "%s\n", folder.c_str()) > 0) notedFolder = folder;
+  fclose(f);
+}
+
+void removeNotedUploads() {
+  notedFolder.clear();
+  FILE * f = fopen(UPLOADING, "rb");
+  if (!f) return;
+  std::string folder;
+  for (int c; (c = fgetc(f)) != EOF;) {
+    if (c != '\n') {
+      if (folder.size() < 4096) folder += (char)c;
+      continue;
+    }
+    for (bool found = true; found;) {  // the folder is not changed while it is read
+      std::string name;
+      if (DIR * d = opendir(folder.c_str())) {
+        while (struct dirent * e = readdir(d))
+          if (endsWithNoCase(e->d_name, UPLOAD_SUFFIX)) name = e->d_name;
+        closedir(d);
+      }
+      found = !name.empty() && remove((folder + "/" + name).c_str()) == 0;
+    }
+    folder.clear();
+  }
+  fclose(f);
+  remove(UPLOADING);
+}
+
 bool makeParents(std::string const & absolute) {
   for (size_t at = sizeof(FIRMWARES_DIR); (at = absolute.find('/', at)) != std::string::npos; ++at) {
     std::string dir = absolute.substr(0, at);

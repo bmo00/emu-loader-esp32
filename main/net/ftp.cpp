@@ -547,6 +547,7 @@ void FtpSession::receiveFile(std::string const & arg) {
     room = host.freeBytes();
     taken = beingReceived(path);
     if (!taken && !(info(path, st) && S_ISDIR(st.st_mode)) && room > CARD_MARGIN && (!isImage || makeParents(path))) {
+      if (!isImage) noteUpload(part);
       writing = ::open(part.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666);
       open = writing >= 0;
       if (open) receiving.push_back(path);

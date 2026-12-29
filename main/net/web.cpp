@@ -1228,6 +1228,7 @@ static esp_err_t sdFiles(httpd_req_t * r) {
     if (exists(path) && query(r, "replace") != "1") return error(r, "409 Conflict", "exists");
     if (!sdMakeParents(path)) return error(r, "500 Internal Server Error", "write");
     std::string part = path + UPLOAD_SUFFIX;
+    noteUpload(part);
     esp_err_t e = receive(r, part, name);
     if (e != ESP_OK) return e == ESP_FAIL ? ESP_FAIL : ESP_OK;
     working(N_COUNT, "", 0, 0);

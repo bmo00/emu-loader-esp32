@@ -1910,6 +1910,23 @@ static void testFiles() {
   CHECK(seen && !partial);
   removePartial("cpcesp");
   CHECK(!exists(p + UPLOAD_SUFFIX));
+  // in the rest of the card, only where something was being sent
+  const std::string games = SD_ROOT "/sent", other = SD_ROOT "/other";
+  mkdir(games.c_str(), 0777);
+  mkdir(other.c_str(), 0777);
+  for (const char * name : { "/a.tap" UPLOAD_SUFFIX, "/b.tap" UPLOAD_SUFFIX, "/c.tap" }) {
+    write(games + name, "x");
+    write(other + name, "x");
+    noteUpload(games + name);
+  }
+  CHECK(read(LOADER_DIR "/uploads.pending") == games + "\n");
+  removeNotedUploads();
+  CHECK(!exists(games + "/a.tap" UPLOAD_SUFFIX) && !exists(games + "/b.tap" UPLOAD_SUFFIX) && exists(games + "/c.tap"));
+  CHECK(exists(other + "/a.tap" UPLOAD_SUFFIX) && !exists(LOADER_DIR "/uploads.pending"));
+  noteUpload(games + "/d.tap" UPLOAD_SUFFIX);  // again after a start
+  CHECK(exists(LOADER_DIR "/uploads.pending"));
+  removeNotedUploads();
+  CHECK(sdRemove(games) && sdRemove(other));
   CHECK(remove(p.c_str()) == 0);
   removeEmptyParents(p);
   CHECK(!exists(F + "/cpcesp/new") && exists(F + "/cpcesp"));
