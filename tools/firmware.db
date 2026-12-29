@@ -1,4 +1,4 @@
-# emu-loader-esp32 firmware.db format 1 revision 2026122802
+# emu-loader-esp32 firmware.db format 1 revision 2026122901
 # sha256,emulator,version,source,origin,stage,date,needs,layout (date: when it was published, yyyymmdd, empty if not known. source: official = a confirmed copy, from the official downloads or from the images supplied for this project; known = added with make_db.py add, not confirmed yet. stage: how the loader classes the version (alpha, beta, prerelease, rc, release; empty: from the name). origin: where it is published: github, patreon, web (the web pages of the emulators), private. Whole flash images (.bin) and their apps (.upg) have a line each, with the same version. needs: what the image needs or has, read in it by make_db.py needs (psram, zxplus: reads the ESPectrum+ keyboard, bluetooth, btslots, btscanboot: it has the setting Scan on boot, spiffs, db9, rstbutton; none), and layout: ok, or spiffs when its partition table has a SPIFFS partition; empty: not read, the loader reads the image itself)
 ac70fdc9301377febc9d55666295452f03d8e9be79fee864338c3b63aad00a1a,espectrum,1.0,official,github,release,20231229,none,spiffs
 740ac3dc77250da32c4a09d1628b3b5369afbab039039f4f8adefc8cc949fb44,espectrum,1.0beta1,official,github,beta,20230208,spiffs,spiffs
@@ -23,7 +23,7 @@ b7c33a5649f82067d568a23db4bdd63548a6ba14d7226c4cb3cac025a95fa762,espectrum,1.3.2
 883adec2f90c85f419581d3192e6cefc47db9097d1178ed86d58320772ec0eb6,espectrum,1.3.pr6,official,patreon,prerelease,20240906,none,ok
 d8f9f227057aa2d7be6528a9b8731ebe45bc3f118aee64ac951c7580dfef98ce,espectrum,1.4.11,official,github,release,20250811,db9+rstbutton,ok
 f2f95705034398aa6fd10e2fbea256b6046ca3b443dfaaa643daa89570396454,espectrum,1.4.15,official,github,release,20260301,db9+rstbutton,ok
-a2023865bb25419f1e52a4aae36a56bbb5f2d2b531d7ba6a6b9eb89a3cc144d1,espectrum,1.4.pr1,official,patreon,prerelease,20241125,none,ok
+a2023865bb25419f1e52a4aae36a56bbb5f2d2b531d7ba6a6b9eb89a3cc144d1,espectrum,1.4.pr1,official,patreon,prerelease,20241111,none,ok
 6d12e8493e7eda859160f4213ed233eafd7983d886a61febc1c00138144a1d18,espectrum,1.5.pr1,official,private,prerelease,20260114,db9+rstbutton,ok
 0da51eadb7bdce91d5c586de7d20600062c6e933ccc5ab005ec6fd6dc3637cf1,espectrum,1.5.pr2,official,private,prerelease,20260119,db9+rstbutton,ok
 7872600ea9881d742e42741e5df5d718ca5364ef3d240b071f4cb05502105704,espectrum,1.5.pr3,official,private,prerelease,20260120,db9+rstbutton,ok
@@ -69,7 +69,7 @@ f63019659a57559c650966dd8ac237924c9233077ea124fdd1ee2d587c7e9486,espectrum,1.5,o
 479415de0657916f71fdfe7db1837b23f4231fdce452d011aca8f488d8eca3df,espectrum,1.5,known,web,release,20261208,psram+zxplus+bluetooth+btslots+db9+rstbutton,ok
 9fe1ad985a9630c03d5d6b29b6df826a68c94c0f11b344560a7b776513e1a427,espectrum,1.3.pr3,official,patreon,prerelease,20240816,none,ok
 2851851414e63d755b1ba8c02cb9114167ae41e2902bc379a196d644092dce98,espectrum,1.3.pr6,official,patreon,prerelease,20240906,none,ok
-72c880efd3ed57dcbf0450a075ca2a61c71ac0e9ea0ef6ed31325e14c7e9f08c,espectrum,1.4.pr1,official,patreon,prerelease,20241125,none,ok
+72c880efd3ed57dcbf0450a075ca2a61c71ac0e9ea0ef6ed31325e14c7e9f08c,espectrum,1.4.pr1,official,patreon,prerelease,20241111,none,ok
 996db58cf1ac32cb231c7dd847213a6fe48e128d6eed8774207c3e42bb1f888c,espectrum,1.5.pr1,official,private,prerelease,20260114,db9+rstbutton,ok
 19ac4d3963bb4fb20f827048bd028527bd6039acdc581bef2fa4c25943c9c473,espectrum,1.5.pr2,official,private,prerelease,20260119,db9+rstbutton,ok
 71f6777b31988c386f649bcd37946dbf0b6469b6ac4532eaf91ded03798363e7,espectrum,1.5.pr3,official,private,prerelease,20260120,db9+rstbutton,ok
