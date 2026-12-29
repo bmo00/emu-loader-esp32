@@ -673,12 +673,12 @@ const server = http.createServer(function answer(req, res) {
     return;
   }
   if (u.pathname === '/api/github/scan') {
-    // start=1 starts a search that takes two more questions (peek=1), with its steps
-    if (q('start') === '1') {
+    // POST starts a search that takes two more questions (GET), with its steps
+    if (req.method === 'POST') {
       scanning = 2;
       scanned = true;
     }
-    const running = q('peek') === '1' && scanning > 0 ? scanning-- > 0 : q('start') === '1';
+    const running = req.method === 'GET' ? scanning > 0 && scanning-- > 0 : q('start') === '1';
     const steps = [
       { what: 'clock', repo: 'pool.ntp.org', state: 'done', bytes: 0, offers: 0, fresh: 0 },
       { what: 'loader', repo: 'bmo00/emu-loader-esp32', state: 'done', bytes: 21000, offers: 2, fresh: 2 },

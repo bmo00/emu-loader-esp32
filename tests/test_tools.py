@@ -660,37 +660,33 @@ class FakeModes(http.server.BaseHTTPRequestHandler):
         if self.restarting():
             return
         url = urllib.parse.urlsplit(self.path)
-        asked = dict(urllib.parse.parse_qsl(url.query))
         if url.path == "/api/sd":
             self.answer(board.ini)
         elif url.path == "/api/settings":
             self.answer({"crt": int(board.mode.startswith("crt"))})
         elif url.path == "/api/stats":
             self.answer({"ram": 50000, "ramLargest": 30000, "ramMin": 9000})
-        elif url.path == "/api/github/test":
-            bad = board.mode == board.broken or board.searching > 0  # the search of its start
-            self.answer(
-                {"error": "download: cut"}
-                if bad
-                else {"sha256_ok": True, "saved_and_read_back": True, "kb_per_s": 90}
-            )
         elif url.path == "/api/github/scan":
-            board.searching = 2 if "start" in asked else board.searching - 1
-            running = board.searching > 0
-            self.answer(
-                {
-                    "running": running,
-                    "partial": False,
-                    "offers": [] if running else [1, 2],
-                    "errors": [],
-                    "steps": [{"what": "loader"}],
-                }
-            )
+            board.searching -= 1
+            self.found()
         else:
             self.answer({"version": "1.2.0", "board": "fake", "psram": 0, "loaded": "espectrum/x"})
 
+    def found(self) -> None:
+        """How the search goes."""
+        running = type(self).searching > 0
+        self.answer(
+            {
+                "running": running,
+                "partial": False,
+                "offers": [] if running else [1, 2],
+                "errors": [],
+                "steps": [{"what": "loader"}],
+            }
+        )
+
     def do_POST(self) -> None:
-        """loader.ini written, and the restart."""
+        """loader.ini written, the restart, a download and a search."""
         board = type(self)
         data = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         if self.path.startswith("/api/sd?"):
@@ -700,6 +696,18 @@ class FakeModes(http.server.BaseHTTPRequestHandler):
             board.seen.append(board.mode)
             board.away = 2
             board.searching = 3
+        elif self.path.startswith("/api/github/test?"):
+            bad = board.mode == board.broken or board.searching > 0  # the search of its start
+            self.answer(
+                {"error": "download: cut"}
+                if bad
+                else {"sha256_ok": True, "saved_and_read_back": True, "kb_per_s": 90}
+            )
+            return
+        elif self.path.startswith("/api/github/scan"):
+            board.searching = 2
+            self.found()
+            return
         self.answer({})
 
 

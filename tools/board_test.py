@@ -492,7 +492,7 @@ class Edges:
     def github(self) -> str:
         """The list of releases over HTTPS, which takes the longest piece of memory."""
         status, answer = self.api.call(
-            "GET",
+            "POST",
             "/api/github/test?" + query(repo="bmo00/emu-loader-esp32", count=1, asset="none"),
             timeout=60,
         )
@@ -700,7 +700,7 @@ class Modes:
         end = time.time() + FIRST_SEARCH_WAIT  # for it to start: it may be off in the options
         while time.time() < end:
             with contextlib.suppress(*NO_ANSWER, ValueError):
-                _, found = self.api.call("GET", "/api/github/scan?peek=1", timeout=30)
+                _, found = self.api.call("GET", "/api/github/scan", timeout=30)
                 if isinstance(found, dict) and found.get("running"):
                     end = time.time() + SEARCH_TIMEOUT
                 elif isinstance(found, dict) and found.get("steps"):
@@ -710,7 +710,7 @@ class Modes:
     def download(self) -> tuple[str, int]:
         """Downloads the last release of the loader to the card and back; returns how it went and its KB/s."""
         path = "/api/github/test?" + query(repo=LOADER_REPO, count=1, asset="loader-", save=1)
-        status, got = self.api.call("GET", path, timeout=DOWNLOAD_TIMEOUT)
+        status, got = self.api.call("POST", path, timeout=DOWNLOAD_TIMEOUT)
         if status != 200 or not isinstance(got, dict):
             return f"HTTP {status}", 0
         if got.get("error"):
@@ -722,10 +722,10 @@ class Modes:
     def search(self) -> tuple[str, int]:
         """Searches for new versions of everything; returns how it went and how many it found."""
         end = time.time() + SEARCH_TIMEOUT
-        path, last = "/api/github/scan?start=1", "no answer"
+        method, path, last = "POST", "/api/github/scan?start=1", "no answer"
         while time.time() < end:
             try:
-                status, found = self.api.call("GET", path, timeout=30)
+                status, found = self.api.call(method, path, timeout=30)
             except (*NO_ANSWER, ValueError) as e:  # busy with TLS, or an answer cut short
                 last = type(e).__name__
                 time.sleep(self.poll)
@@ -733,9 +733,9 @@ class Modes:
             if status != 200 or not isinstance(found, dict):
                 last = f"HTTP {status}"
             elif found.get("running"):
-                path, last = "/api/github/scan?peek=1", "it does not end"
+                method, path, last = "GET", "/api/github/scan", "it does not end"
             elif found.get("partial"):  # the one of the loader alone, at the start of the WiFi mode
-                path = "/api/github/scan?start=1"
+                method, path = "POST", "/api/github/scan?start=1"
             else:
                 errors, count = found.get("errors", []), len(found.get("offers", []))
                 return ("; ".join(errors) or ("ok" if count else "nothing found")), count

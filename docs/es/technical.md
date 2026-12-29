@@ -683,6 +683,11 @@ Lo que la página le pide a la placa. Los errores responden con JSON, `{"error":
 Un `POST` que un navegador envía desde una página de otro sitio (su `Origin` no es la dirección de la placa) se
 rechaza con 403 y `origin`. Los programas que no envían `Origin` no se ven afectados.
 
+También se rechaza cualquier petición, `GET` incluido, que llame a la placa (`Host`) como a una web: solo se responde a
+una dirección, a un nombre sin puntos o a uno acabado en `.local`, `.lan`, `.home`, `.home.arpa`, `.internal`,
+`.intranet`, `.private`, `.localdomain` o `.fritz.box`. Así se frena una página que haga que su propio nombre lleve a la
+placa (DNS rebinding).
+
 **Toda la tarjeta** (rutas desde su raíz; no se cambia nada dentro de `/.loader`: `readonly`)
 
 | Petición | Uso |
@@ -696,6 +701,7 @@ rechaza con 403 y `origin`. Los programas que no envían `Origin` no se ven afec
 
 | Petición | Uso |
 |---|---|
-| `GET /api/github/scan[?start=1\|peek=1]` | busca versiones (`peek`: el último resultado, sin buscar), con sus pasos mientras busca |
+| `POST /api/github/scan[?start=1]` | busca versiones y responde con el resultado (`start`: al momento, sin esperarlo) |
+| `GET /api/github/scan` | el último resultado, sin buscar, con sus pasos mientras busca |
 | `POST /api/github/get?id=<n>[&tag=<tag>][&asset=<nombre>]` | descarga la versión `n` de la última búsqueda, si sigue siendo esa: guarda una imagen de emulador, o un loader nuevo que se instala tras un reinicio |
-| `GET /api/github/test?repo=<propietario/repo>[&asset=<texto>][&save=1]` | prueba de HTTPS, para desarrollo: lista las releases, descarga un fichero comprobando su SHA-256 y responde con tiempos, velocidad y la memoria libre mínima |
+| `POST /api/github/test?repo=<propietario/repo>[&asset=<texto>][&save=1]` | prueba de HTTPS, para desarrollo: lista las releases, descarga un fichero comprobando su SHA-256 y responde con tiempos, velocidad y la memoria libre mínima |
