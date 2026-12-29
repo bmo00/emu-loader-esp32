@@ -55,6 +55,8 @@ static esp_err_t systemAnswer(httpd_req_t * r, SystemResult res, AppInfo const &
 
 // loader-<v>.bin, checked whole before anything is replaced
 esp_err_t web::updateApp(httpd_req_t * r) {
+  TlsMemory alone(TURN_MS);
+  if (!memoryTurn(alone)) return noMemory(r);
   std::lock_guard<std::recursive_mutex> g(card);
   cardCheck();
   std::string part = LOADER_DIR "/update" UPLOAD_SUFFIX;

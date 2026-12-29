@@ -190,7 +190,8 @@ bool web::readBody(httpd_req_t * r, Body & body, esp_err_t & e) {
 }
 
 // Its turn of the memory (`alone`, taken before the card: a search waits for it with the card free) for a request that
-// needs a good piece of it. False if there is none: 503
+// needs a good piece of it, or for a file: next to a connection of the search, what is sent and what TLS receives wait
+// for each other in memory, and both end cut. False if there is none: 503
 bool web::memoryTurn(TlsMemory const & alone) {
   if (!alone.ok) return false;
   if (roomIsShort()) httpsDrop();
