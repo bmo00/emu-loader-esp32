@@ -7,6 +7,7 @@ test of a board short of memory tells a refusal from a failure (with a board mad
 """
 
 import contextlib
+import email.message
 import fnmatch
 import hashlib
 import http.server
@@ -18,6 +19,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import urllib.error
 import urllib.parse
 from pathlib import Path
 from unittest import mock
@@ -573,6 +575,9 @@ class FakeBoard(http.server.BaseHTTPRequestHandler):
             board.free = 60
             self.close_connection = True
             return
+        if self.path == "/api/memtest/https":
+            self.answer({"error": "memory" if board.free <= 20 else ""})
+            return
         if "op=upload" in self.path:
             if board.free <= 10 and not board.corrupt:
                 self.answer({"error": "memory"}, 500)
@@ -584,7 +589,7 @@ class FakeBoard(http.server.BaseHTTPRequestHandler):
 class BoardEdges(unittest.TestCase):
     """board_test.py edges against a board that refuses, restarts or gives other bytes."""
 
-    def run_edges(self, **board: int) -> tuple[int, str]:
+    def run_edges(self, *options: str, **board: int) -> tuple[int, str]:
         """Returns the exit code and the output."""
         handler = type("Board", (FakeBoard,), board)
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -597,6 +602,7 @@ class BoardEdges(unittest.TestCase):
             f"127.0.0.1:{server.server_port}",
             "--settle",
             "0.01",
+            *options,
         ]
         with (
             mock.patch.object(sys, "argv", arguments),
@@ -615,6 +621,13 @@ class BoardEdges(unittest.TestCase):
         self.assertIn("ok   free 6 KB", output)
         self.assertIn("card refused (500 memory)", output)
 
+    def test_https(self) -> None:
+        """The request to GitHub is asked for only with --https."""
+        code, output = self.run_edges("--https")
+        self.assertEqual(code, 0, output)
+        self.assertIn("https ok", output)
+        self.assertIn("https refused (memory)", output)
+
     def test_restarts(self) -> None:
         """A restart fails, and lower levels are not tried."""
         code, output = self.run_edges(crash=15)
@@ -631,6 +644,16 @@ class BoardEdges(unittest.TestCase):
         self.assertIn("OTHER BYTES", output)
 
 
+DOWNLOADED = b"image" * 20000
+
+
+def fake_github_file(offer: dict) -> bytes:
+    """The file of a version, or none for the one that GitHub keeps with another name."""
+    if offer["asset"] == "gone.bin":
+        raise urllib.error.HTTPError("", 404, "", email.message.Message(), None)
+    return DOWNLOADED
+
+
 class FakeModes(http.server.BaseHTTPRequestHandler):
     """The part of the web API that board_test.py modes uses. broken: the mode whose downloads fail."""
 
@@ -641,6 +664,16 @@ class FakeModes(http.server.BaseHTTPRequestHandler):
     broken = ""
     away = 0  # requests not answered yet, while it restarts
     searching = 0
+    other_bytes = False  # what is read back is not what was sent
+    offers = (
+        {"id": 0, "target": "loader", "state": "new", "web": False, "sha256": True, "asset": "loader-9.bin"},
+        {"id": 1, "target": "espectrum", "state": "on_card", "web": False, "sha256": True, "asset": "a.bin"},
+        {"id": 2, "target": "cpcesp", "state": "new", "web": True, "sha256": False, "asset": "b.bin"},
+        {"id": 3, "target": "espectrum", "state": "new", "web": False, "sha256": True, "asset": "gone.bin"},
+        {"id": 4, "target": "espectrum", "state": "new", "web": False, "sha256": True, "asset": "c.bin"},
+    )
+    card: set[str] = set()  # noqa: RUF012 (each test starts its own)
+    asked: list[str] = []  # noqa: RUF012 (each test starts its own)
 
     log_message = FakeBoard.log_message
     answer = FakeBoard.answer
@@ -669,6 +702,9 @@ class FakeModes(http.server.BaseHTTPRequestHandler):
         elif url.path == "/api/github/scan":
             board.searching -= 1
             self.found()
+        elif url.path == "/api/download":
+            path = dict(urllib.parse.parse_qsl(url.query))["path"]
+            self.answer(b"other" if board.other_bytes else DOWNLOADED, 200 if path in board.card else 404)
         else:
             self.answer({"version": "1.2.0", "board": "fake", "psram": 0, "loaded": "espectrum/x"})
 
@@ -679,7 +715,7 @@ class FakeModes(http.server.BaseHTTPRequestHandler):
             {
                 "running": running,
                 "partial": False,
-                "offers": [] if running else [1, 2],
+                "offers": [] if running else [{"tag": "v1", "repo": "x/y", **o} for o in type(self).offers],
                 "errors": [],
                 "steps": [{"what": "loader"}],
             }
@@ -696,14 +732,17 @@ class FakeModes(http.server.BaseHTTPRequestHandler):
             board.seen.append(board.mode)
             board.away = 2
             board.searching = 3
-        elif self.path.startswith("/api/github/test?"):
-            bad = board.mode == board.broken or board.searching > 0  # the search of its start
-            self.answer(
-                {"error": "download: cut"}
-                if bad
-                else {"sha256_ok": True, "saved_and_read_back": True, "kb_per_s": 90}
-            )
+        elif self.path.startswith("/api/github/get?"):
+            asked = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
+            board.asked.append(asked["asset"])
+            if board.mode == board.broken or board.searching > 0:  # the search of its start
+                self.answer({"error": "download"}, 500)
+                return
+            board.card.add("espectrum/" + asked["asset"])
+            self.answer({"done": "saved"})
             return
+        elif self.path.startswith("/api/delete?"):
+            board.card.discard(dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))["path"])
         elif self.path.startswith("/api/github/scan"):
             board.searching = 2
             self.found()
@@ -714,9 +753,9 @@ class FakeModes(http.server.BaseHTTPRequestHandler):
 class BoardModes(unittest.TestCase):
     """board_test.py modes, against a board made here."""
 
-    def run_modes(self, *options: str, broken: str = "") -> tuple[int, str, type[FakeModes]]:
+    def run_modes(self, *options: str, **state: object) -> tuple[int, str, type[FakeModes]]:
         """Runs it on a new board; returns its exit code, what it prints and the board."""
-        board = type("Board", (FakeModes,), {"seen": [], "broken": broken})
+        board = type("Board", (FakeModes,), {"seen": [], "card": set(), "asked": [], **state})
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), board)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         output = io.StringIO()
@@ -732,6 +771,7 @@ class BoardModes(unittest.TestCase):
         with (
             mock.patch.object(sys, "argv", arguments),
             mock.patch.object(board_test, "questions_left", return_value=(60, 0)),
+            mock.patch.object(board_test, "github_file", fake_github_file),
             contextlib.redirect_stdout(output),
             self.assertRaises(SystemExit) as end,
         ):
@@ -753,13 +793,28 @@ class BoardModes(unittest.TestCase):
         self.assertEqual(board.seen, [*board_test.VIDEO_MODES, "vga400_60"])
         self.assertEqual(board.ini, FakeModes.INI)
         self.assertIn("without PSRAM", output)
-        self.assertIn("| crt768 | ok | 90 | ok | 2 | 50,000 | 30,000 | 9,000 | ok |", output)
+        self.assertRegex(output, r"\| crt768 \| ok \| \d+ \| ok \| 5 \| 50,000 \| 30,000 \| 9,000 \| ok \|")
+        self.assertEqual(set(board.asked), {"c.bin"})  # neither the loader nor one on the card
+        self.assertEqual(board.card, set())  # nor is it left there
+
+    def test_other_bytes(self) -> None:
+        """A download that is read back different fails."""
+        code, output, board = self.run_modes("--only", "crt384", other_bytes=True)
+        self.assertEqual(code, 1, output)
+        self.assertIn("| crt384 | OTHER BYTES |", output)
+        self.assertEqual(board.card, set())
+
+    def test_nothing_to_download(self) -> None:
+        """With every version on the card, it says so."""
+        code, output, _ = self.run_modes("--only", "crt384", offers=FakeModes.offers[:3])
+        self.assertEqual(code, 1, output)
+        self.assertIn("| crt384 | no version to download", output)
 
     def test_failure(self) -> None:
         """A mode that fails is told, the next one is tried and loader.ini is put back."""
         code, output, board = self.run_modes("--only", "crt384,crt768", broken="crt384")
         self.assertEqual(code, 1, output)
-        self.assertIn("| crt384 | download: cut | 0 | ok | 2 |", output)
+        self.assertIn("| crt384 | download | 0 | ok | 5 |", output)
         self.assertIn("9,000 | **FAIL** |", output)
         self.assertEqual(board.seen, ["crt384", "crt768", "vga400_60"])
         self.assertEqual(board.ini, FakeModes.INI)

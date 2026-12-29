@@ -19,7 +19,6 @@ extern Lang language;
 extern std::string runningOn;
 extern int psramKB;
 extern Config * settings;
-extern std::string updateRepo;
 extern std::mutex activityLock;
 extern Activity activity;
 extern std::recursive_mutex card;
@@ -123,7 +122,6 @@ esp_err_t download(httpd_req_t * r);
 esp_err_t sdFiles(httpd_req_t * r);
 // webversions.cpp
 esp_err_t updateApp(httpd_req_t * r);
-esp_err_t githubTest(httpd_req_t * r);
 esp_err_t versionsScan(httpd_req_t * r);
 esp_err_t versionsGet(httpd_req_t * r);
 esp_err_t bootRequest(httpd_req_t * r);

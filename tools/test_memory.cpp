@@ -7,6 +7,7 @@
 //   GET /api/memtest?clear=1         everything given back
 //   ...&seconds=N                    given back on its own after N s (90), if the board cannot be asked
 //   GET /api/memtest?next=KB         `free` from the beginning of the next start, once
+//   POST /api/memtest/https          the last release of the loader asked to GitHub: the longest piece of memory
 // What is asked is done a moment after the answer: the answer itself needs memory.
 #include "test_memory.h"
 
@@ -17,6 +18,9 @@
 #include "esp_heap_caps.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+
+#include "github.h"
+#include "wifi.h"
 
 static constexpr uint32_t INTERNAL = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
 static constexpr uint32_t NEXT_MAGIC = 0x4D454D54;
@@ -116,4 +120,21 @@ esp_err_t testMemoryApi(httpd_req_t * r) {
     if (!wantClear) esp_timer_start_once(clearTimer, 1000000LL * number(r, "seconds", 90));
   }
   return e;
+}
+
+esp_err_t testHttpsApi(httpd_req_t * r) {
+  std::string error = "memory";  // if there is no task for TLS
+  bool noPsram = !heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
+  if (noPsram) wifiPauseName(true);  // as a real download does
+  runWithTlsStack([&error]() {
+    error = "clock";
+    if (!githubClock(15000)) return;
+    std::vector<Release> releases;
+    HttpsStats stats;
+    error.clear();
+    githubReleases("bmo00/emu-loader-esp32", 1, [](std::string const &) { return false; }, releases, stats, error);
+  });
+  if (noPsram) wifiPauseName(false);
+  httpd_resp_set_type(r, "application/json");
+  return httpd_resp_sendstr(r, ("{\"error\":\"" + error + "\"}").c_str());
 }

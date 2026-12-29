@@ -1,17 +1,13 @@
 // The versions on the web page: those of GitHub, the loader, the slots and the list of known images.
-#include <memory>
 #include <mutex>
 #include <stdio.h>
-#include <string.h>
 #include <utime.h>
 #undef INADDR_NONE  // Arduino has a constant with this name
 
 #include "esp_heap_caps.h"
 #include "esp_http_server.h"
-#include "esp_timer.h"
 
 #include "binfile.h"
-#include "cardfile.h"
 #include "catalog.h"
 #include "customrom.h"
 #include "emulators.h"
@@ -20,7 +16,6 @@
 #include "fingerprint.h"
 #include "github.h"
 #include "logger.h"
-#include "sha256.h"
 #include "slotstate.h"
 #include "store.h"
 #include "swap.h"
@@ -76,138 +71,6 @@ esp_err_t web::updateApp(httpd_req_t * r) {
   SystemResult res = installSystem(part, app);
   working(N_COUNT, "", 0, 0);
   return systemAnswer(r, res, app);
-}
-
-static bool validRepo(std::string const & r) {
-  size_t slash = r.find('/');
-  if (slash == std::string::npos || slash == 0 || slash + 1 == r.size() || r.size() > 100) return false;
-  for (size_t i = 0; i < r.size(); ++i)
-    if (i != slash && !isalnum((unsigned char)r[i]) && !strchr("._-", r[i])) return false;
-  return true;
-}
-
-static std::string statsJson(HttpsStats const & s) {
-  return "{\"status\":" + decimal(s.status) + ",\"bytes\":" + decimal(s.bytes) + ",\"ms\":" + decimal(s.ms) +
-         ",\"lowest_free\":" + decimal(s.lowestFree) + ",\"lowest_internal\":" + decimal(s.lowestInternal) +
-         ",\"lowest_block\":" + decimal(s.lowestBlock) + "}";
-}
-
-// Updates from GitHub, phase 1: whether HTTPS fits on the board. Lists the releases of a
-// repository, downloads one file (the first whose name contains 'asset') checking its SHA-256
-// against the one GitHub gives, and with save=1 also writes it to the card, reads it back and
-// deletes it. Answers with times, speed and the lowest free memory.
-esp_err_t web::githubTest(httpd_req_t * r) {
-  std::string repo = query(r, "repo"), want = query(r, "asset");
-  if (repo.empty()) repo = updateRepo;
-  if (want.empty()) want = ".bin";
-  bool save = query(r, "save") == "1";
-  int count = atoi(query(r, "count").c_str());
-  if (count < 1 || count > 10) count = 3;
-  if (!validRepo(repo)) return error(r, "400 Bad Request", "repo");
-  std::string out;
-  uint32_t before = esp_get_free_heap_size();
-  LOG("github test: %s, %u bytes free", repo.c_str(), (unsigned)before);
-  bool noPsram = !heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
-  if (noPsram) wifiPauseName(true);  // as a real download does
-  runWithTlsStack([&]() {
-    int64_t t = esp_timer_get_time();
-    bool clock = githubClock(15000);
-    int clockMs = (esp_timer_get_time() - t) / 1000;
-    out = "{\"repo\":" + jsonString(repo) + ",\"free_before\":" + decimal(before) +
-          ",\"clock\":" + (clock ? "true" : "false") + ",\"clock_ms\":" + decimal(clockMs);
-    if (!clock) {
-      out += ",\"error\":\"clock\"}";
-      return;
-    }
-    std::vector<Release> releases;
-    HttpsStats api;
-    std::string err;
-    bool listed = githubReleases(
-        repo, count, [&want](std::string const & name) { return name.find(want) != std::string::npos; }, releases, api,
-        err);
-    out += ",\"api\":" + statsJson(api) + ",\"releases\":[";
-    for (size_t i = 0; i < releases.size(); ++i)
-      out += std::string(i ? "," : "") + "{\"tag\":" + jsonString(releases[i].tag) +
-             ",\"prerelease\":" + (releases[i].prerelease ? "true" : "false") +
-             ",\"assets\":" + decimal(releases[i].assets.size()) + "}";
-    out += "]";
-    LOG("github test: releases %s, %d found, %d ms, lowest free %u", listed ? "ok" : err.c_str(), (int)releases.size(),
-        api.ms, (unsigned)api.lowestFree);
-    if (!listed) {
-      out += ",\"error\":" + jsonString("releases: " + err) + "}";
-      return;
-    }
-    ReleaseAsset const * asset = nullptr;
-    Offer o;  // for its address
-    o.repo = repo;
-    for (auto const & rel : releases)
-      for (auto const & a : rel.assets)
-        if (!asset && !rel.draft && a.name.find(want) != std::string::npos) {
-          asset = &a;
-          o.tag = rel.tag;
-          o.asset = a.name;
-        }
-    if (!asset) {
-      out += ",\"error\":\"no asset\"}";
-      return;
-    }
-    // download: SHA-256 and CRC32 of what arrives, and the file on the card with save=1
-    Sha256 sha;
-    uint32_t crc = 0;
-    std::unique_ptr<CardWriter> f;
-    std::string part = LOADER_DIR "/github" UPLOAD_SUFFIX;
-    if (save) {
-      cardLock();
-      f.reset(new CardWriter(part));
-      cardUnlock();
-    }
-    HttpsStats dl;
-    bool got = httpsGet(
-        offerUrl(o), "application/octet-stream",
-        [&](const uint8_t * d, size_t n) {
-          sha.update(d, n);
-          crc = crc32Update(crc, d, n);
-          if (f) {
-            cardLock();
-            f->write(d, n);
-            cardUnlock();
-          }
-          working(N_DOWNLOADING, asset->name, dl.bytes, asset->size);
-          return true;
-        },
-        dl, err);
-    working(N_COUNT, "", 0, 0);
-    uint8_t digest[32];
-    sha.final(digest);
-    char hexDigest[65];
-    for (int i = 0; i < 32; ++i) snprintf(hexDigest + i * 2, 3, "%02x", digest[i]);
-    bool shaOk = !asset->sha256.empty() && asset->sha256 == hexDigest;
-    uint32_t stored = 0;
-    bool readBack = false;
-    if (f) {
-      cardLock();
-      Piece piece;
-      readBack = f->close() && piece.data && cardCrc(piece.data, part, 0, dl.bytes, stored) && stored == crc;
-      remove(part.c_str());
-      cardUnlock();
-    }
-    int kbs = dl.ms ? (int)((uint64_t)dl.bytes * 1000 / 1024 / dl.ms) : 0;
-    out += ",\"asset\":" + jsonString(asset->name) + ",\"size\":" + decimal(asset->size) +
-           ",\"download\":" + statsJson(dl) + ",\"kb_per_s\":" + decimal(kbs) + ",\"sha256\":\"" + hexDigest +
-           "\",\"sha256_github\":" + jsonString(asset->sha256) + ",\"sha256_ok\":" + (shaOk ? "true" : "false");
-    if (save) out += std::string(",\"saved_and_read_back\":") + (readBack ? "true" : "false");
-    if (!got) out += ",\"error\":" + jsonString("download: " + err);
-    out += "}";
-    LOG("github test: %s %s, %u bytes in %d ms (%d KB/s), sha256 %s, lowest free %u, lowest block %u",
-        asset->name.c_str(), got ? "downloaded" : err.c_str(), (unsigned)dl.bytes, dl.ms, kbs,
-        shaOk                   ? "ok"
-        : asset->sha256.empty() ? "not given"
-                                : "WRONG",
-        (unsigned)dl.lowestFree, (unsigned)dl.lowestBlock);
-  });
-  if (noPsram) wifiPauseName(false);
-  if (out.empty()) return error(r, "503 Service Unavailable", "memory");  // no task for TLS
-  return json(r, out);
 }
 
 // The versions found, sent a piece at a time from the list itself: without PSRAM, a copy of the list

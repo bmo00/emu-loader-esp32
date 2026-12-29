@@ -58,8 +58,6 @@ void webSetPsram(int kb) { psramKB = kb; }
 Config * web::settings = nullptr;
 void webSetConfig(Config * c) { settings = c; }
 
-std::string web::updateRepo;
-void webSetUpdateRepo(std::string const & repo) { updateRepo = repo; }
 std::mutex web::activityLock;
 Activity web::activity;
 std::recursive_mutex web::card;
@@ -468,7 +466,7 @@ bool webStart(Lang lang, int kHz) {
   httpd_config_t c = HTTPD_DEFAULT_CONFIG();
   c.stack_size = 6144;
   c.core_id = 0;            // with WiFi: core 1 generates the picture (see github.cpp)
-  c.max_uri_handlers = 38;  // the routes of uris[] below, and room for two more
+  c.max_uri_handlers = 37;  // the routes of uris[] below, and room for two more
   c.lru_purge_enable = true;
   c.open_fn = connected;
   c.recv_wait_timeout = 10;
@@ -484,7 +482,6 @@ bool webStart(Lang lang, int kHz) {
     { "/api/download", HTTP_GET, download, nullptr },
     { "/api/system", HTTP_POST, updateApp, nullptr },
     { "/api/log", HTTP_GET, sendLog, nullptr },
-    { "/api/github/test", HTTP_POST, githubTest, nullptr },
     { "/api/github/scan", HTTP_GET, versionsScan, nullptr },
     { "/api/github/scan", HTTP_POST, versionsScan, nullptr },
     { "/api/github/get", HTTP_POST, versionsGet, nullptr },
@@ -520,6 +517,8 @@ bool webStart(Lang lang, int kHz) {
 #ifdef LOADER_TEST_MEMORY
   const httpd_uri_t memtest = { "/api/memtest", HTTP_GET, testMemoryApi, nullptr };
   httpd_register_uri_handler(server, &memtest);
+  const httpd_uri_t https = { "/api/memtest/https", HTTP_POST, guarded, (void *)testHttpsApi };
+  httpd_register_uri_handler(server, &https);
 #endif
   return true;
 }

@@ -571,7 +571,6 @@ static bool start(BoardInfo const & board, bool screen) {
   webSetBoard(boardName(board) ? boardName(board) : "");
   webSetPsram(board.psramKB);
   webSetConfig(&net->config);
-  webSetUpdateRepo(net->config.updateRepo);
   UpdateSettings us;
   us.loaderRepo = net->config.updateRepo;
   for (int i = 0; i < (int)emulators().size(); ++i) {

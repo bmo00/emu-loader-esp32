@@ -692,4 +692,3 @@ is answered. It stops a page whose own name is made to lead to the board (DNS re
 | `POST /api/github/scan[?start=1]` | looks for versions and answers with the result (`start`: at once, without waiting for it) |
 | `GET /api/github/scan` | the last result, without searching, with its steps while a search runs |
 | `POST /api/github/get?id=<n>[&tag=<tag>][&asset=<name>]` | gets version `n` of the last search, if it is still that one: saves an emulator image, or a new loader to be installed after a restart |
-| `POST /api/github/test?repo=<owner/repo>[&asset=<text>][&save=1]` | HTTPS test, for development: lists the releases, downloads a file checking its SHA-256 and answers with times, speed and the lowest free memory |
