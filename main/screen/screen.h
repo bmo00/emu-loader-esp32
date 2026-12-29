@@ -70,6 +70,8 @@ public:
   void begin(fabgl::PS2Controller * ps2, VideoMode mode, int centerX = 0, int centerY = 0);
   // Changes the video mode. False if there was no memory for all its lines: nothing is drawn on the missing ones
   bool setMode(VideoMode m, int centerX = 0, int centerY = 0);
+  // The mode is the one to stay, after trying others: gives back the memory only they need
+  void keepMode() { vga.shrinkBuffers(); }
   void setOrigin(int centerX, int centerY);  // moves the layout over the CRT picture
   Lang lang = LANG_EN;
   // A ZX Spectrum membrane is the keyboard: texts name its keys (BREAK, EDIT, EXT for ESC, F1, TAB)

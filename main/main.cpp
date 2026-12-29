@@ -382,7 +382,9 @@ static VideoMode startVideoMode(int64_t keyboardStart, bool & trying) {
   if (videoUnanswered == NOBODY_CHOSE && esp_reset_reason() != ESP_RST_SW) videoUnanswered = 0;
   bool search = config.created || (config.videoAuto && videoUnanswered != NOBODY_CHOSE);
   if (forced == SCAN_VIDEO || (forced < 0 && !trying && search)) {
-    if (scanVideo(mode)) {
+    bool chosen = scanVideo(mode);
+    ui.keepMode();
+    if (chosen) {
       LOG("video mode %s chosen in the search", VIDEO_INFO[mode].key);
       saveVideoMode(mode);
     } else {
