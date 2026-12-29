@@ -18,7 +18,9 @@ step() {
   if ! "$@"; then status=1; fi
 }
 
-step "C++ (clang-format)" clang-format --dry-run --Werror main/*.cpp main/*.h main/net/*.cpp main/net/*.h tests/test.cpp
+# every C and C++ file of the repository but the copy of qrcodegen, which is kept as its author wrote it
+mapfile -t c_files < <(git ls-files -- '*.c' '*.cpp' '*.h' ':!main/net/qrcodegen.*')
+step "C and C++ (clang-format)" clang-format --dry-run --Werror "${c_files[@]}"
 step "Python (ruff format)" ruff format --check tools tests
 step "Python (ruff check)" ruff check tools tests
 step "Shell (shfmt)" shfmt -i 2 -ci -bn -d tests/run.sh tools/*.sh
