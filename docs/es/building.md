@@ -137,42 +137,7 @@ cambian `web/` o las capturas en `main`. `tools/installer_preview.js` prueba las
 navegador sin placa.
 
 ## Releases
-Las hace `.github/workflows/release.yml`:
-
-- **Automáticamente**, cuando un cambio de `version.txt` llega a `main`: el pull request que prepara una
-  versión (su número en `version.txt`, su sección en [`CHANGELOG.md`](../../CHANGELOG.md) con la
-  fecha) es la release, que se publica al fusionarlo. CI lo dice en el pull request, y falla si
-  falta la sección o su fecha, o si la versión ya está publicada.
-- **A mano** (Actions -> Release -> Run workflow), desde una rama, una etiqueta o un commit:
-  versiones de prueba (`1.2.0-beta1` se publica como prerelease, con la sección de 1.2.0),
-  borradores, o rehacer una release con la opción `replace` (`tools/remove_release.py`). La entrada
-  opcional `version` da nombre a la ejecución y debe coincidir con `version.txt`.
-
-La sección sale de los issues del milestone de la versión, cuando todos están cerrados:
-
-    tools/make_changelog.py 1.2.0 --write
-
-Cada issue tiene un apartado *Changelog* con la línea que leen los usuarios (`none` lo deja fuera). El script los
-agrupa por el tipo del issue, enlaza cada uno y se para si alguno está abierto o no tiene su línea. Lee el
-resultado antes del pull request.
-
-Antes de publicar una versión, su compilación se prueba en placas reales en todos los modos de vídeo, porque
-cada uno deja una memoria distinta (la 1.1.1 solo fallaba en VGA sin PSRAM):
-
-    tools/board_test.py modes --host <dirección> --save modes.md
-
-Da todas las señales, una tras otra: apaga antes un televisor de 15 kHz, porque los modos VGA no son para él.
-
-El pull request de la versión lleva la tabla de una placa con PSRAM y la de una sin ella, con todos los modos en
-*ok*. El CI no tiene placa y no puede comprobarlo.
-
-La etiqueta es `v<versión>` y la descripción es la sección del changelog
-(`tools/release_notes.py`). Los tests y la compilación van a la vez, sin la caché del compilador;
-solo el último job puede escribir en el repositorio, y publica con la CLI de GitHub. Los ficheros
-salen de `tools/package_release.sh`, que también se puede ejecutar a mano tras compilar: las
-imágenes, `SHA256SUMS` y `debug-<versión>.zip` (el ELF y el fichero map, para descifrar las
-direcciones de un fallo en `loader.log`). Después de una release (que no sea borrador) se vuelve a
-publicar el instalador web (`tools/pages_site.py`).
+Cómo se prepara y se publica una versión está en [Releases](releases.md).
 
 ## Herramientas
 | Herramienta | Uso |
