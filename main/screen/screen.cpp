@@ -239,9 +239,6 @@ fabgl::VGAController Screen::vga;
 
 void Screen::begin(fabgl::PS2Controller * p, VideoMode m, int centerX, int centerY) {
   ps2 = p;
-  // the screens wait for each drawing to finish, so a few queued primitives are enough (FabGL
-  // reserves 1024 by default, some KB of RAM)
-  fabgl::BitmappedDisplayController::queueSize = 64;
   vga.begin();
   running = &vga;
   captureBegin(&vga);  // Print Screen saves the picture (capture.h)
@@ -341,10 +338,49 @@ void Screen::setOrigin(int centerX, int centerY) {
 
 void Screen::clear() {
   statsFramed = false;
-  fabgl::Canvas cv(&vga);
-  cv.setBrushColor(ink(BLACK));
-  cv.fillRectangle(0, 0, cv.getWidth() - 1, cv.getHeight() - 1);
-  cv.waitCompletion(false);
+  fill(0, 0, vga.getViewPortWidth(), vga.getViewPortHeight(), BLACK);
+}
+
+static uint8_t rawPixel(fabgl::VGAController & vga, RGB888 c) {
+  c = ink(c);
+  return vga.createRawPixel(RGB222(c.R >> 6, c.G >> 6, c.B >> 6));
+}
+
+void Screen::fill(int x, int y, int w, int h, RGB888 color) {
+  int right = std::min(x + w, vga.getViewPortWidth()), bottom = std::min(y + h, vga.getViewPortHeight());
+  x = std::max(x, 0);
+  y = std::max(y, 0);
+  if (x >= right) return;
+  uint8_t raw = rawPixel(vga, color);
+  // in a word of 4 pixels, all of them the same, their order does not matter
+  int first = std::min((x + 3) & ~3, right), last = std::max(first, right & ~3);
+  for (; y < bottom; ++y) {
+    uint8_t * line = vga.getScanline(y);
+    for (int i = x; i < first; ++i) line[i ^ 2] = raw;
+    memset(line + first, raw, last - first);
+    for (int i = last; i < right; ++i) line[i ^ 2] = raw;
+  }
+}
+
+void Screen::write(int x, int y, std::string const & s, RGB888 color, bool small, RGB888 const * back) {
+  fabgl::FontInfo const & font = small ? fabgl::FONT_6x10 : fabgl::FONT_8x13;
+  uint8_t fg = rawPixel(vga, color), bg = back ? rawPixel(vga, *back) : 0;
+  int width = vga.getViewPortWidth();
+  for (int row = 0; row < font.height; ++row) {
+    uint8_t * line = lineAt(y + row);
+    if (!line) continue;
+    int at = ox + x;
+    for (char c : s) {
+      uint8_t bits = font.data[(uint8_t)c * font.height + row];
+      for (int i = 0; i < font.width; ++i, ++at, bits <<= 1) {
+        if (at < 0 || at >= width) continue;
+        if (bits & 0x80)
+          line[at ^ 2] = fg;  // pixels go in pairs swapped
+        else if (back)
+          line[at ^ 2] = bg;
+      }
+    }
+  }
 }
 
 // The arrows and signs in the names of buttons (PAD_ARROW_*, PAD_CROSS...): the fonts have none, they are
@@ -397,18 +433,8 @@ void Screen::text(int x, int y, std::string const & s, RGB888 color, bool small)
   if (marks)
     for (char & c : shown)
       if (padSign(c)) c = ' ';
-  fabgl::Canvas cv(&vga);
-  cv.selectFont(small ? &fabgl::FONT_6x10 : &fabgl::FONT_8x13);
-  cv.setGlyphOptions(GlyphOptions().FillBackground(false));
-  cv.setPenColor(ink(color));
-  cv.drawText(ox + x, oy + y, shown.c_str());
-  cv.waitCompletion(false);
+  write(x, y, shown, color, small);
   if (marks) signs(x, y, t, color, small);
-}
-
-static uint8_t rawPixel(fabgl::VGAController & vga, RGB888 c) {
-  c = ink(c);
-  return vga.createRawPixel(RGB222(c.R >> 6, c.G >> 6, c.B >> 6));
 }
 
 void Screen::strip(int x, int y, int w, std::string const & utf8, int shift, RGB888 color, RGB888 background,
@@ -437,13 +463,7 @@ void Screen::line(int x, int y, int chars, std::string const & s, RGB888 color, 
   std::string marked = t;
   for (char & c : t)
     if (padSign(c)) c = ' ';
-  fabgl::Canvas cv(&vga);
-  cv.selectFont(small ? &fabgl::FONT_6x10 : &fabgl::FONT_8x13);
-  cv.setGlyphOptions(GlyphOptions().FillBackground(true));
-  cv.setBrushColor(ink(back));
-  cv.setPenColor(ink(color));
-  cv.drawText(ox + x, oy + y, t.c_str());
-  cv.waitCompletion(false);
+  write(x, y, t, color, small, &back);
   if (marked != t) signs(x, y, marked, color, small);
 }
 
@@ -451,15 +471,17 @@ void Screen::centered(int cx, int y, std::string const & s, RGB888 color, bool s
   text(cx - (int)latin1(s).size() * (small ? 6 : 8) / 2, y, s, color, small);
 }
 
-void Screen::box(int x, int y, int w, int h, RGB888 fill, RGB888 border, int thickness) {
+void Screen::box(int x, int y, int w, int h, RGB888 inside, RGB888 border, int thickness) {
   x += ox;
   y += oy;
-  fabgl::Canvas cv(&vga);
-  cv.setBrushColor(ink(border));
-  cv.fillRectangle(x, y, x + w - 1, y + h - 1);
-  cv.setBrushColor(ink(fill));
-  cv.fillRectangle(x + thickness, y + thickness, x + w - 1 - thickness, y + h - 1 - thickness);
-  cv.waitCompletion(false);
+  int t = thickness;
+  if (t > 0) {
+    fill(x, y, w, t, border);
+    fill(x, y + h - t, w, t, border);
+    fill(x, y + t, t, h - 2 * t, border);
+    fill(x + w - t, y + t, t, h - 2 * t, border);
+  }
+  fill(x + t, y + t, w - 2 * t, h - 2 * t, inside);
 }
 
 void Screen::roundBox(int x, int y, int w, int h, RGB888 frame) {
@@ -468,12 +490,7 @@ void Screen::roundBox(int x, int y, int w, int h, RGB888 frame) {
   box(x + 1, y + 1, w - 2, h - 2, PANEL, PANEL, 0);
 }
 
-void Screen::band(int y, int h, RGB888 fill) {
-  fabgl::Canvas cv(&vga);
-  cv.setBrushColor(ink(fill));
-  cv.fillRectangle(0, oy + y, cv.getWidth() - 1, oy + y + h - 1);
-  cv.waitCompletion(false);
-}
+void Screen::band(int y, int h, RGB888 color) { fill(0, oy + y, vga.getViewPortWidth(), h, color); }
 
 void Screen::behind(Card const & c, int x, int y, int w, int h) {
   // a rectangle with nothing in it is a line for FabGL
@@ -514,9 +531,7 @@ void Screen::field(int x, int y, int w, std::string const & s, RGB888 color, RGB
 
 void Screen::image(int x, int y, Image const & img, bool opaque, int scale, Card const * under) {
   if (!img.data) return;
-  fabgl::Canvas cv(&vga);
-  cv.waitCompletion(false);  // nothing queued: the pixels go straight into the frame buffer
-  uint8_t raw[64];           // RGB222 -> signal byte
+  uint8_t raw[64];  // RGB222 -> signal byte
   for (int i = 0; i < 64; ++i) raw[i] = rawPixel(vga, RGB888((i & 3) * 85, (i >> 2 & 3) * 85, (i >> 4 & 3) * 85));
   uint8_t fill = under ? rawPixel(vga, under->fill) : raw[0], border = under ? rawPixel(vga, under->border) : raw[0];
   // the columns that are over the fill of the card, not over its border
@@ -573,14 +588,7 @@ void Screen::header(std::string const & right, RGB888 color) {
     for (int i = 0; i < theme->stripeCount; ++i)
       for (int j = 0; j < 16; ++j)
         box(142 + i * 7 + (theme->diagonal ? 15 - j : 0), 3 + j, 5, 1, theme->stripes[i], theme->stripes[i], 0);
-  if (!r.empty()) {
-    fabgl::Canvas cv(&vga);
-    cv.selectFont(&fabgl::FONT_6x10);
-    cv.setGlyphOptions(GlyphOptions().FillBackground(false));
-    cv.setPenColor(ink(color));
-    cv.drawText(ox + rx, oy + 7, r.c_str());  // already in the codepage of the fonts
-    cv.waitCompletion(false);
-  }
+  write(rx, 7, r, color, true);  // already in the codepage of the fonts
 }
 
 void Screen::smallLogo(int x, int y, RGB888 back, RGB888 name) {
@@ -628,8 +636,6 @@ std::vector<uint8_t> Screen::bigLogo(int & w, int & h) {
 }
 
 void Screen::pixels(int x, int y, int w, int h, const uint8_t * px, bool opaque) {
-  fabgl::Canvas cv(&vga);
-  cv.waitCompletion(false);  // nothing queued: the pixels go straight into the frame buffer
   uint8_t raw[64];
   for (int i = 0; i < 64; ++i) raw[i] = vga.createRawPixel(RGB222(i & 3, i >> 2 & 3, i >> 4 & 3));
   RGB888 b = ink(BLACK);

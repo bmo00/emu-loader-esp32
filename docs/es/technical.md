@@ -580,7 +580,7 @@ puede ocupar 1.710.000 bytes de los 1.900.544 de su partición.
 | El resto de ESP-IDF: FreeRTOS, controladores, NVS, flash, bibliotecas de C y C++ | 198 | 12 |
 | HTTPS: mbedTLS, el cliente HTTP y 40 certificados raíz (15 KB) | 146 | 9 |
 | TCP/IP, el nombre en la red (mDNS) y el servidor HTTP | 99 | 6 |
-| FabGL: imagen, PS/2 y fuentes | 55 | 3 |
+| FabGL: imagen, PS/2 y fuentes | 37 | 3 |
 | Tarjeta SD: FAT y su controlador | 39 | 2 |
 | **Imagen** | **1604** | |
 

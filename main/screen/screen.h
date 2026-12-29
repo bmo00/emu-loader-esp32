@@ -161,6 +161,10 @@ protected:
   // Centred small text over up to 'lines' lines of 'chars' characters (wrapText); returns the lines used
   int wrapped(int y, std::string const & utf8, RGB888 color, int lines = 2, int chars = 44);
   void text(int x, int y, std::string const & utf8, RGB888 color, bool small = false);
+  // Straight into the frame buffer, without the queue of drawings of FabGL. fill: in points of the frame, not of
+  // the layout. write: text in the codepage of the fonts, over what is there or on a background (`back`)
+  void fill(int x, int y, int w, int h, RGB888 color);
+  void write(int x, int y, std::string const & latin1, RGB888 color, bool small, RGB888 const * back = nullptr);
   void signs(int x, int y, std::string const & latin1, RGB888 color, bool small);  // see screen.cpp
   // The row of keys above the foot (layout.h): the keys lit, over what was there
   void keysRow(std::vector<KeyCell> cells);
@@ -173,8 +177,8 @@ protected:
   void line(int x, int y, int chars, std::string const & utf8, RGB888 color, bool small, RGB888 back = BLACK);
   void centered(int cx, int y, std::string const & utf8, RGB888 color, bool small = false);
   // A bar from side to side of the picture: in CRT it is 4 points wider than the 320 of the layout (screen.cpp)
-  void band(int y, int h, RGB888 fill);
-  void box(int x, int y, int w, int h, RGB888 fill, RGB888 border, int thickness = 1);
+  void band(int y, int h, RGB888 color);
+  void box(int x, int y, int w, int h, RGB888 inside, RGB888 border, int thickness = 1);
   // The body of a mark: a box without its corners, where what is under it stays
   void roundBox(int x, int y, int w, int h, RGB888 frame);
   // opaque: transparent pixels painted black (an image that moves leaves nothing behind)
