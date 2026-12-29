@@ -57,10 +57,9 @@ PARTS = {
     "tests": [
         "main/**",
         "tests/**",
-        "tools/*.py",
-        "tools/firmware.db",
-        "tools/loader.ini.example",
-        "tools/size_budget.json",
+        "tools/**",
+        "patches/**",
+        "docs/*/building.md",
         "CHANGELOG.md",
         "version.txt",
     ],
