@@ -80,7 +80,7 @@ enum GetResult { GET_SAVED, GET_UPDATE_SAVED, GET_FAILED };
 // Blocks (the work runs in the TLS task). progress: bytes so far and total; stage: what it does once
 // the file is here (N_CHECKING: its fingerprint and contents, N_UPDATING: installing the loader), for
 // the screens; error: why it failed ("space": it does not fit in the card, and nothing was downloaded;
-// missing: the bytes it lacks)
+// missing: the bytes it lacks); waiting: see runWithTlsStack
 GetResult updatesGet(size_t index, std::function<void(uint32_t done, uint32_t total)> const & progress,
                      std::string & error, std::function<void(NStr)> const & stage = nullptr,
-                     uint64_t * missing = nullptr);
+                     uint64_t * missing = nullptr, void (*waiting)() = nullptr);

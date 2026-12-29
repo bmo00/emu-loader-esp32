@@ -78,5 +78,6 @@ bool tlsOpening();
 // Stack of a task that makes HTTPS requests (the TLS handshake)
 static constexpr uint32_t TLS_STACK = 9216;  // 6.6 KB used in a search of versions (logMemory)
 
-// Runs job in a task with a stack big enough for TLS and waits for it
-void runWithTlsStack(std::function<void()> const & job);
+// Runs job in a task with a stack big enough for TLS and waits for it; meanwhile, the task that waits calls `waiting`
+// now and then
+void runWithTlsStack(std::function<void()> const & job, void (*waiting)() = nullptr);

@@ -413,14 +413,16 @@ static void jobTask(void * arg) {
   bigStackEnd();
 }
 
-void runWithTlsStack(std::function<void()> const & job) {
+static constexpr int WAITING_MS = 100;
+
+void runWithTlsStack(std::function<void()> const & job, void (*waiting)()) {
   Job j = { &job, xSemaphoreCreateBinary() };
   if (!j.done) return;
   // on core 0, with WiFi: core 1 generates the picture in an interrupt (FabGL), which TLS
   // work there could delay (flicker)
-  if (bigStackTask(jobTask, "github", TLS_STACK, &j, 5))
-    xSemaphoreTake(j.done, portMAX_DELAY);
-  else
+  if (bigStackTask(jobTask, "github", TLS_STACK, &j, 5)) {
+    while (xSemaphoreTake(j.done, waiting ? pdMS_TO_TICKS(WAITING_MS) : portMAX_DELAY) != pdTRUE) waiting();
+  } else
     LOG("github: no memory for the task, internal RAM %u free, largest block %u",
         (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
         (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
