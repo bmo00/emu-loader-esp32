@@ -1886,7 +1886,10 @@ bool Ui::slots(std::vector<Emulator> const & list, Version const * chosen, std::
         Failure f = freeSlot(all[sel].n, *this);
         if (failed(f)) {
           error(f);
-          waitKeyOf(ps2->keyboard(), &down, 5000);
+          // a key pressed from now on: the release of the one that emptied the slot does not count
+          down = false;
+          for (int64_t until = esp_timer_get_time() + 5 * 1000000LL; !down && esp_timer_get_time() < until;)
+            if (waitKeyOf(ps2->keyboard(), &down, 200) == fabgl::VK_NONE) down = false;
         }
         all = slotList();  // two halves can be one slot again
         count = all.size();
