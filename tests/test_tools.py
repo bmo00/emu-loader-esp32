@@ -668,7 +668,7 @@ class FakeModes(http.server.BaseHTTPRequestHandler):
         elif url.path == "/api/stats":
             self.answer({"ram": 50000, "ramLargest": 30000, "ramMin": 9000})
         elif url.path == "/api/github/test":
-            bad = board.mode == board.broken
+            bad = board.mode == board.broken or board.searching > 0  # the search of its start
             self.answer(
                 {"error": "download: cut"}
                 if bad
@@ -678,7 +678,13 @@ class FakeModes(http.server.BaseHTTPRequestHandler):
             board.searching = 2 if "start" in asked else board.searching - 1
             running = board.searching > 0
             self.answer(
-                {"running": running, "partial": False, "offers": [] if running else [1, 2], "errors": []}
+                {
+                    "running": running,
+                    "partial": False,
+                    "offers": [] if running else [1, 2],
+                    "errors": [],
+                    "steps": [{"what": "loader"}],
+                }
             )
         else:
             self.answer({"version": "1.2.0", "board": "fake", "psram": 0, "loaded": "espectrum/x"})
@@ -693,6 +699,7 @@ class FakeModes(http.server.BaseHTTPRequestHandler):
             board.mode = re.search(rb"(?m)^video=(\w+)", board.ini)[1].decode()
             board.seen.append(board.mode)
             board.away = 2
+            board.searching = 3
         self.answer({})
 
 
