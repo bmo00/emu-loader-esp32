@@ -3014,6 +3014,91 @@ static void testNvsRead() {
   CHECK(!nvsSettings(reader, data.size(), s, &noRoom) && noRoom);
 }
 
+// Settings of ESPectrum saved, replaced by those of another emulator and recovered, with the same pieces
+// as saveCurrent and restoreNvs (swap.cpp): the partition has to end byte by byte as it was
+static void testSettingsRoundTrip() {
+  const size_t SIZE = 0x35000;  // the nvs partition (partitions.csv)
+  auto partition = [&](const char * sample) {
+    std::string data = read(sample);
+    CHECK(data.size() == 0x6000);
+    data.resize(SIZE, (char)0xFF);
+    return data;
+  };
+  auto settings = [](std::string const & data) {
+    std::vector<NvsSetting> s;
+    NvsReader reader = [&](uint32_t at, void * d, uint32_t n) {
+      memcpy(d, data.data() + at, n);
+      return true;
+    };
+    CHECK(nvsSettings(reader, data.size(), s));
+    return s;
+  };
+  std::string const spectrum = partition(NVS_ESPECTRUM), other = partition(NVS_SAMPLE), path = SD_ROOT "/trip.bin";
+  std::vector<NvsSetting> before = settings(spectrum);
+  auto has = [&](const char * space, const char * key) {
+    return std::any_of(before.begin(), before.end(),
+                       [&](NvsSetting const & s) { return s.space == space && s.key == key; });
+  };
+  CHECK(before.size() == 19 && has("espectrum", "videomode") && has("storage", "videomode"));
+  CHECK(has("espectrum", "btKbdMAC") && has("BTstack", "4C4B4431") && has("CUSTOM", "palette"));
+
+  FakeFlash flash(SIZE);
+  SyncStats st;
+  std::string chosen;
+  Sum sum;
+  auto saveFlash = [&] { return save(path, flash.data); };
+  auto recover = [&](Found expected) {
+    CHECK(storeFind(path, SIZE, chosen, sum) == expected);
+    CHECK(sync(flash, read(chosen), st) == SYNC_OK);
+    CHECK(crc32Update(0, flash.data.data(), SIZE) == sum.crc);
+  };
+  flash.data = spectrum;
+  CHECK(saveFlash() == SAVE_OK && flash.data == spectrum);  // saving does not touch them
+  CHECK(sync(flash, other, st) == SYNC_OK && flash.data == other);
+  recover(FOUND_CURRENT);
+  CHECK(flash.data == spectrum);
+  std::vector<NvsSetting> after = settings(flash.data);
+  CHECK(after.size() == before.size());
+  for (size_t i = 0; i < after.size() && i < before.size(); ++i)
+    CHECK(after[i].space == before[i].space && after[i].key == before[i].key && after[i].value == before[i].value);
+
+  // an emulator never opened starts with no settings
+  CHECK(sync(flash, std::string(SIZE, (char)0xFF), st) == SYNC_OK && settings(flash.data).empty());
+  recover(FOUND_CURRENT);
+  CHECK(flash.data == spectrum);
+
+  // the copy gets damaged on the card: the one before comes back
+  std::string changed = spectrum;
+  changed.replace(0x10000, 0x1000, spectrum, 0, 0x1000);
+  flash.data = changed;
+  CHECK(saveFlash() == SAVE_OK);
+  std::string bad = changed;
+  bad[100] ^= 1;
+  write(path, bad);
+  recover(FOUND_PREVIOUS);
+  CHECK(flash.data == spectrum);
+
+  // a power cut at any moment of the recovery: the next one ends it
+  for (int cut = 0; cut < 12; ++cut) {
+    flash.data = other;
+    FlashIo io = flash.io();
+    int left = cut;
+    auto erase = io.erase;
+    auto put = io.write;
+    io.erase = [&](uint32_t o, uint32_t n) { return left-- > 0 && erase(o, n); };
+    io.write = [&](uint32_t o, const void * d, uint32_t n) { return left-- > 0 && put(o, d, n); };
+    Reader source = [&](uint32_t o, uint8_t * d, uint32_t n) {
+      memcpy(d, spectrum.data() + o, n);
+      return true;
+    };
+    SyncResult r = flashSync(io, SIZE, source, [](int) {}, st);
+    CHECK(cut > 0 || r == SYNC_FLASH_ERROR);
+    recover(FOUND_PREVIOUS);
+    CHECK(flash.data == spectrum);
+  }
+  CHECK(!flash.bad);
+}
+
 // The NVS editor: checks of a change, pending changes kept in a file, and how they show
 static void testNvsEdit() {
   NvsEdit a = { false, "storage", "videomode", "u8", "007" };
@@ -3719,6 +3804,7 @@ int main() {
     { "menu", testMenu },
     { "store", testStore },
     { "flashSync", testFlashSync },
+    { "settingsRoundTrip", testSettingsRoundTrip },
     { "fatFree", testFatFree },
     { "fatSweep", testFatSweep },
     { "slots", testSlots },

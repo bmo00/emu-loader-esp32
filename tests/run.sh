@@ -48,7 +48,8 @@ compile() {
 $CXX -x c -w -c "$miniz/miniz.c" -I"$miniz/include" -o "$work/miniz.o"
 # shellcheck disable=SC2046,SC2086
 compile "$work/pc" $flags -DSD_ROOT="\"$work/sd\"" -DZIPS="\"$work/zips\"" \
-  -DNVS_SAMPLE='"tests/data/nvs-sample.bin"' -- tests/test.cpp $(sources pc)
+  -DNVS_SAMPLE='"tests/data/nvs-sample.bin"' \
+  -DNVS_ESPECTRUM='"tests/data/nvs-espectrum.bin"' -- tests/test.cpp $(sources pc)
 # shellcheck disable=SC2086
 $CXX $flags $wraps "$work"/pc/*.o "$work/miniz.o" -o "$work/test"
 # The FTP server of the WiFi mode, for a real client
