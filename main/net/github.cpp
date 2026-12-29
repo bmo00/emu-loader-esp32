@@ -163,8 +163,34 @@ static std::atomic<uint32_t> limitedUntil(0);
 static const char API[] = "https://api.github.com";
 int githubWait() { return RateLimit::minutes(limitedUntil, (uint32_t)time(nullptr)); }
 
+// The headers of an answer, which the client of ESP-IDF joins piece by piece as they come. Its own code (http_utils.c)
+// keeps each one whole, and stops the board when there is no memory for one: github.com sends one of more than 4 KB.
+// Here a long one is not kept, and one without memory only loses the answer
+static constexpr size_t HEADER_MOST = 2048;
+static constexpr char HEADER_LEFT_OUT = '\x01';  // in place of the text of a long one
+static std::atomic<bool> headerLost(false);      // there was no memory for one of this answer
+
+extern "C" char * __wrap_http_utils_append_string(char ** str, const char * more, int len) {
+  if (!more) return *str;
+  size_t had = *str ? strlen(*str) : 0, n = len < 0 ? strlen(more) : (size_t)len;
+  if (had && **str == HEADER_LEFT_OUT) return *str;
+  if (had && had + n > HEADER_MOST) {
+    (*str)[0] = HEADER_LEFT_OUT;
+    (*str)[1] = 0;
+    return *str;
+  }
+  char * all = (char *)realloc(*str, had + n + 1);
+  if (!all) {
+    headerLost = true;
+    return *str;
+  }
+  memcpy(all + had, more, n);
+  all[had + n] = 0;
+  return *str = all;
+}
+
 static esp_err_t keepHeaders(esp_http_client_event_t * e) {
-  if (e->event_id != HTTP_EVENT_ON_HEADER) return ESP_OK;
+  if (e->event_id != HTTP_EVENT_ON_HEADER || e->header_value[0] == HEADER_LEFT_OUT) return ESP_OK;
   Client * c = (Client *)e->user_data;
   if (strcasecmp(e->header_key, "Location") == 0)
     c->location = e->header_value;
@@ -174,6 +200,9 @@ static esp_err_t keepHeaders(esp_http_client_event_t * e) {
     c->limit.header(e->header_key, e->header_value);
   return ESP_OK;
 }
+
+// Less than this free and a connection has no chance (TLS takes more than 20 KB)
+static constexpr size_t CLIENT_LEAST = 12 * 1024;
 
 bool httpsGet(std::string const & url, const char * accept, std::function<bool(const uint8_t *, size_t)> const & sink,
               HttpsStats & stats, std::string & error, bool resume) {
@@ -198,7 +227,8 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
     // Another host gets a client of its own, the one before closed whole, and the buffer of the answer comes only once
     // connected: without PSRAM, the certificates of the host of the downloads (RSA of 4096 bits) need what is left
     std::string host = hostOf(address);
-    location.clear();
+    std::string().swap(location);  // and its memory: the address of a download has about 1 KB
+    headerLost = false;
     client.range.clear();
     client.limit = RateLimit();
     bool reused = h && client.host == host && esp_http_client_set_url(h, address.c_str()) == ESP_OK;
@@ -214,12 +244,17 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
     esp_err_t e = ESP_OK;
     if (!reused) {
       client.close();
+      // the client of ESP-IDF stops the board when there is no memory for an address
+      if (noPsram && esp_get_free_heap_size() < CLIENT_LEAST) {
+        error = "no memory for the client";
+        break;
+      }
       esp_http_client_config_t c = {};
       c.url = address.c_str();
       c.crt_bundle_attach = esp_crt_bundle_attach;
       c.user_agent = USER_AGENT;
       c.timeout_ms = 15000;
-      c.buffer_size = 2048;
+      c.buffer_size = noPsram ? 1024 : 2048;
       c.buffer_size_tx = 1024;
       c.event_handler = keepHeaders;
       c.user_data = &client;
@@ -263,8 +298,8 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
     piece = cardBuffer(PIECE);
     if (!piece) piece = (uint8_t *)heap_caps_malloc(PIECE, MALLOC_CAP_8BIT);
     opening = false;  // the requests of the page that waited come now, all together
-    if (!piece) {
-      error = "no memory for the buffer";
+    if (!piece || headerLost) {
+      error = headerLost ? "no memory for the headers" : "no memory for the buffer";
       break;
     }
     stats.status = esp_http_client_get_status_code(h);
@@ -280,7 +315,8 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
         size_t host = address.find("://");
         location.insert(0, address, 0, address.find('/', host == std::string::npos ? 0 : host + 3));
       }
-      address = location;
+      address.swap(location);
+      std::string().swap(location);
       // an address asked for with TLS is never followed to one without it
       if (strncasecmp(url.c_str(), "https:", 6) == 0 && strncasecmp(address.c_str(), "https:", 6) != 0) {
         error = "redirected out of HTTPS";

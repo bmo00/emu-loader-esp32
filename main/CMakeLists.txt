@@ -69,6 +69,9 @@ target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=strerror")
 # Files written over, without going back to the clusters they had (sdcard.cpp)
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=f_open")
 
+# The headers of an answer, without stopping the board when there is no memory for one (github.cpp)
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=http_utils_append_string")
+
 # The flash, for the tasks with their stack in PSRAM, and the task of the web server (bigstack.cpp)
 foreach(name esp_flash_read esp_flash_write esp_flash_erase_region esp_flash_read_id spi_flash_read spi_flash_write
              spi_flash_erase_range spi_flash_mmap spi_flash_mmap_pages spi_flash_munmap spi_flash_cache2phys
