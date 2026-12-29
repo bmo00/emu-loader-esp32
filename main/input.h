@@ -46,7 +46,7 @@ int inputPadTypes();
 // Ports where a joystick was seen: bit 0 port 0, bit 1 port 1
 int inputPadPorts();
 // Ports with a PS/2 mouse: bit 0 port 0, bit 1 port 1. The emulators take one as their second PS/2
-// device (swap.cpp). Port 1 is known once it started; port 0 after inputCheckMouse
+// device (swapsettings.cpp). Port 1 is known once it started; port 0 after inputCheckMouse
 int inputMousePorts();
 // Whether a PS/2 keyboard is on that port
 bool inputPortKeyboard(int port);

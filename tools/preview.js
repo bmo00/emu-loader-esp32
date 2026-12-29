@@ -1,5 +1,5 @@
 // Renders the menu on the PC, using the real strings, artwork and FabGL fonts.
-// It mirrors the layout of main/ui.cpp; it is a simulation, not a hardware capture.
+// It mirrors the layout of main/ui*.cpp; it is a simulation, not a hardware capture.
 // Needs out/assets (make_assets.js and extra_logos.js) and components/fabgl. Output: out/preview/*.png
 const fs = require('fs');
 const path = require('path');

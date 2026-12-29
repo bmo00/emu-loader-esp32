@@ -42,10 +42,19 @@ smallrt.cpp
 stats.cpp
 store.cpp pc ftp
 swap.cpp
+swapsettings.cpp
+swapstate.cpp
+swapupdate.cpp
 text.cpp pc ftp
 textinput.cpp
 themes.cpp pc
 ui.cpp
+uibluetooth.cpp
+uihelp.cpp
+uimenu.cpp
+uioptions.cpp
+uiroms.cpp
+uislots.cpp
 vddsdio.cpp
 versions.cpp pc
 video.cpp pc
@@ -65,5 +74,9 @@ net/releases.cpp pc
 net/update.cpp
 net/updates.cpp
 net/web.cpp
+net/webdiag.cpp
+net/webfiles.cpp
+net/websettings.cpp
+net/webversions.cpp
 net/wifi.cpp
 net/zipedit.cpp pc ftp
