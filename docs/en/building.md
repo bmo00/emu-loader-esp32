@@ -33,6 +33,12 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 and its BTstack 
 | `fabgl-drawing-out-of-iram.patch` | the drawing code of the 64 colour controller out of IRAM, which the Bluetooth controller needs |
 | `fabgl-without-float-modeline.patch` | the clock of a video mode read by hand: it was the only number with decimals read with `sscanf`, whose code the loader leaves out (`main/smallc.c`, 17 KB) |
 | `fabgl-without-unused-drawing.patch` | no ellipses, paths, wide lines, scrolls nor copies of a rectangle, which the loader never draws (19 KB with the trigonometry of the C library) |
+| `fabgl-identify-mouse.patch` | `PS2Device::probe` and `echo`: what answers on a PS/2 port (nothing, a keyboard or a mouse) and whether a keyboard is still there. A mouse is left with its reports off, so that its movements are not read as keys |
+| `fabgl-plug-detect.patch` | `PS2Device::plugged`: a device plugged in, seen in its self test among the scancodes, without a command that a DB9 adapter could not read |
+| `fabgl-start-without-reset.patch` | the keyboard can start without the reset of FabGL, and a command can have its own time limit: the menu opens sooner |
+| `fabgl-small-layouts.patch` | virtual keys in 2 bytes instead of 4: the tables of the keyboard layouts take half (10 KB) |
+| `fabgl-viewport-position.patch` | the place of the picture inside the visible area, and `moveViewPort` to move it: the picture is centred in the CRT modes without a bigger frame buffer |
+| `fabgl-one-blank-between-lines.patch` | one DMA buffer for the blank between two lines instead of two: 5.2 KB of internal RAM less in the VGA modes and 2.3 KB in the CRT ones |
 | `btstack-*.patch`, `bluepad32-*.patch` | only what pads and keyboards need is built (no audio, mesh, console or boards of Bluepad32), small buffers reserved when Bluetooth starts, the keys in the `ldrnvs` partition instead of the settings of the emulator |
 
 ## Tests and CI
@@ -149,6 +155,8 @@ and `debug-<version>.zip` (the ELF and the map file, to decode the addresses of 
 ## Tools
 | Tool | Use |
 |---|---|
+| `tools/get_components.sh` | downloads the components of the firmware and applies `patches/` to them |
+| `tools/make_assets.js` | downloads the logos, draws the flags and writes `main/generated/assets.inc` |
 | `tools/check_firmware.py <files or folders>` | which emulator images (`.bin`, `.upg`, or inside `.zip`) fit the emulator slot, and their version and origin in the fingerprint database |
 | `tools/video_modes.py <files or folders>` | prints the video mode table, size and SHA-256 of each image (`.bin`, or inside `.zip`) |
 | `tools/make_db.py revision` | raises the revision of `tools/firmware.db` after an edit by hand (CI asks for it) |
@@ -159,14 +167,16 @@ and `debug-<version>.zip` (the ELF and the map file, to decode the addresses of 
 | `tools/nvs_dump.py <source> [<other>]` | the settings in an NVS partition (an `nvs.bin` the loader saves, or a whole flash backup), or only what differs between two |
 | `tools/make_logo.py <image.png> <folder> [<card>]` | makes the logo of an emulator for the menu, as the web page does: `<card>/.loader/logos/<folder>.img` |
 | `tools/extra_logos.js` | draws the logos of [Extra emulators](extra-emulators.md) that have none into `docs/extra-emulators/logos`, and writes them and the published ones into `out/assets` for `preview.js` |
-| `tools/preview.js` | renders the screens into `out/preview` (the images in `docs/images` come from it; `PREVIEW_VERSION=1.0.0` sets the version shown) |
+| `tools/preview.js` | renders the screens into `out/preview`, with the QR code of `tools/qr_preview.c` (the images in `docs/images` come from it; `PREVIEW_VERSION=1.0.0` sets the version shown) |
 | `tools/web_preview.js [language]` | serves the web page with a simulated API, tests uploads, renames and deletions in a browser and saves `out/preview/web-<language>.png` |
 | `tools/installer_preview.js` | serves the web installer with simulated versions, checks it in a browser and saves `out/preview/installer-<language>.png` |
 | `tools/keyboards.js` | draws the keyboards of [Emulator keyboards](keyboards.md) into `docs/images/keyboard-<emulator>-<language>.png` |
-| `tools/demo_preview.sh` | renders frames of the thanks screen into `out/preview/demo.png` |
+| `tools/demo_preview.sh` | renders frames of the thanks screen into `out/preview/demo.png` (with `tools/demo_preview.js`) |
 | `tools/board_test.py` | tests on a real board: serial output with a summary, chip, backup and check of the flash (esptool), the web API (reading, and with `--write` a test folder on the card), flashing from the WiFi mode, the memory of the WiFi mode as a table, and `edges`: the board short of memory on purpose, level by level |
-| `tools/build_edges.sh [nopsram]` | test build for `board_test.py edges`, with `/api/memtest` (`tools/test_memory.cpp`); `nopsram`, also with the PSRAM chip not found. Never for a release |
+| `tools/build_edges.sh [nopsram]` | test build for `board_test.py edges`, with `/api/memtest` (`tools/test_memory.cpp` and `.h`); `nopsram`, also with the PSRAM chip not found. Never for a release |
+| `tools/build_nopsram.sh` | test build that does not find the PSRAM chip (`tools/test_nopsram.c`), to try a board without PSRAM on one that has it. Never for a release |
 | `tools/check_sizes.py` | sizes after a build, against the limits, the sizes of `main` (`--baseline`) and the latest release |
+| `tools/check_format.sh` | the format checks, as the job *Code format* |
 | `tools/ci_plan.py` | what a run of CI has to do for the files that changed, and what merging does to the releases |
 | `tools/release_notes.py <version> [--dated]` | prints the section of `CHANGELOG.md` for a version; `--dated` fails if its heading has no date |
 | `tools/package_release.sh <version>` | packs a build into the files of a release in `dist/`: `loader-full`, `loader`, bootloader, `loader.ini.example`, `debug-<version>.zip`, `SHA256SUMS` |

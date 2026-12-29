@@ -33,6 +33,12 @@ ESP-IDF 4.4.8 con Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 y su BTstack como
 | `fabgl-drawing-out-of-iram.patch` | el código de dibujo del controlador de 64 colores fuera de la IRAM, que necesita el controlador Bluetooth |
 | `fabgl-without-float-modeline.patch` | el reloj de un modo de vídeo leído a mano: era el único número con decimales que se leía con `sscanf`, cuyo código el loader deja fuera (`main/smallc.c`, 17 KB) |
 | `fabgl-without-unused-drawing.patch` | sin elipses, trazados, líneas gruesas, desplazamientos ni copias de un rectángulo, que el loader nunca dibuja (19 KB con la trigonometría de la biblioteca de C) |
+| `fabgl-identify-mouse.patch` | `PS2Device::probe` y `echo`: qué responde en un puerto PS/2 (nada, un teclado o un ratón) y si un teclado sigue ahí. El ratón queda con sus informes apagados, para que sus movimientos no se lean como teclas |
+| `fabgl-plug-detect.patch` | `PS2Device::plugged`: un aparato recién enchufado, visto por su autocomprobación entre los códigos de teclas, sin mandar una orden que un adaptador DB9 no sabría leer |
+| `fabgl-start-without-reset.patch` | el teclado puede arrancar sin el reinicio de FabGL, y una orden puede tener su propio límite de tiempo: el menú se abre antes |
+| `fabgl-small-layouts.patch` | teclas virtuales en 2 bytes en vez de 4: las tablas de las distribuciones de teclado ocupan la mitad (10 KB) |
+| `fabgl-viewport-position.patch` | el sitio de la imagen dentro de la zona visible, y `moveViewPort` para moverla: se centra en los modos CRT sin un framebuffer más grande |
+| `fabgl-one-blank-between-lines.patch` | un solo buffer DMA para el blanco entre dos líneas en vez de dos: 5,2 KB menos de RAM interna en los modos VGA y 2,3 KB en los CRT |
 | `btstack-*.patch`, `bluepad32-*.patch` | solo se compila lo que necesitan los mandos y teclados (sin audio, mesh, consola ni placas de Bluepad32), buffers pequeños reservados al encender el Bluetooth, y las claves en la partición `ldrnvs` en lugar de en los ajustes del emulador |
 
 ## Tests y CI
@@ -152,6 +158,8 @@ publicar el instalador web (`tools/pages_site.py`).
 ## Herramientas
 | Herramienta | Uso |
 |---|---|
+| `tools/get_components.sh` | descarga los componentes del firmware y les aplica `patches/` |
+| `tools/make_assets.js` | descarga los logos, dibuja las banderas y escribe `main/generated/assets.inc` |
 | `tools/check_firmware.py <ficheros o carpetas>` | qué imágenes de emulador (`.bin`, `.upg`, o dentro de `.zip`) caben en la partición del emulador, y su versión y origen en la base de huellas |
 | `tools/video_modes.py <ficheros o carpetas>` | muestra la tabla de modos de vídeo, el tamaño y el SHA-256 de cada imagen (`.bin`, o dentro de `.zip`) |
 | `tools/make_db.py revision` | sube la revisión de `tools/firmware.db` tras editarla a mano (el CI lo pide) |
@@ -162,14 +170,16 @@ publicar el instalador web (`tools/pages_site.py`).
 | `tools/nvs_dump.py <origen> [<otro>]` | los ajustes de una partición NVS (un `nvs.bin` que guarda el loader, o una copia completa de la flash), o solo lo que cambia entre dos |
 | `tools/make_logo.py <imagen.png> <carpeta> [<tarjeta>]` | hace el logo de un emulador para el menú, como la página web: `<tarjeta>/.loader/logos/<carpeta>.img` |
 | `tools/extra_logos.js` | dibuja los logos de [Emuladores extra](extra-emulators.md) que no tienen en `docs/extra-emulators/logos`, y los escribe junto con los publicados en `out/assets` para `preview.js` |
-| `tools/preview.js` | dibuja las pantallas en `out/preview` (de ahí salen las imágenes de `docs/images`; `PREVIEW_VERSION=1.0.0` fija la versión mostrada) |
+| `tools/preview.js` | dibuja las pantallas en `out/preview`, con el QR de `tools/qr_preview.c` (de ahí salen las imágenes de `docs/images`; `PREVIEW_VERSION=1.0.0` fija la versión mostrada) |
 | `tools/web_preview.js [idioma]` | sirve la página web con una API simulada, prueba subidas, renombrados y borrados en un navegador y guarda `out/preview/web-<idioma>.png` |
 | `tools/installer_preview.js` | sirve el instalador web con versiones simuladas, lo prueba en un navegador y guarda `out/preview/installer-<idioma>.png` |
 | `tools/keyboards.js` | dibuja los teclados de [Teclados de los emuladores](keyboards.md) en `docs/images/keyboard-<emulador>-<idioma>.png` |
-| `tools/demo_preview.sh` | dibuja fotogramas de la pantalla de agradecimientos en `out/preview/demo.png` |
+| `tools/demo_preview.sh` | dibuja fotogramas de la pantalla de agradecimientos en `out/preview/demo.png` (con `tools/demo_preview.js`) |
 | `tools/board_test.py` | pruebas en una placa real: salida del puerto serie con resumen, chip, copia y comprobación de la flash (esptool), la API web (lectura y, con `--write`, una carpeta de prueba en la tarjeta), flasheo desde el modo WiFi, la memoria del modo WiFi en una tabla, y `edges`: la placa con poca memoria a propósito, nivel a nivel |
-| `tools/build_edges.sh [nopsram]` | compilación de pruebas para `board_test.py edges`, con `/api/memtest` (`tools/test_memory.cpp`); `nopsram`, además con el chip de PSRAM no encontrado. Nunca para publicar |
+| `tools/build_edges.sh [nopsram]` | compilación de pruebas para `board_test.py edges`, con `/api/memtest` (`tools/test_memory.cpp` y `.h`); `nopsram`, además con el chip de PSRAM no encontrado. Nunca para publicar |
+| `tools/build_nopsram.sh` | compilación de pruebas que no encuentra el chip de PSRAM (`tools/test_nopsram.c`), para probar en una placa con PSRAM lo que pasa sin ella. Nunca para publicar |
 | `tools/check_sizes.py` | tamaños tras compilar, frente a los límites, a los tamaños de `main` (`--baseline`) y a la última release |
+| `tools/check_format.sh` | las comprobaciones de formato, como el job *Code format* |
 | `tools/ci_plan.py` | qué tiene que hacer una ejecución de CI según los ficheros cambiados, y qué pasa con las releases al fusionar |
 | `tools/release_notes.py <versión> [--dated]` | muestra la sección de `CHANGELOG.md` de una versión; `--dated` falla si su título no tiene fecha |
 | `tools/package_release.sh <versión>` | empaqueta una compilación en los ficheros de una release, en `dist/`: `loader-full`, `loader`, bootloader, `loader.ini.example`, `debug-<versión>.zip`, `SHA256SUMS` |

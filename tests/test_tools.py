@@ -7,10 +7,13 @@ test of a board short of memory tells a refusal from a failure (with a board mad
 """
 
 import contextlib
+import fnmatch
 import hashlib
 import http.server
 import io
 import json
+import re
+import subprocess
 import sys
 import tempfile
 import threading
@@ -106,6 +109,9 @@ class Plan(unittest.TestCase):
         self.assertEqual(ci_plan.plan(["main/net/page.html"]), {"firmware": True, "tests": True, "web": True})
         self.assertEqual(ci_plan.plan(["tools/make_db.py"]), {"firmware": False, "tests": True, "web": False})
         self.assertEqual(ci_plan.plan(["patches/fabgl-x.patch"])["firmware"], True)
+        self.assertEqual(  # its tables are checked with the patches and the tools
+            ci_plan.plan(["docs/es/building.md"]), {"firmware": False, "tests": True, "web": False}
+        )
         self.assertEqual(set(ci_plan.plan([".github/workflows/ci.yml"]).values()), {True})
         self.assertEqual(set(ci_plan.plan([]).values()), {False})
 
@@ -140,6 +146,46 @@ class Plan(unittest.TestCase):
         self.assertIn("already released", errors[0])
         _, errors, _ = self.release("1.1", "1.0.0")
         self.assertIn("x.y.z", errors[0])
+
+
+class Documented(unittest.TestCase):
+    """The tables of building.md, in both languages, have every patch and every tool."""
+
+    def tables(self) -> dict[str, str]:
+        """The rows of the tables of each building.md."""
+        files = {lang: ROOT / "docs" / lang / "building.md" for lang in ("en", "es")}
+        return {
+            lang: "\n".join(
+                line for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("|")
+            )
+            for lang, path in files.items()
+        }
+
+    def test_patches(self) -> None:
+        """Every patch is in a row (some share one, with a *), and every row has its patch."""
+        patches = [path.name for path in (ROOT / "patches").glob("*.patch")]
+        self.assertTrue(patches)
+        for lang, rows in self.tables().items():
+            named = re.findall(r"`([a-z0-9*-]+\.patch)`", rows)
+            for patch in patches:
+                self.assertTrue(any(fnmatch.fnmatch(patch, name) for name in named), f"{lang}: {patch}")
+            for name in named:
+                self.assertTrue(fnmatch.filter(patches, name), f"{lang}: {name} is not in patches/")
+
+    def test_tools(self) -> None:
+        """Every script and source of tools/ is named in a row, and every one named is there."""
+        listed = subprocess.run(
+            ["git", "ls-files", "tools"], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout.split()
+        tools = [name for name in listed if Path(name).suffix in (".py", ".sh", ".js", ".c", ".cpp")]
+        self.assertTrue(tools)
+        for lang, rows in self.tables().items():
+            for name in tools:
+                self.assertTrue(
+                    re.search(re.escape(name) + r"\b", rows), f"{lang}: {name} is not in the tables"
+                )
+            for name in re.findall(r"`(tools/[\w.]+\.\w+)", rows):
+                self.assertTrue((ROOT / name).exists(), f"{lang}: {name} is not there")
 
 
 class KnownImages(unittest.TestCase):
