@@ -2,7 +2,7 @@
 // A change to the emulator loaded goes to the NVS partition at once (swap.h). A change to the copy
 // saved for another version is kept as pending in a text file next to that copy, and written into
 // the partition the next time that version is loaded, after its settings are restored.
-// Plain C++, tested on the PC (tests/): the parts that write the partition are in swap.cpp.
+// Plain C++, tested on the PC (tests/): the parts that write the partition are in swapsettings.cpp.
 #pragma once
 #include <string>
 #include <vector>

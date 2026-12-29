@@ -161,6 +161,15 @@ std::string sizeText(uint64_t bytes) {
   return t;
 }
 
+std::string kilobytes(uint32_t size) {
+  char t[16];
+  if (size % 1024)
+    snprintf(t, sizeof(t), "%u B", (unsigned)size);
+  else
+    snprintf(t, sizeof(t), "%u KB", (unsigned)(size / 1024));
+  return t;
+}
+
 SpaceMark spaceMark(uint64_t freeBytes, uint64_t total, int height) {
   if (!total) return { "", 0, SpaceMark::ENOUGH };
   int rows = freeBytes < total ? (int)((freeBytes * height + total / 2) / total) : height;

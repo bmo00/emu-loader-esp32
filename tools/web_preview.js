@@ -1,4 +1,4 @@
-// Serves main/net/page.html with a simulated API (same answers as main/net/web.cpp), drives it in a
+// Serves main/net/page.html with a simulated API (same answers as main/net/web*.cpp), drives it in a
 // browser (tabs, files with what each one is, uploads recognised before sending, the dialogs of the
 // page, zip entries, versions on GitHub, loader updates, settings, screenshots) and saves
 // out/preview/web-<lang>.png, web-zip-<lang>.png, web-sd-<lang>.png, web-versions-<lang>.png, web-loader-<lang>.png

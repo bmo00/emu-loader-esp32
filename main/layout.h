@@ -42,6 +42,8 @@ std::vector<std::string> wrapText(std::string const & utf8, int lines, int chars
 
 // "640 KB", "32 MB", "4.2 GB": the units of the web page
 std::string sizeText(uint64_t bytes);
+// The size of a ROM or of a slot: "16 KB", or "16385 B" when it is not a whole number of them
+std::string kilobytes(uint32_t size);
 
 // What is being done of a list of steps on the screen (the search of versions, the start of the WiFi mode)
 enum StepState { STEP_WAITING, STEP_WORKING, STEP_DONE, STEP_FAILED };

@@ -1,0 +1,418 @@
+// The settings on the web page: loader.ini, those of the emulators, the logos and the custom ROMs.
+#include <algorithm>
+#include <dirent.h>
+#include <memory>
+#include <mutex>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#undef INADDR_NONE  // Arduino has a constant with this name
+
+#include "esp_http_server.h"
+#include "esp_partition.h"
+#include "nvsedit.h"
+#include "nvsread.h"
+
+#include "bigstack.h"
+#include "binfile.h"
+#include "board.h"
+#include "catalog.h"
+#include "config.h"
+#include "customrom.h"
+#include "emulators.h"
+#include "files.h"
+#include "ftpserver.h"
+#include "github.h"
+#include "input.h"
+#include "logger.h"
+#include "logos.h"
+#include "room.h"
+#include "screen.h"
+#include "slotstate.h"
+#include "store.h"
+#include "swap.h"
+#include "updates.h"
+#include "webparts.h"
+
+using namespace web;
+
+// loader.ini written, renamed or deleted from the explorer or by FTP: the menu reads it again, and what is saved
+// before does not undo it
+void webCardChanged(std::string const & path) {
+  if (strcasecmp(path.c_str(), SD_ROOT "/loader.ini") != 0) return;
+  iniReplaced();
+  std::lock_guard<std::mutex> g(activityLock);
+  ++activity.settings;
+}
+
+// The settings of the emulators (nvsread.h). Without `from`: where they can be read, as
+// [{"id":"flash","loaded":<id>}, {"id":<id>,"prev":<a previous copy too>}...]: the NVS partition in the
+// flash (the settings of the version loaded) and the copy saved for each version. With
+// from=flash|<id> (and prev=1 for the previous copy of a version): {"settings":[{"s","k","t","v"}...]}.
+static std::vector<std::pair<std::string, bool>> savedSettings(bool & noRoom) {
+  std::vector<std::pair<std::string, bool>> found;  // version id, has a previous copy
+  noRoom = false;
+  DIR * emulators = opendir(SETTINGS_DIR);
+  if (!emulators) return found;
+  while (dirent * e = readdir(emulators)) {
+    if (e->d_name[0] == '.' || e->d_type != DT_DIR) continue;
+    std::string folder = std::string(SETTINGS_DIR "/") + e->d_name;
+    DIR * versions = opendir(folder.c_str());
+    if (!versions) continue;
+    while (dirent * v = noRoom ? nullptr : readdir(versions)) {
+      struct stat st;
+      std::string copy = folder + "/" + v->d_name + "/nvs.bin";
+      if (v->d_name[0] == '.' || v->d_type != DT_DIR || stat(copy.c_str(), &st) != 0) continue;
+      std::pair<std::string, bool> one(std::string(e->d_name) + "/" + v->d_name,
+                                       stat((copy + ".prev").c_str(), &st) == 0);
+      size_t text = one.first.size();
+      noRoom = !addWithRoom(found, std::move(one), ROOM_SERVERS, text);
+    }
+    closedir(versions);
+  }
+  closedir(emulators);
+  std::sort(found.begin(), found.end());
+  return found;
+}
+
+esp_err_t web::nvsApi(httpd_req_t * r) {
+  TlsMemory alone(TURN_MS);
+  if (!memoryTurn(alone)) return noMemory(r);
+  std::lock_guard<std::recursive_mutex> g(card);
+  cardCheck();
+  std::string from = query(r, "from");
+  bool noRoom;
+  std::vector<std::pair<std::string, bool>> saved = savedSettings(noRoom);
+  if (noRoom) return noMemory(r);
+  if (from.empty()) {
+    Pieces s(r);
+    s.add("[{\"id\":\"flash\",\"loaded\":" + jsonString(loadedId()) +
+          ",\"undo\":" + (nvsUndoAvailable() ? "true" : "false") + "}");
+    for (auto const & v : saved)
+      s.add(",{\"id\":" + jsonString(v.first) + ",\"prev\":" + (v.second ? "true" : "false") + "}");
+    s.add("]");
+    return s.end();
+  }
+  std::vector<NvsSetting> settings;
+  bool read = false;
+  if (from == "flash") {
+    const esp_partition_t * p =
+        esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_NVS, "nvs");
+    if (!p) return error(r, "404 Not Found", "missing");
+    read = nvsSettings([p](uint32_t o, uint8_t * d, uint32_t n) { return esp_partition_read(p, o, d, n) == ESP_OK; },
+                       p->size, settings, &noRoom);
+  } else {
+    // only the copies listed above: the id never becomes a path by itself
+    auto known = std::find_if(saved.begin(), saved.end(),
+                              [&](std::pair<std::string, bool> const & v) { return v.first == from; });
+    if (known == saved.end()) return error(r, "404 Not Found", "missing");
+    std::string path =
+        std::string(SETTINGS_DIR "/") + known->first + "/nvs.bin" + (query(r, "prev") == "1" ? ".prev" : "");
+    FILE * f = fopen(path.c_str(), "rb");
+    struct stat st;
+    if (!f || stat(path.c_str(), &st) != 0) {
+      if (f) fclose(f);
+      return error(r, "404 Not Found", "missing");
+    }
+    read = nvsSettings(
+        [f](uint32_t o, uint8_t * d, uint32_t n) { return fseek(f, o, SEEK_SET) == 0 && fread(d, 1, n, f) == n; },
+        st.st_size, settings, &noRoom);
+    fclose(f);
+  }
+  if (!read) return noRoom ? noMemory(r) : error(r, "500 Internal Server Error", "read");
+  // a saved copy with the changes still pending from the editor, marked
+  std::vector<bool> pending(settings.size(), false);
+  if (from != "flash" && query(r, "prev") != "1") {
+    std::vector<NvsEdit> edits = nvsEditsRead(nvsEditsPath(from), &noRoom);
+    if (noRoom || !roomFor(edits.size() * sizeof(NvsSetting), ROOM_SERVERS)) return noMemory(r);
+    nvsEditsOverlay(settings, edits, pending);
+  }
+  // a piece at a time: the whole answer in one text did not always fit without PSRAM
+  httpd_resp_set_type(r, "application/json");
+  httpd_resp_set_hdr(r, "Cache-Control", "no-store");
+  bool ok = true;
+  auto send = [&](std::string const & s) { ok = ok && httpd_resp_send_chunk(r, s.data(), s.size()) == ESP_OK; };
+  send("{\"undo\":" + std::string(from == "flash" && nvsUndoAvailable() ? "true" : "false") + ",\"settings\":[");
+  for (size_t i = 0; i < settings.size() && ok; ++i) {
+    NvsSetting const & n = settings[i];
+    send(std::string(i ? "," : "") + "{\"s\":" + jsonString(n.space) + ",\"k\":" + jsonString(n.key) + ",\"t\":\"" +
+         n.type + "\",\"v\":" + jsonString(n.value) + (pending[i] ? ",\"p\":1" : "") + "}");
+  }
+  send("]}");
+  if (!ok) return ESP_FAIL;
+  return httpd_resp_send_chunk(r, nullptr, 0);
+}
+
+// NVS editor. op=save writes the changes in the body (nvsedit.h, one per line): from=flash into the
+// settings of the emulator loaded, now (op=undo puts back the partition as it was before the last
+// save); from=<a saved copy> as pending until that version is loaded (op=forget drops one, s and k,
+// or all of them)
+esp_err_t web::nvsEditApi(httpd_req_t * r) {
+  TlsMemory alone(TURN_MS);
+  if (!memoryTurn(alone)) return noMemory(r);
+  std::lock_guard<std::recursive_mutex> g(card);
+  cardCheck();
+  std::string from = query(r, "from"), op = query(r, "op");
+  bool flash = from == "flash";
+  if (!flash) {
+    bool noRoom;
+    std::vector<std::pair<std::string, bool>> saved = savedSettings(noRoom);
+    if (noRoom) return noMemory(r);
+    if (std::none_of(saved.begin(), saved.end(),
+                     [&](std::pair<std::string, bool> const & v) { return v.first == from; }))
+      return error(r, "404 Not Found", "missing");
+  }
+  if (op == "undo" && flash) return nvsUndo() ? json(r, "{}") : error(r, "409 Conflict", "nvsundo");
+  if (op == "forget" && !flash)
+    return nvsEditsForget(nvsEditsPath(from), query(r, "s"), query(r, "k"))
+               ? json(r, "{}")
+               : error(r, "500 Internal Server Error", "write");
+  if (op != "save") return error(r, "400 Bad Request", "op");
+  if (r->content_len == 0 || r->content_len > 16384) return error(r, "400 Bad Request", "nvsline");
+  std::vector<NvsEdit> edits;
+  {
+    Body body;
+    esp_err_t e;
+    if (!readBody(r, body, e)) return e;
+    std::string bad;
+    if (!nvsEditsParse(body.data, body.size, edits, bad))
+      return bad == "memory" ? noMemory(r) : error(r, "400 Bad Request", ("nvs" + bad).c_str());
+  }
+  bool ok = flash ? nvsWriteEdits(edits) == ESP_OK : nvsEditsAdd(nvsEditsPath(from), edits);
+  return ok ? json(r, "{}") : error(r, "500 Internal Server Error", "write");
+}
+
+// Whether a file has what a request brought: read again from the card, a piece at a time
+static bool sameContent(std::string const & path, Body const & body) {
+  FILE * f = fopen(path.c_str(), "rb");
+  char piece[256];
+  size_t n, at = 0;
+  bool same = f != nullptr;
+  while (same && (n = fread(piece, 1, sizeof(piece), f)) > 0) {
+    same = n <= body.size - at && memcmp(piece, body.data + at, n) == 0;
+    at += n;
+  }
+  if (f) fclose(f);
+  return same && at == body.size;
+}
+
+// The logo of an emulator (logos.h). GET: the one on the card, or the one built in (header X-Logo:
+// card or built-in). POST: the body is a new one for the card; with op=delete, the one on the card is
+// deleted and the one built in, if any, is used again. The menu shows it the next time it starts.
+esp_err_t web::logo(httpd_req_t * r) {
+  std::string key = query(r, "emu"), path = logoPath(key);
+  struct stat st;
+  if (path.empty() || (!findEmulator(key) && stat((std::string(FIRMWARES_DIR "/") + key).c_str(), &st) != 0))
+    return error(r, "400 Bad Request", "path");
+  std::unique_ptr<TlsMemory> alone;  // the ones of a page are asked for all together, and are read without waiting
+  if (r->method != HTTP_GET) {
+    alone.reset(new TlsMemory(TURN_MS));
+    if (!memoryTurn(*alone)) return noMemory(r);
+  }
+  std::lock_guard<std::recursive_mutex> g(card);
+  cardCheck();
+  if (r->method == HTTP_GET) {
+    bool noRoom;
+    std::string data = readLogo(key, &noRoom);
+    if (noRoom) return noMemory(r);
+    const char * source = "card";
+    Image img;
+    if (data.empty()) {
+      img = loadImage(key);
+      if (!img.data) return error(r, "404 Not Found", "missing");
+      source = "built-in";
+    } else {
+      img.data = (const uint8_t *)data.data();
+      img.size = data.size();
+    }
+    httpd_resp_set_type(r, "application/octet-stream");
+    httpd_resp_set_hdr(r, "Cache-Control", "no-store");
+    httpd_resp_set_hdr(r, "X-Logo", source);
+    return httpd_resp_send(r, (const char *)img.data, img.size);
+  }
+  if (query(r, "op") == "delete") {
+    if (remove(path.c_str()) != 0) return error(r, "404 Not Found", "missing");
+    LOG("web: logo of %s deleted", key.c_str());
+    imagesChanged();
+    return json(r, "{}");
+  }
+  if (r->content_len < 10 || r->content_len > LOGO_MAX_SIZE) return error(r, "400 Bad Request", "logo");
+  Body data;
+  esp_err_t e;
+  if (!readBody(r, data, e)) return e;
+  int w, h;
+  if (!checkLogo((const uint8_t *)data.data, data.size, w, h)) return error(r, "400 Bad Request", "logo");
+  mkdir(LOGOS_DIR, 0777);
+  std::string tmp = path + ".tmp";
+  FILE * f = fopen(tmp.c_str(), "wb");
+  bool ok = f && fwrite(data.data, 1, data.size, f) == data.size;
+  if (f) ok = fclose(f) == 0 && ok;
+  if (!ok || !replaceFile(tmp, path) || !sameContent(path, data)) {
+    remove(tmp.c_str());
+    return error(r, "500 Internal Server Error", "write");
+  }
+  LOG("web: logo of %s saved, %dx%d", key.c_str(), w, h);
+  imagesChanged();
+  return json(r, "{}");
+}
+
+// The custom ROMs of ESPectrum (customrom.h). GET: what each place has. POST, with slot=: op=upload, the
+// body is the ROM and path= its name; op=choose, path= is a file of the card; op=delete. ESPectrum gets
+// them the next time it starts from the menu.
+esp_err_t web::roms(httpd_req_t * r) {
+  std::lock_guard<std::recursive_mutex> g(card);
+  cardCheck();
+  if (r->method == HTTP_GET) {
+    std::string s = "[";
+    for (int i = 0; i < ROM_SLOTS; ++i) {
+      CustomRom rom = romChosen((RomSlot)i);
+      s += std::string(i ? "," : "") + "{\"slot\":\"" + ROM_SLOT[i].key + "\",\"title\":\"" + ROM_SLOT[i].title +
+           "\",\"max\":" + decimal(ROM_SLOT[i].size) + ",\"whole\":" + (ROM_SLOT[i].whole ? "true" : "false") +
+           ",\"name\":" + jsonString(rom.name) + ",\"size\":" + decimal(rom.size) +
+           ",\"joined\":" + (rom.joined ? "true" : "false") + "}";
+    }
+    return json(r, s + "]");
+  }
+  int at = romSlotByKey(query(r, "slot"));
+  if (at < 0) return error(r, "400 Bad Request", "path");
+  RomSlot slot = (RomSlot)at;
+  std::string op = query(r, "op"), rel = query(r, "path"), name = baseName(rel);
+  if (op == "delete") {
+    if (!romRemove(slot)) return error(r, "500 Internal Server Error", "write");
+    LOG("web: custom ROM %s removed", ROM_SLOT[at].title);
+    return json(r, "{}");
+  }
+  auto failed = [r](RomResult result) {
+    if (result == ROM_NO_BASIC) return error(r, "422 Unprocessable Entity", "rombasic");
+    return error(r, "500 Internal Server Error", "write");
+  };
+  RomResult result;
+  std::string path = sdPath(rel, false);
+  if (path.empty() || rel.empty() || name[0] == '.' || (op != "upload" && op != "choose"))
+    return error(r, "400 Bad Request", "path");
+  if (op == "upload") {
+    if (!romSizeFits(slot, fileSize(r))) return error(r, "422 Unprocessable Entity", "romsize");
+    esp_err_t e = receive(r, romIncoming(slot), name);
+    if (e != ESP_OK) return e == ESP_FAIL ? ESP_FAIL : ESP_OK;
+    working(N_COUNT, "", 0, 0);
+    result = romPlace(slot, name);
+    if (result != ROM_OK) return failed(result);
+    event(N_RECEIVED, name, false);
+  } else {
+    struct stat st;
+    if (stat(path.c_str(), &st) != 0 || S_ISDIR(st.st_mode)) return error(r, "404 Not Found", "missing");
+    if (!romSizeFits(slot, st.st_size)) return error(r, "422 Unprocessable Entity", "romsize");
+    result = romChoose(slot, path);
+    if (result != ROM_OK) return failed(result);
+  }
+  LOG("web: custom ROM %s: %s", ROM_SLOT[at].title, rel.c_str());
+  return json(r, "{}");
+}
+
+// The GPIOs the audio input can have here: the one of the board, or those to choose from
+static std::string audioPins(Config const & c) {
+  std::string s;
+  int fixed = audioInputPin(hostBoard.board);
+  if (fixed) return decimal(fixed);
+  for (int pin : AUDIO_PINS)
+    if (pin < 26 || pin > 27 || pin == c.audioIn || !inputPort1Used()) s += (s.empty() ? "" : ",") + decimal(pin);
+  return s;
+}
+
+// The settings of loader.ini that make sense from the page (not the network: it is in use)
+static std::string settingsJson(Config const & c) {
+  return std::string("{\"language\":\"") + LANG_CODE[c.lang] + "\",\"theme\":\"" + THEME_KEYS[c.theme] +
+         "\",\"menu\":\"" + MENU_KEYS[c.menu] + "\",\"autoboot\":" + decimal(c.autoboot) +
+         ",\"screensaver\":" + decimal(c.screensaver) + ",\"verify\":" + (c.verify ? "1" : "0") +
+         ",\"video_sync\":" + (c.videoSync ? "1" : "0") + ",\"joystick_sync\":" + (c.joystickSync ? "1" : "0") +
+         ",\"reset_button_off\":" + (c.resetButtonOff ? "1" : "0") + ",\"easter_eggs\":" + (c.easterEggs ? "1" : "0") +
+         ",\"board_sync\":" + (c.boardSync ? "1" : "0") + ",\"start_msg_off\":" + (c.startMsgOff ? "1" : "0") +
+         ",\"audio_in\":" + decimal(audioInputPin(hostBoard.board) ? audioInputPin(hostBoard.board) : c.audioIn) +
+         ",\"audio_on\":" + (c.audioOn ? "1" : "0") + ",\"audio_pins\":[" + audioPins(c) + "]" +
+         ",\"loader_offer\":" + (c.loaderOffer ? "1" : "0") + ",\"crt\":" + (videoIsCrt() ? "1" : "0") +
+         ",\"csync\":" + (c.compositeSync && videoIsCrt() ? "1" : "0") +
+         ",\"wifi_start\":" + (c.wifiStart ? "1" : "0") + ",\"wifi_menu\":" + (bigStacksInPsram() ? "1" : "0") +
+         ",\"bluetooth\":" + (c.bluetooth ? "1" : "0") + ",\"bluetooth_share\":" + (c.bluetoothShare ? "1" : "0") +
+         ",\"log\":" + (c.log ? "1" : "0") + ",\"prereleases\":" + (c.updatePrereleases ? "1" : "0") +
+         ",\"update_check\":" + (c.updateCheck ? "1" : "0") + ",\"db_update\":" + (c.dbUpdate ? "1" : "0") +
+         ",\"scan_seconds\":" + decimal(c.scanSeconds) + ",\"ftp\":" + (c.ftp ? "1" : "0") +
+         ",\"ftp_user\":" + jsonString(c.ftpUser) + ",\"ftp_password\":" + (c.ftpPassword.empty() ? "0" : "1") + "}";
+}
+
+// A name or password that can be kept in loader.ini: a parameter that is there, even empty
+static bool given(httpd_req_t * r, const char * key, std::string & value) {
+  size_t n = httpd_req_get_url_query_len(r);
+  std::string q(n + 1, 0);
+  char one[4];
+  if (!n || httpd_req_get_url_query_str(r, &q[0], n + 1) != ESP_OK) return false;
+  esp_err_t e = httpd_query_key_value(q.c_str(), key, one, sizeof(one));
+  if (e != ESP_OK && e != ESP_ERR_HTTPD_RESULT_TRUNC) return false;
+  value = query(r, key);
+  return ftpTextOk(value);
+}
+
+esp_err_t web::settingsApi(httpd_req_t * r) {
+  if (!settings) return error(r, "500 Internal Server Error", "memory");
+  std::lock_guard<std::recursive_mutex> g(card);
+  cardCheck();
+  if (r->method == HTTP_POST) {
+    Config & c = *settings;
+    auto number = [&](const char * key, int & to, int low, int high) {
+      std::string v = query(r, key);
+      if (!v.empty()) to = std::max(low, std::min(high, atoi(v.c_str())));
+    };
+    auto flag = [&](const char * key, bool & to) {
+      std::string v = query(r, key);
+      if (!v.empty()) to = v == "1";
+    };
+    std::string lang = query(r, "language");
+    for (int l = 0; l < LANG_COUNT; ++l)
+      if (lang == LANG_CODE[l]) {
+        c.lang = (Lang)l;
+        language = (Lang)l;
+      }
+    int t = themeIndex(query(r, "theme"));
+    if (t >= 0) c.theme = t;
+    int m = menuIndex(query(r, "menu"));
+    if (m >= 0) c.menu = m;
+    number("autoboot", c.autoboot, 0, 30);
+    number("screensaver", c.screensaver, 0, 60);
+    number("scan_seconds", c.scanSeconds, 2, 10);
+    flag("verify", c.verify);
+    flag("video_sync", c.videoSync);
+    flag("joystick_sync", c.joystickSync);
+    flag("reset_button_off", c.resetButtonOff);
+    flag("easter_eggs", c.easterEggs);
+    flag("board_sync", c.boardSync);
+    flag("start_msg_off", c.startMsgOff);
+    if (!c.boardSync) c.startMsgOff = false;  // only with the board told (config.h)
+    std::string pin = query(r, "audio_in");
+    for (int p : AUDIO_PINS)
+      if (!pin.empty() && atoi(pin.c_str()) == p) c.audioIn = p;
+    flag("audio_on", c.audioOn);
+    flag("loader_offer", c.loaderOffer);
+    flag("update_check", c.updateCheck);
+    flag("db_update", c.dbUpdate);
+    if (videoIsCrt()) flag("csync", c.compositeSync);  // the other modes do not have it: what loader.ini has is kept
+    if (bigStacksInPsram()) flag("wifi_start", c.wifiStart);  // the other boards cannot
+    flag("bluetooth", c.bluetooth);
+    flag("bluetooth_share", c.bluetoothShare);
+    flag("log", c.log);
+    flag("prereleases", c.updatePrereleases);
+    flag("ftp", c.ftp);
+    // these two can be left empty: the parameter counts when it is there
+    std::string user, password;
+    if (given(r, "ftp_user", user)) c.ftpUser = user;
+    if (given(r, "ftp_password", password)) {
+      c.ftpPassword = password;
+      c.keepFtpPassword();
+    }
+    if (!c.save()) return error(r, "500 Internal Server Error", "write");
+    ftpConfigure(FtpSettings(c.ftp, c.ftpUser, c.ftpPassword));
+    logToCard(c.log);
+    LOG("web: settings saved");
+    std::lock_guard<std::mutex> a(activityLock);
+    ++activity.settings;
+  }
+  return json(r, settingsJson(*settings));
+}

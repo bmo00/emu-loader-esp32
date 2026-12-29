@@ -1,4 +1,4 @@
-// A new version of the loader received over WiFi (web.cpp, updates.cpp). The app cannot write over
+// A new version of the loader received over WiFi (webversions.cpp, updates.cpp). The app cannot write over
 // itself: the image, checked whole, is left as UPDATE_BIN with NETWORK_START, and after a restart
 // the menu installs it through the emulator slot and comes back to the WiFi mode (swap.h,
 // updateLoader).

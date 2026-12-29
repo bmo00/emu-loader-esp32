@@ -78,6 +78,7 @@ public:
   std::string pinned;  // version shown whatever the filter says (default= in loader.ini)
 
 private:
+  struct Options;  // the screen of options(), while it is open (uioptions.cpp)
   void noticeText(const char * text);
   void chooseRom(int slot);  // the explorer of the card
   bool yesNo();

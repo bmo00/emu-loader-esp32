@@ -593,7 +593,7 @@ static bool start(BoardInfo const & board, bool screen) {
   captureLock(cardLock, cardUnlock);  // screenshots share the card with the web server
   keyboard = keyboardFor(net->config.keyboard, net->config.lang);
   PS2.keyboard()->setLayout(KEYBOARDS[keyboard].layout);
-  static bool cleaned = false;  // once: a transfer that does not end takes its file away (web.cpp)
+  static bool cleaned = false;  // once: a transfer that does not end takes its file away (webfiles.cpp)
   if (!cleaned) {               // left by a transfer that a power cut interrupted
     for (auto const & e : emulators()) removePartial(e.key);
     removeNotedUploads();
