@@ -27,8 +27,8 @@ In English, as [Conventional Commits](https://www.conventionalcommits.org/): `ty
   The scope is optional: the part of the loader (`menu`, `web`, `wifi`, `slots`...).
 - The title says what the change does, in the imperative, in 100 characters at most and with no full stop. The
   reasons, if they are needed, go after a blank line.
-- One subject for each commit, with its tests, its docs in English and Spanish and, if users notice it, its line in
-  `CHANGELOG.md`. Every commit builds.
+- One subject for each commit, with its tests, its docs in English and Spanish. If users notice it, its line for
+  them goes in the part *Changelog* of its issue, and from there to `CHANGELOG.md`. Every commit builds.
 - No lines added by assistants: `Co-Authored-By`, session links or "Generated with".
 
 ## Before a push
