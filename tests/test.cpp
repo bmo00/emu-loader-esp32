@@ -3016,6 +3016,11 @@ static void testNvsEdit() {
                                 { "storage", "slog", "str", "true" },
                                 { "storage", "videomode", "u8", "0" } };
   std::vector<bool> pending;
+  std::vector<NvsSetting> few(s);
+  roomTest() = [](size_t, size_t) { return false; };
+  nvsEditsOverlay(few, edits, pending);  // no room for the new ones: what was there, with its marks
+  roomTest() = nullptr;
+  CHECK(few.size() == s.size() && pending.size() == s.size());
   nvsEditsOverlay(s, edits, pending);
   CHECK(s.size() == 4 && pending.size() == 4);
   CHECK(!pending[0] && pending[1] && s[1].type == "erase" && pending[2] && s[2].value == "1");

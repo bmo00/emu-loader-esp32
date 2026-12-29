@@ -175,7 +175,8 @@ void nvsEditsOverlay(std::vector<NvsSetting> & settings, std::vector<NvsEdit> co
         pending[i] = true;
       }
     } else if (!e.erase) {
-      settings.push_back({ e.space, e.key, e.type, e.value });
+      // the ones that do not fit are not shown; they are written all the same
+      if (!addWithRoom(settings, NvsSetting{ e.space, e.key, e.type, e.value }, ROOM_SERVERS, e.value.size())) return;
       pending.push_back(true);
     }
   }
