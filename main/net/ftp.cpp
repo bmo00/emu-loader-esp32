@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "catalog.h"
+#include "sendroom.h"
 #include "store.h"
 #include "text.h"
 #include "zipedit.h"
@@ -144,7 +145,7 @@ bool FtpSession::wait(int fd, bool write, int ms) {
 
 bool FtpSession::sendAll(int fd, const char * data, size_t n) {
   while (n > 0) {
-    ssize_t r = send(fd, data, n, MSG_NOSIGNAL);
+    ssize_t r = send(fd, data, roomToSend(fd, n), MSG_NOSIGNAL);
     if (r > 0) {
       data += r;
       n -= r;
