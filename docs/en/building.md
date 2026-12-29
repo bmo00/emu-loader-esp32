@@ -74,7 +74,7 @@ The format is set by tools, with their settings at the root of the repository, a
 
 | Code | Tool | Settings | Format | Check |
 |---|---|---|---|---|
-| C++ (`main/`, `tests/`) | clang-format 23 | `.clang-format` | `clang-format -i main/*.cpp main/*.h main/net/*.cpp main/net/*.h tests/test.cpp` | `--dry-run --Werror` |
+| C and C++ (all but `main/net/qrcodegen.*`, a copy) | clang-format 23 | `.clang-format` | `clang-format -i $(git ls-files '*.c' '*.cpp' '*.h' ':!main/net/qrcodegen.*')` | `--dry-run --Werror` |
 | Python (`tools/`, `tests/`) | ruff | `ruff.toml` | `ruff format tools tests` | `ruff check tools tests` |
 | Shell (`tools/*.sh`, `tests/run.sh`) | shfmt, shellcheck | options in `tools/check_format.sh` | `shfmt -i 2 -ci -bn -w tests/run.sh tools/*.sh` | `shellcheck tests/run.sh tools/*.sh` |
 | JavaScript, HTML and the workflows | prettier 3 | `.prettierrc.json` | `prettier --write web/*.html web/*.js web/install/*.html web/install/*.js tools/*.js main/net/page.html .github/workflows/*.yml` | `--check` |
