@@ -560,5 +560,133 @@ class BoardEdges(unittest.TestCase):
         self.assertIn("OTHER BYTES", output)
 
 
+class FakeModes(http.server.BaseHTTPRequestHandler):
+    """The part of the web API that board_test.py modes uses. broken: the mode whose downloads fail."""
+
+    INI = b"[loader]\r\nvideo=vga400_60\r\n; video=auto\r\nwifi_ssid=net\r\n"
+    ini = INI
+    mode = ""  # the one it started in
+    seen: list[str] = []  # noqa: RUF012 (each test starts its own)
+    broken = ""
+    away = 0  # requests not answered yet, while it restarts
+    searching = 0
+
+    log_message = FakeBoard.log_message
+    answer = FakeBoard.answer
+
+    def restarting(self) -> bool:
+        """While it restarts it does not answer."""
+        board = type(self)
+        if not board.away:
+            return False
+        board.away -= 1
+        self.close_connection = True
+        return True
+
+    def do_GET(self) -> None:
+        """What the modes read."""
+        board = type(self)
+        if self.restarting():
+            return
+        url = urllib.parse.urlsplit(self.path)
+        asked = dict(urllib.parse.parse_qsl(url.query))
+        if url.path == "/api/sd":
+            self.answer(board.ini)
+        elif url.path == "/api/settings":
+            self.answer({"crt": int(board.mode.startswith("crt"))})
+        elif url.path == "/api/stats":
+            self.answer({"ram": 50000, "ramLargest": 30000, "ramMin": 9000})
+        elif url.path == "/api/github/test":
+            bad = board.mode == board.broken
+            self.answer(
+                {"error": "download: cut"}
+                if bad
+                else {"sha256_ok": True, "saved_and_read_back": True, "kb_per_s": 90}
+            )
+        elif url.path == "/api/github/scan":
+            board.searching = 2 if "start" in asked else board.searching - 1
+            running = board.searching > 0
+            self.answer(
+                {"running": running, "partial": False, "offers": [] if running else [1, 2], "errors": []}
+            )
+        else:
+            self.answer({"version": "1.2.0", "board": "fake", "psram": 0, "loaded": "espectrum/x"})
+
+    def do_POST(self) -> None:
+        """loader.ini written, and the restart."""
+        board = type(self)
+        data = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if self.path.startswith("/api/sd?"):
+            board.ini = data
+        elif self.path.startswith("/api/boot?"):
+            board.mode = re.search(rb"(?m)^video=(\w+)", board.ini)[1].decode()
+            board.seen.append(board.mode)
+            board.away = 2
+        self.answer({})
+
+
+class BoardModes(unittest.TestCase):
+    """board_test.py modes, against a board made here."""
+
+    def run_modes(self, *options: str, broken: str = "") -> tuple[int, str, type[FakeModes]]:
+        """Runs it on a new board; returns its exit code, what it prints and the board."""
+        board = type("Board", (FakeModes,), {"seen": [], "broken": broken})
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), board)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        output = io.StringIO()
+        arguments = [
+            "board_test.py",
+            "modes",
+            "--host",
+            f"127.0.0.1:{server.server_port}",
+            "--poll",
+            "0.01",
+            *options,
+        ]
+        with (
+            mock.patch.object(sys, "argv", arguments),
+            mock.patch.object(board_test, "questions_left", return_value=(60, 0)),
+            contextlib.redirect_stdout(output),
+            self.assertRaises(SystemExit) as end,
+        ):
+            board_test.main()
+        server.shutdown()
+        server.server_close()
+        return end.exception.code, output.getvalue(), board
+
+    def test_names(self) -> None:
+        """The modes are the ones of the loader."""
+        source = (ROOT / "main" / "video.cpp").read_text(encoding="utf-8")
+        table = source[source.index("VIDEO_INFO[VIDEO_COUNT]") : source.index("VIDEO_SIGNAL[VIDEO_COUNT]")]
+        self.assertEqual(re.findall(r'\{ "(\w+)", "', table), list(board_test.VIDEO_MODES))
+
+    def test_every_mode(self) -> None:
+        """It starts the board in each one, and leaves loader.ini as it was."""
+        code, output, board = self.run_modes()
+        self.assertEqual(code, 0, output)
+        self.assertEqual(board.seen, [*board_test.VIDEO_MODES, "vga400_60"])
+        self.assertEqual(board.ini, FakeModes.INI)
+        self.assertIn("without PSRAM", output)
+        self.assertIn("| crt768 | ok | 90 | ok | 2 | 50,000 | 30,000 | 9,000 | ok |", output)
+
+    def test_failure(self) -> None:
+        """A mode that fails is told, the next one is tried and loader.ini is put back."""
+        code, output, board = self.run_modes("--only", "crt384,crt768", broken="crt384")
+        self.assertEqual(code, 1, output)
+        self.assertIn("| crt384 | download: cut | 0 | ok | 2 |", output)
+        self.assertIn("9,000 | **FAIL** |", output)
+        self.assertEqual(board.seen, ["crt384", "crt768", "vga400_60"])
+        self.assertEqual(board.ini, FakeModes.INI)
+
+    def test_settings(self) -> None:
+        """Only the line of the setting changes, with the ends of line it has."""
+        ini = b"; video=x\r\n video = auto\r\nvideo_sync=1\r\n"
+        self.assertEqual(
+            board_test.with_setting(ini, "video", "crt768"),
+            b"; video=x\r\n video =crt768\r\nvideo_sync=1\r\n",
+        )
+        self.assertEqual(board_test.with_setting(b"a=1\n", "video", "auto"), b"a=1\nvideo=auto\n")
+
+
 if __name__ == "__main__":
     unittest.main()
