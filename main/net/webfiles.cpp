@@ -193,6 +193,8 @@ static std::string hex(uint32_t v) {
   return t;
 }
 
+static constexpr size_t DRAINED = 256 * 1024;  // more than a piece of the page
+
 // Writes the body of the request to a file. ESP_OK when complete; otherwise the answer was sent or
 // the connection is to be closed, and the file is removed. Each piece is read back when it is written: with the
 // whole file at the end, the last request took seconds, and the server attends one at a time.
@@ -243,7 +245,7 @@ esp_err_t web::receive(httpd_req_t * r, std::string const & part, std::string co
   if (first == 0) LOG("web: receiving %s, %u bytes", name.c_str(), (unsigned)total);
   size_t left = r->content_len;
   int timeouts = 0, writeRetries = 0;
-  bool ok = true;
+  bool ok = true, full = false;
   working(doing, name, first, total);
   while (left > 0) {
     // whole pieces: what comes from the network at a time is not a whole number of sectors, and the card would
@@ -265,6 +267,8 @@ esp_err_t web::receive(httpd_req_t * r, std::string const & part, std::string co
     if (wrote != (ssize_t)n && (errno == ENOSPC || (wrote >= 0 && !errno))) {
       LOG("web: the card is full");  // it does answer: not mounted again, which would cut what goes over FTP
       ok = false;
+      full = true;
+      left -= n;
       break;
     }
     if (wrote != (ssize_t)n) {
@@ -318,6 +322,13 @@ esp_err_t web::receive(httpd_req_t * r, std::string const & part, std::string co
   remove(part.c_str());
   event(N_REJECTED, name);
   LOG("web: %s not received", name.c_str());
+  // the rest of a piece is taken, or the page would not read the answer: it said that the connection was lost
+  for (int got = 1; full && left > 0 && left <= DRAINED && got > 0; left -= std::max(got, 0))
+    got = httpd_req_recv(r, buffer, std::min<size_t>(left, CHUNK));
+  if (full && !left) {
+    error(r, "507 Insufficient Storage", "space");
+    return ESP_ERR_INVALID_STATE;
+  }
   if (left > 0) return ESP_FAIL;  // closes the connection
   error(r, "500 Internal Server Error", "write");
   return ESP_ERR_INVALID_STATE;  // answered
