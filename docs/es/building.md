@@ -22,7 +22,7 @@ ESP-IDF 4.4.8 con Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 y su BTstack como
   y TLS pequeños; formateo de newlib-nano, sin textos de log ni nombres de error de IDF y con
   aserciones silenciosas, para que la imagen sea pequeña.
 - `main/linker.lf` agrupa la memoria estática del código de WiFi y del host Bluetooth, que el menú
-  cede al heap (`main/netmem.cpp`).
+  cede al heap (`main/common/netmem.cpp`).
 
 ### Parches
 | Parche | Por qué |
@@ -31,7 +31,7 @@ ESP-IDF 4.4.8 con Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 y su BTstack como
 | `fabgl-keyboard-joystick.patch` | los códigos de los adaptadores DB9 (de DB9 a PS/2, como el ESPjoy) como teclas de joystick |
 | `fabgl-composite-sync.patch` | sincronismo compuesto en los modos CRT como lo da ESPectrum: H xor V en la patilla de HSync, activo a nivel bajo, y la de VSync fija a 1, ajuste `csync` |
 | `fabgl-drawing-out-of-iram.patch` | el código de dibujo del controlador de 64 colores fuera de la IRAM, que necesita el controlador Bluetooth |
-| `fabgl-without-float-modeline.patch` | el reloj de un modo de vídeo leído a mano: era el único número con decimales que se leía con `sscanf`, cuyo código el loader deja fuera (`main/smallc.c`, 17 KB) |
+| `fabgl-without-float-modeline.patch` | el reloj de un modo de vídeo leído a mano: era el único número con decimales que se leía con `sscanf`, cuyo código el loader deja fuera (`main/common/smallc.c`, 17 KB) |
 | `fabgl-without-unused-drawing.patch` | sin elipses, trazados, líneas gruesas, desplazamientos ni copias de un rectángulo, que el loader nunca dibuja (19 KB con la trigonometría de la biblioteca de C) |
 | `fabgl-identify-mouse.patch` | `PS2Device::probe` y `echo`: qué responde en un puerto PS/2 (nada, un teclado o un ratón) y si un teclado sigue ahí. El ratón queda con sus informes apagados, para que sus movimientos no se lean como teclas |
 | `fabgl-plug-detect.patch` | `PS2Device::plugged`: un aparato recién enchufado, visto por su autocomprobación entre los códigos de teclas, sin mandar una orden que un adaptador DB9 no sabría leer |
@@ -48,10 +48,10 @@ ESP-IDF 4.4.8 con Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 y su BTstack como
   compartidos con los emuladores) y las ejecuta, con la copia de miniz de ESP-IDF para el inflado y
   zips hechos por `tests/make_zips.py`. Usa `c++`, o `CXX="python -m ziglang c++"` tras
   `pip install -r tools/requirements-dev.txt`. `testTextWidths` comprueba que cada texto cabe en su sitio en todos los
-  idiomas y con todos los teclados (de `main/layout.h`).
+  idiomas y con todos los teclados (de `main/screen/layout.h`).
   Después va `tests/test_tools.py`: las herramientas de las que dependen los workflows (notas de la
-  release, plan de CI, tabla de tamaños) y que los ficheros generados (`main/firmware_db.inc`,
-  `main/loader_ini.inc`) están al día. Cada test muestra su tiempo y la memoria que ha tomado en el
+  release, plan de CI, tabla de tamaños) y que los ficheros generados (`main/card/firmware_db.inc`,
+  `main/card/loader_ini.inc`) están al día. Cada test muestra su tiempo y la memoria que ha tomado en el
   PC; `TEST_FLAGS` los compila con otras opciones, como los sanitizers.
 - Cada push y pull request ejecuta `.github/workflows/ci.yml`, cuyos jobs van a la vez y solo cuando
   el cambio los pide (`tools/ci_plan.py`: la documentación sola no compila nada):
@@ -96,8 +96,10 @@ Las reglas que no cubren las herramientas:
   su propia cabecera, después la biblioteca de C y C++, los frameworks (ESP-IDF, Arduino, FabGL,
   Bluetooth) y las cabeceras del proyecto (clang-format mantiene este orden). Los módulos marcados
   como *plain C++, tested on the PC* no usan ESP-IDF y forman parte de `tests/run.sh`. Un fichero nuevo se añade a
-  `main/sources.txt`, la única lista, con las pruebas que lo usan.
-- **Listas de lo que hay en la tarjeta o llega por la red**: `addWithRoom` (`main/room.h`) y no `push_back`. Sin PSRAM,
+  `main/sources.txt`, la única lista, con las pruebas que lo usan, y en la carpeta de lo que hace
+  ([Partes del programa](technical.md#partes-del-programa)). Lo que comparten los ficheros de un módulo dividido está en
+  su `*parts.h` (`swapparts.h`, `webparts.h`).
+- **Listas de lo que hay en la tarjeta o llega por la red**: `addWithRoom` (`main/common/room.h`) y no `push_back`. Sin PSRAM,
   una lista que crece más que la memoria reinicia la placa: por eso deja de crecer y se avisa de lo que queda fuera.
 - **Nombres**: tipos en `PascalCase`, funciones y variables en `camelCase`, constantes y valores de
   enumeraciones en `UPPER_CASE`, ficheros en minúsculas.
@@ -185,8 +187,8 @@ publicar el instalador web (`tools/pages_site.py`).
 | `tools/check_firmware.py <ficheros o carpetas>` | qué imágenes de emulador (`.bin`, `.upg`, o dentro de `.zip`) caben en la partición del emulador, y su versión y origen en la base de huellas |
 | `tools/video_modes.py <ficheros o carpetas>` | muestra la tabla de modos de vídeo, el tamaño y el SHA-256 de cada imagen (`.bin`, o dentro de `.zip`) |
 | `tools/make_db.py revision` | sube la revisión de `tools/firmware.db` tras editarla a mano (el CI lo pide) |
-| `tools/make_db.py add [--origin github\|patreon\|web\|private] <carpetas>` | añade imágenes a la base de huellas, y el `.upg` de cada `.bin` de ESPectrum desde la 1.2; `tools/make_db.py` regenera `main/firmware_db.inc` |
-| `tools/make_ini.py` | genera `main/loader_ini.inc` a partir de `tools/loader.ini.example`: el `loader.ini` que crea el loader es ese fichero, comprimido en el programa (los tests del PC comprueban que coinciden) |
+| `tools/make_db.py add [--origin github\|patreon\|web\|private] <carpetas>` | añade imágenes a la base de huellas, y el `.upg` de cada `.bin` de ESPectrum desde la 1.2; `tools/make_db.py` regenera `main/card/firmware_db.inc` |
+| `tools/make_ini.py` | genera `main/card/loader_ini.inc` a partir de `tools/loader.ini.example`: el `loader.ini` que crea el loader es ese fichero, comprimido en el programa (los tests del PC comprueban que coinciden) |
 | `tools/make_page.py <page.html> <page.html.gz>` | la página del modo WiFi tal como va en el programa: minificada y comprimida (la ejecuta la compilación). Usa dos partes opcionales, y avisa si falta alguna: los paquetes de `tools/minify_page.js` (4,7 KB menos; sin ellos solo se quitan las sangrías y los comentarios) y Zopfli (`pip install zopfli`, 2,5 KB menos) |
 | `tools/minify_page.js` | minifica esa página: HTML, CSS y script, con los textos de cada idioma juntos, que se comprimen mejor (la ejecuta `make_page.py`; `npm install --prefix tools`, Node 22.13 o posterior) |
 | `tools/nvs_dump.py <origen> [<otro>]` | los ajustes de una partición NVS (un `nvs.bin` que guarda el loader, o una copia completa de la flash), o solo lo que cambia entre dos |

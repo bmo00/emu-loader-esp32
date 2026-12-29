@@ -2,14 +2,14 @@
 """Keeps the firmware fingerprint database of the loader.
 
 Usage:
-  make_db.py                                writes main/firmware_db.inc from tools/firmware.db
+  make_db.py                                writes main/card/firmware_db.inc from tools/firmware.db
   make_db.py add [--origin ORIGIN] PATH...  adds images to tools/firmware.db
   make_db.py needs PATH...                  reads what the images of the list need, from their files
   make_db.py revision                       raises the revision of the list (after editing it by hand)
 
 tools/firmware.db is a text file: its first line says its format and revision ("# emu-loader-esp32
 firmware.db format 1 revision 2026121101"), then a line for each image. It is built into the loader
-(main/firmware_db.inc, with its revision) and published with the web installer, where the WiFi mode
+(main/card/firmware_db.inc, with its revision) and published with the web installer, where the WiFi mode
 gets it when its revision is newer (tools/pages_site.py, docs/en/technical.md). add and needs raise
 the revision when they change the list; CI checks that a list that changed has a newer one.
 
@@ -21,7 +21,7 @@ An app of an image already in the list takes its version, source and origin. Mar
 only after comparing it with the official download; then run make_db.py again and rebuild.
 
 needs: the images found (the same way as add, and the apps of the whole images) get the columns needs
-and layout of their line, read in them as the loader would (main/fingerprint.cpp, main/catalog.cpp).
+and layout of their line, read in them as the loader would (main/card/fingerprint.cpp, main/card/catalog.cpp).
 With them the loader knows what an image needs from its fingerprint, without opening it again; a
 line without them is read by the loader itself.
 
@@ -44,8 +44,8 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
 LIST = TOOLS / "firmware.db"
-INC = TOOLS.parent / "main" / "firmware_db.inc"
-FORMAT = 1  # DB_FORMAT of main/fingerprint.h: what a loader can read
+INC = TOOLS.parent / "main" / "card" / "firmware_db.inc"
+FORMAT = 1  # DB_FORMAT of main/card/fingerprint.h: what a loader can read
 HEADER = re.compile(r"^# emu-loader-esp32 firmware\.db format (\d+) revision (\d{10})$")
 # The extra emulators with known images: their folder (docs/en/extra-emulators.md) and the name of their files
 EXTRAS = {
@@ -104,7 +104,7 @@ PARTITION_MAGIC = b"\xaa\x50"
 APP_MAGIC = 0xE9
 EXTENSIONS = (".bin", ".upg", ".zip")
 # What an image needs or has, by the texts in it: the names of the list, the FEATURE_* of the loader
-# (main/catalog.h) and the texts of MARKS (main/fingerprint.cpp). Keep the three alike.
+# (main/card/catalog.h) and the texts of MARKS (main/card/fingerprint.cpp). Keep the three alike.
 NEEDS = (
     ("psram", 1, b"Failed to init external RAM!"),
     # ESP-IDF stops with this one too, where the image keeps variables in PSRAM
@@ -118,7 +118,7 @@ NEEDS = (
     ("rstbutton", 64, b"rst_button"),
     ("btscanboot", 128, b"btScanBoot"),
 )
-LAYOUTS = ("spiffs", "ok")  # values of COMPAT_SPIFFS, COMPAT_OK (main/catalog.h)
+LAYOUTS = ("spiffs", "ok")  # values of COMPAT_SPIFFS, COMPAT_OK (main/card/catalog.h)
 
 
 @dataclass(frozen=True)
@@ -265,7 +265,7 @@ def read_list() -> list[Entry]:
 
 
 def build() -> None:
-    """Writes main/firmware_db.inc, the table built into the loader."""
+    """Writes main/card/firmware_db.inc, the table built into the loader."""
     entries = read_list()
     _, revision = header(LIST.read_text(encoding="utf-8"))
     lines = [

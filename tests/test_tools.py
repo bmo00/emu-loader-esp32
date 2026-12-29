@@ -469,7 +469,7 @@ class Generated(unittest.TestCase):
             target.write_bytes(before)
 
     def test_fingerprints(self) -> None:
-        """main/firmware_db.inc comes from tools/firmware.db (tools/make_db.py)."""
+        """main/card/firmware_db.inc comes from tools/firmware.db (tools/make_db.py)."""
         self.unchanged(make_db.INC, make_db.build)
 
     def test_fingerprint_lines(self) -> None:
@@ -479,7 +479,7 @@ class Generated(unittest.TestCase):
         self.assertEqual(len({e.c_line().split("}")[0] for e in entries}), len(entries))
 
     def test_loader_ini(self) -> None:
-        """main/loader_ini.inc comes from tools/loader.ini.example (tools/make_ini.py)."""
+        """main/card/loader_ini.inc comes from tools/loader.ini.example (tools/make_ini.py)."""
         # its text, not its bytes: another zlib may compress it in another way
         size, text = make_ini.packed(make_ini.TARGET.read_text(encoding="utf-8"))
         self.assertEqual(text, make_ini.source(), "loader_ini.inc is not up to date: run tools/make_ini.py")
@@ -727,7 +727,7 @@ class BoardModes(unittest.TestCase):
 
     def test_names(self) -> None:
         """The modes are the ones of the loader."""
-        source = (ROOT / "main" / "video.cpp").read_text(encoding="utf-8")
+        source = (ROOT / "main" / "screen" / "video.cpp").read_text(encoding="utf-8")
         table = source[source.index("VIDEO_INFO[VIDEO_COUNT]") : source.index("VIDEO_SIGNAL[VIDEO_COUNT]")]
         self.assertEqual(re.findall(r'\{ "(\w+)", "', table), list(board_test.VIDEO_MODES))
 

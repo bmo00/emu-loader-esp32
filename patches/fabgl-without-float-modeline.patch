@@ -1,5 +1,5 @@
 The clock of a modeline and its numbers are read by hand: sscanf with %g was the only use of the floating
-point reader of the C library, which the loader now leaves out (main/smallc.c, 17 KB of flash). The clock
+point reader of the C library, which the loader now leaves out (main/common/smallc.c, 17 KB of flash). The clock
 is the same float as before: its digits divided by a power of ten, both exact.
 
 diff --git a/src/dispdrivers/vgabasecontroller.cpp b/src/dispdrivers/vgabasecontroller.cpp

@@ -6,7 +6,7 @@
 #include "catalog.h"
 #include "config.h"
 #include "layout.h"
-#include "net/net_i18n.h"
+#include "net_i18n.h"
 #include "screen.h"
 #include "swap.h"
 

@@ -55,8 +55,18 @@ al menú.
 
 ## Partes del programa
 
-Un solo programa contiene el menú y el modo WiFi. Su código está en `main/` (el menú y lo que necesita) y en
-`main/net/` (lo que solo usa el modo WiFi); las bibliotecas están en `components/` (`tools/get_components.sh`).
+Un solo programa contiene el menú y el modo WiFi. Su código está en `main/`; las bibliotecas están en `components/`
+(`tools/get_components.sh`).
+
+| Carpeta de `main/` | Qué tiene |
+|---|---|
+| `main.cpp` | el arranque y el bucle del menú |
+| `screen/` | lo que se dibuja: las pantallas del menú (`ui*.cpp`), temas, modos de vídeo, textos que se escriben |
+| `card/` | la tarjeta y lo que hay en ella: imágenes, versiones, huellas, `loader.ini`, logos, ROM personalizadas |
+| `flash/` | lo que va de la tarjeta a la flash y al revés: emuladores, su configuración, huecos, actualizaciones del loader |
+| `board/` | el hardware: placas, teclados, joysticks, Bluetooth, reinicios y fallos |
+| `common/` | lo que usan todas las demás: textos, idiomas, registro, memoria |
+| `net/` | lo que solo usa el modo WiFi: página web, servidor FTP, versiones de GitHub |
 
 ```mermaid
 flowchart TB
@@ -113,7 +123,7 @@ cada una, y el panel de diagnóstico del menú la muestra):
 | `port0`, `port1`, `ps2watch` | 3072 | los puertos PS/2 y los dispositivos que se conectan después |
 | `zxkeyb` | 2304 | el teclado de un ZX Spectrum, en el núcleo 1 |
 | `capture` | 4096 | una captura de pantalla a la tarjeta |
-| `flash` | 2560 | los accesos a la flash de las tareas con la pila en PSRAM (`main/bigstack.cpp`) |
+| `flash` | 2560 | los accesos a la flash de las tareas con la pila en PSRAM (`main/common/bigstack.cpp`) |
 
 ## Arranque y estados
 
@@ -196,10 +206,10 @@ flowchart TD
 
 El loader mantiene su marca mientras el menú o el modo WiFi están en marcha, así que un fallo ahí
 (un bloqueo, un watchdog) vuelve a arrancar el loader, que escribe en su log por qué arrancó y dónde
-fue el fallo (`main/fault.c`); la borra antes de arrancar un emulador.
+fue el fallo (`main/board/fault.c`); la borra antes de arrancar un emulador.
 
 Algo de la tarjeta que detenga el loader mientras arranca lo reiniciaría para siempre. Los arranques que no
-llegan al menú ni al modo WiFi se cuentan en la memoria RTC (`main/starts.h`): tras tres seguidos, se
+llegan al menú ni al modo WiFi se cuentan en la memoria RTC (`main/board/starts.h`): tras tres seguidos, se
 para con un mensaje y no lee de la tarjeta más que `update.bin`, que instala si está. La cuenta vuelve a
 cero tras tres segundos en el menú, en cualquier reinicio que haga el propio loader y al encender. Con ella se guardan el modo de
 vídeo y el idioma del último arranque que leyó `loader.ini`.
@@ -244,7 +254,7 @@ todos modos).
 
 ### Placas con 16 MB
 Los [huecos de la flash](menu.md#huecos-de-la-flash) son otra tabla de particiones, que escribe el propio loader
-cuando el usuario lo acepta (`main/expand.cpp`, `main/slots.cpp`). La tabla de 4 MB no cambia nunca, y el programa
+cuando el usuario lo acepta (`main/flash/expand.cpp`, `main/flash/slots.cpp`). La tabla de 4 MB no cambia nunca, y el programa
 es el mismo para ambas.
 
     dirección  partición        tamaño    contenido
@@ -269,9 +279,9 @@ flash: al escribir una, las que comparten flash con ella dejan de contar.
   tabla, que se leen de nuevo y se deshacen si falla la escritura. El bootloader nuevo también arranca la tabla
   anterior, por lo que solo un corte de alimentación durante una de esas dos escrituras requiere un cable USB. Para
   un chip de 8 MB hay una tabla preparada, que no se ofrece porque no se ha probado.
-- **Registro de arranque** (`main/bootrecord.h`): el hueco del loader, el de un loader nuevo en pruebas y el del
+- **Registro de arranque** (`main/flash/bootrecord.h`): el hueco del loader, el de un loader nuevo en pruebas y el del
   emulador, en dos copias que se escriben por turnos. El bootloader lo lee en lugar de `otadata`.
-- **Qué hueco** (`main/slotstate.cpp`): una versión nueva se graba en un hueco libre, o sobre el de una versión
+- **Qué hueco** (`main/flash/slotstate.cpp`): una versión nueva se graba en un hueco libre, o sobre el de una versión
   sustituida, y la anterior se conserva hasta que se necesita su sitio. Los demás emuladores ocupan el menor de sus
   huecos en el que caben. Siempre queda un hueco para el siguiente loader.
 - **Protección.** Los huecos son programas con un subtipo propio (0x40 + número) y no se llaman `esp0` ni `esp1`:
@@ -283,7 +293,7 @@ el modo WiFi, así que el WiFi, el servidor web y HTTPS arrancan con toda la mem
 cualquier reinicio, vuelve al menú. Solo funciona uno de los dos a la vez.
 
 **Con PSRAM y un chip de revisión 3** no hay reinicio (`networkPage`, `main/net/net_main.cpp`): las pilas de las tareas
-de red y Bluetooth van a la PSRAM (`main/bigstack.cpp`), lo que deja memoria interna para las dos radios. Los chips
+de red y Bluetooth van a la PSRAM (`main/common/bigstack.cpp`), lo que deja memoria interna para las dos radios. Los chips
 anteriores tienen un fallo en la caché de la PSRAM que lo hace inseguro. El resto de esta sección es para las demás placas.
 
 El reinicio es el único momento sin imagen. Justo antes, el que termina anota en la memoria RTC cómo está la pantalla
@@ -316,7 +326,7 @@ sequenceDiagram
 2. La imagen se lee una vez, de principio a fin (descomprimiéndola al mismo tiempo si está en un zip,
    con el código de inflado de miniz compilado en el loader: el de la ROM del ESP32 lee mal los datos
    de búferes en PSRAM en los chips de revisión 1), y solo se escriben los sectores de la flash que
-   cambian. La tarjeta se lee en bloques de 4 KB (`main/cardfile.h`): stdio la lee sector a sector.
+   cambian. La tarjeta se lee en bloques de 4 KB (`main/card/cardfile.h`): stdio la lee sector a sector.
    Antes de modificar la flash se busca la imagen en el fichero; en un zip eso obliga a descomprimirlo
    casi entero, así que, una vez grabada y comprobada, su posición se guarda en
    `settings/<versión>/zip.image` mientras el zip no cambie.
@@ -340,7 +350,7 @@ placas instaladas con un bootloader anterior, que una actualización del loader 
 El programa de ESPectrum tiene un hueco para cada [ROM personalizada](emulator-settings.md#roms-personalizadas): una
 marca de 8 letras (`ESPR_48K`, `ESPR_128`, `ESPR_TKX`) y, detrás, 16, 32 y 16 KB de 0xFF. Su posición cambia en
 cada versión, por lo que no se anota en ningún sitio. Cuando hay ROMs elegidas, el paso 2 lee la imagen a través
-de `RomPatch` (`main/customrom.cpp`), que busca las marcas según pasa la imagen, coloca cada ROM detrás de la suya
+de `RomPatch` (`main/card/customrom.cpp`), que busca las marcas según pasa la imagen, coloca cada ROM detrás de la suya
 (el resto del hueco sigue a 0xFF) y vuelve a calcular la suma de control y el SHA-256 del final. También comprueba
 el SHA-256 que traía la imagen: una imagen dañada sigue sin pasar la comprobación posterior. Si una marca está dos
 veces, la imagen se flashea sin las ROMs.
@@ -497,7 +507,7 @@ dispositivos (`loader`).
 ESPectrum 1.5 usa el mismo Bluepad32 (4.2.0) y BTstack (1.6.2), y MSPX 0.1 el mismo código con las
 mismas posiciones, así que sus registros son iguales (claves de enlace de 32 bytes, entradas LE de 60
 bytes), y la placa tiene una sola dirección Bluetooth, así que la clave de un dispositivo sirve en
-los dos lados. Eso es lo que usa el compartir (`main/btshare.cpp`), con cada imagen que tiene
+los dos lados. Eso es lo que usa el compartir (`main/board/btshare.cpp`), con cada imagen que tiene
 Bluetooth (tabla de arriba); una imagen aún sin leer se trata como antes de buscar los textos:
 ESPectrum los recibe, las demás no.
 
@@ -526,9 +536,9 @@ con el arreglo para los ESP32 anteriores a la revisión 3) y con el controlador 
 
 | Caso | Uso de la memoria |
 |---|---|
-| Placas con PSRAM | casi todas las reservas se hacen en ella (`smallToPsram()` en `main/netmem.cpp`, una vez en marcha la imagen, el teclado y la tarjeta); los controladores de la tarjeta y del Bluetooth y las sesiones de FTP siguen en la RAM interna, y las de WiFi y lwIP cuando pueden |
+| Placas con PSRAM | casi todas las reservas se hacen en ella (`smallToPsram()` en `main/common/netmem.cpp`, una vez en marcha la imagen, el teclado y la tarjeta); los controladores de la tarjeta y del Bluetooth y las sesiones de FTP siguen en la RAM interna, y las de WiFi y lwIP cuando pueden |
 | Donde el Bluetooth no arranca (apagado, modo WiFi) | los 56 KB reservados para su controlador y la memoria estática de sus bibliotecas, BTstack y Bluepad32, vuelven al heap |
-| El menú, que nunca arranca el WiFi | la memoria estática del código de WiFi (lwIP, el driver de WiFi, mDNS, WPA, el certificado ficticio de TLS, 15 KB) va al heap (`main/linker.lf`, `main/netmem.cpp`) |
+| El menú, que nunca arranca el WiFi | la memoria estática del código de WiFi (lwIP, el driver de WiFi, mDNS, WPA, el certificado ficticio de TLS, 15 KB) va al heap (`main/linker.lf`, `main/common/netmem.cpp`) |
 
 RAM estática libre en el menú: unos 38 KB con Bluetooth, 25 KB sin él (`tools/check_sizes.py` lo
 dice en cada compilación). El framebuffer de 64 colores ocupa 77 KB (320x240) en los modos VGA y
@@ -576,9 +586,9 @@ puede ocupar 1.710.000 bytes de los 1.900.544 de su partición.
 
 | Parte del loader | KB | Ficheros de `main/` |
 |---|---:|---|
-| Menú y pantallas | 79 | `ui`, `screen`, `menu`, `layout`, `info`, `textinput`, `themes`, `charset`, `logos`, `video`, `capture`, `stats` |
-| Arrancar un emulador: flash, configuración, huecos, ROM personalizadas, zip | 61 | `swap`, `flashsync`, `slots`, `slotstate`, `expand`, `store`, `customrom`, `binfile`, `nvsread`, `nvsedit`, miniz |
-| Servidor web y su API | 58 | `net/web`, `net/files`, `net/zipedit` |
+| Menú y pantallas | 79 | `ui*`, `screen`, `menu`, `layout`, `info`, `textinput`, `themes`, `charset`, `logos`, `video`, `capture`, `stats` |
+| Arrancar un emulador: flash, configuración, huecos, ROM personalizadas, zip | 61 | `swap*`, `flashsync`, `slots`, `slotstate`, `expand`, `store`, `customrom`, `binfile`, `nvsread`, `nvsedit`, miniz |
+| Servidor web y su API | 58 | `net/web*`, `net/files`, `net/zipedit` |
 | Textos en cinco idiomas | 55 | `i18n`, `net/net_i18n` |
 | Página del modo WiFi, comprimida | 44 | `net/page.html` |
 | Arranque, ajustes, tarjeta, registro, fallos | 43 | `main`, `config`, `sdcard`, `logger`, `board`, `fault`, `faultlog`, `netmem`, `bigstack`, `smallrt`, `smallc` |

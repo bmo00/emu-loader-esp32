@@ -1,4 +1,4 @@
-// Strings of the WiFi mode (UTF-8), in the order of Lang (main/i18n.h).
+// Strings of the WiFi mode (UTF-8), in the order of Lang (main/common/i18n.h).
 #pragma once
 #include "i18n.h"
 

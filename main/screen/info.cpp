@@ -13,11 +13,11 @@
 #include "bt.h"
 #include "input.h"
 #include "layout.h"
-#include "net/network.h"
-#include "net/wifi.h"
+#include "network.h"
 #include "sdcard.h"
 #include "stats.h"
 #include "ui.h"
+#include "wifi.h"
 
 static std::string filled(const char * text, ...) {
   char t[48];

@@ -63,7 +63,7 @@ def memory(map_file: Path) -> tuple[int, int]:
 def given_back(map_file: Path) -> tuple[int, int]:
     """Returns the static RAM the menu gives to the heap: the WiFi code, and the Bluetooth libraries.
 
-    The WiFi code is grouped by main/linker.lf (main/netmem.cpp); the libraries of the Bluetooth
+    The WiFi code is grouped by main/linker.lf (main/common/netmem.cpp); the libraries of the Bluetooth
     controller and host are given back where Bluetooth does not start.
     """
     text = map_file.read_text()

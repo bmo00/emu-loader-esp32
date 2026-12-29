@@ -24,6 +24,9 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/sd"
 python3 tests/make_zips.py "$work/zips"
 
+includes=(-Imain)
+for folder in board card common flash net screen; do includes+=("-Imain/$folder"); done
+
 # The files of main/ that a test uses (main/sources.txt)
 sources() { sed -n "/^#/d; s/^\\([^ ]*\\) .*\\<$1\\>.*/main\\/\\1/p" main/sources.txt; }
 
@@ -41,7 +44,7 @@ compile() {
   # shellcheck disable=SC2016  # the $ are of the shell that xargs starts
   printf '%s\n' "$@" | OUT=$out CXX=$CXX xargs -P "$(nproc)" -I{} bash -c \
     'file=$1; shift; name=${file//\//_}; exec $CXX -std=gnu++11 -Wall -Werror "$@" -c "$file" -o "$OUT/$name.o"' \
-    compile {} "${options[@]}" -Imain -Imain/net -I"$miniz/include"
+    compile {} "${options[@]}" "${includes[@]}" -I"$miniz/include"
 }
 
 # shellcheck disable=SC2086  # the compiler and its options are lists of words

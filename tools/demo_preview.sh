@@ -8,7 +8,7 @@ if [ -z "${CXX:-}" ]; then
 fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-$CXX -std=gnu++11 -O2 -Imain -Icomponents/fabgl/src tests/demo_preview.cpp main/demo.cpp -o "$work/demo"
+$CXX -std=gnu++11 -O2 -Imain/common -Imain/screen -Icomponents/fabgl/src tests/demo_preview.cpp main/screen/demo.cpp -o "$work/demo"
 times=(2000 6500 12500 16000 26000 28500) # milliseconds of the frames shown
 "$work/demo" "$work/frames.rgb" "${1:-1}" "${times[@]}"
 node tools/demo_preview.js "$work/frames.rgb" "${times[@]}"

@@ -1,4 +1,4 @@
-// What the bootloader starts on a board with slots (main/slots.h): read by the bootloader (C) and
+// What the bootloader starts on a board with slots (main/flash/slots.h): read by the bootloader (C) and
 // written by the loader. Two copies, in the last two sectors of ldrstate, written in turns: the one
 // with a good checksum and the highest number counts, so a power cut leaves the one before.
 #pragma once
