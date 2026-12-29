@@ -1,0 +1,69 @@
+# The source files of the loader, one a line, in order: the build of the firmware (CMakeLists.txt) and the PC
+# tests (tests/run.sh) take them from here. After the name, the tests that use the file: "pc" for tests/test.cpp and
+# "ftp" for tests/ftp_server.cpp. A file with neither needs the ESP32.
+bigstack.cpp
+binfile.cpp pc ftp
+board.cpp
+bt.cpp
+btshare.cpp pc
+capture.cpp
+catalog.cpp pc
+charset.cpp pc ftp
+config.cpp pc
+customrom.cpp pc
+demo.cpp
+emulators.cpp pc ftp
+expand.cpp
+fault.c
+faultlog.cpp pc
+fingerprint.cpp pc
+flashsync.cpp pc
+hid.cpp pc
+i18n.cpp pc
+info.cpp
+input.cpp
+layout.cpp pc
+logger.cpp
+logos.cpp pc
+main.cpp
+menu.cpp pc
+netmem.cpp
+nvsedit.cpp pc
+nvsread.cpp pc
+pad.cpp pc
+screen.cpp
+sdcard.cpp
+secret.cpp
+sha256.cpp pc ftp
+slots.cpp pc
+slotstate.cpp pc
+smallc.c
+smallrt.cpp
+stats.cpp
+store.cpp pc ftp
+swap.cpp
+text.cpp pc ftp
+textinput.cpp
+themes.cpp pc
+ui.cpp
+vddsdio.cpp
+versions.cpp pc
+video.cpp pc
+zxkeyboard.cpp
+net/files.cpp pc ftp
+net/ftp.cpp ftp
+net/ftpserver.cpp
+net/github.cpp
+net/manifest.cpp pc
+net/net_i18n.cpp pc
+net/net_main.cpp
+net/netui.cpp
+net/offers.cpp pc
+net/osk.cpp pc
+net/qrcodegen.c
+net/releases.cpp pc
+net/update.cpp
+net/updates.cpp
+net/web.cpp
+net/wifi.cpp
+net/zipedit.cpp pc ftp

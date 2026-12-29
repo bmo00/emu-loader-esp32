@@ -95,7 +95,10 @@ Las reglas que no cubren las herramientas:
   documenta cada función pública: qué hace, sus argumentos y su resultado. El `.cpp` incluye primero
   su propia cabecera, después la biblioteca de C y C++, los frameworks (ESP-IDF, Arduino, FabGL,
   Bluetooth) y las cabeceras del proyecto (clang-format mantiene este orden). Los módulos marcados
-  como *plain C++, tested on the PC* no usan ESP-IDF y forman parte de `tests/run.sh`.
+  como *plain C++, tested on the PC* no usan ESP-IDF y forman parte de `tests/run.sh`. Un fichero nuevo se añade a
+  `main/sources.txt`, la única lista, con las pruebas que lo usan.
+- **Listas de lo que hay en la tarjeta o llega por la red**: `addWithRoom` (`main/room.h`) y no `push_back`. Sin PSRAM,
+  una lista que crece más que la memoria reinicia la placa: por eso deja de crecer y se avisa de lo que queda fuera.
 - **Nombres**: tipos en `PascalCase`, funciones y variables en `camelCase`, constantes y valores de
   enumeraciones en `UPPER_CASE`, ficheros en minúsculas.
 - **Constantes**: `constexpr` con tipo. `#define` solo para rutas que se forman uniendo textos

@@ -14,23 +14,61 @@ fi
 idf=${IDF_PATH:-.tools/esp-idf}
 miniz=${MINIZ_DIR:-$idf/components/esptool_py/esptool/flasher_stub}
 flags=${TEST_FLAGS:-}
+wraps= # only when linking: ziglang links each object too, and malloc would call itself
 if [ -z "$flags" ]; then
-  flags="-DTEST_MEMORY -Wl,--wrap=malloc -Wl,--wrap=calloc -Wl,--wrap=realloc -Wl,--wrap=free"
+  flags=-DTEST_MEMORY
+  wraps="-Wl,--wrap=malloc -Wl,--wrap=calloc -Wl,--wrap=realloc -Wl,--wrap=free"
 fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/sd"
 python3 tests/make_zips.py "$work/zips"
-# shellcheck disable=SC2086
-$CXX -x c -w -c "$miniz/miniz.c" -I"$miniz/include" -o "$work/miniz.o"
+
+# The files of main/ that a test uses (main/sources.txt)
+sources() { sed -n "/^#/d; s/^\\([^ ]*\\) .*\\<$1\\>.*/main\\/\\1/p" main/sources.txt; }
+
+# Compiles the files of a test, as many at once as there are processors: compile <folder of the objects> <options> --
+# <files>. Its objects are <folder>/*.o
+compile() {
+  local out=$1 options=()
+  shift
+  while [ "$1" != -- ]; do
+    options+=("$1")
+    shift
+  done
+  shift
+  mkdir -p "$out"
+  # shellcheck disable=SC2016  # the $ are of the shell that xargs starts
+  printf '%s\n' "$@" | OUT=$out CXX=$CXX xargs -P "$(nproc)" -I{} bash -c \
+    'file=$1; shift; name=${file//\//_}; exec $CXX -std=gnu++11 -Wall -Werror "$@" -c "$file" -o "$OUT/$name.o"' \
+    compile {} "${options[@]}" -Imain -Imain/net -I"$miniz/include"
+}
+
 # shellcheck disable=SC2086  # the compiler and its options are lists of words
-$CXX -std=gnu++11 -Wall -Werror $flags -Imain -Imain/net -I"$miniz/include" -DSD_ROOT="\"$work/sd\"" -DZIPS="\"$work/zips\"" -DNVS_SAMPLE="\"tests/data/nvs-sample.bin\"" \
-  tests/test.cpp main/catalog.cpp main/emulators.cpp main/logos.cpp main/text.cpp main/charset.cpp main/nvsread.cpp main/nvsedit.cpp main/versions.cpp main/config.cpp main/store.cpp main/menu.cpp main/flashsync.cpp main/slots.cpp main/slotstate.cpp main/customrom.cpp \
-  main/video.cpp main/pad.cpp main/hid.cpp main/btshare.cpp main/layout.cpp main/fingerprint.cpp main/sha256.cpp main/binfile.cpp main/net/files.cpp main/net/zipedit.cpp main/net/releases.cpp main/net/offers.cpp main/net/manifest.cpp main/net/osk.cpp main/faultlog.cpp main/themes.cpp main/i18n.cpp main/net/net_i18n.cpp "$work/miniz.o" -o "$work/test"
-"$work/test"
-# The FTP server of the WiFi mode with a real client
+$CXX -x c -w -c "$miniz/miniz.c" -I"$miniz/include" -o "$work/miniz.o"
+# shellcheck disable=SC2046,SC2086
+compile "$work/pc" $flags -DSD_ROOT="\"$work/sd\"" -DZIPS="\"$work/zips\"" \
+  -DNVS_SAMPLE='"tests/data/nvs-sample.bin"' -- tests/test.cpp $(sources pc)
 # shellcheck disable=SC2086
-$CXX -std=gnu++11 -pthread -Wall -Werror ${TEST_FLAGS:-} -Imain -Imain/net -I"$miniz/include" -DSD_ROOT="\"$work/ftp\"" tests/ftp_server.cpp \
-  main/net/ftp.cpp main/net/files.cpp main/net/zipedit.cpp main/emulators.cpp main/text.cpp main/charset.cpp main/binfile.cpp main/sha256.cpp main/store.cpp "$work/miniz.o" -o "$work/ftp_server"
-python3 tests/test_ftp.py "$work/ftp_server" "$work/ftp"
-python3 -m unittest -q tests/test_tools.py
+$CXX $flags $wraps "$work"/pc/*.o "$work/miniz.o" -o "$work/test"
+# The FTP server of the WiFi mode, for a real client
+# shellcheck disable=SC2046,SC2086
+compile "$work/ftp_objects" -pthread ${TEST_FLAGS:-} -DSD_ROOT="\"$work/ftp\"" -- tests/ftp_server.cpp $(sources ftp)
+# shellcheck disable=SC2086
+$CXX -pthread ${TEST_FLAGS:-} "$work"/ftp_objects/*.o "$work/miniz.o" -o "$work/ftp_server"
+
+# The three at once; what each one says, in order
+"$work/test" >"$work/pc.log" 2>&1 &
+pc=$!
+python3 tests/test_ftp.py "$work/ftp_server" "$work/ftp" >"$work/ftp.log" 2>&1 &
+ftp=$!
+python3 -m unittest -q tests/test_tools.py >"$work/tools.log" 2>&1 &
+tools=$!
+status=0
+wait "$pc" || status=1
+cat "$work/pc.log"
+wait "$ftp" || status=1
+cat "$work/ftp.log"
+wait "$tools" || status=1
+cat "$work/tools.log"
+exit "$status"

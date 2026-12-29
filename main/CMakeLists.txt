@@ -4,8 +4,15 @@
 # the ROM one.
 set(miniz_dir ${IDF_PATH}/components/esptool_py/esptool/flasher_stub)
 
-idf_component_register(SRCS "${miniz_dir}/miniz.c" "main.cpp" "i18n.cpp" "catalog.cpp" "emulators.cpp" "text.cpp" "charset.cpp" "nvsread.cpp" "logos.cpp" "versions.cpp" "config.cpp" "secret.cpp" "logger.cpp" "menu.cpp" "store.cpp" "flashsync.cpp" "slots.cpp" "slotstate.cpp" "expand.cpp" "customrom.cpp" "video.cpp" "fingerprint.cpp" "sha256.cpp" "demo.cpp" "sdcard.cpp" "board.cpp" "zxkeyboard.cpp" "input.cpp" "capture.cpp" "layout.cpp" "pad.cpp" "hid.cpp" "bt.cpp" "btshare.cpp" "netmem.cpp" "bigstack.cpp" "binfile.cpp" "swap.cpp" "screen.cpp" "textinput.cpp" "ui.cpp" "info.cpp" "vddsdio.cpp" "nvsedit.cpp" "stats.cpp" "fault.c" "faultlog.cpp" "themes.cpp" "smallrt.cpp" "smallc.c"
-                       "net/net_main.cpp" "net/net_i18n.cpp" "net/netui.cpp" "net/wifi.cpp" "net/web.cpp" "net/files.cpp" "net/ftp.cpp" "net/ftpserver.cpp" "net/update.cpp" "net/zipedit.cpp" "net/releases.cpp" "net/github.cpp" "net/offers.cpp" "net/manifest.cpp" "net/updates.cpp" "net/osk.cpp" "net/qrcodegen.c" INCLUDE_DIRS "." "net" "${miniz_dir}/include"
+# The files of the loader: sources.txt, which the PC tests read too
+file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/sources.txt" sources REGEX "^[^#]")
+list(TRANSFORM sources REPLACE " .*" "")
+if(NOT CMAKE_BUILD_EARLY_EXPANSION)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/sources.txt")
+endif()
+
+idf_component_register(SRCS "${miniz_dir}/miniz.c" ${sources}
+                       INCLUDE_DIRS "." "net" "${miniz_dir}/include"
                        LDFRAGMENTS "linker.lf"
                        REQUIRES ulp esp_wifi esp_netif esp_http_server esp_http_client esp-tls mbedtls mdns driver nvs_flash sdmmc fatfs arduino fabgl app_update bootloader_support spi_flash fatfs bt btstack bluepad32)
 
