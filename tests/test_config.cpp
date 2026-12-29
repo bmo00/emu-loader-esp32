@@ -525,6 +525,24 @@ void testConfig() {
   text = read(SD_ROOT "/loader.ini");
   CHECK(text.find("filter=rc") != std::string::npos);
   CHECK(text.find("default = cpcesp/CPCESP 0.84.1 alpha ; fixed") != std::string::npos);
+
+  // the number keys: read, and written only those that have something or had their line
+  CHECK(text.find("key_") == std::string::npos);
+  write(SD_ROOT "/loader.ini", "key_1 = espectrum/1.5 ; mine\nkey_9=cpcesp\nkey_3=\nkey_0=mspx\nkey_12=mspx\n");
+  Config k;
+  k.load();
+  CHECK(k.numberBoot[0] == "espectrum/1.5" && k.numberBoot[8] == "cpcesp");
+  for (int i = 1; i < 8; ++i) CHECK(k.numberBoot[i].empty());
+  k.numberBoot[8].clear();
+  k.numberBoot[4] = "mspx/MSPX 0.28";
+  CHECK(k.save());
+  text = read(SD_ROOT "/loader.ini");
+  CHECK(text.find("key_1=espectrum/1.5\n") != std::string::npos);
+  CHECK(text.find("key_9=\n") != std::string::npos && text.find("key_5=mspx/MSPX 0.28\n") != std::string::npos);
+  CHECK(text.find("key_2") == std::string::npos && text.find("key_12=mspx\n") != std::string::npos);
+  Config back;
+  back.load();
+  CHECK(back.numberBoot[4] == "mspx/MSPX 0.28" && back.numberBoot[8].empty());
 }
 
 // What a person writes in loader.ini by hand

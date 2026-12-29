@@ -76,13 +76,15 @@ static int fitHere(Version const & v) {
 }
 
 // What the menu knows of an image: its version (from the fingerprint database when it is there),
-// kind, fingerprint, where it is published, the version an update file updates, loaded, PSRAM
+// kind, fingerprint, where it is published, the version an update file updates, loaded, PSRAM; id: as the number
+// keys take it (key_1... of loader.ini)
 static std::string described(Version const * v, std::string const & loaded, std::vector<std::string> const & flashed) {
   if (!v) return "";
   std::string shown = v->shown();
   bool psram = v->features > 0 && (v->features & FEATURE_NEEDS_PSRAM) && psramKB == 0;
-  return ",\"v\":" + jsonString(shown) + ",\"stage\":" + decimal(v->stage) + ",\"check\":" + decimal(v->check) +
-         ",\"origin\":" + decimal(v->origin) + (v->date ? ",\"date\":" + decimal(v->date) : std::string()) +
+  return ",\"id\":" + jsonString(v->id) + ",\"v\":" + jsonString(shown) + ",\"stage\":" + decimal(v->stage) +
+         ",\"check\":" + decimal(v->check) + ",\"origin\":" + decimal(v->origin) +
+         (v->date ? ",\"date\":" + decimal(v->date) : std::string()) +
          (v->app() ? std::string(",\"upg\":true") : std::string()) +
          (v->id == loaded                                                     ? ",\"loaded\":true"
           : std::find(flashed.begin(), flashed.end(), v->id) != flashed.end() ? ",\"flashed\":true"

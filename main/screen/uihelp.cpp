@@ -97,6 +97,7 @@ void Ui::help() {
                 { "ENTER", "ENTER", S_H_BOOT },
                 { "1-9", "1-9", S_H_NUMBER },
                 { "1-4+Q/W/E", "1-4+Q/W/E", S_H_BOOT_KEYS },
+                { "N", "N", S_H_NUMBERS },
                 { "O", "O", S_H_OPTIONS },
                 { "W", "W", S_H_WIFI },
                 { "V", "V", S_H_VIDEO },
@@ -113,7 +114,7 @@ void Ui::help() {
     int i = 0;
     for (auto const & r : ROW) {
       if (r.what == S_H_SLOTS && !hasSlots() && !canExpand()) continue;  // a board of 4 MB
-      int y = TOP - 1 + i * 9;
+      int y = TOP - 3 + i * 9;
       if (membrane)
         text(RX, y, r.zx, r.zx[0] == '-' ? GREY : CYAN, true);
       else if (i < 2) {

@@ -775,6 +775,7 @@ function help(s, section = 0, list = false, brand = 'bt') {
       ['ENTER', 'S_H_BOOT'],
       ['1-9', 'S_H_NUMBER'],
       ['1-4+Q/W/E', 'S_H_BOOT_KEYS'],
+      ['N', 'S_H_NUMBERS'],
       ['O', 'S_H_OPTIONS'],
       ['W', 'S_H_WIFI'],
       ['V', 'S_H_VIDEO'],
@@ -790,7 +791,7 @@ function help(s, section = 0, list = false, brand = 'bt') {
       ['Ctrl+Alt+Del', 'S_H_RESTART'],
     ];
     keys.forEach(([k, what], i) => {
-      const y = TOP - 1 + i * 9;
+      const y = TOP - 3 + i * 9;
       if (i < 2) ARROWS(RX, y, i === 0 ? 0 : 2, i === 0 ? 1 : 3);
       else s.text(RX, y, k, CYAN, true);
       const label = list && i < 4 ? ['S_HL_COLUMN', 'S_HL_MOVE', 'S_HL_PAGE', 'S_HL_ENDS'][i] : what;
@@ -960,6 +961,7 @@ const OPTIONS = [
   [0, 'lang', 'S_OPT_LANGUAGE', null, 'S_HELP_LANGUAGE'],
   [0, 'value', 'S_OPT_AUTOBOOT', s => '3 s', 'S_HELP_AUTOBOOT'],
   [0, 'check', 'S_SHORT_LOG', false, 'S_HELP_LOG'],
+  [0, 'link', 'S_H_NUMBERS', null, 'S_HELP_NUMBERS'],
   [0, 'link', 'S_OPT_HELP_LINK', null, 'S_HELP_HELP_LINK'],
   [1, 'value', 'S_OPT_THEME', s => s.tr('S_THEME_GRAFITO'), 'S_HELP_THEME'],
   [1, 'value', 'S_OPT_MENU', s => s.tr('S_MENU_LIST'), 'S_HELP_MENU'],
@@ -1382,6 +1384,92 @@ function slots(s, sel, actions, at = -1) {
     s.text(50, 92 + i * 20, say(a), i === at ? SELTEXT : WHITE, true);
   });
 }
+
+// Ui::numberKeys. rows: [emulator, version, stage], stage -1 for one that is not on the card; the name of an
+// emulator alone, or nothing, for a key without anything
+function numberKeys(s, rows, sel) {
+  s.fill(0, 0, 320, 240, BLACK);
+  header(s, s.tr('S_H_NUMBERS'), WHITE);
+  s.centered(160, 27, s.tr('S_NUM_WHAT'), GREY, true);
+  rows.forEach((r, i) => {
+    const y = 46 + i * 18,
+      on = i === sel,
+      set = Array.isArray(r);
+    if (on) s.box(8, y - 5, 304, 18, DARK, SELLINE);
+    s.box(14, y - 3, 15, 14, PANEL, !set ? DIM : on ? SELLINE : CYAN);
+    s.text(19, y - 1, String(i + 1), set ? WHITE : GREY, true);
+    if (!set) {
+      const what = r ? s.tr('S_NUM_AUTO').replace('%s', r) : s.tr('S_NUM_NONE');
+      return s.text(40, y, what, on ? SELTEXT : r ? GREY : DIM, true);
+    }
+    const [title, version, stage] = r,
+      gone = stage < 0,
+      kind = s.tr(
+        gone
+          ? 'S_NUM_MISSING'
+          : ['S_STAGE_ALPHA', 'S_STAGE_BETA', 'S_STAGE_PRERELEASE', 'S_STAGE_RC', 'S_STAGE_RELEASE'][stage],
+      ),
+      right = 306 - kind.length * 6;
+    s.text(40, y, title, on ? SELTEXT : gone ? RED : CYAN, true);
+    s.text(112, y, version, on ? SELTEXT : gone ? RED : WHITE, true);
+    s.text(right, y, kind, gone ? RED : on ? SELTEXT : stage === 4 ? LGREEN : PURE_AMBER, true);
+  });
+  s.fill(0, 214, 320, 26, BAR);
+  s.fill(0, 214, 320, 1, BARLINE);
+  s.centered(160, 222, s.tr(Array.isArray(rows[sel]) ? 'S_ROM_HELP' : 'S_BT_HELP'), GREY, true);
+}
+
+// Ui::chooseNumber: the emulators with how many versions, and those of the first one, [version, stage, date]
+function chooseNumber(s, n, emulators, list, sel) {
+  s.fill(0, 0, 320, 240, BLACK);
+  header(s, s.tr('S_NUM_KEY').replace('%d', n), WHITE);
+  s.text(12, 30, s.tr('S_H_EMULATOR'), CYAN, true);
+  s.fill(105, 28, 1, 182, DIM);
+  s.text(116, 30, s.tr('S_COL_VERSION'), CYAN, true);
+  s.text(202, 30, s.tr('S_COL_TYPE'), CYAN, true);
+  s.text(252, 30, s.tr('S_COL_DATE'), CYAN, true);
+  s.fill(110, 42, 204, 1, DIM);
+  emulators.forEach(([title, count], i) => {
+    const y = 50 + i * 16;
+    if (!i) s.box(6, y - 3, 92, 15, BLACK, DIM);
+    s.text(12, y, title, i ? GREY : WHITE, true);
+    s.text(94 - String(count).length * 6, y, String(count), i ? GREY : CYAN, true);
+  });
+  [null, ...list].forEach((v, i) => {
+    const y = 50 + i * 16,
+      on = i === sel;
+    if (on) s.box(110, y - 3, 196, 15, DARK, SELLINE);
+    if (!v) return s.text(116, y, s.tr('S_ROM_NONE'), on ? SELTEXT : GREY, true);
+    s.text(116, y, v[0], on ? SELTEXT : GREY, true);
+    s.text(202, y, v[1], on ? SELTEXT : v[1] === 'Release' ? LGREEN : PURE_AMBER, true);
+    s.text(252, y, v[2], on ? SELTEXT : GREY, true);
+  });
+  s.fill(0, 214, 320, 26, BAR);
+  s.fill(0, 214, 320, 1, BARLINE);
+  s.centered(160, 222, s.tr('S_NUM_HELP'), GREY, true);
+}
+const NUMBER_ROWS = [
+  ['ESPectrum', '1.5', 4],
+  ['ESPectrum', '1.4.12', 4],
+  'MSPX',
+  ['CPCESP', '1.0', 4],
+  ['ESPectrum', '1.4.pr6', -1],
+  ...Array(4).fill(null),
+];
+const NUMBER_EMULATORS = [
+  ['ESPectrum', 6],
+  ['CPCESP', 9],
+  ['MSPX', 3],
+  ['CoCo', 3],
+];
+const NUMBER_VERSIONS = [
+  ['1.5', 'Release', '20/12/26'],
+  ['1.5.rc6', 'RC', '24/11/26'],
+  ['1.4.15', 'Release', '01/03/26'],
+  ['1.4.12', 'Release', '02/10/25'],
+  ['1.4.11', 'Release', '11/08/25'],
+  ['1.4.10', 'Release', '20/06/25'],
+];
 
 // Its explorer of the card, as Ui::chooseRom. list: [name, size], the size empty for a folder and `bad`
 // for a ROM that does not fit
@@ -1987,19 +2075,21 @@ const shots = [
       foot(s, { board: 'ESPectrum (PSRAM)', video: 'CRT 384x288 50Hz', bt: 2 });
     },
   ],
-  ['19-options-bluetooth-it', 'it', s => options(s, 21)],
+  ['19-options-bluetooth-it', 'it', s => options(s, 22)],
   ...['en', 'es', 'pt', 'it', 'fr'].flatMap(l => [
     [`22-roms-${l}`, l, s => customRoms(s, ROMS_CHOSEN, 0)],
     [`23-roms-explorer-${l}`, l, s => chooseRom(s, ROM_PICK)],
-    [`24-options-roms-${l}`, l, s => options(s, 20)],
-    [`32-options-integrations-${l}`, l, s => options(s, 13, { inside: false })],
-    [`33-options-share-${l}`, l, s => options(s, 22)],
-    [`35-options-audio-${l}`, l, s => options(s, 14)],
-    [`35-options-audio-on-${l}`, l, s => options(s, 15)],
-    [`33-options-bluetooth-${l}`, l, s => options(s, 23)],
-    [`33-options-bt-on-${l}`, l, s => options(s, 21)],
-    [`35-options-board-${l}`, l, s => options(s, 17)],
-    [`34-options-verify-${l}`, l, s => options(s, 32)],
+    [`24-options-roms-${l}`, l, s => options(s, 21)],
+    [`32-options-integrations-${l}`, l, s => options(s, 14, { inside: false })],
+    [`33-options-share-${l}`, l, s => options(s, 23)],
+    [`35-options-audio-${l}`, l, s => options(s, 15)],
+    [`35-options-audio-on-${l}`, l, s => options(s, 16)],
+    [`33-options-bluetooth-${l}`, l, s => options(s, 24)],
+    [`33-options-bt-on-${l}`, l, s => options(s, 22)],
+    [`35-options-board-${l}`, l, s => options(s, 18)],
+    [`34-options-verify-${l}`, l, s => options(s, 33)],
+    [`37-numbers-${l}`, l, s => numberKeys(s, NUMBER_ROWS, 1)],
+    [`38-number-${l}`, l, s => chooseNumber(s, 2, NUMBER_EMULATORS, NUMBER_VERSIONS, 4)],
     [`25-help-keys-${l}`, l, s => help(s)],
     [`26-slots-${l}`, l, s => slots(s, 5, ['S_SLOT_PUT'])],
     [`28-slots-replace-${l}`, l, askReplace],
@@ -2186,6 +2276,7 @@ const shots = [
       }),
   ],
   ['readme-help', 'en', s => help(s, 1)],
+  ['readme-numbers', 'en', s => numberKeys(s, NUMBER_ROWS, 1)],
   ['readme-custom-roms', 'en', s => customRoms(s, ROMS_CHOSEN, 0)],
   ['readme-custom-roms-explorer', 'en', s => chooseRom(s, ROM_PICK)],
   [
@@ -2263,8 +2354,8 @@ const shots = [
     [`pads-help-${k}-es`, 'es', s => help(s, 1, false, k === 'atari' ? 'bt' : k)],
   ]),
   ...LANGS.flatMap(l => [
-    [`37-options-versions-${l}`, l, s => options(s, 6)],
-    [`37-options-video-${l}`, l, s => options(s, 8)],
+    [`37-options-versions-${l}`, l, s => options(s, 7)],
+    [`37-options-video-${l}`, l, s => options(s, 9)],
     ...[33, 34, 35, 36].map(n => [`37-options-system-${n}-${l}`, l, s => options(s, n)]),
   ]),
   ['pads-wifi-db9-es', 'es', s => wifi(s, { ssid: 'Casa', ip: '192.168.1.57', pad: 'pad' })],
@@ -2311,7 +2402,7 @@ const shots = [
         btConnected: 1,
       }),
   ],
-  ['readme-options', 'en', s => options(s, 14)],
+  ['readme-options', 'en', s => options(s, 15)],
   ['readme-video', 'en', s => videoModes(s, 6, 1, true)],
   ['8-scan-es', 'es', scan],
   ['7-help-es', 'es', help],
@@ -2341,18 +2432,18 @@ const shots = [
       keepMode(s);
     },
   ],
-  ['30-options-top-es', 'es', s => options(s, 3)],
+  ['30-options-top-es', 'es', s => options(s, 4)],
   ['34-versions-fit-unknown-es', 'es', s => versions(s, FIT_OFFERS, 1)],
   ['35-versions-fit-no-fr', 'fr', s => versions(s, FIT_OFFERS, 3)],
   ['36-versions-fit-ask-es', 'es', s => versions(s, FIT_OFFERS, 5, true)],
   ['32-first-language-es', 'es', s => firstLanguage(s, 1, 10)],
   ['readme-first-language', 'en', s => firstLanguage(s, 0, 7)],
   ['33-first-language-fr', 'fr', s => firstLanguage(s, 4, 6)],
-  ['31-options-down-es', 'es', s => options(s, 14)],
-  ['31-options-ftp-es', 'es', s => options(s, 24)],
-  ['31-options-ftp-fr', 'fr', s => options(s, 26)],
-  ['31-options-sections-es', 'es', s => options(s, 9, { inside: false })],
-  ['31-options-moving-fr', 'fr', s => options(s, 11, { moving: true })],
+  ['31-options-down-es', 'es', s => options(s, 15)],
+  ['31-options-ftp-es', 'es', s => options(s, 25)],
+  ['31-options-ftp-fr', 'fr', s => options(s, 27)],
+  ['31-options-sections-es', 'es', s => options(s, 10, { inside: false })],
+  ['31-options-moving-fr', 'fr', s => options(s, 12, { moving: true })],
   [
     '40-menu-carousel-es',
     'es',

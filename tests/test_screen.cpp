@@ -418,7 +418,7 @@ void testTextWidths() {
                    S_HELP_FTP_USER,    S_HELP_FTP_PASSWORD, S_HELP_LOADER_OFFER, S_HELP_UPDATE_CHECK, S_HELP_DB_UPDATE,
                    S_HELP_PRERELEASES, S_HELP_BT_ON,        S_HELP_BT_SHARE,     S_HELP_INTEGRATIONS, S_HELP_AUDIO_IN,
                    S_HELP_AUDIO_ON,    S_HELP_VERSIONS,     S_HELP_VIDEO_MODE,   S_HELP_INFO,         S_HELP_STATS,
-                   S_HELP_CREDITS,     S_HELP_SLOTS }) {
+                   S_HELP_CREDITS,     S_HELP_SLOTS,        S_HELP_NUMBERS }) {
       std::string all = latin1(textOf(s, l));
       int lines = 0;
       for (; !all.empty(); ++lines) {
@@ -430,6 +430,18 @@ void testTextWidths() {
       CHECK(lines <= 4);
     }
     for (Str s : { S_FTP_USER_PROMPT, S_FTP_PASS_PROMPT }) fits("title", l, textOf(s, l), 20);
+    // the number keys: a row from x 40 to 306, with the emulator (11) and the version from x 112, and the list
+    fits("title", l, textOf(S_H_NUMBERS, l), 22);
+    fits("title", l, fill(textOf(S_NUM_KEY, l), "9"), 22);
+    fits("option", l, textOf(S_H_NUMBERS, l), (312 - 106) / 6);
+    fits("numbers", l, textOf(S_NUM_WHAT, l), 52);
+    fits("number", l, textOf(S_NUM_NONE, l), 44);
+    fits("number", l, fill(textOf(S_NUM_AUTO, l), "Macintosh Plus"), 44);
+    fits("number", l, textOf(S_NUM_MISSING, l), (306 - 112) / 6 - 8);
+    fits("numbers", l, textOf(S_NUM_HELP, l), 52);
+    fits("numbers", l, textOf(S_ROM_HELP, l), 52);
+    fits("notice", l, textOf(S_NUM_GONE, l), 104);
+    fits("help row", l, textOf(S_H_NUMBERS, l), (318 - 118) / 6);
     fits("state of FTP", l, netTextOf(N_FTP_CLIENT, l), 29);
     fits("limit of GitHub", l, fill(netTextOf(N_SCAN_LIMIT, l), "60"), 19);
     fits("limit of GitHub", l, fill(netTextOf(N_SEARCH_LIMIT, l), "60"), 52);

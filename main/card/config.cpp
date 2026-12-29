@@ -261,6 +261,12 @@ void Config::load() {
   if (otherWeb) save();
 }
 
+// Which number key a setting is of, from 0; -1: another setting
+static int numberKey(std::string const & key) {
+  bool is = key.size() == 5 && key.compare(0, 4, "key_") == 0 && key[4] >= '1' && key[4] < '1' + NUMBER_KEYS;
+  return is ? key[4] - '1' : -1;
+}
+
 // The settings of the lines. True if one of them has an address that is not the official one: the file is written again
 bool Config::read(IniReader & in) {
   std::string line, key, value;
@@ -331,6 +337,8 @@ bool Config::read(IniReader & in) {
           if (strcasecmp(value.c_str(), FILTER_KEY[i]) == 0) filter = (Filter)i;
       } else if (key == "default") {
         defaultBoot = value;
+      } else if (numberKey(key) >= 0) {
+        numberBoot[numberKey(key)] = value;
       } else if (key == "center_x") {
         readNumber(value, centerX, -16, 16);
       } else if (key == "center_y") {
@@ -481,7 +489,16 @@ static const char * const KEY[] = { "autoboot",
                                     "ftp_password",
                                     WEB_KEY[0],
                                     WEB_KEY[1],
-                                    WEB_KEY[2] };
+                                    WEB_KEY[2],
+                                    "key_1",
+                                    "key_2",
+                                    "key_3",
+                                    "key_4",
+                                    "key_5",
+                                    "key_6",
+                                    "key_7",
+                                    "key_8",
+                                    "key_9" };
 
 // What save() writes for each key; nullptr: nothing
 struct Config::Values {
@@ -534,12 +551,21 @@ struct Config::Values {
                                c.ftpPasswordInIni ? c.ftpPassword.c_str() : nullptr,
                                c.emulatorWeb[0].c_str(),
                                c.emulatorWeb[1].c_str(),
-                               c.emulatorWeb[2].c_str() };
+                               c.emulatorWeb[2].c_str(),
+                               c.numberBoot[0].c_str(),
+                               c.numberBoot[1].c_str(),
+                               c.numberBoot[2].c_str(),
+                               c.numberBoot[3].c_str(),
+                               c.numberBoot[4].c_str(),
+                               c.numberBoot[5].c_str(),
+                               c.numberBoot[6].c_str(),
+                               c.numberBoot[7].c_str(),
+                               c.numberBoot[8].c_str() };
     memcpy(value, all, sizeof(value));
   }
 };
 
-static_assert(sizeof(KEY) / sizeof(KEY[0]) == 37 + WEB_COUNT, "the keys");
+static_assert(sizeof(KEY) / sizeof(KEY[0]) == 37 + WEB_COUNT + NUMBER_KEYS, "the keys");
 
 static int keyOf(const char * key) {
   int i = 0;
@@ -620,7 +646,9 @@ bool Config::save() const {
     fclose(in);
   }
   for (int i = 0; i < KEYS; ++i)
-    if (!done[i] && ours[i] && values[i]) put(std::string(KEY[i]) + "=" + values[i] + "\n");
+    // a number with nothing only has a line if it was there
+    if (!done[i] && ours[i] && values[i] && (*values[i] || numberKey(KEY[i]) < 0))
+      put(std::string(KEY[i]) + "=" + values[i] + "\n");
   ok = (fclose(f) == 0) && ok;
   if (!ok) {
     remove(TMP);

@@ -73,7 +73,8 @@ arrows change the section.
 | Left / Right | emulator (in the [list view](#views), from the emulators to the versions and back) |
 | Up / Down | version (Page Up / Page Down: 10 at a time; Home / End: newest / oldest). In the list view, move in the column in use |
 | Enter | boot the version |
-| 1-9 | boot the emulator of that card, without pressing Enter ([below](#number-keys)) |
+| 1-9 | boot the emulator and version of that number, without pressing Enter ([below](#number-keys)) |
+| N | [choose what each number boots](#number-keys) |
 | digit + letter together | boot the version with the [boot keys of the emulator](#boot-keys-of-the-emulators) |
 | Delete | *Reset settings*: delete the saved settings of the version (asks for confirmation) |
 | F | show only one kind of version: release, release candidate, prerelease, beta, alpha |
@@ -94,16 +95,26 @@ Joysticks, pads and the ZX Spectrum keyboard have their own keys: see
 [Controllers](controllers.md).
 
 ### Number keys
-1 boots the emulator of the first card, 2 the second, and so on up to 9. Extra emulators count too. If
-that emulator is not the one on the board, the loader flashes it first.
+Each number from 1 to 9 can have an emulator and a version of its own: 1 for ESPectrum 1.5, 2 for ESPectrum 1.4.12, 3
+for CPCESP 1.0... They are chosen on the board with N, or in Options > General > *Numbers 1-9*, and on the [web
+page](wifi.md#numbers-1-9). They are kept in [loader.ini](loader-ini.md#start-up).
 
-It boots the first of these versions that exists:
+<img src="../images/numbers.png" width="480" alt="What each number starts">
+
+- Enter chooses the emulator and its version, Delete leaves the number without anything, and a number selects its line.
+- All the versions of the card are offered, whatever the filter of the menu shows, and the number boots its version even
+  if the filter hides it.
+- If the version is no longer on the card, its line is in red and the number starts nothing: it says so.
+
+Without anything chosen, 1 boots ESPectrum, 2 CPCESP and 3 MSPX, if they are on the card, and 4 to 9 do nothing. Of
+that emulator, the first of these versions that exists:
 
 1. The one of `default` in [loader.ini](loader-ini.md#start-up), if it is of that emulator.
 2. The one loaded on the board.
 3. The last one booted of that emulator or, if none has been booted, its newest release.
 
-To boot another version, select it with the arrows and press Enter.
+If the version is not on the board, the loader flashes it first. To boot another one, select it with the arrows and
+press Enter.
 
 The emulator starts when the key is **released**, because a digit held with a letter has [another
 use](#boot-keys-of-the-emulators). Digits held while switching the board on choose the [video

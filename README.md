@@ -42,7 +42,7 @@ Complete list of the functions of the loader, by subject. Each title links to th
   MSX).
 - Five languages: English, Spanish, Portuguese, Italian and French, selected by their flag on the first start.
 - One card per emulator, with its logo, the number of versions and the computers it emulates.
-- Number keys: 1 to 9 start the emulator of the corresponding card directly.
+- Number keys: 1 to 9 start directly the emulator and version chosen for each one.
 - Automatic start of the emulator loaded, or of a fixed version, after a configurable time.
 - The last version started of each emulator is remembered.
 - Filter by type: release, release candidate, prerelease, beta or alpha.

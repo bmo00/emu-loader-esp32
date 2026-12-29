@@ -77,6 +77,7 @@ screen/ui.cpp
 screen/uibluetooth.cpp
 screen/uihelp.cpp
 screen/uimenu.cpp
+screen/uinumbers.cpp
 screen/uioptions.cpp
 screen/uiroms.cpp
 screen/uislots.cpp

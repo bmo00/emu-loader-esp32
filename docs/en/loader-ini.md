@@ -32,6 +32,7 @@ With a space **before** the `=`, as in `wifi_ssid = MyNet`, the spaces around th
 |---|---|---|---|---|
 | Auto boot | `autoboot` | seconds before the loaded version starts; 0 waits for a key | 3 | O, web |
 | Version started by auto boot | `default` | `espectrum`, `espectrum/1.4.11`, `cpcesp/CPCESP 0.84.1 alpha`...; empty: the loaded one | empty | |
+| [Number keys](menu.md#number-keys) | `key_1` to `key_9` | what each number starts in the menu, written as in `default`; empty: 1 ESPectrum, 2 CPCESP, 3 MSPX and nothing the others | empty | N, O, web |
 | Language | `language` | `en`, `es`, `pt`, `it`, `fr`; asked on the [first start](menu.md#first-start) | `en` | O, web |
 | Theme | `theme` | the colours of the screens: `grafito` (black and cyan), `noche` (dark blue and magenta), `grises` (only greys), `spectrum`, `amstrad`, `msx` | `grafito` | O, web |
 | Screen saver | `screensaver` | minutes without a key before the logo moves over a black screen; 0 never | 5 | O, web |

@@ -41,6 +41,7 @@ enum Id {
   AUDIO_IN,
   AUDIO_ON,
   ROMS,
+  NUMBERS,
   HELP,
   SLOTS,
   VIDEO_MODE,
@@ -66,6 +67,7 @@ constexpr Line LINES[] = {
   { 0, VALUE, S_OPT_LANGUAGE, S_HELP_LANGUAGE, LANGUAGE, nullptr },
   { 0, VALUE, S_OPT_AUTOBOOT, S_HELP_AUTOBOOT, AUTOBOOT, nullptr },
   { 0, CHECK, S_SHORT_LOG, S_HELP_LOG, NONE, &Config::log },
+  { 0, LINK, S_H_NUMBERS, S_HELP_NUMBERS, NUMBERS, nullptr },
   { 0, LINK, S_OPT_HELP_LINK, S_HELP_HELP_LINK, HELP, nullptr },
   { 1, VALUE, S_OPT_THEME, S_HELP_THEME, THEME, nullptr },
   { 1, VALUE, S_OPT_MENU, S_HELP_MENU, MENU, nullptr },
@@ -430,8 +432,8 @@ bool Ui::Options::change(Line const & l) {
   } else if (l.id == BT_DEVICES) {
     ui.bluetooth();
     full = true;
-  } else if (l.id == SLOTS || l.id == VIDEO_MODE || l.id == INFO) {
-    ui.open = l.id == SLOTS ? OPEN_SLOTS : l.id == INFO ? OPEN_INFO : OPEN_VIDEO;
+  } else if (l.id == SLOTS || l.id == VIDEO_MODE || l.id == INFO || l.id == NUMBERS) {
+    ui.open = l.id == SLOTS ? OPEN_SLOTS : l.id == INFO ? OPEN_INFO : l.id == NUMBERS ? OPEN_NUMBERS : OPEN_VIDEO;
     return false;
   } else if (l.id == CREDITS) {
     ui.credits();
@@ -475,9 +477,9 @@ bool Ui::Options::change(Line const & l) {
 }
 
 void Ui::Options::run() {
-  c.readFtpPassword();         // the menu does not need it for anything else
-  if (ui.open == OPEN_INFO) {  // back from what they opened, where they were
-    while (LINES[sel].id != INFO) ++sel;
+  c.readFtpPassword();                                    // the menu does not need it for anything else
+  if (ui.open == OPEN_INFO || ui.open == OPEN_NUMBERS) {  // back from what they opened, where they were
+    while (LINES[sel].id != (ui.open == OPEN_INFO ? INFO : NUMBERS)) ++sel;
     section = LINES[sel].section;
     used[section] = sel - firstOf(section);
     inside = true;

@@ -33,6 +33,7 @@ forman parte de él.
 |---|---|---|---|---|
 | Arranque automático | `autoboot` | segundos antes de arrancar la versión cargada; 0 espera una tecla | 3 | O, web |
 | Versión del arranque automático | `default` | `espectrum`, `espectrum/1.4.11`, `cpcesp/CPCESP 0.84.1 alpha`...; vacío: la cargada | vacío | |
+| [Teclas numéricas](menu.md#teclas-numéricas) | `key_1` a `key_9` | lo que arranca cada número en el menú, escrito como en `default`; vacío: 1 ESPectrum, 2 CPCESP, 3 MSPX y nada los demás | vacío | N, O, web |
 | Idioma | `language` | `en`, `es`, `pt`, `it`, `fr`; se pregunta en el [primer arranque](menu.md#primer-arranque) | `en` | O, web |
 | Tema | `theme` | los colores de las pantallas: `grafito` (negro y cian), `noche` (azul oscuro y magenta), `grises` (solo grises), `spectrum`, `amstrad`, `msx` | `grafito` | O, web |
 | Salvapantallas | `screensaver` | minutos sin actividad antes de que el logo se mueva sobre fondo negro; 0 nunca | 5 | O, web |

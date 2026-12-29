@@ -287,6 +287,21 @@ void testMenu() {
   int shown = quickVersion(zx, FILTER_RELEASE, "", "");
   CHECK(std::find(stable.begin(), stable.end(), shown) != stable.end());
 
+  // a number key with something of its own: a version, or an emulator with the version above
+  CHECK(numberVersion(list, "espectrum/1.4.11", other, "", e, n) && e == 0 && zx.versions[n].version == "1.4.11");
+  CHECK(numberVersion(list, zx.versions[2].id, other, "", e, n) && e == 0 && n == 2);
+  CHECK(numberVersion(list, "ESPectrum", zx.versions[3].id, "", e, n) && e == 0 && n == 3);
+  CHECK(!numberVersion(list, "espectrum/9.9", other, "", e, n) && !numberVersion(list, "amiga", other, "", e, n));
+  CHECK(!numberVersion(list, "", other, "", e, n) && !numberVersion({}, "espectrum", other, "", e, n));
+
+  // without anything: 1 ESPectrum, 2 CPCESP and 3 MSPX, wherever they are in the list, and nothing the others
+  CHECK(numberEmulator(list, 0) == 0 && list[numberEmulator(list, 1)].key == "cpcesp");
+  std::vector<Emulator> some = { msx, zx };
+  some[0].key = "coco";
+  CHECK(numberEmulator(some, 0) == 1 && numberEmulator(some, 1) == -1 && numberEmulator(some, 2) == -1);
+  for (int i : { -1, 3, 8, 99 }) CHECK(numberEmulator(list, i) == -1);
+  CHECK(numberEmulator({}, 0) == -1);
+
   NumberKeys numbers;
   CHECK(!numbers.key(5, true) && numbers.key(5, false) == 5 && !numbers.key(5, false));          // when let go, once
   CHECK(!numbers.key(5, true) && !numbers.idle(5) && numbers.idle(0) == 5 && !numbers.idle(0));  // release lost

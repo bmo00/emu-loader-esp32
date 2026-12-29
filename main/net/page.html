@@ -462,6 +462,34 @@
         padding: 6px 0;
         border-bottom: 1px solid #222;
       }
+      .number {
+        display: grid;
+        grid-template-columns: 1.6em 1fr 1fr;
+        gap: 4px 8px;
+        align-items: center;
+        max-width: 34em;
+        padding: 6px 0;
+        border-bottom: 1px solid #222;
+      }
+      .number b {
+        font-size: 1.3em;
+        color: #0ff;
+      }
+      .number select {
+        min-width: 0;
+        width: 100%;
+      }
+      .number select.free,
+      .number small {
+        grid-column: 2/4;
+      }
+      .number select.free {
+        color: #9a9a9a;
+      }
+      .number select.bad {
+        color: #f66;
+        border-color: #f66;
+      }
       .set label {
         flex: 1;
         min-width: 200px;
@@ -915,6 +943,10 @@
         <div id="l_settings">
           <p class="hint" id="t_setnote"></p>
           <div id="settings"></div>
+        </div>
+        <div id="l_numbers" hidden>
+          <p class="hint" id="t_numnote"></p>
+          <div id="numbers"></div>
         </div>
         <div id="l_diag" hidden>
           <div class="box fault" id="fault" hidden>
@@ -2171,6 +2203,37 @@
           'Le journal est vide',
         ],
         lupdate: ['Update', 'Actualizar', 'Atualizar', 'Aggiorna', 'Mise à jour'],
+        lnumbers: ['Numbers 1-9', 'Números 1-9', 'Números 1-9', 'Numeri 1-9', 'Numéros 1-9'],
+        numnote: [
+          'What each number key starts in the menu of the board. Saved in loader.ini; the menu uses it at its next start.',
+          'Lo que arranca cada número del 1 al 9 en el menú de la placa. Se guarda en loader.ini; el menú lo usa en su próximo arranque.',
+          'O que cada número de 1 a 9 arranca no menu da placa. Guardado no loader.ini; o menu usa-o no próximo arranque.',
+          'Che cosa avvia ogni numero da 1 a 9 nel menu della scheda. Salvato in loader.ini; il menu lo usa al prossimo avvio.',
+          'Ce que démarre chaque numéro de 1 à 9 dans le menu de la carte. Enregistré dans loader.ini ; le menu l\u2019utilise au prochain démarrage.',
+        ],
+        numauto: ['Automatic: %1', 'Automático: %1', 'Automático: %1', 'Automatico: %1', 'Automatique : %1'],
+        numfree: ['Not assigned', 'Sin asignar', 'Por atribuir', 'Non assegnato', 'Non attribué'],
+        numlast: [
+          'Last one started',
+          'La última arrancada',
+          'A última arrancada',
+          'L\u2019ultima avviata',
+          'La dernière démarrée',
+        ],
+        numgone: [
+          'This version is not on the card any more',
+          'Esta versión ya no está en la tarjeta',
+          'Esta versão já não está no cartão',
+          'Questa versione non è più sulla scheda',
+          'Cette version n\u2019est plus sur la carte',
+        ],
+        numnone: [
+          'No versions of it on the card',
+          'No hay versiones suyas en la tarjeta',
+          'Não há versões dele no cartão',
+          'Nessuna sua versione sulla scheda',
+          'Aucune version sur la carte',
+        ],
         lnvs: ['NVS explorer', 'Explorador NVS', 'Explorador NVS', 'Esplora NVS', 'Explorateur NVS'],
         logdown: [
           'Download the log',
@@ -4490,6 +4553,7 @@
       // the parts of the Loader tab: settings, diagnosis (log and screenshots), NVS explorer, update
       const LOADER_PARTS = [
         ['settings', 'settings'],
+        ['numbers', 'lnumbers'],
         ['diag', 'diag'],
         ['nvs', 'lnvs'],
         ['update', 'lupdate'],
@@ -4508,6 +4572,93 @@
           nav.append(b);
         }
         for (const [part] of LOADER_PARTS) $('l_' + part).hidden = part !== loaderPart;
+      }
+      // ---- what the number keys of the menu start (key_1... of loader.ini): an emulator and a version
+      let numbersTurn = 0;
+      async function numbersPage() {
+        const turn = ++numbersTurn, // the page may be opened again meanwhile
+          box = $('numbers'),
+          lists = {};
+        // the versions of an emulator, the newest first; asked for once, and only those needed
+        const versions = async key => {
+          if (!lists[key]) {
+            const all = await api('GET', '/api/list?emu=' + enc(key), 30000);
+            lists[key] = all
+              .flatMap(f => (f.entries || [f]).filter(v => v.id && v.ok !== false))
+              .sort((a, b) => newer(a.v, b.v) || a.id.localeCompare(b.id));
+          }
+          return lists[key];
+        };
+        const save = async (n, id) => {
+          try {
+            settings = await api('POST', '/api/settings?key_' + (n + 1) + '=' + enc(id));
+            toast(tr('setsaved'));
+          } catch (e) {
+            toast(tr('error') + ': ' + e.message, true);
+          }
+        };
+        const row = async (r, n) => {
+          const spec = settings.keys[n],
+            low = spec.toLowerCase(),
+            [key] = low.split('/'),
+            name = spec.slice(key.length + 1);
+          const e = el('select', null, spec ? '' : 'free', { ariaLabel: tr('emus') + ' ' + (n + 1) });
+          // without anything, the first numbers are of the emulators built in
+          const own = emulators[n] && !emulators[n].extra ? tr('numauto', emulators[n].title) : tr('numfree');
+          e.append(el('option', own, null, { value: '' }));
+          for (const x of emulators) e.append(el('option', x.title, null, { value: x.key }));
+          if (spec && !emulators.some(x => x.key === key)) e.append(el('option', key, null, { value: key }));
+          e.value = key;
+          e.onchange = async () => {
+            e.disabled = true;
+            try {
+              const all = e.value ? await versions(e.value) : [];
+              if (e.value && !all.length) toast(tr('numnone'), true);
+              else await save(n, e.value && all[0].id);
+            } catch (x) {
+              toast(tr('error') + ': ' + x.message, true);
+            }
+            row(r, n);
+          };
+          if (!spec) return r.replaceChildren(el('b', n + 1), e);
+          const read = await versions(key).catch(() => null), // what is saved, if they cannot be read
+            all = read || [];
+          if (turn !== numbersTurn) return;
+          const v = el('select', null, null, { ariaLabel: tr('lnumbers') + ' ' + (n + 1) });
+          // two files of the same version, by their names
+          for (const x of all) {
+            const twice = all.filter(y => y.v === x.v).length > 1;
+            v.append(el('option', twice ? x.v + ' · ' + x.id.slice(key.length + 1) : x.v, null, { value: x.id }));
+          }
+          // written by hand, as in default=: an emulator alone, or its version
+          const mine =
+            all.find(x => x.id.toLowerCase() === low) ||
+            all.find(x => name && x.v.toLowerCase() === name.toLowerCase());
+          const gone = read && !mine && (!!name || !all.length);
+          if (!mine) v.prepend(el('option', name || tr('numlast'), null, { value: spec }));
+          v.value = mine ? mine.id : spec;
+          if (gone) v.className = 'bad';
+          v.onchange = async () => {
+            v.disabled = true;
+            await save(n, v.value);
+            row(r, n);
+          };
+          r.replaceChildren(el('b', n + 1), e, v);
+          if (gone) r.append(el('small', tr('numgone'), 'bad'));
+        };
+        try {
+          settings = await api('GET', '/api/settings');
+          if (turn !== numbersTurn) return;
+          const rows = settings.keys.map((k, n) => {
+            const r = el('div', null, 'number');
+            r.append(el('b', n + 1), el('span', k || '…', 'hint'));
+            return r;
+          });
+          box.replaceChildren(...rows);
+          for (let n = 0; n < rows.length && turn === numbersTurn; ++n) await row(rows[n], n);
+        } catch (e) {
+          toast(tr('error') + ': ' + e.message, true);
+        }
       }
       // the diagnosis panel of the screen (X), live while the diagnosis part is shown
       let statsTimer = 0;
@@ -4559,6 +4710,7 @@
           shotsList();
           statsLive();
         }
+        if (loaderPart === 'numbers') numbersPage();
         if (loaderPart === 'nvs') nvsSources();
         if (loaderPart === 'update') knownInfo();
         if (loaderPart !== 'settings') return;
@@ -4712,6 +4864,7 @@
         $('knownbtn').textContent = tr('sysbtn');
         $('knownbuiltin').textContent = tr('knownuse');
         $('t_setnote').textContent = tr('setnote');
+        $('t_numnote').textContent = tr('numnote');
         $('logload').textContent = tr('logload');
         $('logdown').textContent = tr('logdown');
         $('logclear').textContent = tr('logclear');

@@ -31,12 +31,14 @@ public:
   // The custom ROMs of ESPectrum (customrom.h): one per place, chosen on the card; from the options or
   // with R
   void customRoms();
+  // What each number key of the menu starts (key_1... of loader.ini), from the options or with N. True if it changed
+  bool numberKeys(std::vector<Emulator> const & list, std::string const & loaded, Config & c);
   // The slots of the flash (swap.h), from the options or with S. chosen: the version of the menu, which can
   // be flashed in the slot pointed at; nullptr if none. True to boot `id`, in `slot` if it is not -1
   bool slots(std::vector<Emulator> const & list, Version const * chosen, std::string & id, int & slot);
   int answerWithin = 0;  // ms to answer a question, then it is no; 0: no limit
   // Chosen in the options, which close for it: the menu opens it
-  enum Open { OPEN_NOTHING, OPEN_SLOTS, OPEN_VIDEO, OPEN_INFO } open = OPEN_NOTHING;
+  enum Open { OPEN_NOTHING, OPEN_SLOTS, OPEN_VIDEO, OPEN_INFO, OPEN_NUMBERS } open = OPEN_NOTHING;
   std::vector<std::string> flashed;  // the versions that start without flashing (ids)
   bool onVersions = false;           // the list (MENU_LIST): the arrows are on the versions, not on the emulators
   void loadImages(std::vector<Emulator> const & list);
@@ -81,6 +83,8 @@ private:
   struct Options;  // the screen of options(), while it is open (uioptions.cpp)
   void noticeText(const char * text);
   void chooseRom(int slot);  // the explorer of the card
+  // The emulator and the version of a number key; spec: what it has. True if it changed
+  bool chooseNumber(std::vector<Emulator> const & list, std::string const & loaded, int number, std::string & spec);
   bool yesNo();
   void icon(int x, int y, int kind, RGB888 color);
   int cardKey[3] = { -1, -1, -1 };  // what each card slot shows, to redraw only changes
