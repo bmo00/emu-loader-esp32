@@ -1,5 +1,44 @@
 # Changelog
 
+## [1.1.3] - 2026-12-29
+
+### Features
+
+- The search for versions says how many minutes are left when the limit of GitHub is reached
+  ([#51](https://github.com/bmo00/emu-loader-esp32/issues/51)).
+
+### Fixes
+
+- The transfers of the web page wait for a moment when the memory is short, instead of failing
+  ([#40](https://github.com/bmo00/emu-loader-esp32/issues/40)). On boards without PSRAM, a download from GitHub no
+  longer restarts the board when the memory runs out, nor is it cut by another tab of the page.
+- Security: the web page only answers to the address of the board or to a local name, so that a web site visited
+  meanwhile cannot read the card or give it orders ([#89](https://github.com/bmo00/emu-loader-esp32/issues/89)). A
+  board opened by a name of your own domain has to be opened by its address or by `esp32loader.local`.
+- A WiFi password that is too long no longer looks lost: it is read back from the flash as it was written
+  ([#39](https://github.com/bmo00/emu-loader-esp32/issues/39)).
+- The web page always downloads the version chosen, also when the list of versions changed meanwhile
+  ([#41](https://github.com/bmo00/emu-loader-esp32/issues/41)).
+- What a power cut leaves of an upload is deleted from any folder of the card the next time the WiFi mode opens
+  ([#42](https://github.com/bmo00/emu-loader-esp32/issues/42)).
+- A card that fills up during an upload is no longer mounted again, which cut the transfers over FTP
+  ([#43](https://github.com/bmo00/emu-loader-esp32/issues/43)).
+- W says why the WiFi mode does not open when `loader.ini` cannot be used, and reads it again once corrected
+  ([#44](https://github.com/bmo00/emu-loader-esp32/issues/44)).
+- The logos, the cards and the table of versions no longer blink when passing the emulators quickly, in any view of
+  the menu ([#84](https://github.com/bmo00/emu-loader-esp32/issues/84)).
+- A setting of `loader.ini` that should be a number and is not is ignored, instead of being read as 0
+  ([#45](https://github.com/bmo00/emu-loader-esp32/issues/45)).
+- A damaged zip replaced by a good one with the same name is read again
+  ([#46](https://github.com/bmo00/emu-loader-esp32/issues/46)).
+- Versions such as 1.2 and 1.2.0 are taken as the same ([#47](https://github.com/bmo00/emu-loader-esp32/issues/47)).
+- The error shown when a flash slot cannot be emptied stays on the screen long enough to be read
+  ([#48](https://github.com/bmo00/emu-loader-esp32/issues/48)).
+- `loader.log` no longer grows without limit when the old log cannot be replaced
+  ([#49](https://github.com/bmo00/emu-loader-esp32/issues/49)).
+- Many pending changes in the settings of an emulator no longer leave a board without PSRAM short of memory
+  ([#50](https://github.com/bmo00/emu-loader-esp32/issues/50)).
+
 ## [1.1.2] - 2026-12-29
 
 - Downloads from GitHub that are cut go on by themselves where they were.
