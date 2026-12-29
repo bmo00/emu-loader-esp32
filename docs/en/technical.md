@@ -676,5 +676,5 @@ with 403 and `origin`. Programs that send no `Origin` are not affected.
 | Request | Use |
 |---|---|
 | `GET /api/github/scan[?start=1\|peek=1]` | looks for versions (`peek`: the last result, without searching), with its steps while it runs |
-| `POST /api/github/get?id=<n>` | gets version `n` of the last search: saves an emulator image, or a new loader to be installed after a restart |
+| `POST /api/github/get?id=<n>[&tag=<tag>][&asset=<name>]` | gets version `n` of the last search, if it is still that one: saves an emulator image, or a new loader to be installed after a restart |
 | `GET /api/github/test?repo=<owner/repo>[&asset=<text>][&save=1]` | HTTPS test, for development: lists the releases, downloads a file checking its SHA-256 and answers with times, speed and the lowest free memory |

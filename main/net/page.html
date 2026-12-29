@@ -3859,7 +3859,11 @@
         state.textContent = tr('getting', o.asset);
         state.className = 'steps3';
         try {
-          const r = await api('POST', '/api/github/get?id=' + o.id, 3600000);
+          const r = await api(
+            'POST',
+            `/api/github/get?id=${o.id}&tag=${encodeURIComponent(o.tag)}&asset=${encodeURIComponent(o.asset)}`,
+            3600000,
+          );
           if (r.done === 'update') {
             if (page !== 'loader') {
               page = 'loader';
