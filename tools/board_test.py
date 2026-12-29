@@ -32,7 +32,7 @@ Commands:
                                               was at the end, also after Ctrl+C. Switch a 15 kHz
                                               television off first: the VGA modes are not for it. The
                                               board must have an emulator loaded. GitHub allows 60
-                                              questions an hour from an address, and a mode asks up to 10:
+                                              questions an hour from an address, and a mode asks up to 10 (20 with the extra emulators):
                                               it waits when few are left (this computer and the board share
                                               the address)
   edges    --host H [--quick] [--https] [--ftp-password P] [--floor KB] [--save F]
@@ -600,6 +600,7 @@ VIDEO_MODES = (
 LOADER_REPO = "bmo00/emu-loader-esp32"
 LOADER_INI = "loader.ini"
 QUESTIONS_OF_A_MODE = 10  # to GitHub: the search at the start of the WiFi mode, the download and the search
+QUESTIONS_WITH_EXTRAS = 20  # with the extra emulators, each from a repository of its own
 RESTART_TIMEOUT = 300  # video=auto shows every mode three times before the board goes on
 WRITE_TIMEOUT = 120  # a board that failed may be starting again
 SEARCH_TIMEOUT = 300
@@ -803,10 +804,12 @@ def cmd_modes(args: argparse.Namespace) -> None:
         sys.exit(f"no such mode: {', '.join(unknown)}. They are {', '.join(VIDEO_MODES)}")
     board = Modes(args)
     rows: dict[str, dict[str, Any]] = {}
+    extras = any(e.get("extra") for e in board.info.get("emulators", []))
+    questions = QUESTIONS_WITH_EXTRAS if extras else QUESTIONS_OF_A_MODE
     try:
         for mode in wanted:
             left, seconds = questions_left()
-            if left < QUESTIONS_OF_A_MODE and seconds:
+            if left < questions and seconds:
                 print(f"GitHub answers {left} more questions: waiting {seconds / 60:.0f} min", flush=True)
                 time.sleep(seconds + 5)
             print(f"{time.strftime('%H:%M:%S')} {mode}", flush=True)
@@ -814,6 +817,8 @@ def cmd_modes(args: argparse.Namespace) -> None:
                 rows[mode] = board.measure(mode)
             except (*NO_ANSWER, ValueError, KeyError, TypeError) as e:
                 rows[mode] = {"ok": False, "problem": str(e) or type(e).__name__}
+    except KeyboardInterrupt:
+        print(f"\nstopped: {len(rows)} of {len(wanted)} modes done")
     finally:
         print(f"{time.strftime('%H:%M:%S')} {LOADER_INI} as it was", flush=True)
         board.put_back()
@@ -821,7 +826,7 @@ def cmd_modes(args: argparse.Namespace) -> None:
     print("\n" + table)
     if args.save:
         Path(args.save).write_text(table + "\n", encoding="utf-8")
-    sys.exit(0 if all(row["ok"] for row in rows.values()) else 1)
+    sys.exit(0 if len(rows) == len(wanted) and all(row["ok"] for row in rows.values()) else 1)
 
 
 # ---- Command line ----
