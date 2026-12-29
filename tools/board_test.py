@@ -24,9 +24,10 @@ Commands:
                                               the build of tools/build_nopsram.sh) give the two
                                               columns that no build on a PC can
   modes    --host H [--only M,M] [--no-extras] [--save F]   every video mode, one after another: starts the board in it,
-                                              downloads the last release of the loader (checked, and
-                                              deleted), searches for new versions and measures the
-                                              memory, as a Markdown table. A release needs it from a
+                                              searches for new versions, downloads one of an emulator
+                                              that is not on the card (compared with the one on GitHub,
+                                              and deleted) and measures the memory, as a Markdown
+                                              table. A release needs it from a
                                               board with PSRAM and one without. It changes video= and
                                               video_sync= in loader.ini, and puts the file back as it
                                               was at the end, also after Ctrl+C. Switch a 15 kHz
@@ -491,15 +492,11 @@ class Edges:
 
     def github(self) -> str:
         """The list of releases over HTTPS, which takes the longest piece of memory."""
-        status, answer = self.api.call(
-            "POST",
-            "/api/github/test?" + query(repo="bmo00/emu-loader-esp32", count=1, asset="none"),
-            timeout=60,
-        )
+        status, answer = self.api.call("POST", "/api/memtest/https", timeout=60)
         if status != 200 or not isinstance(answer, dict):
             return f"refused ({status})"
-        why = answer.get("error", "no asset")  # none is asked for
-        return "ok" if why == "no asset" else f"refused ({why})"
+        why = answer.get("error")
+        return f"refused ({why})" if why else "ok"
 
     def use(self) -> dict[str, str]:
         """Does everything and returns how each thing went; not answering is not a failure by itself."""
@@ -597,9 +594,8 @@ VIDEO_MODES = (
     "crt768",
     "vga720x576_50",
 )
-LOADER_REPO = "bmo00/emu-loader-esp32"
 LOADER_INI = "loader.ini"
-QUESTIONS_OF_A_MODE = 10  # to GitHub: the search at the start of the WiFi mode, the download and the search
+QUESTIONS_OF_A_MODE = 10  # to GitHub: the search at the start of the WiFi mode and the whole one
 QUESTIONS_WITH_EXTRAS = 20  # with the extra emulators, each from a repository of its own
 RESTART_TIMEOUT = 300  # video=auto shows every mode three times before the board goes on
 WRITE_TIMEOUT = 120  # a board that failed may be starting again
@@ -619,6 +615,13 @@ def with_setting(ini: bytes, key: str, value: str) -> bytes:
 def without_extras(ini: bytes) -> bytes:
     """Returns loader.ini with the lines of the extra emulators commented out."""
     return re.sub(rb"(?im)^([ \t]*extra_emulator\d+[ \t]*=)", rb";\1", ini)
+
+
+def github_file(offer: dict) -> bytes:
+    """Returns the file of a version found, from GitHub (a download is not one of its questions)."""
+    path = urllib.parse.quote(f"{offer['repo']}/releases/download/{offer['tag']}/{offer['asset']}")
+    with urllib.request.urlopen(f"https://github.com/{path}", timeout=60) as response:
+        return response.read()
 
 
 def questions_left() -> tuple[int, float]:
@@ -649,6 +652,7 @@ class Modes:
             sys.exit(f"{LOADER_INI}: HTTP {status}")
         self.ini = ini
         self.tested = without_extras(ini) if args.no_extras else ini
+        self.picked: tuple[dict, bytes] | None = None  # the version every mode downloads, and its bytes
 
     def write_ini(self, ini: bytes) -> None:
         """Puts a loader.ini on the card, and tries again if the network fails."""
@@ -707,20 +711,50 @@ class Modes:
                     return
             time.sleep(self.poll)
 
-    def download(self) -> tuple[str, int]:
-        """Downloads the last release of the loader to the card and back; returns how it went and its KB/s."""
-        path = "/api/github/test?" + query(repo=LOADER_REPO, count=1, asset="loader-", save=1)
-        status, got = self.api.call("POST", path, timeout=DOWNLOAD_TIMEOUT)
-        if status != 200 or not isinstance(got, dict):
-            return f"HTTP {status}", 0
-        if got.get("error"):
-            return str(got["error"]), 0
-        if not got.get("sha256_ok") or not got.get("saved_and_read_back"):
-            return "OTHER BYTES", 0
-        return "ok", got.get("kb_per_s", 0)
+    def pick(self, offers: list[dict]) -> tuple[dict, bytes] | None:
+        """Returns a version to download, the same one in every mode, and its bytes as GitHub gives them.
 
-    def search(self) -> tuple[str, int]:
-        """Searches for new versions of everything; returns how it went and how many it found."""
+        Of an emulator, because the loader would install itself, and not on the card, where it is deleted later.
+        """
+        for offer in offers:
+            if offer["target"] == "loader" or offer["state"] != "new" or offer["web"] or not offer["sha256"]:
+                continue
+            if self.picked:
+                if all(offer[key] == self.picked[0][key] for key in ("target", "tag", "asset")):
+                    return offer, self.picked[1]
+                continue
+            with contextlib.suppress(OSError):  # kept with another name than the one on GitHub: the next one
+                self.picked = offer, github_file(offer)
+                return self.picked
+        return None
+
+    def download(self, offers: list[dict]) -> tuple[str, int]:
+        """Downloads a version found to the card, reads it back and deletes it; returns how it went and its KB/s."""
+        picked = self.pick(offers)
+        if not picked:
+            return "no version to download that is not on the card", 0
+        offer, data = picked
+        path = f"{offer['target']}/{offer['asset']}"
+        start = time.time()
+        try:
+            status, got = self.api.call(
+                "POST",
+                "/api/github/get?" + query(id=offer["id"], tag=offer["tag"], asset=offer["asset"]),
+                timeout=DOWNLOAD_TIMEOUT,
+            )
+            seconds = time.time() - start
+            if status != 200 or not isinstance(got, dict) or got.get("done") != "saved":
+                return str(got.get("error") if isinstance(got, dict) else f"HTTP {status}"), 0
+            status, back = self.api.call("GET", "/api/download?" + query(path=path), timeout=DOWNLOAD_TIMEOUT)
+            if status != 200:
+                return f"not read back: HTTP {status}", 0
+            return ("ok" if back == data else "OTHER BYTES"), round(len(data) / 1024 / max(seconds, 0.001))
+        finally:
+            with contextlib.suppress(*NO_ANSWER):
+                self.api.call("POST", "/api/delete?" + query(path=path), timeout=60)
+
+    def search(self) -> tuple[str, list[dict]]:
+        """Searches for new versions of everything; returns how it went and what it found."""
         end = time.time() + SEARCH_TIMEOUT
         method, path, last = "POST", "/api/github/scan?start=1", "no answer"
         while time.time() < end:
@@ -737,10 +771,10 @@ class Modes:
             elif found.get("partial"):  # the one of the loader alone, at the start of the WiFi mode
                 method, path = "POST", "/api/github/scan?start=1"
             else:
-                errors, count = found.get("errors", []), len(found.get("offers", []))
-                return ("; ".join(errors) or ("ok" if count else "nothing found")), count
+                errors, offers = found.get("errors", []), found.get("offers", [])
+                return ("; ".join(errors) or ("ok" if offers else "nothing found")), offers
             time.sleep(self.poll)
-        return last, 0
+        return last, []
 
     def measure(self, mode: str) -> dict[str, Any]:
         """Does everything in a mode and returns its row of the table."""
@@ -750,17 +784,15 @@ class Modes:
         if not self.in_mode(mode):
             return {"ok": False, "problem": "it started in another mode"}
         self.first_search()
-        # the download first: without PSRAM the list of a search stays in memory, and the loader puts it on the
-        # card for its own downloads, which this one is not
-        download, speed = self.download()
-        search, found = self.search()
+        search, offers = self.search()
+        download, speed = self.download(offers)
         _, stats = self.api.call("GET", "/api/stats")
         return {
             "ok": download == search == "ok",
             "download": download,
             "speed": speed,
             "search": search,
-            "found": found,
+            "found": len(offers),
             "free": stats["ram"],
             "largest": stats["ramLargest"],
             "lowest": stats["ramMin"],

@@ -9,8 +9,6 @@
 //   GET  /api/log                /loader.old.log and /loader.log, for diagnosis
 //   GET  /api/github/scan[?peek=1]  versions on GitHub (updates.h): searches; peek, the last result
 //   POST /api/github/get?id=N    downloads offer N of the last search and saves or installs it
-//   GET  /api/github/test?repo=owner/repo[&asset=text][&save=1][&count=N]
-//                                HTTPS test: lists releases, downloads one file and checks it
 //   POST /api/system?mtime=T     body: loader-<v>.bin (update.h)
 //   POST /api/boot?path=P[&entry=E]&then=boot|flash  flashes a version at the next start of the menu
 //   POST /api/log                deletes the log files
@@ -51,9 +49,8 @@ bool webStart(Lang lang, int cardKHz);
 void webSetBoard(std::string const & name);  // shown on the page, empty if unknown
 void webSetPsram(int kb);                    // PSRAM of the board, for images that need it
 struct Config;
-void webSetConfig(Config * c);                    // the settings the page can change (/api/settings)
-void webSetUpdateRepo(std::string const & repo);  // default of /api/github/test
-void webStop();                                   // waits for the request in progress
+void webSetConfig(Config * c);  // the settings the page can change (/api/settings)
+void webStop();                 // waits for the request in progress
 Activity webActivity();
 void webLeft();  // `leave` was done
 // The card is shared with the screen task (loader.ini)
