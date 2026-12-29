@@ -1,6 +1,6 @@
 name: Something does not work
 description: A fault of the loader, its web page or its installer. In English or Spanish.
-labels: [bug]
+type: Bug
 body:
   - type: markdown
     attributes:
