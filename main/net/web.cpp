@@ -610,7 +610,14 @@ static esp_err_t receive(httpd_req_t * r, std::string const & part, std::string 
       ok = false;
       break;
     }
-    if (::write(f, buffer, n) != (ssize_t)n) {
+    errno = 0;
+    const ssize_t wrote = ::write(f, buffer, n);
+    if (wrote != (ssize_t)n && (errno == ENOSPC || (wrote >= 0 && !errno))) {
+      LOG("web: the card is full");  // it does answer: not mounted again, which would cut what goes over FTP
+      ok = false;
+      break;
+    }
+    if (wrote != (ssize_t)n) {
       // the card stopped answering: mounted again, and the piece written again at its place
       long at = first + r->content_len - left;
       ::close(f);
