@@ -79,7 +79,7 @@ void __attribute__((noreturn)) call_start_cpu0(void) {
   // 1. Hardware initialization
   if (bootloader_init() != ESP_OK) { bootloader_reset(); }
 
-  // 1.0 The flash and the PSRAM at 3.3 V (main/vddsdio.h): with the SD card in, GPIO12 can be high at
+  // 1.0 The flash and the PSRAM at 3.3 V (main/board/vddsdio.h): with the SD card in, GPIO12 can be high at
   // power on or at the reset button, and the chip gives them 1.8 V; the PSRAM is then not found, by
   // the loader or by the emulators. Only for 3.3 V flash: the ESP32-PICO-D4, or a JEDEC id with 0x40
   // in its second byte (0x60 is the 1.8 V series)
@@ -105,7 +105,7 @@ void __attribute__((noreturn)) call_start_cpu0(void) {
   bootloader_utility_load_boot_image(&bs, boot_index);
 }
 
-// ---- boards with more than 4 MB of flash, with slots (main/slots.h, main/bootrecord.h). The table of
+// ---- boards with more than 4 MB of flash, with slots (main/flash/slots.h, main/flash/bootrecord.h). The table of
 // 4 MB has none: selected_boot_partition() does everything there
 
 #define MAX_SLOTS 16
@@ -203,12 +203,12 @@ static int select_partition_number(bootloader_state_t * bs) {
  * The conditions for switching to another firmware are checked.
  */
 static int selected_boot_partition(const bootloader_state_t * bs) {
-  // The loader asks to come back to itself (see main/restart.h)
+  // The loader asks to come back to itself (see main/board/restart.h)
   if (REG_READ(RTC_CNTL_STORE0_REG) == 0x4C445231u && bs->factory.offset != 0) {
     REG_WRITE(RTC_CNTL_STORE0_REG, 0);
     return FACTORY_INDEX;
   }
-  // A new loader being installed from esp0 (main/restart.h, LOADER_UPDATE_MAGIC): its starts are
+  // A new loader being installed from esp0 (main/board/restart.h, LOADER_UPDATE_MAGIC): its starts are
   // counted; after 3 that did not come to install it (it restarts or crashes before), back to the
   // loader partition, which still holds the version before
   uint32_t mark = REG_READ(RTC_CNTL_STORE0_REG);

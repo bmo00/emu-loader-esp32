@@ -1,4 +1,4 @@
-# Format of the C++ code of the loader (main/, main/net/, tests/): clang-format -i <files>
+# Format of the C++ code of the loader (main/, tests/): clang-format -i <files>
 BasedOnStyle: LLVM
 IndentWidth: 2
 ColumnLimit: 120

@@ -1,4 +1,4 @@
-"""Makes main/loader_ini.inc from tools/loader.ini.example.
+"""Makes main/card/loader_ini.inc from tools/loader.ini.example.
 
 The loader.ini the loader creates on a card without one is that file, so the reference and the defaults
 cannot drift apart. It goes compressed (raw deflate, about a third of its size) and the loader expands
@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "tools" / "loader.ini.example"
-TARGET = ROOT / "main" / "loader_ini.inc"
+TARGET = ROOT / "main" / "card" / "loader_ini.inc"
 PER_LINE = 24
 
 

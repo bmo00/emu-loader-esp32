@@ -1,4 +1,4 @@
-// Renders frames of the thanks demo (main/demo.cpp, built for the PC) into out/preview/demo.png.
+// Renders frames of the thanks demo (main/screen/demo.cpp, built for the PC) into out/preview/demo.png.
 // The name of the loader, which the UI draws on top, is not in them. Run: tools/demo_preview.sh
 const fs = require('fs');
 const path = require('path');

@@ -22,7 +22,7 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 and its BTstack 
   newlib-nano formatting, no IDF log or error name strings and silent assertions, to keep the image
   small.
 - `main/linker.lf` groups the static memory of the WiFi code and of the Bluetooth host, which the menu
-  gives to the heap (`main/netmem.cpp`).
+  gives to the heap (`main/common/netmem.cpp`).
 
 ### Patches
 | Patch | Why |
@@ -31,7 +31,7 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 and its BTstack 
 | `fabgl-keyboard-joystick.patch` | the codes of DB9 adapters (DB9 to PS/2, such as the ESPjoy) as joystick keys |
 | `fabgl-composite-sync.patch` | composite sync for the CRT modes as ESPectrum gives it: H xor V on the HSync pin, active low, and the VSync pin held at 1, setting `csync` |
 | `fabgl-drawing-out-of-iram.patch` | the drawing code of the 64 colour controller out of IRAM, which the Bluetooth controller needs |
-| `fabgl-without-float-modeline.patch` | the clock of a video mode read by hand: it was the only number with decimals read with `sscanf`, whose code the loader leaves out (`main/smallc.c`, 17 KB) |
+| `fabgl-without-float-modeline.patch` | the clock of a video mode read by hand: it was the only number with decimals read with `sscanf`, whose code the loader leaves out (`main/common/smallc.c`, 17 KB) |
 | `fabgl-without-unused-drawing.patch` | no ellipses, paths, wide lines, scrolls nor copies of a rectangle, which the loader never draws (19 KB with the trigonometry of the C library) |
 | `fabgl-identify-mouse.patch` | `PS2Device::probe` and `echo`: what answers on a PS/2 port (nothing, a keyboard or a mouse) and whether a keyboard is still there. A mouse is left with its reports off, so that its movements are not read as keys |
 | `fabgl-plug-detect.patch` | `PS2Device::plugged`: a device plugged in, seen in its self test among the scancodes, without a command that a DB9 adapter could not read |
@@ -47,9 +47,9 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 and its BTstack 
   keyboard reports, Bluetooth pairings shared with the emulators) for the PC and runs them, with the copy
   of miniz in ESP-IDF for inflate and zips made by `tests/make_zips.py`. It uses `c++`, or
   `CXX="python -m ziglang c++"` after `pip install -r tools/requirements-dev.txt`. `testTextWidths` checks that every text
-  fits its place in every language and with every keyboard (from `main/layout.h`).
+  fits its place in every language and with every keyboard (from `main/screen/layout.h`).
   `tests/test_tools.py` follows: the tools the workflows depend on (release notes, the plan of CI,
-  the size table) and that the generated files (`main/firmware_db.inc`, `main/loader_ini.inc`) are
+  the size table) and that the generated files (`main/card/firmware_db.inc`, `main/card/loader_ini.inc`) are
   up to date. Each test prints its time and the heap it took on the PC; `TEST_FLAGS` builds them with
   other options, such as the sanitizers.
 - Every push and pull request runs `.github/workflows/ci.yml`, whose jobs run at once and only when
@@ -95,8 +95,9 @@ The rules the tools do not cover:
   header first, then the C and C++ library, the frameworks (ESP-IDF, Arduino, FabGL, Bluetooth) and
   the headers of the project (clang-format keeps this order). Modules that say *plain C++, tested on
   the PC* do not use ESP-IDF and are part of `tests/run.sh`. A new file goes in `main/sources.txt`, the only list of
-  them, with the tests that use it.
-- **Lists of what is on the card or comes from the network**: `addWithRoom` (`main/room.h`) and not `push_back`. Without
+  them, with the tests that use it, and in the folder of what it does ([Parts of the program](technical.md#parts-of-the-program)).
+  What the files of a split module share is in its `*parts.h` (`swapparts.h`, `webparts.h`).
+- **Lists of what is on the card or comes from the network**: `addWithRoom` (`main/common/room.h`) and not `push_back`. Without
   PSRAM a list that grows past the memory restarts the board, so it stops growing and what is left out is told.
 - **Names**: types `PascalCase`, functions and variables `camelCase`, constants and enumerators
   `UPPER_CASE`, files in lower case.
@@ -182,8 +183,8 @@ and `debug-<version>.zip` (the ELF and the map file, to decode the addresses of 
 | `tools/check_firmware.py <files or folders>` | which emulator images (`.bin`, `.upg`, or inside `.zip`) fit the emulator slot, and their version and origin in the fingerprint database |
 | `tools/video_modes.py <files or folders>` | prints the video mode table, size and SHA-256 of each image (`.bin`, or inside `.zip`) |
 | `tools/make_db.py revision` | raises the revision of `tools/firmware.db` after an edit by hand (CI asks for it) |
-| `tools/make_db.py add [--origin github\|patreon\|web\|private] <folders>` | adds images to the fingerprint database, and the `.upg` of every `.bin` of ESPectrum 1.2 or later; `tools/make_db.py` regenerates `main/firmware_db.inc` |
-| `tools/make_ini.py` | makes `main/loader_ini.inc` from `tools/loader.ini.example`: the `loader.ini` the loader creates is that file, compressed in the program (the PC tests check they match) |
+| `tools/make_db.py add [--origin github\|patreon\|web\|private] <folders>` | adds images to the fingerprint database, and the `.upg` of every `.bin` of ESPectrum 1.2 or later; `tools/make_db.py` regenerates `main/card/firmware_db.inc` |
+| `tools/make_ini.py` | makes `main/card/loader_ini.inc` from `tools/loader.ini.example`: the `loader.ini` the loader creates is that file, compressed in the program (the PC tests check they match) |
 | `tools/make_page.py <page.html> <page.html.gz>` | the page of the WiFi mode as it goes in the program: minified and compressed (the build runs it). It takes two optional parts, and says so when one is missing: the packages of `tools/minify_page.js` (4.7 KB less; without them, only the indentation and the comments go) and Zopfli (`pip install zopfli`, 2.5 KB less) |
 | `tools/minify_page.js` | minifies that page: HTML, CSS and script, with the texts of each language together, which compress better (`make_page.py` runs it; `npm install --prefix tools`, Node 22.13 or later) |
 | `tools/nvs_dump.py <source> [<other>]` | the settings in an NVS partition (an `nvs.bin` the loader saves, or a whole flash backup), or only what differs between two |

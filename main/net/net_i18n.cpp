@@ -1,4 +1,4 @@
-// The texts of the WiFi mode (UTF-8), in the order of NStr (net_i18n.h) and Lang (main/i18n.h).
+// The texts of the WiFi mode (UTF-8), in the order of NStr (net_i18n.h) and Lang (main/common/i18n.h).
 #include "net_i18n.h"
 
 // One text in every language, in the order of Lang, as a single piece with a 0 between them: a pointer for each

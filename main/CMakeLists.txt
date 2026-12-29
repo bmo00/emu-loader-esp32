@@ -12,7 +12,7 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
 endif()
 
 idf_component_register(SRCS "${miniz_dir}/miniz.c" ${sources}
-                       INCLUDE_DIRS "." "net" "${miniz_dir}/include"
+                       INCLUDE_DIRS "." "board" "card" "common" "flash" "net" "screen" "${miniz_dir}/include"
                        LDFRAGMENTS "linker.lf"
                        REQUIRES ulp esp_wifi esp_netif esp_http_server esp_http_client esp-tls mbedtls mdns driver nvs_flash sdmmc fatfs arduino fabgl app_update bootloader_support spi_flash fatfs bt btstack bluepad32)
 

@@ -2,7 +2,7 @@ CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 CONFIG_FREERTOS_HZ=1000
-# the load of each core and the stack left of each task, for the diagnosis panel (main/stats.h)
+# the load of each core and the stack left of each task, for the diagnosis panel (main/common/stats.h)
 CONFIG_FREERTOS_USE_TRACE_FACILITY=y
 CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
 CONFIG_FREERTOS_RUN_TIME_STATS_USING_ESP_TIMER=y
@@ -39,7 +39,7 @@ CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096
 CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=32768
 CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
 CONFIG_SPIRAM_MEMTEST=n
-# The stacks of the web server and of HTTPS (main/bigstack.h)
+# The stacks of the web server and of HTTPS (main/common/bigstack.h)
 CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY=y
 # The PSRAM fix for ESP32 chips before revision 3, with its copy of the libc in flash instead of
 # IRAM (15 KB)
@@ -60,7 +60,7 @@ CONFIG_SPIRAM_CACHE_LIBMISC_IN_IRAM=n
 CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y
 CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y
 
-# --- Bluetooth pads (main/bt.h): the controller of ESP-IDF with BTstack and Bluepad32 as the host
+# --- Bluetooth pads (main/board/bt.h): the controller of ESP-IDF with BTstack and Bluepad32 as the host
 # (components/, tools/get_components.sh). Classic and BLE (the current Xbox pads are BLE), 2 pads
 # and a keyboard.
 # Boards without PSRAM never start it and get its memory back (esp_bt_mem_release).

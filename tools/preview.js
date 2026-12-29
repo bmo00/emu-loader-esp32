@@ -10,11 +10,11 @@ const read = p => fs.readFileSync(path.join(ROOT, p));
 const VERSION = process.env.PREVIEW_VERSION || read('version.txt').toString().trim();
 
 const LANGS = ['en', 'es', 'pt', 'it', 'fr'];
-const i18n = read('main/i18n.h').toString();
+const i18n = read('main/common/i18n.h').toString();
 const names = i18n.match(/enum Str \{([\s\S]*?)S_COUNT/)[1].match(/S_\w+/g);
 // a long text is in two pieces in the source (clang-format)
 const joined = src => src.replace(/"\s*\n\s*"/g, '');
-const texts = joined(read('main/i18n.cpp').toString());
+const texts = joined(read('main/common/i18n.cpp').toString());
 const table = texts.slice(texts.indexOf('STRINGS['));
 const rows = [...table.matchAll(/^\s*T\(((?:"[^"]*",?\s*)+)\),/gm)].map(m =>
   [...m[1].matchAll(/"([^"]*)"/g)].map(s => s[1]),
@@ -52,7 +52,7 @@ const RED = [255, 0, 0],
   PURE_WHITE = [255, 255, 255],
   PURE_AMBER = [255, 170, 0],
   LGREEN = [85, 255, 85];
-// as THEMES in main/screen.cpp: bg, text, sub, sel, selText, selLine, accent, hi, line, bar, barLine, panel
+// as THEMES in main/screen/screen.cpp: bg, text, sub, sel, selText, selLine, accent, hi, line, bar, barLine, panel
 const THEMES = {
   grafito: {
     c: [
@@ -247,7 +247,7 @@ function header(s, right, color = PURE_AMBER) {
   if (r) s.text(314 - r.length * 6, 7, r, color, true);
 }
 
-// Same version rules as main/catalog.cpp
+// Same version rules as main/card/catalog.cpp
 const numbers = s => {
   const m = s.match(/^\d+(\.\d+)*/);
   return m ? m[0].split('.').map(Number) : [];
@@ -311,7 +311,7 @@ const SAMPLE = {
 const SYSTEM = { espectrum: 'ZX Spectrum', cpcesp: 'Amstrad CPC', mspx: 'MSX' };
 // releases published up to 1.0 need SPIFFS (checked with tools/check_firmware.py)
 const incompatible = (key, v) => key === 'espectrum' && /^1\.0($|beta|rc)/.test(v);
-// the computers each emulator emulates, as in main/catalog.cpp
+// the computers each emulator emulates, as in main/card/catalog.cpp
 const MODELS = {
   espectrum: '48K · 128K · +2 · +2A · +3 · Pentagon · TK90X · TK95 · ZX81 (ROM)',
   cpcesp: 'CPC 464 · 664 · 6128',
@@ -870,7 +870,7 @@ function help(s, section = 0, list = false, brand = 'bt') {
   versionLabel(s);
 }
 
-// The buttons of each pad in the menu, and back in the other screens (main/pad.cpp)
+// The buttons of each pad in the menu, and back in the other screens (main/board/pad.cpp)
 function buttons(pad) {
   const ALL = {
     pad: ['A', 'START', 'MODE', 'Y', 'Z', 'C', 'B'],
@@ -918,7 +918,7 @@ function signed(s, x, y, str, color) {
   });
 }
 
-// Screen::keysRow and placeKeys (main/layout.cpp): [key, what it does]
+// Screen::keysRow and placeKeys (main/screen/layout.cpp): [key, what it does]
 function keysRow(s, cells) {
   const width = cells.reduce((n, [key, label]) => n + (key.length + label.length) * 6 + 5, 0),
     gap = Math.max(6, Math.min(48, Math.floor((316 - width) / (cells.length - 1))));
@@ -1707,7 +1707,7 @@ function wifi(s, { ssid, ip, host = 'esp32loader', receiving, percent, events = 
   s.fill(0, 0, 320, 240, BLACK);
   header(s, s.tr('N_TITLE'), WHITE);
   foot(s, { keyboard: true });
-  // the keys, or the buttons of the pad on this screen (main/pad.cpp)
+  // the keys, or the buttons of the pad on this screen (main/board/pad.cpp)
   const b = pad && buttons(pad),
     keys = pad && [b.wifi, b.boot, b.back];
   keysRow(

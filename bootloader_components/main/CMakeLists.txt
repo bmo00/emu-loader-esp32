@@ -1,5 +1,5 @@
 idf_component_register(SRCS "bootloader_start.c"
-                    PRIV_INCLUDE_DIRS "../../main"
+                    PRIV_INCLUDE_DIRS "../../main/board" "../../main/flash"
                     PRIV_REQUIRES spi_flash
                     REQUIRES bootloader bootloader_support)
 

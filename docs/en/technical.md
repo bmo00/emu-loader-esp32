@@ -55,8 +55,18 @@ menu back.
 
 ## Parts of the program
 
-One program holds the menu and the WiFi mode. Its code is in `main/` (the menu and what it needs) and `main/net/`
-(what only the WiFi mode uses); the libraries are in `components/` (`tools/get_components.sh`).
+One program holds the menu and the WiFi mode. Its code is in `main/`; the libraries are in `components/`
+(`tools/get_components.sh`).
+
+| Folder of `main/` | What it has |
+|---|---|
+| `main.cpp` | the start and the loop of the menu |
+| `screen/` | what is drawn: the screens of the menu (`ui*.cpp`), themes, video modes, texts typed |
+| `card/` | the card and what is on it: images, versions, fingerprints, `loader.ini`, logos, custom ROMs |
+| `flash/` | what goes from the card to the flash and back: emulators, their settings, slots, updates of the loader |
+| `board/` | the hardware: boards, keyboards, joysticks, Bluetooth, restarts and faults |
+| `common/` | what all the others use: texts, languages, log, memory |
+| `net/` | what only the WiFi mode uses: web page, FTP server, versions from GitHub |
 
 ```mermaid
 flowchart TB
@@ -113,7 +123,7 @@ and the diagnosis panel of the menu shows it):
 | `port0`, `port1`, `ps2watch` | 3072 | the PS/2 ports and the devices plugged in later |
 | `zxkeyb` | 2304 | the keyboard of a ZX Spectrum, on core 1 |
 | `capture` | 4096 | a screenshot to the card |
-| `flash` | 2560 | the accesses to the flash of the tasks whose stack is in PSRAM (`main/bigstack.cpp`) |
+| `flash` | 2560 | the accesses to the flash of the tasks whose stack is in PSRAM (`main/common/bigstack.cpp`) |
 
 ## Start-up and states
 
@@ -194,10 +204,10 @@ flowchart TD
 
 The loader keeps its mark while the menu or the WiFi mode run, so a fault there (a crash, a watchdog)
 starts the loader again, which writes in its log why it started and where the fault was
-(`main/fault.c`); it clears the mark before it starts an emulator.
+(`main/board/fault.c`); it clears the mark before it starts an emulator.
 
 Something on the card that stops the loader while it starts would restart it for ever. The starts that do not
-get to the menu or to the WiFi mode are counted in RTC memory (`main/starts.h`): after three in a row, it
+get to the menu or to the WiFi mode are counted in RTC memory (`main/board/starts.h`): after three in a row, it
 stops with a message and reads nothing of the card but `update.bin`, which it installs if it is there. The count
 goes back to zero after three seconds in the menu, in any restart the loader makes itself and at power on. The video mode and
 the language of the last start that read `loader.ini` are kept with it.
@@ -242,7 +252,7 @@ ESPectrum not on GitHub are not in this table (the loader reads the table of eac
 
 ### Boards with 16 MB
 The [flash slots](menu.md#flash-slots) are another partition table, written by the loader itself once the user
-accepts (`main/expand.cpp`, `main/slots.cpp`). The table of 4 MB never changes, and the program is the same one
+accepts (`main/flash/expand.cpp`, `main/flash/slots.cpp`). The table of 4 MB never changes, and the program is the same one
 for both.
 
     address    partition        size      contents
@@ -267,9 +277,9 @@ flash: when one is written, those that share flash with it stop counting.
   the table are written, read back, and undone if a write fails. The new bootloader also starts the old table,
   so only a power cut during one of those two writes needs a USB cable. A chip of 8 MB has a table prepared,
   which is not offered because it has not been tested.
-- **Boot record** (`main/bootrecord.h`): the slot of the loader, the one of a new loader on trial and the one of the
+- **Boot record** (`main/flash/bootrecord.h`): the slot of the loader, the one of a new loader on trial and the one of the
   emulator, in two copies written in turns. The bootloader reads it instead of `otadata`.
-- **Which slot** (`main/slotstate.cpp`): a new version goes into a free slot, or over the one of a replaced
+- **Which slot** (`main/flash/slotstate.cpp`): a new version goes into a free slot, or over the one of a replaced
   version, and the old one is kept until its place is needed. Other emulators take the smallest of their slots
   in which they fit. One slot is always left for the next loader.
 - **Protection.** The slots are apps with a subtype of their own (0x40 + number) and are not called `esp0` or
@@ -281,7 +291,7 @@ the WiFi mode, so WiFi, the web server and HTTPS start with all the memory; leav
 reset, comes back to the menu. Only one of the two runs at a time.
 
 **With PSRAM and a chip of revision 3** there is no restart (`networkPage`, `main/net/net_main.cpp`): the stacks of the
-network and Bluetooth tasks go to PSRAM (`main/bigstack.cpp`), which leaves internal memory for both radios. Older
+network and Bluetooth tasks go to PSRAM (`main/common/bigstack.cpp`), which leaves internal memory for both radios. Older
 chips have a fault in the PSRAM cache that makes this unsafe. The rest of this section is about the other boards.
 
 The restart is the only moment without a picture. Right before it, the one that leaves writes down in RTC memory
@@ -316,7 +326,7 @@ sequenceDiagram
 2. The image is read once, from start to end (decompressed on the way if it is inside a zip, with
    the inflate code of miniz compiled into the loader: the copy in the ROM of the ESP32 reads wrong
    data from buffers in PSRAM on chips of revision 1), and only the flash sectors that differ are
-   written. The card is read in blocks of 4 KB (`main/cardfile.h`): stdio asks it for one sector at a
+   written. The card is read in blocks of 4 KB (`main/card/cardfile.h`): stdio asks it for one sector at a
    time. Before the flash is touched the image is looked for in the file; in a zip that means
    unzipping nearly all of it, so once it has been flashed and checked its place is kept in
    `settings/<version>/zip.image`, for as long as the zip does not change.
@@ -340,7 +350,7 @@ earlier bootloader, which a loader update does not replace.
 The program of ESPectrum has a place for each [custom ROM](emulator-settings.md#custom-roms): a mark of 8 letters
 (`ESPR_48K`, `ESPR_128`, `ESPR_TKX`) and, after it, 16, 32 and 16 KB of 0xFF. Its position changes with each
 version, so nothing is noted down about it. When ROMs are chosen, step 2 reads the image through `RomPatch`
-(`main/customrom.cpp`), which looks for the marks as the image passes, puts each ROM after its own (the rest of
+(`main/card/customrom.cpp`), which looks for the marks as the image passes, puts each ROM after its own (the rest of
 the place stays at 0xFF), and makes the checksum and the SHA-256 at the end of the image again. It checks the
 SHA-256 the image had, too: a damaged image still fails the check after flashing. If a mark is twice in the
 image, it is flashed without the ROMs.
@@ -491,7 +501,7 @@ devices (`loader`).
 
 ESPectrum 1.5 runs the same Bluepad32 (4.2.0) and BTstack (1.6.2), and MSPX 0.1 the same code with
 the same slots, so their records are the same (link keys of 32 bytes, LE entries of 60 bytes), and
-the board has one Bluetooth address, so the key of a device serves both sides. That is what sharing uses (`main/btshare.cpp`), with every image that has
+the board has one Bluetooth address, so the key of a device serves both sides. That is what sharing uses (`main/board/btshare.cpp`), with every image that has
 Bluetooth (table above); an image not read yet is treated as before the texts were looked for:
 ESPectrum gets them, others not.
 
@@ -518,9 +528,9 @@ ESP32 chips before revision 3) and with the Bluetooth controller.
 
 | Who | What happens to the memory |
 |---|---|
-| Boards with PSRAM | nearly every allocation goes there (`smallToPsram()` in `main/netmem.cpp`, once the picture, the keyboard and the card run); the drivers of the card and of the Bluetooth controller, and the FTP sessions, stay in the internal RAM, and those of WiFi and lwIP when they can |
+| Boards with PSRAM | nearly every allocation goes there (`smallToPsram()` in `main/common/netmem.cpp`, once the picture, the keyboard and the card run); the drivers of the card and of the Bluetooth controller, and the FTP sessions, stay in the internal RAM, and those of WiFi and lwIP when they can |
 | Where Bluetooth does not start (turned off, WiFi mode) | the 56 KB kept for its controller and the static memory of its libraries, BTstack and Bluepad32 go back to the heap |
-| The menu, which never starts WiFi | the static memory of the WiFi code (lwIP, the WiFi driver, mDNS, WPA, the dummy certificate of TLS, 15 KB) goes to the heap (`main/linker.lf`, `main/netmem.cpp`) |
+| The menu, which never starts WiFi | the static memory of the WiFi code (lwIP, the WiFi driver, mDNS, WPA, the dummy certificate of TLS, 15 KB) goes to the heap (`main/linker.lf`, `main/common/netmem.cpp`) |
 
 Static RAM left in the menu: about 38 KB with Bluetooth, 25 KB without (`tools/check_sizes.py`
 reports it for every build). The 64 colour frame buffer takes 77 KB (320x240) in the VGA modes and
@@ -568,9 +578,9 @@ emulators, 4 KB). `tools/check_sizes.py` checks every build against `tools/size_
 
 | Part of the loader | KB | Files of `main/` |
 |---|---:|---|
-| Menu and screens | 79 | `ui`, `screen`, `menu`, `layout`, `info`, `textinput`, `themes`, `charset`, `logos`, `video`, `capture`, `stats` |
-| Starting an emulator: flash, settings, slots, custom ROMs, zip | 61 | `swap`, `flashsync`, `slots`, `slotstate`, `expand`, `store`, `customrom`, `binfile`, `nvsread`, `nvsedit`, miniz |
-| Web server and its API | 58 | `net/web`, `net/files`, `net/zipedit` |
+| Menu and screens | 79 | `ui*`, `screen`, `menu`, `layout`, `info`, `textinput`, `themes`, `charset`, `logos`, `video`, `capture`, `stats` |
+| Starting an emulator: flash, settings, slots, custom ROMs, zip | 61 | `swap*`, `flashsync`, `slots`, `slotstate`, `expand`, `store`, `customrom`, `binfile`, `nvsread`, `nvsedit`, miniz |
+| Web server and its API | 58 | `net/web*`, `net/files`, `net/zipedit` |
 | Texts in five languages | 55 | `i18n`, `net/net_i18n` |
 | Page of the WiFi mode, compressed | 44 | `net/page.html` |
 | Start-up, settings, card, log, faults | 43 | `main`, `config`, `sdcard`, `logger`, `board`, `fault`, `faultlog`, `netmem`, `bigstack`, `smallrt`, `smallc` |

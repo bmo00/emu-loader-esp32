@@ -30,7 +30,7 @@ def image_data(rnd: random.Random) -> bytes:
 
 
 def basic48(rnd: random.Random) -> bytes:
-    """What the loader looks for (main/customrom.h): its start, the texts the +2 changes and its CRC32."""
+    """What the loader looks for (main/card/customrom.h): its start, the texts the +2 changes and its CRC32."""
     rom = bytearray(rnd.choice(b"\xcd\x21\xc9 BASIC") for _ in range(0x4000))
     rom[:8] = bytes.fromhex("f3af11ffffc3cb11")
     rom[0x9A2 : 0x9A2 + 22] = b"Start tape, then press"
