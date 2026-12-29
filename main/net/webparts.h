@@ -93,6 +93,11 @@ bool waitForMemory();
 // How long a request waits for the end of a connection of the search (TlsMemory): each takes about 6 s
 static constexpr int TURN_MS = 15000;
 bool memoryTurn(TlsMemory const & alone);
+// A download that the page asked for keeps the web server for itself, and without PSRAM it needs nearly all the memory:
+// takeServer() closes the other connections before it, and turnAway() answers 503 to the ones that come meanwhile. Left
+// waiting, each one held 2 KB and one of the 6 buffers the WiFi receives with, and the download was cut
+void takeServer(httpd_req_t * r);
+void turnAway();
 esp_err_t sendPieces(httpd_req_t * r, CardFile & f, char * buffer, uint32_t at = 0, uint32_t end = ~0u);
 void partOf(httpd_req_t * r, uint32_t size, uint32_t & from, uint32_t & end);
 

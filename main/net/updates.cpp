@@ -546,7 +546,7 @@ static void unstashOffers(uint32_t serial) {
 }
 
 GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const & progress, std::string & error,
-                     std::function<void(NStr)> const & stage, uint64_t * missing) {
+                     std::function<void(NStr)> const & stage, uint64_t * missing, void (*waiting)()) {
   Offer o;
   {
     std::lock_guard<std::mutex> g(lock);
@@ -598,7 +598,7 @@ GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const
     LOG("versions: name on the network off for the download, %u bytes free, largest block %u",
         (unsigned)esp_get_free_heap_size(), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
   }
-  runWithTlsStack([&]() {
+  auto get = [&]() {
     cardLock();
     if (emulator) makeParents(dest);
     std::unique_ptr<CardWriter> f(new CardWriter(part));
@@ -714,7 +714,8 @@ GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const
         error = s == SYSTEM_REJECTED ? "content" : "write";
     }
     cardUnlock();
-  });
+  };
+  runWithTlsStack(get, waiting);
   if (noPsram) wifiPauseName(false);
   if (stashed) unstashOffers(serial);
   ftpRelease();

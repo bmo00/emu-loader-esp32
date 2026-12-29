@@ -283,9 +283,10 @@ esp_err_t web::versionsGet(httpd_req_t * r) {
     name = o.file;
     version = o.version;
   }
+  takeServer(r);
   GetResult got = updatesGet(
       index, [&](uint32_t done, uint32_t total) { working(N_DOWNLOADING, name, done, total); }, err,
-      [&](NStr s) { working(s, name, 0, 0); }, &missing);
+      [&](NStr s) { working(s, name, 0, 0); }, &missing, turnAway);
   working(N_COUNT, "", 0, 0);
   switch (got) {
   case GET_SAVED: event(N_RECEIVED, name); return json(r, "{\"done\":\"saved\"}");

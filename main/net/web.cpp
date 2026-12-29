@@ -199,6 +199,54 @@ bool web::memoryTurn(TlsMemory const & alone) {
   return waitForMemory();
 }
 
+// What came to a connection and nobody will read, and its end
+static void hangUp(int fd) {
+  char rest[128];
+  while (recv(fd, rest, sizeof(rest), MSG_DONTWAIT) > 0) {}
+  shutdown(fd, SHUT_RDWR);
+}
+
+void web::takeServer(httpd_req_t * r) {
+  if (!roomIsShort()) return;
+  int fds[16];
+  size_t n = sizeof(fds) / sizeof(fds[0]);
+  if (httpd_get_client_list(server, &n, fds) != ESP_OK) return;
+  for (size_t i = 0; i < n; ++i)
+    if (fds[i] != httpd_req_to_sockfd(r)) hangUp(fds[i]);  // the server sees its end, and closes it, afterwards
+}
+
+// The socket the server listens on: ESP-IDF does not say which one it is
+static int listening() {
+  for (int fd = LWIP_SOCKET_OFFSET; fd < LWIP_SOCKET_OFFSET + CONFIG_LWIP_MAX_SOCKETS; ++fd) {
+    int yes = 0;
+    socklen_t size = sizeof(yes);
+    if (getsockopt(fd, SOL_SOCKET, SO_ACCEPTCONN, &yes, &size) != 0 || !yes) continue;
+    struct sockaddr_in at = {};
+    size = sizeof(at);
+    if (getsockname(fd, (struct sockaddr *)&at, &size) == 0 && ntohs(at.sin_port) == 80) return fd;
+  }
+  return -1;
+}
+
+void web::turnAway() {
+  static const char BUSY[] = "HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\n"
+                             "Content-Length: 18\r\nConnection: close\r\n\r\n{\"error\":\"memory\"}";
+  if (!roomIsShort()) return;
+  int from = listening();
+  for (int i = 0; from >= 0 && i < 4; ++i) {
+    fd_set ready;
+    FD_ZERO(&ready);
+    FD_SET(from, &ready);
+    struct timeval now = {};
+    if (select(from + 1, &ready, nullptr, nullptr, &now) <= 0) return;
+    int fd = accept(from, nullptr, nullptr);
+    if (fd < 0) return;
+    send(fd, BUSY, sizeof(BUSY) - 1, MSG_DONTWAIT);
+    hangUp(fd);
+    close(fd);
+  }
+}
+
 std::string web::baseName(std::string const & p) { return p.substr(p.rfind('/') + 1); }
 
 bool web::exists(std::string const & p) {
