@@ -48,6 +48,7 @@ To load tapes from a player or a phone. It has two options:
 Then type `LOAD ""` (or `RUN"` in CPCESP) and start the player.
 
 - **With a tape inserted** in the emulator, the audio input is not used.
+- **Tested** with a real tape on an ESPectrum+, with ESPectrum 1.5. The circuit of the other boards has not been tested.
 - **It only works at 100 % speed**: there is no turbo while it is on.
 - **On an ESPectrum board**, a column of the keyboard does not work in ESPectrum or CPCESP while it is on, because it shares
   GPIO 3. It is better to turn it on only to load.
