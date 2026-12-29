@@ -1,0 +1,48 @@
+# Contributing
+
+Faults and ideas go to the [issues](https://github.com/bmo00/emu-loader-esp32/issues), in English or
+Spanish. For a fault of the loader, say its version, the board and the video mode, and add `loader.log`:
+the form asks for them.
+
+To change the code or the docs, start with [Building](docs/en/building.md): how to build, the tests and the
+code style.
+
+## Branches
+From the latest `main`, one for each subject:
+
+| Branch | For |
+|---|---|
+| `feature/<name>` | something new, or a change of how it works |
+| `fix/<name>` | a fault |
+| `docs/<name>` | the docs alone |
+| `release/<x.y.z>` | the version being prepared: `version.txt` and its section of `CHANGELOG.md` |
+
+## Commits
+In English, as [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): what it does`.
+
+    feat(menu): show the whole name of the selected version
+    fix(net): search and download versions on boards without PSRAM
+
+- Types: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `style`, `chore` and `revert`.
+  The scope is optional: the part of the loader (`menu`, `web`, `wifi`, `slots`...).
+- The title says what the change does, in the imperative, in 100 characters at most and with no full stop. The
+  reasons, if they are needed, go after a blank line.
+- One subject for each commit, with its tests, its docs in English and Spanish and, if users notice it, its line in
+  `CHANGELOG.md`. Every commit builds.
+- No lines added by assistants: `Co-Authored-By`, session links or "Generated with".
+
+## Before a push
+
+    tools/check_format.sh       # the format of the code
+    tests/run.sh                # the tests on the PC
+    tools/check_commits.py      # the commits of the branch
+
+CI runs the three of them again.
+
+## Pull requests
+- Everything reaches `main` through a pull request, with the check *CI* passed.
+- They are merged with **Rebase and merge**, the only way the repository allows: each commit stays in `main` as
+  it was written. Fix the commits of the branch (`git rebase -i origin/main`) instead of adding others that correct them.
+- What changes the screen, the memory or the network has to work in every video mode, with and without PSRAM.
+- The pull request of a version is the release, and has the tables of `tools/board_test.py modes` from a board with
+  PSRAM and from one without. See [Releases](docs/en/building.md#releases).

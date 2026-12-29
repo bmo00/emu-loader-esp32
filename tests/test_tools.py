@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
 import board_test  # noqa: E402  (tools/ is not a package)
+import check_commits  # noqa: E402
 import check_sizes  # noqa: E402
 import ci_plan  # noqa: E402
 import make_db  # noqa: E402
@@ -146,6 +147,42 @@ class Plan(unittest.TestCase):
         self.assertIn("already released", errors[0])
         _, errors, _ = self.release("1.1", "1.0.0")
         self.assertIn("x.y.z", errors[0])
+
+
+class Commits(unittest.TestCase):
+    """The rules of CONTRIBUTING.md for the commits."""
+
+    def test_good(self) -> None:
+        """The ones this repository has."""
+        for title in (
+            "feat(menu): R, S, C and X open the custom ROMs, the slots, the thanks and the diagnosis panel",
+            "docs: C64, Classic99 and Amiga 500 in the extra emulators (#21)",
+            "chore(release): 1.1.2",
+            "feat(config)!: a new name for the key",
+        ):
+            self.assertEqual(check_commits.problems(title), [], title)
+        self.assertEqual(
+            check_commits.problems("fix: a\n\nWhy.\n\nCo-Authored-By: Ann <ann@example.org>\n"), []
+        )
+
+    def test_titles(self) -> None:
+        """A title out of the rules, or a merge commit."""
+        for title in ("Release 1.0.9", "Fix: the menu", "feat menu: x", "fix(Menu): x", "feat:x", "wip: x"):
+            self.assertEqual(len(check_commits.problems(title)), 1, title)
+        self.assertIn("characters", check_commits.problems("fix: " + "a" * 100)[0])
+        self.assertIn("full stop", check_commits.problems("fix: the menu.")[0])
+        self.assertIn("blank line", check_commits.problems("fix: the menu\nand more")[0])
+        self.assertIn("merge", check_commits.problems("Merge branch 'main' into x", parents=2)[0])
+
+    def test_lines_of_assistants(self) -> None:
+        """The lines the assistants add."""
+        for line in (
+            "Co-Authored-By: Claude <noreply@anthropic.com>",
+            "Co-authored-by: Copilot <copilot@github.com>",
+            "Claude-Session: https://claude.ai/code/session_1",
+            "Generated with [Claude Code](https://claude.com/claude-code)",
+        ):
+            self.assertEqual(len(check_commits.problems(f"fix: the menu\n\n{line}\n")), 1, line)
 
 
 class Documented(unittest.TestCase):
