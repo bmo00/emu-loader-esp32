@@ -1,12 +1,107 @@
-What the loader never draws is left out: ellipses, paths, lines wider than a pixel (the only use of the sine,
-cosine and arctangent of the C library, 12 KB with the screensaver using its own), scrolls, and the copies and
-inversions of a rectangle. Their primitives do nothing. 19 KB of flash in all.
+The loader draws straight in the view port (main/screen/screen.cpp), so all the drawing of FabGL is left out: the
+queue of primitives and the interrupt of the vertical sync that did them, texts, rectangles, lines, bitmaps, sprites
+and the mouse cursor. The functions that are virtual stay, and do nothing. 18 KB of flash more than without what was
+never drawn (ellipses, paths, scrolls and the copies of a rectangle: 19 KB, with the sine, cosine and arctangent of the
+C library).
 
 diff --git a/src/dispdrivers/vgacontroller.cpp b/src/dispdrivers/vgacontroller.cpp
-index 7d9ce3ef..4dc914e4 100644
+index 7d9ce3e..f6ff043 100644
 --- a/src/dispdrivers/vgacontroller.cpp
 +++ b/src/dispdrivers/vgacontroller.cpp
-@@ -229,10 +229,7 @@ void VGAController::swapRows(int yA, int yB, int x1, int x2)
+@@ -71,22 +71,13 @@ void VGAController::init()
+ void VGAController::suspendBackgroundPrimitiveExecution()
+ {
+   VGABaseController::suspendBackgroundPrimitiveExecution();
+-  if (m_primitiveProcessingSuspended == 1) {
+-    I2S1.int_clr.val     = 0xFFFFFFFF;
+-    I2S1.int_ena.out_eof = 0;
+-  }
+ }
+ 
+ 
+ void VGAController::resumeBackgroundPrimitiveExecution()
+ {
++  // Loader: without the interrupt of the vertical sync, which only did the drawings of the queue
+   VGABaseController::resumeBackgroundPrimitiveExecution();
+-  if (m_primitiveProcessingSuspended == 0) {
+-    if (m_isr_handle == nullptr)
+-      esp_intr_alloc(ETS_I2S1_INTR_SOURCE, ESP_INTR_FLAG_LEVEL1, VSyncInterrupt, this, &m_isr_handle);
+-    I2S1.int_clr.val     = 0xFFFFFFFF;
+-    I2S1.int_ena.out_eof = 1;
+-  }
+ }
+ 
+ 
+@@ -104,9 +95,6 @@ void VGAController::setResolution(VGATimings const& timings, int viewPortWidth,
+   for (int i = 0; i < m_viewPortHeight; ++i)
+     fill(m_viewPort[i], 0, m_viewPortWidth, 0, 0, 0, false, false);
+ 
+-  // number of microseconds usable in VSynch ISR
+-  m_maxVSyncISRTime = ceil(1000000.0 / m_timings.frequency * m_timings.scanCount * m_HLineSize * (m_timings.VSyncPulse + m_timings.VBackPorch + m_timings.VFrontPorch + m_viewPortRow));
+-
+   startGPIOStream();
+   resumeBackgroundPrimitiveExecution();
+ }
+@@ -122,33 +110,13 @@ void VGAController::onSetupDMABuffer(lldesc_t volatile * buffer, bool isStartOfV
+ 
+ void VGAController::VSyncInterrupt(void * arg)
+ {
+-  if (I2S1.int_st.out_eof) {
+-    auto VGACtrl = (VGAController*)arg;
+-    int64_t startTime = VGACtrl->backgroundPrimitiveTimeoutEnabled() ? esp_timer_get_time() : 0;
+-    Rect updateRect = Rect(SHRT_MAX, SHRT_MAX, SHRT_MIN, SHRT_MIN);
+-    do {
+-      Primitive prim;
+-      if (VGACtrl->getPrimitiveISR(&prim) == false)
+-        break;
+-
+-      VGACtrl->execPrimitive(prim, updateRect, true);
+-
+-      if (VGACtrl->m_primitiveProcessingSuspended)
+-        break;
+-
+-    } while (!VGACtrl->backgroundPrimitiveTimeoutEnabled() || (startTime + VGACtrl->m_maxVSyncISRTime > esp_timer_get_time()));
+-    VGACtrl->showSprites(updateRect);
+-  }
+-  I2S1.int_clr.val = I2S1.int_st.val;
++  // not in the loader, which draws straight in the view port
+ }
+ 
+ 
+ void VGAController::setPixelAt(PixelDesc const & pixelDesc, Rect & updateRect)
+ {
+-  genericSetPixelAt(pixelDesc, updateRect,
+-                    [&] (RGB888 const & color)          { return preparePixel(color); },
+-                    [&] (int X, int Y, uint8_t pattern) { VGA_PIXEL(X, Y) = pattern; }
+-                   );
++  // not in the loader, which draws straight in the view port
+ }
+ 
+ 
+@@ -156,20 +124,14 @@ void VGAController::setPixelAt(PixelDesc const & pixelDesc, Rect & updateRect)
+ // line clipped on current absolute clipping rectangle
+ void VGAController::absDrawLine(int X1, int Y1, int X2, int Y2, RGB888 color)
+ {
+-  genericAbsDrawLine(X1, Y1, X2, Y2, color,
+-                     [&] (RGB888 const & color)                   { return preparePixel(color); },
+-                     [&] (int Y, int X1, int X2, uint8_t pattern) { rawFillRow(Y, X1, X2, pattern); },
+-                     [&] (int Y, int X1, int X2)                  { rawInvertRow(Y, X1, X2); },
+-                     [&] (int X, int Y, uint8_t pattern)          { VGA_PIXEL(X, Y) = pattern; },
+-                     [&] (int X, int Y)                           { VGA_INVERT_PIXEL(X, Y); }
+-                     );
++  // not in the loader, which draws straight in the view port
+ }
+ 
+ 
+ // parameters not checked
+ void VGAController::rawFillRow(int y, int x1, int x2, RGB888 color)
+ {
+-  rawFillRow(y, x1, x2, preparePixel(color));
++  // not in the loader, which draws straight in the view port
+ }
+ 
+ 
+@@ -229,19 +191,13 @@ void VGAController::swapRows(int yA, int yB, int x1, int x2)
  
  void VGAController::drawEllipse(Size const & size, Rect & updateRect)
  {
@@ -18,7 +113,17 @@ index 7d9ce3ef..4dc914e4 100644
  }
  
  
-@@ -250,41 +247,7 @@ void VGAController::clear(Rect & updateRect)
+ void VGAController::clear(Rect & updateRect)
+ {
+-  hideSprites(updateRect);
+-  uint8_t pattern = preparePixel(getActualBrushColor());
+-  for (int y = 0; y < m_viewPortHeight; ++y)
+-    memset((uint8_t*) m_viewPort[y], pattern, m_viewPortWidth);
++  // not in the loader, which draws straight in the view port
+ }
+ 
+ 
+@@ -250,41 +206,7 @@ void VGAController::clear(Rect & updateRect)
  // Speciying horizontal scrolling region slow-down scrolling!
  void VGAController::VScroll(int scroll, Rect & updateRect)
  {
@@ -61,7 +166,7 @@ index 7d9ce3ef..4dc914e4 100644
  }
  
  
-@@ -294,142 +257,7 @@ void VGAController::VScroll(int scroll, Rect & updateRect)
+@@ -294,171 +216,25 @@ void VGAController::VScroll(int scroll, Rect & updateRect)
  // Horizontal scrolling region start and size (X2-X1+1) must be aligned to 32 bits, otherwise the unoptimized (very slow) version is used.
  void VGAController::HScroll(int scroll, Rect & updateRect)
  {
@@ -205,7 +310,16 @@ index 7d9ce3ef..4dc914e4 100644
  }
  
  
-@@ -445,20 +273,13 @@ void VGAController::drawGlyph(Glyph const & glyph, GlyphOptions glyphOptions, RG
+ void VGAController::drawGlyph(Glyph const & glyph, GlyphOptions glyphOptions, RGB888 penColor, RGB888 brushColor, Rect & updateRect)
+ {
+-  genericDrawGlyph(glyph, glyphOptions, penColor, brushColor, updateRect,
+-                   [&] (RGB888 const & color) { return preparePixel(color); },
+-                   [&] (int y)                { return (uint8_t*) m_viewPort[y]; },
+-                   [&] (uint8_t * row, int x, uint8_t pattern) { VGA_PIXELINROW(row, x) = pattern; }
+-                  );
++  // not in the loader, which draws straight in the view port
+ }
+ 
  
  void VGAController::invertRect(Rect const & rect, Rect & updateRect)
  {
@@ -228,7 +342,7 @@ index 7d9ce3ef..4dc914e4 100644
  }
  
  
-@@ -466,11 +287,7 @@ void VGAController::swapFGBG(Rect const & rect, Rect & updateRect)
+@@ -466,24 +242,14 @@ void VGAController::swapFGBG(Rect const & rect, Rect & updateRect)
  // supports overlapping of source and dest rectangles
  void VGAController::copyRect(Rect const & source, Rect & updateRect)
  {
@@ -241,34 +355,356 @@ index 7d9ce3ef..4dc914e4 100644
  }
  
  
+ // no bounds check is done!
+ void VGAController::readScreen(Rect const & rect, RGB888 * destBuf)
+ {
+-  for (int y = rect.Y1; y <= rect.Y2; ++y) {
+-    uint8_t * row = (uint8_t*) m_viewPort[y];
+-    for (int x = rect.X1; x <= rect.X2; ++x, ++destBuf) {
+-      uint8_t rawpix = VGA_PIXELINROW(row, x);
+-      *destBuf = RGB888((rawpix & 3) * 85, ((rawpix >> 2) & 3) * 85, ((rawpix >> 4) & 3) * 85);
+-    }
+-  }
++  // not in the loader, which draws straight in the view port
+ }
+ 
+ 
+@@ -513,41 +279,25 @@ void VGAController::writeScreen(Rect const & rect, RGB222 * srcBuf)
+ 
+ void VGAController::rawDrawBitmap_Native(int destX, int destY, Bitmap const * bitmap, int X1, int Y1, int XCount, int YCount)
+ {
+-  genericRawDrawBitmap_Native(destX, destY, (uint8_t*) bitmap->data, bitmap->width, X1, Y1, XCount, YCount,
+-                              [&] (int y)                             { return (uint8_t*) m_viewPort[y]; },         // rawGetRow
+-                              [&] (uint8_t * row, int x, uint8_t src) { VGA_PIXELINROW(row, x) = m_HVSync | src; }  // rawSetPixelInRow
+-                             );
++  // not in the loader, which draws straight in the view port
+ }
+ 
+ 
+ void VGAController::rawDrawBitmap_Mask(int destX, int destY, Bitmap const * bitmap, void * saveBackground, int X1, int Y1, int XCount, int YCount)
+ {
+-  auto foregroundPattern = preparePixel(bitmap->foregroundColor);
+-  genericRawDrawBitmap_Mask(destX, destY, bitmap, (uint8_t*)saveBackground, X1, Y1, XCount, YCount,
+-                            [&] (int y)                { return (uint8_t*) m_viewPort[y]; },             // rawGetRow
+-                            [&] (uint8_t * row, int x) { return VGA_PIXELINROW(row, x); },               // rawGetPixelInRow
+-                            [&] (uint8_t * row, int x) { VGA_PIXELINROW(row, x) = foregroundPattern; }   // rawSetPixelInRow
+-                           );
++  // not in the loader, which draws straight in the view port
+ }
+ 
+ 
+ void VGAController::rawDrawBitmap_RGBA2222(int destX, int destY, Bitmap const * bitmap, void * saveBackground, int X1, int Y1, int XCount, int YCount)
+ {
+-  genericRawDrawBitmap_RGBA2222(destX, destY, bitmap, (uint8_t*)saveBackground, X1, Y1, XCount, YCount,
+-                                [&] (int y)                             { return (uint8_t*) m_viewPort[y]; },                   // rawGetRow
+-                                [&] (uint8_t * row, int x)              { return VGA_PIXELINROW(row, x); },                     // rawGetPixelInRow
+-                                [&] (uint8_t * row, int x, uint8_t src) { VGA_PIXELINROW(row, x) = m_HVSync | (src & 0x3f); }   // rawSetPixelInRow
+-                               );
++  // not in the loader, which draws straight in the view port
+ }
+ 
+ 
+ void VGAController::rawDrawBitmap_RGBA8888(int destX, int destY, Bitmap const * bitmap, void * saveBackground, int X1, int Y1, int XCount, int YCount)
+ {
+-  genericRawDrawBitmap_RGBA8888(destX, destY, bitmap, (uint8_t*)saveBackground, X1, Y1, XCount, YCount,
+-                                 [&] (int y)                                      { return (uint8_t*) m_viewPort[y]; },   // rawGetRow
+-                                 [&] (uint8_t * row, int x)                       { return VGA_PIXELINROW(row, x); },     // rawGetPixelInRow
+-                                 [&] (uint8_t * row, int x, RGBA8888 const & src) { VGA_PIXELINROW(row, x) = m_HVSync | (src.R >> 6) | (src.G >> 6 << 2) | (src.B >> 6 << 4); }   // rawSetPixelInRow
+-                                );
++  // not in the loader, which draws straight in the view port
+ }
+ 
+ 
 diff --git a/src/displaycontroller.cpp b/src/displaycontroller.cpp
-index 737aa18b..d375f660 100644
+index 737aa18..6dff79c 100644
 --- a/src/displaycontroller.cpp
 +++ b/src/displaycontroller.cpp
-@@ -750,24 +750,23 @@ void BitmappedDisplayController::execPrimitive(Primitive const & prim, Rect & up
-     case PrimitiveCmd::DrawRect:
-       drawRect(prim.rect, updateRect);
-       break;
-+    // ellipses, paths, lines wider than a pixel, scrolls and the copies and inversions of a rectangle are not
-+    // drawn: the loader asks for none, and their code (with the sine, cosine and arctangent of the C library for
-+    // the wide lines) took 19 KB of flash
-     case PrimitiveCmd::FillEllipse:
+@@ -34,7 +34,6 @@
+ #include "freertos/task.h"
+ 
+ #include "fabutils.h"
+-#include "images/cursors.h"
+ 
+ 
+ #pragma GCC optimize ("O2")
+@@ -375,7 +374,7 @@ int BitmappedDisplayController::queueSize = FABGLIB_DEFAULT_DISPLAYCONTROLLER_QU
+ 
+ 
+ BitmappedDisplayController::BitmappedDisplayController()
+-  : m_primDynMemPool(FABGLIB_PRIMITIVES_DYNBUFFERS_SIZE)
++  : m_primDynMemPool(4)  // Loader: nothing is queued
+ {
+   m_execQueue                           = nullptr;
+   m_execQueueAlt                        = nullptr;
+@@ -392,7 +391,8 @@ BitmappedDisplayController::BitmappedDisplayController()
+ 
+ BitmappedDisplayController::~BitmappedDisplayController()
+ {
+-  vQueueDelete(m_execQueue);
++  if (m_execQueue)
++    vQueueDelete(m_execQueue);
+   if (m_execQueueAlt)
+     vQueueDelete(m_execQueueAlt);
+ }
+@@ -400,63 +400,27 @@ BitmappedDisplayController::~BitmappedDisplayController()
+ 
+ void BitmappedDisplayController::setDoubleBuffered(bool value)
+ {
++  // without the queue of primitives: the loader draws straight in the view port
+   m_doubleBufferedSetup = m_doubleBufferedEnabled = value;
+-  if (m_execQueue)
+-    vQueueDelete(m_execQueue);
+-  // on double buffering a queue of single element is enough and necessary (see addPrimitive() for details)
+-  m_execQueue = xQueueCreate(value ? 1 : BitmappedDisplayController::queueSize, sizeof(Primitive));
+ }
+ 
+ 
+ // return previous value
+ bool BitmappedDisplayController::suspendDoubleBuffering(bool value)
+ {
+-  auto ret = !m_doubleBufferedEnabled;
+-  if (m_doubleBufferedSetup && m_doubleBufferedEnabled == value) {
+-    processPrimitives();
+-    if (value && !m_execQueueAlt) {
+-      // need to create alternate primitives queue
+-      m_execQueueAlt = xQueueCreate(BitmappedDisplayController::queueSize, sizeof(Primitive));
+-    }
+-    tswap(m_execQueueAlt, m_execQueue);
+-    m_doubleBufferedEnabled = !value;
+-  }
+-  return ret;
++  return !m_doubleBufferedEnabled;  // not in the loader, which has no double buffer
+ }
+ 
+ 
+ void BitmappedDisplayController::resetPaintState()
+ {
+-  m_paintState.penColor              = RGB888(255, 255, 255);
+-  m_paintState.brushColor            = RGB888(0, 0, 0);
+-  m_paintState.position              = Point(0, 0);
+-  m_paintState.glyphOptions.value    = 0;  // all options: 0
+-  m_paintState.paintOptions          = PaintOptions();
+-  m_paintState.scrollingRegion       = Rect(0, 0, getViewPortWidth() - 1, getViewPortHeight() - 1);
+-  m_paintState.origin                = Point(0, 0);
+-  m_paintState.clippingRect          = Rect(0, 0, getViewPortWidth() - 1, getViewPortHeight() - 1);
+-  m_paintState.absClippingRect       = m_paintState.clippingRect;
+-  m_paintState.penWidth              = 1;
+-  m_paintState.lineEnds              = LineEnds::None;
++  // not in the loader, which draws straight in the view port
+ }
+ 
+ 
+ void BitmappedDisplayController::addPrimitive(Primitive & primitive)
+ {
+-  if ((m_backgroundPrimitiveExecutionEnabled && m_doubleBufferedEnabled == false) || primitive.cmd == PrimitiveCmd::SwapBuffers) {
+-    primitiveReplaceDynamicBuffers(primitive);
+-    xQueueSendToBack(m_execQueue, &primitive, portMAX_DELAY);
+-
+-    if (m_doubleBufferedEnabled) {
+-      // wait notify from PrimitiveCmd::SwapBuffers executor
+-      ulTaskNotifyTake(true, portMAX_DELAY);
+-    }
+-
+-  } else {
+-    Rect updateRect = Rect(SHRT_MAX, SHRT_MAX, SHRT_MIN, SHRT_MIN);
+-    execPrimitive(primitive, updateRect, false);
+-    showSprites(updateRect);
+-  }
++  // not in the loader, which draws straight in the view port
+ }
+ 
+ 
+@@ -539,15 +503,7 @@ void BitmappedDisplayController::enableBackgroundPrimitiveExecution(bool value)
+ // Do not call inside ISR
+ void BitmappedDisplayController::processPrimitives()
+ {
+-  suspendBackgroundPrimitiveExecution();
+-  Rect updateRect = Rect(SHRT_MAX, SHRT_MAX, SHRT_MIN, SHRT_MIN);
+-  Primitive prim;
+-  while (xQueueReceive(m_execQueue, &prim, 0) == pdTRUE)
+-    execPrimitive(prim, updateRect, false);
+-  showSprites(updateRect);
+-  resumeBackgroundPrimitiveExecution();
+-  Primitive p(PrimitiveCmd::Refresh, updateRect);
+-  addPrimitive(p);
++  // not in the loader, which draws straight in the view port
+ }
+ 
+ 
+@@ -589,122 +545,26 @@ void BitmappedDisplayController::refreshSprites()
+ 
+ void BitmappedDisplayController::hideSprites(Rect & updateRect)
+ {
+-  if (!m_spritesHidden) {
+-    m_spritesHidden = true;
+-
+-    // normal sprites
+-    if (spritesCount() > 0 && !isDoubleBufferedEnabled()) {
+-      // restore saved backgrounds
+-      for (int i = spritesCount() - 1; i >= 0; --i) {
+-        Sprite * sprite = getSprite(i);
+-        if (sprite->allowDraw && sprite->savedBackgroundWidth > 0) {
+-          int savedX = sprite->savedX;
+-          int savedY = sprite->savedY;
+-          int savedWidth  = sprite->savedBackgroundWidth;
+-          int savedHeight = sprite->savedBackgroundHeight;
+-          Bitmap bitmap(savedWidth, savedHeight, sprite->savedBackground, PixelFormat::Native);
+-          absDrawBitmap(savedX, savedY, &bitmap, nullptr, true);
+-          updateRect = updateRect.merge(Rect(savedX, savedY, savedX + savedWidth - 1, savedY + savedHeight - 1));
+-          sprite->savedBackgroundWidth = sprite->savedBackgroundHeight = 0;
+-        }
+-      }
+-    }
+-
+-    // mouse cursor sprite
+-    Sprite * mouseSprite = mouseCursor();
+-    if (mouseSprite->savedBackgroundWidth > 0) {
+-      int savedX = mouseSprite->savedX;
+-      int savedY = mouseSprite->savedY;
+-      int savedWidth  = mouseSprite->savedBackgroundWidth;
+-      int savedHeight = mouseSprite->savedBackgroundHeight;
+-      Bitmap bitmap(savedWidth, savedHeight, mouseSprite->savedBackground, PixelFormat::Native);
+-      absDrawBitmap(savedX, savedY, &bitmap, nullptr, true);
+-      updateRect = updateRect.merge(Rect(savedX, savedY, savedX + savedWidth - 1, savedY + savedHeight - 1));
+-      mouseSprite->savedBackgroundWidth = mouseSprite->savedBackgroundHeight = 0;
+-    }
+-
+-  }
++  // not in the loader, which draws straight in the view port
+ }
+ 
+ 
+ void BitmappedDisplayController::showSprites(Rect & updateRect)
+ {
+-  if (m_spritesHidden) {
+-    m_spritesHidden = false;
+-
+-    // normal sprites
+-    // save backgrounds and draw sprites
+-    for (int i = 0; i < spritesCount(); ++i) {
+-      Sprite * sprite = getSprite(i);
+-      if (sprite->visible && sprite->allowDraw && sprite->getFrame()) {
+-        // save sprite X and Y so other threads can change them without interferring
+-        int spriteX = sprite->x;
+-        int spriteY = sprite->y;
+-        Bitmap const * bitmap = sprite->getFrame();
+-        int bitmapWidth  = bitmap->width;
+-        int bitmapHeight = bitmap->height;
+-        absDrawBitmap(spriteX, spriteY, bitmap, sprite->savedBackground, true);
+-        sprite->savedX = spriteX;
+-        sprite->savedY = spriteY;
+-        sprite->savedBackgroundWidth  = bitmapWidth;
+-        sprite->savedBackgroundHeight = bitmapHeight;
+-        if (sprite->isStatic)
+-          sprite->allowDraw = false;
+-        updateRect = updateRect.merge(Rect(spriteX, spriteY, spriteX + bitmapWidth - 1, spriteY + bitmapHeight - 1));
+-      }
+-    }
+-
+-    // mouse cursor sprite
+-    // save backgrounds and draw mouse cursor
+-    Sprite * mouseSprite = mouseCursor();
+-    if (mouseSprite->visible && mouseSprite->getFrame()) {
+-      // save sprite X and Y so other threads can change them without interferring
+-      int spriteX = mouseSprite->x;
+-      int spriteY = mouseSprite->y;
+-      Bitmap const * bitmap = mouseSprite->getFrame();
+-      int bitmapWidth  = bitmap->width;
+-      int bitmapHeight = bitmap->height;
+-      absDrawBitmap(spriteX, spriteY, bitmap, mouseSprite->savedBackground, true);
+-      mouseSprite->savedX = spriteX;
+-      mouseSprite->savedY = spriteY;
+-      mouseSprite->savedBackgroundWidth  = bitmapWidth;
+-      mouseSprite->savedBackgroundHeight = bitmapHeight;
+-      updateRect = updateRect.merge(Rect(spriteX, spriteY, spriteX + bitmapWidth - 1, spriteY + bitmapHeight - 1));
+-    }
+-
+-  }
++  // not in the loader, which draws straight in the view port
+ }
+ 
+ 
+ // cursor = nullptr -> disable mouse
+ void BitmappedDisplayController::setMouseCursor(Cursor * cursor)
+ {
+-  if (cursor == nullptr || &cursor->bitmap != m_mouseCursor.getFrame()) {
+-    m_mouseCursor.visible = false;
+-    m_mouseCursor.clearBitmaps();
+-
+-    refreshSprites();
+-    processPrimitives();
+-    primitivesExecutionWait();
+-
+-    if (cursor) {
+-      m_mouseCursor.moveBy(+m_mouseHotspotX, +m_mouseHotspotY);
+-      m_mouseHotspotX = cursor->hotspotX;
+-      m_mouseHotspotY = cursor->hotspotY;
+-      m_mouseCursor.addBitmap(&cursor->bitmap);
+-      m_mouseCursor.visible = true;
+-      m_mouseCursor.moveBy(-m_mouseHotspotX, -m_mouseHotspotY);
+-      if (!isDoubleBufferedEnabled())
+-        m_mouseCursor.savedBackground = (uint8_t*) realloc(m_mouseCursor.savedBackground, cursor->bitmap.width * getBitmapSavePixelSize() * cursor->bitmap.height);
+-    }
+-    refreshSprites();
+-  }
++  // not in the loader, which draws straight in the view port
+ }
+ 
+ 
+ void BitmappedDisplayController::setMouseCursor(CursorName cursorName)
+ {
+-  setMouseCursor(&CURSORS[(int)cursorName]);
++  // not in the loader, which draws straight in the view port
+ }
+ 
+ 
+@@ -717,118 +577,7 @@ void BitmappedDisplayController::setMouseCursorPos(int X, int Y)
+ 
+ void BitmappedDisplayController::execPrimitive(Primitive const & prim, Rect & updateRect, bool insideISR)
+ {
+-  switch (prim.cmd) {
+-    case PrimitiveCmd::Flush:
+-      break;
+-    case PrimitiveCmd::Refresh:
+-      updateRect = updateRect.merge(prim.rect);
+-      break;
+-    case PrimitiveCmd::Reset:
+-      resetPaintState();
+-      break;
+-    case PrimitiveCmd::SetPenColor:
+-      paintState().penColor = prim.color;
+-      break;
+-    case PrimitiveCmd::SetBrushColor:
+-      paintState().brushColor = prim.color;
+-      break;
+-    case PrimitiveCmd::SetPixel:
+-      setPixelAt( (PixelDesc) { prim.position, getActualPenColor() }, updateRect );
+-      break;
+-    case PrimitiveCmd::SetPixelAt:
+-      setPixelAt(prim.pixelDesc, updateRect);
+-      break;
+-    case PrimitiveCmd::MoveTo:
+-      paintState().position = Point(prim.position.X + paintState().origin.X, prim.position.Y + paintState().origin.Y);
+-      break;
+-    case PrimitiveCmd::LineTo:
+-      lineTo(prim.position, updateRect);
+-      break;
+-    case PrimitiveCmd::FillRect:
+-      fillRect(prim.rect, getActualBrushColor(), updateRect);
+-      break;
+-    case PrimitiveCmd::DrawRect:
+-      drawRect(prim.rect, updateRect);
+-      break;
+-    case PrimitiveCmd::FillEllipse:
 -      fillEllipse(paintState().position.X, paintState().position.Y, prim.size, getActualBrushColor(), updateRect);
 -      break;
-     case PrimitiveCmd::DrawEllipse:
+-    case PrimitiveCmd::DrawEllipse:
 -      drawEllipse(prim.size, updateRect);
-+    case PrimitiveCmd::DrawPath:
-+    case PrimitiveCmd::FillPath:
-+    case PrimitiveCmd::VScroll:
-+    case PrimitiveCmd::HScroll:
-+    case PrimitiveCmd::InvertRect:
-+    case PrimitiveCmd::CopyRect:
-+    case PrimitiveCmd::SwapFGBG:
-       break;
-     case PrimitiveCmd::Clear:
-       updateRect = updateRect.merge(Rect(0, 0, getViewPortWidth() - 1, getViewPortHeight() - 1));
-       clear(updateRect);
-       break;
+-      break;
+-    case PrimitiveCmd::Clear:
+-      updateRect = updateRect.merge(Rect(0, 0, getViewPortWidth() - 1, getViewPortHeight() - 1));
+-      clear(updateRect);
+-      break;
 -    case PrimitiveCmd::VScroll:
 -      updateRect = updateRect.merge(Rect(paintState().scrollingRegion.X1, paintState().scrollingRegion.Y1, paintState().scrollingRegion.X2, paintState().scrollingRegion.Y2));
 -      VScroll(prim.ivalue, updateRect);
@@ -277,42 +713,72 @@ index 737aa18b..d375f660 100644
 -      updateRect = updateRect.merge(Rect(paintState().scrollingRegion.X1, paintState().scrollingRegion.Y1, paintState().scrollingRegion.X2, paintState().scrollingRegion.Y2));
 -      HScroll(prim.ivalue, updateRect);
 -      break;
-     case PrimitiveCmd::DrawGlyph:
-       drawGlyph(prim.glyph, paintState().glyphOptions, paintState().penColor, paintState().brushColor, updateRect);
-       break;
-@@ -777,18 +776,9 @@ void BitmappedDisplayController::execPrimitive(Primitive const & prim, Rect & up
-     case PrimitiveCmd::SetPaintOptions:
-       paintState().paintOptions = prim.paintOptions;
-       break;
+-    case PrimitiveCmd::DrawGlyph:
+-      drawGlyph(prim.glyph, paintState().glyphOptions, paintState().penColor, paintState().brushColor, updateRect);
+-      break;
+-    case PrimitiveCmd::SetGlyphOptions:
+-      paintState().glyphOptions = prim.glyphOptions;
+-      break;
+-    case PrimitiveCmd::SetPaintOptions:
+-      paintState().paintOptions = prim.paintOptions;
+-      break;
 -    case PrimitiveCmd::InvertRect:
 -      invertRect(prim.rect, updateRect);
 -      break;
 -    case PrimitiveCmd::CopyRect:
 -      copyRect(prim.rect, updateRect);
 -      break;
-     case PrimitiveCmd::SetScrollingRegion:
-       paintState().scrollingRegion = prim.rect;
-       break;
+-    case PrimitiveCmd::SetScrollingRegion:
+-      paintState().scrollingRegion = prim.rect;
+-      break;
 -    case PrimitiveCmd::SwapFGBG:
 -      swapFGBG(prim.rect, updateRect);
 -      break;
-     case PrimitiveCmd::RenderGlyphsBuffer:
-       renderGlyphsBuffer(prim.glyphsBufferRenderInfo, updateRect);
-       break;
-@@ -808,12 +798,6 @@ void BitmappedDisplayController::execPrimitive(Primitive const & prim, Rect & up
-         xTaskNotifyGive(prim.notifyTask);
-       }
-       break;
+-    case PrimitiveCmd::RenderGlyphsBuffer:
+-      renderGlyphsBuffer(prim.glyphsBufferRenderInfo, updateRect);
+-      break;
+-    case PrimitiveCmd::DrawBitmap:
+-      drawBitmap(prim.bitmapDrawingInfo, updateRect);
+-      break;
+-    case PrimitiveCmd::RefreshSprites:
+-      hideSprites(updateRect);
+-      showSprites(updateRect);
+-      break;
+-    case PrimitiveCmd::SwapBuffers:
+-      swapBuffers();
+-      updateRect = updateRect.merge(Rect(0, 0, getViewPortWidth() - 1, getViewPortHeight() - 1));
+-      if (insideISR) {
+-        vTaskNotifyGiveFromISR(prim.notifyTask, nullptr);
+-      } else {
+-        xTaskNotifyGive(prim.notifyTask);
+-      }
+-      break;
 -    case PrimitiveCmd::DrawPath:
 -      drawPath(prim.path, updateRect);
 -      break;
 -    case PrimitiveCmd::FillPath:
 -      fillPath(prim.path, getActualBrushColor(), updateRect);
 -      break;
-     case PrimitiveCmd::SetOrigin:
-       paintState().origin = prim.position;
-       updateAbsoluteClippingRect();
-@@ -1133,50 +1117,6 @@ void BitmappedDisplayController::fillPath(Path const & path, RGB888 const & colo
+-    case PrimitiveCmd::SetOrigin:
+-      paintState().origin = prim.position;
+-      updateAbsoluteClippingRect();
+-      break;
+-    case PrimitiveCmd::SetClippingRect:
+-      paintState().clippingRect = prim.rect;
+-      updateAbsoluteClippingRect();
+-      break;
+-    case PrimitiveCmd::SetPenWidth:
+-      paintState().penWidth = imax(1, prim.ivalue);
+-      break;
+-    case PrimitiveCmd::SetLineEnds:
+-      paintState().lineEnds = prim.lineEnds;
+-      break;
+-  }
++  // not in the loader, which draws straight in the view port
+ }
+ 
+ 
+@@ -1133,50 +882,6 @@ void BitmappedDisplayController::fillPath(Path const & path, RGB888 const & colo
  }
  
  
@@ -364,7 +830,7 @@ index 737aa18b..d375f660 100644
  {
    int x = bitmapDrawingInfo.X + paintState().origin.X;
 diff --git a/src/displaycontroller.h b/src/displaycontroller.h
-index ac38584f..d9f8bbe1 100644
+index ac38584..d9f8bbe 100644
 --- a/src/displaycontroller.h
 +++ b/src/displaycontroller.h
 @@ -985,7 +985,6 @@ protected:

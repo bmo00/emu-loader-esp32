@@ -32,7 +32,7 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 and its BTstack 
 | `fabgl-composite-sync.patch` | composite sync for the CRT modes as ESPectrum gives it: H xor V on the HSync pin, active low, and the VSync pin held at 1, setting `csync` |
 | `fabgl-drawing-out-of-iram.patch` | the drawing code of the 64 colour controller out of IRAM, which the Bluetooth controller needs |
 | `fabgl-without-float-modeline.patch` | the clock of a video mode read by hand: it was the only number with decimals read with `sscanf`, whose code the loader leaves out (`main/common/smallc.c`, 17 KB) |
-| `fabgl-without-unused-drawing.patch` | no ellipses, paths, wide lines, scrolls nor copies of a rectangle, which the loader never draws (19 KB with the trigonometry of the C library) |
+| `fabgl-without-unused-drawing.patch` | none of the drawing of FabGL, its queue and its interrupt: the loader draws straight in the frame buffer (`main/screen/screen.cpp`). 37 KB, with the trigonometry of the C library |
 | `fabgl-identify-mouse.patch` | `PS2Device::probe` and `echo`: what answers on a PS/2 port (nothing, a keyboard or a mouse) and whether a keyboard is still there. A mouse is left with its reports off, so that its movements are not read as keys |
 | `fabgl-plug-detect.patch` | `PS2Device::plugged`: a device plugged in, seen in its self test among the scancodes, without a command that a DB9 adapter could not read |
 | `fabgl-start-without-reset.patch` | the keyboard can start without the reset of FabGL, and a command can have its own time limit: the menu opens sooner |

@@ -24,11 +24,8 @@ void Ui::message(Str s) {
 void Ui::screensaver(bool (*wake)()) {
   int lw, lh;
   std::vector<uint8_t> px = bigLogo(lw, lh);  // in the colours of the theme
-  fabgl::Canvas cv(&vga);
-  int w = cv.getWidth(), h = cv.getHeight();
-  cv.setBrushColor(ink(BLACK));
-  cv.clear();
-  cv.waitCompletion(false);
+  int w = vga.getViewPortWidth(), h = vga.getViewPortHeight();
+  clear();
   // whole screen coordinates (pixels() adds the origin of the layout)
   int x = (w - lw) / 2, y = (h - lh) / 2, dx = 1, dy = 1;
   ps2->keyboard()->emptyVirtualKeyQueue();
@@ -40,9 +37,8 @@ void Ui::screensaver(bool (*wake)()) {
     // one pixel a step; the opaque logo covers its old place but for the line it leaves
     if (x + dx < 0 || x + dx + lw > w) dx = -dx;
     if (y + dy < 0 || y + dy + lh > h) dy = -dy;
-    cv.fillRectangle(dx > 0 ? x : x + lw - 1, y, dx > 0 ? x : x + lw - 1, y + lh - 1);
-    cv.fillRectangle(x, dy > 0 ? y : y + lh - 1, x + lw - 1, dy > 0 ? y : y + lh - 1);
-    cv.waitCompletion(false);
+    fill(dx > 0 ? x : x + lw - 1, y, 1, lh, BLACK);
+    fill(x, dy > 0 ? y : y + lh - 1, lw, 1, BLACK);
     x += dx;
     y += dy;
   }

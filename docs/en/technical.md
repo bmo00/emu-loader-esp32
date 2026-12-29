@@ -572,7 +572,7 @@ emulators, 4 KB). `tools/check_sizes.py` checks every build against `tools/size_
 | The rest of ESP-IDF: FreeRTOS, drivers, NVS, flash, C and C++ libraries | 198 | 12 |
 | HTTPS: mbedTLS, the HTTP client and 40 root certificates (15 KB) | 146 | 9 |
 | TCP/IP, the name on the network (mDNS) and the HTTP server | 99 | 6 |
-| FabGL: picture, PS/2 and fonts | 55 | 3 |
+| FabGL: picture, PS/2 and fonts | 37 | 3 |
 | SD card: FAT and its driver | 39 | 2 |
 | **Image** | **1604** | |
 
