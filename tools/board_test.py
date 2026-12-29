@@ -322,8 +322,8 @@ def check_writing(api: Api, checks: Checks, settings: dict) -> None:
     checks.check("upload with a wrong CRC32 is refused", status != 200, answer)
     status, back = api.call("GET", "/api/sd?" + query(op="get", path=f"{TEST_FOLDER}/test.bin"), timeout=120)
     checks.check("download is the same", status == 200 and back == data)
-    rename = query(op="rename", path=f"{TEST_FOLDER}/test.bin", to=f"{TEST_FOLDER}/renamed.bin")
-    status, answer = api.call("POST", "/api/sd?" + rename)
+    rename = query(op="rename", path=f"{TEST_FOLDER}/test.bin")  # the new path goes in the body
+    status, answer = api.call("POST", "/api/sd?" + rename, f"{TEST_FOLDER}/renamed.bin".encode())
     checks.check("rename", status == 200, answer if status != 200 else "")
     status, listing = api.call("GET", "/api/sd?" + query(op="list", dir=TEST_FOLDER))
     names = [item.get("name") for item in listing] if isinstance(listing, list) else []
