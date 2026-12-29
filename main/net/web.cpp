@@ -1121,13 +1121,16 @@ static esp_err_t versionsScan(httpd_req_t * r) {
 static esp_err_t versionsGet(httpd_req_t * r) {
   std::string id = query(r, "id");
   if (id.empty() || updatesState() == SCAN_RUNNING) return error(r, "400 Bad Request", "id");
+  if (id.find_first_not_of("0123456789") != std::string::npos) return error(r, "400 Bad Request", "id");
   size_t index = strtoul(id.c_str(), nullptr, 10);
-  std::string name, version, err;
+  // its place in the list is of that search: after another one it can be of something else
+  std::string tag = query(r, "tag"), asset = query(r, "asset"), name, version, err;
   uint64_t missing = 0;
   {
     // only what is needed: the whole list stays out of the memory left for TLS
     Offer o;
-    if (!updatesOffer(index, o)) return error(r, "404 Not Found", "missing");
+    if (!updatesOffer(index, o) || (!tag.empty() && tag != o.tag) || (!asset.empty() && asset != o.file))
+      return error(r, "404 Not Found", "missing");
     name = o.file;
     version = o.version;
   }

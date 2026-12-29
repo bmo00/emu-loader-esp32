@@ -687,5 +687,5 @@ rechaza con 403 y `origin`. Los programas que no envían `Origin` no se ven afec
 | Petición | Uso |
 |---|---|
 | `GET /api/github/scan[?start=1\|peek=1]` | busca versiones (`peek`: el último resultado, sin buscar), con sus pasos mientras busca |
-| `POST /api/github/get?id=<n>` | descarga la versión `n` de la última búsqueda: guarda una imagen de emulador, o un loader nuevo que se instala tras un reinicio |
+| `POST /api/github/get?id=<n>[&tag=<tag>][&asset=<nombre>]` | descarga la versión `n` de la última búsqueda, si sigue siendo esa: guarda una imagen de emulador, o un loader nuevo que se instala tras un reinicio |
 | `GET /api/github/test?repo=<propietario/repo>[&asset=<texto>][&save=1]` | prueba de HTTPS, para desarrollo: lista las releases, descarga un fichero comprobando su SHA-256 y responde con tiempos, velocidad y la memoria libre mínima |
