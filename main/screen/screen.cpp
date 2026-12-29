@@ -305,7 +305,7 @@ bool Screen::setMode(VideoMode m, int centerX, int centerY) {
   place(centerX, centerY, col, row);
   fabgl::VGABaseController::viewPortCol = col;  // patches/fabgl-viewport-position.patch
   fabgl::VGABaseController::viewPortRow = row;
-  // the picture gets other memory, and there may be less than the first time
+  // in the memory of the mode before, with what it lacks (patches/fabgl-without-freeing-buffers.patch)
   bool paused = capturePause();
   vga.setResolution(VIDEO_SIGNAL[m].modeline, VIDEO_SIGNAL[m].w, VIDEO_SIGNAL[m].h);
   captureResume(paused);

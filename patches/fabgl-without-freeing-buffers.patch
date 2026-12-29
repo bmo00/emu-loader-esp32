@@ -1,0 +1,414 @@
+Changing the video mode keeps the memory of the picture, and only asks for what the new mode lacks: the search of
+the modes and the composite sync no longer free 80 KB and ask for them again, which on a board without PSRAM could
+end with fewer lines, and a mode changes 50 ms sooner. If what lacks does not fit, all is given back and asked for
+again, as before; without memory for a picture there are no lines, instead of a fault. shrinkBuffers() gives back
+what the last mode does not use, when no more changes are expected. There is no interrupt to wait for or to free:
+fabgl-without-unused-drawing.patch leaves it out.
+
+diff --git a/src/dispdrivers/vgabasecontroller.cpp b/src/dispdrivers/vgabasecontroller.cpp
+index 09f1662..d837f85 100644
+--- a/src/dispdrivers/vgabasecontroller.cpp
++++ b/src/dispdrivers/vgabasecontroller.cpp
+@@ -75,6 +75,8 @@ void VGABaseController::init()
+   m_viewPort                      = nullptr;
+   m_viewPortVisible               = nullptr;
+   m_viewPortMemoryPool            = nullptr;
++  m_HBlankLine_withVSync          = nullptr;
++  m_HBlankLine                    = nullptr;
+ 
+   m_GPIOStream.begin();
+ }
+@@ -122,17 +124,19 @@ void VGABaseController::begin()
+ 
+ 
+ void VGABaseController::end()
++{
++  stopStream();
++  freeBuffers();
++}
++
++
++// Loader: the picture stops and its memory stays (setResolution() uses it again)
++void VGABaseController::stopStream()
+ {
+   if (m_DMABuffers) {
+     suspendBackgroundPrimitiveExecution();
+-    vTaskDelay(50 / portTICK_PERIOD_MS);
+     m_GPIOStream.stop();
+     vTaskDelay(10 / portTICK_PERIOD_MS);
+-    if (m_isr_handle) {
+-      esp_intr_free(m_isr_handle);
+-      m_isr_handle = nullptr;
+-    }
+-    freeBuffers();
+   }
+ }
+ 
+@@ -146,14 +150,13 @@ void VGABaseController::setupGPIO(gpio_num_t gpio, int bit, gpio_mode_t mode)
+ 
+ void VGABaseController::freeBuffers()
+ {
+-  if (m_DMABuffersCount > 0) {
+-    heap_caps_free((void*)m_HBlankLine_withVSync);
+-    heap_caps_free((void*)m_HBlankLine);
++  heap_caps_free((void*)m_HBlankLine_withVSync);
++  heap_caps_free((void*)m_HBlankLine);
++  m_HBlankLine_withVSync = m_HBlankLine = nullptr;
+ 
+-    freeViewPort();
++  freeViewPort();
+ 
+-    setDMABuffersCount(0);
+-  }
++  setDMABuffersCount(0);
+ }
+ 
+ 
+@@ -174,7 +177,18 @@ void VGABaseController::freeViewPort()
+ }
+ 
+ 
+-// Can be used to change buffers count, maintainig already set pointers.
++// Loader: `size` bytes for the DMA in *buffer, in the ones it has if they are enough. What was in them is lost
++static bool fitBuffer(void volatile * * buffer, size_t size)
++{
++  if (*buffer && heap_caps_get_allocated_size((void*) *buffer) >= size)
++    return true;
++  heap_caps_free((void*) *buffer);  // first: its place may be the only one where it fits
++  *buffer = heap_caps_malloc(size, MALLOC_CAP_DMA);
++  return *buffer != nullptr;
++}
++
++
++// Loader: changes the buffers count. The buffers have to be filled again, with the picture stopped.
+ // If m_doubleBufferOverDMA = true, uses m_DMABuffersHead and m_DMABuffersVisible to implement
+ // double buffer on DMA level.
+ bool VGABaseController::setDMABuffersCount(int buffersCount)
+@@ -189,48 +203,49 @@ bool VGABaseController::setDMABuffersCount(int buffersCount)
+     return true;
+   }
+ 
+-  if (buffersCount != m_DMABuffersCount) {
+-
+-    // buffers head
+-    if (m_doubleBufferOverDMA && m_DMABuffersHead == nullptr) {
+-      m_DMABuffersHead = (lldesc_t*) heap_caps_malloc(sizeof(lldesc_t), MALLOC_CAP_DMA);
+-      m_DMABuffersHead->eof    = m_DMABuffersHead->sosf = m_DMABuffersHead->offset = 0;
+-      m_DMABuffersHead->owner  = 1;
+-      m_DMABuffersHead->size   = 0;
+-      m_DMABuffersHead->length = 0;
+-      m_DMABuffersHead->buf    = m_HBlankLine;   // dummy valid address. Setting nullptr crashes DMA!
+-      m_DMABuffersHead->qe.stqe_next = nullptr;  // this will be set before the first frame
+-    }
+-
+-    // (re)allocate and initialize DMA descs
+-    m_DMABuffers = (lldesc_t*) heap_caps_realloc((void*)m_DMABuffers, buffersCount * sizeof(lldesc_t), MALLOC_CAP_DMA);
+-    if (m_doubleBufferOverDMA && isDoubleBuffered())
+-      m_DMABuffersVisible = (lldesc_t*) heap_caps_realloc((void*)m_DMABuffersVisible, buffersCount * sizeof(lldesc_t), MALLOC_CAP_DMA);
+-    else
+-      m_DMABuffersVisible = m_DMABuffers;
+-    if (!m_DMABuffers || !m_DMABuffersVisible)
++  // buffers head
++  if (m_doubleBufferOverDMA && m_DMABuffersHead == nullptr) {
++    m_DMABuffersHead = (lldesc_t*) heap_caps_malloc(sizeof(lldesc_t), MALLOC_CAP_DMA);
++    if (!m_DMABuffersHead)
+       return false;
++    m_DMABuffersHead->eof    = m_DMABuffersHead->sosf = m_DMABuffersHead->offset = 0;
++    m_DMABuffersHead->owner  = 1;
++    m_DMABuffersHead->size   = 0;
++    m_DMABuffersHead->length = 0;
++    m_DMABuffersHead->qe.stqe_next = nullptr;  // this will be set before the first frame
++  }
++  if (m_DMABuffersHead)
++    m_DMABuffersHead->buf = m_HBlankLine;   // dummy valid address. Setting nullptr crashes DMA!
+ 
+-    auto buffersHead = m_DMABuffersHead ? m_DMABuffersHead : &m_DMABuffers[0];
+-
+-    for (int i = 0; i < buffersCount; ++i) {
+-      m_DMABuffers[i].eof          = 0;
+-      m_DMABuffers[i].sosf         = 0;
+-      m_DMABuffers[i].offset       = 0;
+-      m_DMABuffers[i].owner        = 1;
+-      m_DMABuffers[i].qe.stqe_next = (lldesc_t*) (i == buffersCount - 1 ? buffersHead : &m_DMABuffers[i + 1]);
+-      if (m_doubleBufferOverDMA && isDoubleBuffered()) {
+-        m_DMABuffersVisible[i].eof          = 0;
+-        m_DMABuffersVisible[i].sosf         = 0;
+-        m_DMABuffersVisible[i].offset       = 0;
+-        m_DMABuffersVisible[i].owner        = 1;
+-        m_DMABuffersVisible[i].qe.stqe_next = (lldesc_t*) (i == buffersCount - 1 ? buffersHead : &m_DMABuffersVisible[i + 1]);
+-      }
++  // Loader: the memory of the last resolution if they fit in it. Nothing in it is needed: all is written again
++  bool twice = m_doubleBufferOverDMA && isDoubleBuffered();
++  if (!twice && m_DMABuffersVisible == m_DMABuffers)
++    m_DMABuffersVisible = nullptr;
++  m_DMABuffersCount = 0;
++  if (!fitBuffer((void volatile * *) &m_DMABuffers, buffersCount * sizeof(lldesc_t)) ||
++      (twice && !fitBuffer((void volatile * *) &m_DMABuffersVisible, buffersCount * sizeof(lldesc_t))))
++    return false;
++  if (!twice)
++    m_DMABuffersVisible = m_DMABuffers;
++
++  auto buffersHead = m_DMABuffersHead ? m_DMABuffersHead : &m_DMABuffers[0];
++
++  for (int i = 0; i < buffersCount; ++i) {
++    m_DMABuffers[i].eof          = 0;
++    m_DMABuffers[i].sosf         = 0;
++    m_DMABuffers[i].offset       = 0;
++    m_DMABuffers[i].owner        = 1;
++    m_DMABuffers[i].qe.stqe_next = (lldesc_t*) (i == buffersCount - 1 ? buffersHead : &m_DMABuffers[i + 1]);
++    if (twice) {
++      m_DMABuffersVisible[i].eof          = 0;
++      m_DMABuffersVisible[i].sosf         = 0;
++      m_DMABuffersVisible[i].offset       = 0;
++      m_DMABuffersVisible[i].owner        = 1;
++      m_DMABuffersVisible[i].qe.stqe_next = (lldesc_t*) (i == buffersCount - 1 ? buffersHead : &m_DMABuffersVisible[i + 1]);
+     }
+-
+-    m_DMABuffersCount = buffersCount;
+   }
+ 
++  m_DMABuffersCount = buffersCount;
+   return true;
+ }
+ 
+@@ -426,8 +441,10 @@ void VGABaseController::setResolution(char const * modeline, int viewPortWidth,
+ 
+ void VGABaseController::setResolution(VGATimings const& timings, int viewPortWidth, int viewPortHeight, bool doubleBuffered)
+ {
+-  // just in case setResolution() was called before
+-  end();
++  // just in case setResolution() was called before. Loader: its memory is kept (takeBuffers)
++  stopStream();
++  if (doubleBuffered || isDoubleBuffered())
++    freeBuffers();
+ 
+   m_timings = timings;
+ 
+@@ -440,9 +457,6 @@ void VGABaseController::setResolution(VGATimings const& timings, int viewPortWid
+ 
+   m_HLineSize = m_timings.HFrontPorch + m_timings.HSyncPulse + m_timings.HBackPorch + m_timings.HVisibleArea;
+ 
+-  m_HBlankLine_withVSync = (uint8_t*) heap_caps_malloc(m_HLineSize, MALLOC_CAP_DMA);
+-  m_HBlankLine           = (uint8_t*) heap_caps_malloc(m_HLineSize * 2, MALLOC_CAP_DMA);  // Loader: twice (fillVertBuffers)
+-
+   m_viewPortWidth  = ~3 & (viewPortWidth <= 0 || viewPortWidth >= m_timings.HVisibleArea ? m_timings.HVisibleArea : viewPortWidth); // view port width must be 32 bit aligned
+   m_viewPortHeight = viewPortHeight <= 0 || viewPortHeight >= m_timings.VVisibleArea ? m_timings.VVisibleArea : viewPortHeight;
+ 
+@@ -465,17 +479,20 @@ void VGABaseController::setResolution(VGATimings const& timings, int viewPortWid
+ 
+   m_rawFrameHeight = m_timings.VVisibleArea + m_timings.VFrontPorch + m_timings.VSyncPulse + m_timings.VBackPorch;
+ 
+-  // allocate DMA descriptors
+-  setDMABuffersCount(calcRequiredDMABuffersCount(m_viewPortHeight));
+-
+-  // allocate the viewport
+-  allocateViewPort();
+-
+-  // adjust again view port size if necessary
+-  checkViewPortSize();
+-
+-  // this may free space if m_viewPortHeight has been reduced
+-  setDMABuffersCount(calcRequiredDMABuffersCount(m_viewPortHeight));
++  // Loader: in the memory of the last resolution, with what it lacks. If that is not enough for the whole picture, all of
++  // it is given back and asked for again; then there may be fewer lines, or none
++  int height = m_viewPortHeight;
++  bool kept = m_viewPortMemoryPool != nullptr;
++  bool ok = takeBuffers(height);
++  if (kept && (!ok || m_viewPortHeight < height)) {
++    freeBuffers();
++    ok = takeBuffers(height);
++  }
++  if (!ok) {
++    freeBuffers();
++    m_viewPortHeight = 0;
++    return;
++  }
+ 
+   // fill buffers
+   fillVertBuffers(0);
+@@ -488,52 +505,108 @@ void VGABaseController::setResolution(VGATimings const& timings, int viewPortWid
+ }
+ 
+ 
++// Loader: the memory of the picture, for a view port of `height` lines: m_viewPortHeight is how many there are. False if
++// there is no picture without what lacks
++bool VGABaseController::takeBuffers(int height)
++{
++  m_viewPortHeight = height;
++
++  if (!fitBuffer((void volatile * *) &m_HBlankLine_withVSync, m_HLineSize) ||
++      !fitBuffer((void volatile * *) &m_HBlankLine, m_HLineSize * 2))  // twice (fillVertBuffers)
++    return false;
++
++  // DMA descriptors before the view port, that takes what is left
++  if (!setDMABuffersCount(calcRequiredDMABuffersCount(m_viewPortHeight)))
++    return false;
++
++  allocateViewPort();
++  checkViewPortSize();
++  if (m_viewPortHeight <= 0)
++    return false;
++
++  // with fewer lines than asked for, fewer descriptors
++  return m_viewPortHeight == height || setDMABuffersCount(calcRequiredDMABuffersCount(m_viewPortHeight));
++}
++
++
++// Loader: gives back what the resolution does not use of the memory kept from the ones before. The picture goes on: a
++// block is made smaller where it is
++void VGABaseController::shrinkBuffers()
++{
++  if (!m_DMABuffers || isDoubleBuffered())
++    return;
++  heap_caps_realloc((void*) m_DMABuffers, m_DMABuffersCount * sizeof(lldesc_t), MALLOC_CAP_DMA);
++  int pool = 0;
++  for (int lines = 0; m_viewPortMemoryPool[pool] && lines < m_viewPortHeight; ++pool)
++    lines += heap_caps_get_allocated_size(m_viewPortMemoryPool[pool]) / m_viewPortWidth;
++  for (int i = pool; m_viewPortMemoryPool[i]; ++i)
++    heap_caps_free(m_viewPortMemoryPool[i]);
++  m_viewPortMemoryPool[pool] = nullptr;
++}
++
++
+ // this method may adjust m_viewPortHeight to the actual number of allocated rows.
+ // to reduce memory allocation overhead try to allocate the minimum number of blocks.
+ void VGABaseController::allocateViewPort(uint32_t allocCaps, int rowlen)
+ {
+-  int linesCount[FABGLIB_VIEWPORT_MEMORY_POOL_COUNT]; // where store number of lines for each pool
++  int wanted = m_viewPortHeight * (isDoubleBuffered() ? 2 : 1);
++  int lines = 0;
+   int poolsCount = 0; // number of allocated pools
+-  int remainingLines = m_viewPortHeight;
+   m_viewPortHeight = 0; // m_viewPortHeight needs to be recalculated
+ 
+-  if (isDoubleBuffered())
+-    remainingLines *= 2;
++  // Loader: first the pools of the last resolution
++  bool kept = m_viewPortMemoryPool != nullptr;
++  if (!kept) {
++    m_viewPortMemoryPool = (uint8_t * *) heap_caps_malloc(sizeof(uint8_t*) * (FABGLIB_VIEWPORT_MEMORY_POOL_COUNT + 1), MALLOC_CAP_32BIT);
++    if (!m_viewPortMemoryPool)
++      return;
++    m_viewPortMemoryPool[0] = nullptr;
++  }
++  for (; m_viewPortMemoryPool[poolsCount]; ++poolsCount)
++    lines += heap_caps_get_allocated_size(m_viewPortMemoryPool[poolsCount]) / rowlen;
+ 
+   // allocate pools
+-  m_viewPortMemoryPool = (uint8_t * *) heap_caps_malloc(sizeof(uint8_t*) * (FABGLIB_VIEWPORT_MEMORY_POOL_COUNT + 1), MALLOC_CAP_32BIT);
+-  while (remainingLines > 0 && poolsCount < FABGLIB_VIEWPORT_MEMORY_POOL_COUNT) {
+-    int largestBlock = heap_caps_get_largest_free_block(allocCaps);
+-    if (largestBlock < FABGLIB_MINFREELARGESTBLOCK)
+-      break;
+-    linesCount[poolsCount] = tmax(1, tmin(remainingLines, (largestBlock - FABGLIB_MINFREELARGESTBLOCK) / rowlen));
+-    m_viewPortMemoryPool[poolsCount] = (uint8_t*) heap_caps_malloc(linesCount[poolsCount] * rowlen, allocCaps);
+-    if (m_viewPortMemoryPool[poolsCount] == nullptr)
++  while (lines < wanted && poolsCount < FABGLIB_VIEWPORT_MEMORY_POOL_COUNT) {
++    int count = wanted - lines;
++    // Loader: the few lines lacking when the new ones are wider go in any hole; the first ones leave a big block free
++    if (!kept || count * rowlen > 4096) {
++      int largestBlock = heap_caps_get_largest_free_block(allocCaps);
++      if (largestBlock < FABGLIB_MINFREELARGESTBLOCK)
++        break;
++      count = tmax(1, tmin(count, (largestBlock - FABGLIB_MINFREELARGESTBLOCK) / rowlen));
++    }
++    uint8_t * pool = (uint8_t*) heap_caps_malloc(count * rowlen, allocCaps);
++    if (pool == nullptr)
+       break;
+-    remainingLines -= linesCount[poolsCount];
+-    m_viewPortHeight += linesCount[poolsCount];
+-    ++poolsCount;
++    lines += count;
++    m_viewPortMemoryPool[poolsCount++] = pool;
++    m_viewPortMemoryPool[poolsCount] = nullptr;
+   }
+-  m_viewPortMemoryPool[poolsCount] = nullptr;
+ 
+   // fill m_viewPort[] with line pointers
+-  if (isDoubleBuffered()) {
+-    m_viewPortHeight /= 2;
+-    m_viewPortVisible = m_viewPorts[1] = (volatile uint8_t * *) heap_caps_malloc(sizeof(uint8_t*) * m_viewPortHeight, MALLOC_CAP_32BIT | MALLOC_CAP_INTERNAL);
++  int height = tmin(lines, wanted);
++  if (isDoubleBuffered())
++    height /= 2;
++  for (int i = 0; i < 2; ++i) {
++    heap_caps_free(m_viewPorts[i]);
++    m_viewPorts[i] = nullptr;
+   }
+-  m_viewPort = m_viewPorts[0] = (volatile uint8_t * *) heap_caps_malloc(sizeof(uint8_t*) * m_viewPortHeight, MALLOC_CAP_32BIT | MALLOC_CAP_INTERNAL);
+-  if (!isDoubleBuffered())
+-    m_viewPortVisible = m_viewPort;
++  if (isDoubleBuffered())
++    m_viewPorts[1] = (volatile uint8_t * *) heap_caps_malloc(sizeof(uint8_t*) * height, MALLOC_CAP_32BIT | MALLOC_CAP_INTERNAL);
++  m_viewPorts[0] = (volatile uint8_t * *) heap_caps_malloc(sizeof(uint8_t*) * height, MALLOC_CAP_32BIT | MALLOC_CAP_INTERNAL);
++  m_viewPort = m_viewPorts[0];
++  m_viewPortVisible = isDoubleBuffered() ? m_viewPorts[1] : m_viewPort;
++  if (!m_viewPort || !m_viewPortVisible)
++    return;
++  m_viewPortHeight = height;
+   for (int p = 0, l = 0; p < poolsCount; ++p) {
+-    uint8_t * pool = m_viewPortMemoryPool[p];
+-    for (int i = 0; i < linesCount[p]; ++i) {
+-      if (l + i < m_viewPortHeight)
+-        m_viewPort[l + i] = pool;
+-      else
+-        m_viewPortVisible[l + i - m_viewPortHeight] = pool; // set only when double buffered is enabled
+-      pool += rowlen;
++    uint8_t * line = m_viewPortMemoryPool[p];
++    for (int i = heap_caps_get_allocated_size(line) / rowlen; i > 0; --i, ++l, line += rowlen) {
++      if (l < height)
++        m_viewPort[l] = line;
++      else if (isDoubleBuffered() && l < height * 2)
++        m_viewPortVisible[l - height] = line; // set only when double buffered is enabled
+     }
+-    l += linesCount[p];
+   }
+ }
+ 
+@@ -548,7 +621,7 @@ int16_t VGABaseController::viewPortRow = -1;
+ void VGABaseController::moveViewPort(int col, int row)
+ {
+   col &= ~3;
+-  if (col <= 0 || col + m_viewPortWidth >= m_timings.HVisibleArea || row < 0 || row + m_viewPortHeight > m_timings.VVisibleArea)
++  if (!m_DMABuffers || col <= 0 || col + m_viewPortWidth >= m_timings.HVisibleArea || row < 0 || row + m_viewPortHeight > m_timings.VVisibleArea)
+     return;
+   suspendBackgroundPrimitiveExecution();
+   m_viewPortCol = col;
+diff --git a/src/dispdrivers/vgabasecontroller.h b/src/dispdrivers/vgabasecontroller.h
+index a0d3cc5..9cd16da 100644
+--- a/src/dispdrivers/vgabasecontroller.h
++++ b/src/dispdrivers/vgabasecontroller.h
+@@ -130,6 +130,9 @@ public:
+   // Loader: moves the view port afterwards, the signal running (col: a multiple of 4)
+   void moveViewPort(int col, int row);
+ 
++  // Loader: gives back the memory kept from other resolutions that this one does not use
++  void shrinkBuffers();
++
+ 
+   VGABaseController();
+ 
+@@ -329,6 +332,10 @@ protected:
+ 
+   void freeBuffers();
+ 
++  void stopStream();
++
++  bool takeBuffers(int height);
++
+   virtual void freeViewPort();
+ 
+   virtual void init();
+diff --git a/src/dispdrivers/vgacontroller.cpp b/src/dispdrivers/vgacontroller.cpp
+index 7d9ce3e..d9ddb80 100644
+--- a/src/dispdrivers/vgacontroller.cpp
++++ b/src/dispdrivers/vgacontroller.cpp
+@@ -99,6 +99,8 @@ void VGAController::allocateViewPort()
+ void VGAController::setResolution(VGATimings const& timings, int viewPortWidth, int viewPortHeight, bool doubleBuffered)
+ {
+   VGABaseController::setResolution(timings, viewPortWidth, viewPortHeight, doubleBuffered);
++  if (m_viewPortHeight <= 0)
++    return;  // Loader: without memory for a picture
+ 
+   // fill view port
+   for (int i = 0; i < m_viewPortHeight; ++i)

@@ -5,7 +5,7 @@ never drawn (ellipses, paths, scrolls and the copies of a rectangle: 19 KB, with
 C library).
 
 diff --git a/src/dispdrivers/vgacontroller.cpp b/src/dispdrivers/vgacontroller.cpp
-index 7d9ce3e..f6ff043 100644
+index d9ddb80..5829d2f 100644
 --- a/src/dispdrivers/vgacontroller.cpp
 +++ b/src/dispdrivers/vgacontroller.cpp
 @@ -71,22 +71,13 @@ void VGAController::init()
@@ -32,7 +32,7 @@ index 7d9ce3e..f6ff043 100644
  }
  
  
-@@ -104,9 +95,6 @@ void VGAController::setResolution(VGATimings const& timings, int viewPortWidth,
+@@ -106,9 +97,6 @@ void VGAController::setResolution(VGATimings const& timings, int viewPortWidth,
    for (int i = 0; i < m_viewPortHeight; ++i)
      fill(m_viewPort[i], 0, m_viewPortWidth, 0, 0, 0, false, false);
  
@@ -42,7 +42,7 @@ index 7d9ce3e..f6ff043 100644
    startGPIOStream();
    resumeBackgroundPrimitiveExecution();
  }
-@@ -122,33 +110,13 @@ void VGAController::onSetupDMABuffer(lldesc_t volatile * buffer, bool isStartOfV
+@@ -124,33 +112,13 @@ void VGAController::onSetupDMABuffer(lldesc_t volatile * buffer, bool isStartOfV
  
  void VGAController::VSyncInterrupt(void * arg)
  {
@@ -78,7 +78,7 @@ index 7d9ce3e..f6ff043 100644
  }
  
  
-@@ -156,20 +124,14 @@ void VGAController::setPixelAt(PixelDesc const & pixelDesc, Rect & updateRect)
+@@ -158,20 +126,14 @@ void VGAController::setPixelAt(PixelDesc const & pixelDesc, Rect & updateRect)
  // line clipped on current absolute clipping rectangle
  void VGAController::absDrawLine(int X1, int Y1, int X2, int Y2, RGB888 color)
  {
@@ -101,7 +101,7 @@ index 7d9ce3e..f6ff043 100644
  }
  
  
-@@ -229,19 +191,13 @@ void VGAController::swapRows(int yA, int yB, int x1, int x2)
+@@ -231,19 +193,13 @@ void VGAController::swapRows(int yA, int yB, int x1, int x2)
  
  void VGAController::drawEllipse(Size const & size, Rect & updateRect)
  {
@@ -123,7 +123,7 @@ index 7d9ce3e..f6ff043 100644
  }
  
  
-@@ -250,41 +206,7 @@ void VGAController::clear(Rect & updateRect)
+@@ -252,41 +208,7 @@ void VGAController::clear(Rect & updateRect)
  // Speciying horizontal scrolling region slow-down scrolling!
  void VGAController::VScroll(int scroll, Rect & updateRect)
  {
@@ -166,7 +166,7 @@ index 7d9ce3e..f6ff043 100644
  }
  
  
-@@ -294,171 +216,25 @@ void VGAController::VScroll(int scroll, Rect & updateRect)
+@@ -296,171 +218,25 @@ void VGAController::VScroll(int scroll, Rect & updateRect)
  // Horizontal scrolling region start and size (X2-X1+1) must be aligned to 32 bits, otherwise the unoptimized (very slow) version is used.
  void VGAController::HScroll(int scroll, Rect & updateRect)
  {
@@ -342,7 +342,7 @@ index 7d9ce3e..f6ff043 100644
  }
  
  
-@@ -466,24 +242,14 @@ void VGAController::swapFGBG(Rect const & rect, Rect & updateRect)
+@@ -468,24 +244,14 @@ void VGAController::swapFGBG(Rect const & rect, Rect & updateRect)
  // supports overlapping of source and dest rectangles
  void VGAController::copyRect(Rect const & source, Rect & updateRect)
  {
@@ -369,7 +369,7 @@ index 7d9ce3e..f6ff043 100644
  }
  
  
-@@ -513,41 +279,25 @@ void VGAController::writeScreen(Rect const & rect, RGB222 * srcBuf)
+@@ -515,41 +281,25 @@ void VGAController::writeScreen(Rect const & rect, RGB222 * srcBuf)
  
  void VGAController::rawDrawBitmap_Native(int destX, int destY, Bitmap const * bitmap, int X1, int Y1, int XCount, int YCount)
  {

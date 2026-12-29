@@ -32,6 +32,7 @@ ESP-IDF 4.4.8 con Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 y su BTstack como
 | `fabgl-composite-sync.patch` | sincronismo compuesto en los modos CRT como lo da ESPectrum: H xor V en la patilla de HSync, activo a nivel bajo, y la de VSync fija a 1, ajuste `csync` |
 | `fabgl-drawing-out-of-iram.patch` | el código de dibujo del controlador de 64 colores fuera de la IRAM, que necesita el controlador Bluetooth |
 | `fabgl-without-float-modeline.patch` | el reloj de un modo de vídeo leído a mano: era el único número con decimales que se leía con `sscanf`, cuyo código el loader deja fuera (`main/common/smallc.c`, 17 KB) |
+| `fabgl-without-freeing-buffers.patch` | un cambio de modo de vídeo conserva la memoria de la imagen y solo pide lo que le falta al nuevo: la búsqueda de los modos no puede quedarse sin líneas sin PSRAM |
 | `fabgl-without-unused-drawing.patch` | sin nada del dibujo de FabGL, ni su cola ni su interrupción: el loader dibuja directamente en la memoria de imagen (`main/screen/screen.cpp`). 37 KB, con la trigonometría de la biblioteca de C |
 | `fabgl-identify-mouse.patch` | `PS2Device::probe` y `echo`: qué responde en un puerto PS/2 (nada, un teclado o un ratón) y si un teclado sigue ahí. El ratón queda con sus informes apagados, para que sus movimientos no se lean como teclas |
 | `fabgl-plug-detect.patch` | `PS2Device::plugged`: un aparato recién enchufado, visto por su autocomprobación entre los códigos de teclas, sin mandar una orden que un adaptador DB9 no sabría leer |
