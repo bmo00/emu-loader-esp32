@@ -694,10 +694,15 @@ static bool run(BoardInfo const & board, bool running) {
     }
     ScanState vs = updatesState();
     if (!offered && searched && vs == SCAN_DONE && failures < 2) {
-      bool failed = false;
-      updatesVisit(
-          [&](ScanResult const & r) { failed = !r.loaderRead && (r.partial || net->config.updateCheck || emptyCard); });
-      if (failed) {
+      bool failed = false, limited = false;
+      updatesVisit([&](ScanResult const & r) {
+        failed = !r.loaderRead && (r.partial || net->config.updateCheck || emptyCard);
+        limited = r.limited;
+      });
+      if (failed && limited) {
+        failures = 2;  // in 10 s GitHub would say the same
+        LOG("WiFi mode: GitHub takes no more questions for %d minutes", githubWait());
+      } else if (failed) {
         ++failures;
         searched = false;
         searchAt = now + 10000;
@@ -729,11 +734,15 @@ static bool run(BoardInfo const & board, bool running) {
     }
     uint32_t rserial;
     int fresh;
-    updatesSummary(rserial, fresh);
+    bool limited;
+    updatesSummary(rserial, fresh, limited);
     uint32_t vserial = rserial * 4 + vs;
     static uint32_t shownVersions = ~0u;
-    if (vserial != shownVersions) {
+    static int shownWait = 0;  // the minutes GitHub wants, on the screen
+    int wait = limited ? githubWait() : 0;
+    if (vserial != shownVersions || wait != shownWait) {
       shownVersions = vserial;
+      shownWait = wait;
       changed = true;
     }
     if (starting) {
@@ -753,7 +762,7 @@ static bool run(BoardInfo const & board, bool running) {
     if (!starting && (full || changed || (a.serial != serial && now >= redraw))) {
       net->ui.keysOn = PADSCREEN_WIFI;  // its texts name the buttons of this screen (U is A, N is MODE)
       net->ui.status(w, net->config.apPassword, net->config.hostname, a, full,
-                     updatesPartial() ? "" : net->ui.versionsLine(vs, fresh));
+                     updatesPartial() ? "" : net->ui.versionsLine(vs, fresh, limited));
       net->ui.keysOn = PADSCREEN_OTHER;
       full = false;
       last = w;

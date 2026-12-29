@@ -1088,7 +1088,8 @@ static esp_err_t sendOffers(httpd_req_t * r) {
   // while a search runs: only its steps
   updatesVisit([&](ScanResult const & res) {
     send("{\"running\":" + std::string(running ? "true" : "false") + ",\"fresh\":" + decimal(running ? 0 : res.fresh) +
-         ",\"partial\":" + (!running && res.partial ? "true" : "false") + ",\"offers\":[");
+         ",\"partial\":" + (!running && res.partial ? "true" : "false") + ",\"wait\":" + decimal(githubWait()) +
+         ",\"offers\":[");
     if (!running)
       for (size_t i = 0; i < res.offers.size() && ok; ++i) send(offer(i, res.offers[i]));
     send("],\"errors\":[");
@@ -1106,7 +1107,7 @@ static esp_err_t sendOffers(httpd_req_t * r) {
                                                    : targetKey(steps[i].kind)) +
          ",\"repo\":" + jsonString(steps[i].repo) + ",\"state\":\"" + STEP_KEY[steps[i].state] +
          "\",\"bytes\":" + decimal(steps[i].bytes) + ",\"offers\":" + decimal(steps[i].offers) +
-         ",\"fresh\":" + decimal(steps[i].fresh) + "}");
+         ",\"fresh\":" + decimal(steps[i].fresh) + ",\"limited\":" + (steps[i].limited ? "true" : "false") + "}");
   send("]}");
   if (!ok) return ESP_FAIL;
   return httpd_resp_send_chunk(r, nullptr, 0);

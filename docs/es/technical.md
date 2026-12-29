@@ -584,7 +584,7 @@ puede ocupar 1.710.000 bytes de los 1.900.544 de su partición.
 | Arranque, ajustes, tarjeta, registro, fallos | 43 | `main`, `config`, `sdcard`, `logger`, `board`, `fault`, `faultlog`, `netmem`, `bigstack`, `smallrt`, `smallc` |
 | Catálogo de la tarjeta y huellas (12 KB son la lista de imágenes conocidas) | 41 | `catalog`, `emulators`, `versions`, `fingerprint`, `sha256` |
 | Pantallas del modo WiFi, WiFi, código QR | 35 | `net/net_main`, `net/netui`, `net/wifi`, `net/qrcodegen` |
-| Versiones de GitHub y de los instaladores web | 29 | `net/updates`, `net/update`, `net/github`, `net/releases`, `net/offers`, `net/manifest`, `net/resume` |
+| Versiones de GitHub y de los instaladores web | 29 | `net/updates`, `net/update`, `net/github`, `net/releases`, `net/offers`, `net/manifest`, `net/resume`, `net/ratelimit` |
 | Teclados, joysticks y mandos Bluetooth | 26 | `input`, `zxkeyboard`, `pad`, `hid`, `bt`, `btshare` |
 | Servidor FTP | 15 | `net/ftp`, `net/ftpserver` |
 | Copia del bootloader, comprimida (para las placas con huecos) | 15 | `bootloader_components/` |

@@ -70,10 +70,11 @@ void updatesConfigure(UpdateSettings const & s) {
 
 ScanState updatesState() { return state; }
 
-void updatesSummary(uint32_t & serial, int & fresh) {
+void updatesSummary(uint32_t & serial, int & fresh, bool & limited) {
   std::lock_guard<std::mutex> g(lock);
   serial = result.serial;
   fresh = result.fresh;
+  limited = result.limited;
 }
 
 ScanResult updatesResult() {
@@ -356,9 +357,15 @@ static void scan() {
         setStep(step, STEP_FAILED);
         {
           std::lock_guard<std::mutex> g(lock);
+          if (step < steps.size()) steps[step].limited = err == ERROR_LIMIT;
           live = nullptr;
         }
-        r.errors.push_back(s.repo + ": " + err);
+        if (err != ERROR_LIMIT)
+          r.errors.push_back(s.repo + ": " + err);
+        else if (!r.limited) {  // the web installers are still read
+          r.limited = true;
+          r.errors.push_back(ERROR_SEARCH_LIMIT);
+        }
         LOG("versions: %s failed, %s, internal %u, block %u", s.repo.c_str(), err.c_str(),
             (unsigned)stats.lowestInternal, (unsigned)stats.lowestBlock);
         continue;

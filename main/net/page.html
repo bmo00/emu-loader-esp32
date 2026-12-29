@@ -2252,6 +2252,20 @@
           "Il server dell'ora non risponde (pool.ntp.org)",
           "Le serveur de l'heure ne répond pas (pool.ntp.org)",
         ],
+        e_search_limit: [
+          'GitHub limit reached: it can be searched again in %1 minutes',
+          'Límite de consultas de GitHub: se puede volver a buscar en %1 minutos',
+          'Limite de consultas do GitHub: pode procurar de novo em %1 minutos',
+          'Limite di richieste di GitHub: si può cercare di nuovo tra %1 minuti',
+          'Limite de requêtes de GitHub : nouvelle recherche possible dans %1 minutes',
+        ],
+        vlimit: [
+          'GitHub limit, %1 min',
+          'límite de GitHub, %1 min',
+          'limite do GitHub, %1 min',
+          'limite di GitHub, %1 min',
+          'limite de GitHub, %1 min',
+        ],
         e_content: [
           'not a firmware image',
           'no es una imagen de firmware',
@@ -3743,7 +3757,10 @@
         const box = $('vlist');
         box.textContent = '';
         $('vstate').textContent = '';
-        for (const e of v.errors) $('vstate').append(el('div', T['e_' + e] ? tr('e_' + e) : e, 'bad'));
+        // the limit of GitHub is told while it lasts
+        for (const e of v.errors)
+          if (e !== 'search_limit' || v.wait)
+            $('vstate').append(el('div', T['e_' + e] ? tr('e_' + e, v.wait) : e, 'bad'));
         const fresh = v.offers.filter(o => o.state === 'new');
         $('vlast').textContent =
           v.offers.length && !v.partial ? tr('vlast', fresh.length, v.offers.length) : tr('vnever');
@@ -3824,7 +3841,9 @@
             s.state === 'waiting'
               ? tr('vwaiting')
               : s.state === 'failed'
-                ? tr('verr')
+                ? s.limited && v.wait
+                  ? tr('vlimit', v.wait)
+                  : tr('verr')
                 : s.state === 'working'
                   ? s.bytes
                     ? tr('vreceiving', size(s.bytes))

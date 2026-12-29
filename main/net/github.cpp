@@ -17,6 +17,7 @@
 #include "bigstack.h"
 #include "cardfile.h"
 #include "logger.h"
+#include "ratelimit.h"
 #include "resume.h"
 #include "stats.h"
 
@@ -126,6 +127,7 @@ struct Client {
   std::string location;  // the address of a redirection
   std::string range;     // Content-Range: the part of the file that comes
   std::string host;      // "https://host"
+  RateLimit limit;       // of api.github.com
   void close() {
     if (h) {
       esp_http_client_close(h);
@@ -156,6 +158,11 @@ static std::string hostOf(std::string const & url) {
   return url.substr(0, url.find('/', at == std::string::npos ? 0 : at + 3));
 }
 
+// When api.github.com can be asked again (time()), 0: now
+static std::atomic<uint32_t> limitedUntil(0);
+static const char API[] = "https://api.github.com";
+int githubWait() { return RateLimit::minutes(limitedUntil, (uint32_t)time(nullptr)); }
+
 static esp_err_t keepHeaders(esp_http_client_event_t * e) {
   if (e->event_id != HTTP_EVENT_ON_HEADER) return ESP_OK;
   Client * c = (Client *)e->user_data;
@@ -163,6 +170,8 @@ static esp_err_t keepHeaders(esp_http_client_event_t * e) {
     c->location = e->header_value;
   else if (strcasecmp(e->header_key, "Content-Range") == 0)
     c->range = e->header_value;
+  else
+    c->limit.header(e->header_key, e->header_value);
   return ESP_OK;
 }
 
@@ -191,6 +200,7 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
     std::string host = hostOf(address);
     location.clear();
     client.range.clear();
+    client.limit = RateLimit();
     bool reused = h && client.host == host && esp_http_client_set_url(h, address.c_str()) == ESP_OK;
     if (reused) {
       esp_http_client_delete_header(h, "Accept");
@@ -258,6 +268,7 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
       break;
     }
     stats.status = esp_http_client_get_status_code(h);
+    if (host == API) limitedUntil = client.limit.until(stats.status, (uint32_t)time(nullptr));
     if (stats.status == 301 || stats.status == 302 || stats.status == 303 || stats.status == 307 ||
         stats.status == 308) {
       // whole, with its parameters: esp_http_client_get_url leaves them out
@@ -332,8 +343,12 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
 
 bool githubReleases(std::string const & repo, int count, AssetFilter const & keep, std::vector<Release> & out,
                     HttpsStats & stats, std::string & error) {
+  if (githubWait()) {  // its answer is known, and asking all the same makes the wait longer
+    error = ERROR_LIMIT;
+    return false;
+  }
   ReleaseParser p(keep);
-  std::string url = "https://api.github.com/repos/" + repo + "/releases?per_page=" + std::to_string(count);
+  std::string url = std::string(API) + "/repos/" + repo + "/releases?per_page=" + std::to_string(count);
   bool ok = httpsGet(
       url, "application/vnd.github+json",
       [&](const uint8_t * d, size_t n) {
@@ -341,6 +356,7 @@ bool githubReleases(std::string const & repo, int count, AssetFilter const & kee
         return true;
       },
       stats, error);
+  if (!ok && (stats.status == 403 || stats.status == 429) && githubWait()) error = ERROR_LIMIT;
   if (ok && !p.ok()) {
     ok = false;
     error = "unexpected answer";

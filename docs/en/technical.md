@@ -576,7 +576,7 @@ emulators, 4 KB). `tools/check_sizes.py` checks every build against `tools/size_
 | Start-up, settings, card, log, faults | 43 | `main`, `config`, `sdcard`, `logger`, `board`, `fault`, `faultlog`, `netmem`, `bigstack`, `smallrt`, `smallc` |
 | Catalogue of the card and fingerprints (12 KB are the list of known images) | 41 | `catalog`, `emulators`, `versions`, `fingerprint`, `sha256` |
 | Screens of the WiFi mode, WiFi, QR code | 35 | `net/net_main`, `net/netui`, `net/wifi`, `net/qrcodegen` |
-| Versions from GitHub and the web installers | 29 | `net/updates`, `net/update`, `net/github`, `net/releases`, `net/offers`, `net/manifest`, `net/resume` |
+| Versions from GitHub and the web installers | 29 | `net/updates`, `net/update`, `net/github`, `net/releases`, `net/offers`, `net/manifest`, `net/resume`, `net/ratelimit` |
 | Keyboards, joysticks and Bluetooth pads | 26 | `input`, `zxkeyboard`, `pad`, `hid`, `bt`, `btshare` |
 | FTP server | 15 | `net/ftp`, `net/ftpserver` |
 | Copy of the bootloader, compressed (for the boards with slots) | 15 | `bootloader_components/` |

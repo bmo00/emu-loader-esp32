@@ -43,6 +43,10 @@ public:
 // Without PSRAM: closes that connection for its memory. Only with a TlsMemory in hand
 void httpsDrop();
 
+// The minutes GitHub still wants no more questions (ratelimit.h), 0 when it can be asked. Downloads do not count
+int githubWait();
+#define ERROR_LIMIT "limit"  // the error of githubReleases then: nothing was asked, or it was refused
+
 // The newest releases of "owner/repo", with the files that `keep` takes
 bool githubReleases(std::string const & repo, int count, AssetFilter const & keep, std::vector<Release> & out,
                     HttpsStats & stats, std::string & error);

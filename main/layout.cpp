@@ -169,3 +169,9 @@ SpaceMark spaceMark(uint64_t freeBytes, uint64_t total, int height) {
            : freeBytes < total / 10 ? SpaceMark::SHORT
                                     : SpaceMark::ENOUGH };
 }
+
+StepState stepsTogether(const bool has[4], bool found) {
+  if (has[STEP_WORKING]) return STEP_WORKING;
+  if (has[STEP_WAITING]) return has[STEP_DONE] || has[STEP_FAILED] ? STEP_WORKING : STEP_WAITING;
+  return has[STEP_FAILED] && !found ? STEP_FAILED : STEP_DONE;
+}

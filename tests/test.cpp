@@ -39,6 +39,7 @@
 #include "offers.h"
 #include "osk.h"
 #include "pad.h"
+#include "ratelimit.h"
 #include "releases.h"
 #include "resume.h"
 #include "room.h"
@@ -2160,6 +2161,42 @@ static void testReleases() {
   CHECK(!bad.ok());
 }
 
+static void testRateLimit() {
+  const uint32_t NOW = 1800000000;
+  auto answer = [&](std::initializer_list<const char *> headers, int status) {
+    RateLimit l;
+    for (auto h = headers.begin(); h != headers.end(); h += 2) l.header(h[0], h[1]);
+    uint32_t until = l.until(status, NOW);
+    return until ? (int)(until - NOW) : 0;
+  };
+  // what GitHub answers without quota, and with the last question of it
+  CHECK(answer({ "X-RateLimit-Remaining", "0", "X-RateLimit-Reset", "1800002520" }, 403) == 2520);
+  CHECK(answer({ "x-ratelimit-remaining", "0", "x-ratelimit-reset", "1800000100" }, 200) == 100);
+  CHECK(answer({ "x-ratelimit-remaining", "12", "x-ratelimit-reset", "1800002520" }, 200) == 0);
+  // another 403, and too many questions in a moment
+  CHECK(answer({ "x-ratelimit-remaining", "12", "x-ratelimit-reset", "1800002520" }, 403) == 0 && answer({}, 403) == 0);
+  CHECK(answer({ "x-ratelimit-remaining", "12", "Retry-After", "90" }, 403) == 90 && answer({}, 429) == 60);
+  CHECK(answer({ "Retry-After", "90" }, 200) == 0);
+  // a reset that has passed, or a clock that is wrong: never more than an hour
+  CHECK(answer({ "x-ratelimit-remaining", "0", "x-ratelimit-reset", "1799999000" }, 403) == 60);
+  CHECK(answer({ "x-ratelimit-remaining", "0", "x-ratelimit-reset", "1900000000" }, 403) == 3600);
+  CHECK(RateLimit::minutes(NOW + 61, NOW) == 2 && RateLimit::minutes(NOW + 60, NOW) == 1);
+  CHECK(RateLimit::minutes(NOW, NOW) == 0 && RateLimit::minutes(0, NOW) == 0);
+
+  // the sources of an emulator told as one
+  auto together = [](std::initializer_list<StepState> all, bool found) {
+    bool has[4] = {};
+    for (StepState s : all) has[s] = true;
+    return stepsTogether(has, found);
+  };
+  CHECK(together({ STEP_DONE, STEP_DONE }, false) == STEP_DONE && together({ STEP_WAITING }, false) == STEP_WAITING);
+  CHECK(together({ STEP_FAILED, STEP_WAITING }, false) == STEP_WORKING);
+  CHECK(together({ STEP_DONE, STEP_WAITING }, true) == STEP_WORKING);
+  CHECK(together({ STEP_FAILED, STEP_WORKING }, true) == STEP_WORKING);
+  CHECK(together({ STEP_FAILED, STEP_DONE }, true) == STEP_DONE);
+  CHECK(together({ STEP_FAILED, STEP_DONE }, false) == STEP_FAILED);
+}
+
 static void testResume() {
   uint32_t first = 0, total = 0;
   CHECK(parseContentRange("bytes 1000-1079071/1079072", first, total) && first == 1000 && total == 1079072);
@@ -2727,6 +2764,8 @@ static void testTextWidths() {
     }
     for (Str s : { S_FTP_USER_PROMPT, S_FTP_PASS_PROMPT }) fits("title", l, textOf(s, l), 20);
     fits("state of FTP", l, netTextOf(N_FTP_CLIENT, l), 29);
+    fits("limit of GitHub", l, fill(netTextOf(N_SCAN_LIMIT, l), "60"), 19);
+    fits("limit of GitHub", l, fill(netTextOf(N_SEARCH_LIMIT, l), "60"), 52);
     fits("bluetooth row", l, std::string(textOf(S_BT_PAIR, l)) + " 60 s", (300 - 44) / 6);
     fits("bluetooth row", l, textOf(S_BT_NONE, l), (300 - 44) / 6);
     fits("bluetooth pad", l, std::string(textOf(S_BT_CONNECTED, l)) + " (2)",
@@ -3691,6 +3730,7 @@ int main() {
     { "findApp", testFindApp },
     { "files", testFiles },
     { "releases", testReleases },
+    { "rateLimit", testRateLimit },
     { "resume", testResume },
     { "offers", testOffers },
     { "extraEmulators", testExtraEmulators },
