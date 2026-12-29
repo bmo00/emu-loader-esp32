@@ -521,6 +521,18 @@ static void testConfigFormats() {
     size_t size = read(ini).size();
     CHECK(l.save() && read(ini).size() == size);
   }
+  // a number that is not one is ignored; one out of its limits goes to the nearest
+  c = load("autoboot=abc\nscan_seconds=\nscreensaver=x5\ncenter_x=-\nsd_khz=fast\naudio_in=ear\n");
+  Config usual;
+  CHECK(c.autoboot == usual.autoboot && c.scanSeconds == usual.scanSeconds && c.screensaver == usual.screensaver);
+  CHECK(c.centerX == 0 && c.sdKHz == usual.sdKHz && c.audioIn == 0);
+  c = load("autoboot=9\nautoboot=abc\naudio_in=34\naudio_in=ear\naudio_in=35\n");
+  CHECK(c.autoboot == 9 && c.audioIn == 34);
+  c = load("autoboot=99999999999\nscan_seconds=0\nscreensaver=-5\ncenter_x=-99\ncenter_y= +7\nsd_khz=1\naudio_in=39\n");
+  CHECK(c.autoboot == 600 && c.scanSeconds == 2 && c.screensaver == 0 && c.centerX == -16 && c.centerY == 7);
+  CHECK(c.sdKHz == 400 && c.audioIn == 39);
+  c = load("autoboot=0\naudio_in=39\naudio_in=0\nscreensaver=0\n");
+  CHECK(c.autoboot == 0 && c.audioIn == 0 && c.screensaver == 0);
   // not a text: the default settings, and the file is not touched
   std::string utf16 = "\xFF\xFE", big = "\xFE\xFF", zeros;
   for (char ch : std::string("language=es\r\nautoboot=0\r\n")) {
