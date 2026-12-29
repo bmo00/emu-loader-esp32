@@ -1,5 +1,6 @@
 #include "versions.h"
 
+#include <algorithm>
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +18,13 @@ static std::vector<unsigned long> numbers(const char * p) {
   return v;
 }
 
+// Where a tag starts, npos if it is not there. Not inside a word: "arcade" is no rc
+static size_t findTag(std::string const & s, const char * tag) {
+  size_t p = s.find(tag);
+  while (p != std::string::npos && p && isalpha((unsigned char)s[p - 1])) p = s.find(tag, p + 1);
+  return p;
+}
+
 Key parseVersion(std::string s) {
   s = toLower(s);
   if (!s.empty() && s[0] == 'v') s.erase(0, 1);  // tags such as v1.4.15
@@ -25,7 +33,7 @@ Key parseVersion(std::string s) {
   static const char * const TAGS[] = { "alpha", "beta", "pr", "rc" };
   size_t at = std::string::npos;
   for (int i = 0; i < 4; ++i) {
-    size_t p = s.find(TAGS[i]);
+    size_t p = findTag(s, TAGS[i]);
     if (p != std::string::npos && p < at) {
       at = p;
       k.stage = i;
@@ -50,9 +58,17 @@ int versionKind(std::string const & version) {
   return k.prereleaseOf ? 2 : k.stage;
 }
 
+// -1, 0 or 1. The numbers that one of them does not have are 0: "1.2" is "1.2.0"
+static int compareNumbers(std::vector<unsigned long> x, std::vector<unsigned long> y) {
+  size_t most = std::max(x.size(), y.size());
+  x.resize(most);
+  y.resize(most);
+  return x == y ? 0 : x < y ? -1 : 1;
+}
+
 // -1, 0 or 1
 static int compareKeys(Key const & x, Key const & y) {
-  if (x.release != y.release) return x.release < y.release ? -1 : 1;
+  if (int c = compareNumbers(x.release, y.release)) return c;
   if (x.stage != y.stage) return x.stage < y.stage ? -1 : 1;
   if (x.pre != y.pre) return x.pre < y.pre ? -1 : 1;
   if (x.prereleaseOf != y.prereleaseOf) return x.prereleaseOf ? -1 : 1;
@@ -63,7 +79,7 @@ static int compareKeys(Key const & x, Key const & y) {
 
 bool releaseBefore(std::string const & version, const char * ref) {
   Key v = parseVersion(version);
-  return !v.release.empty() && v.release < parseVersion(ref).release;
+  return !v.release.empty() && compareNumbers(v.release, parseVersion(ref).release) < 0;
 }
 
 bool versionBefore(std::string const & version, const char * ref) {

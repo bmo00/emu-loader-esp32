@@ -2166,6 +2166,9 @@ static void testResume() {
 }
 
 static void testOffers() {
+  CHECK(compareVersions("1.2", "1.2.0") == 0 && compareVersions("1.2.0-beta1", "1.2") < 0 &&
+        !releaseBefore("1.2", "1.2.0"));
+  CHECK(compareVersions("1.1.2-arcade", "1.1.2") == 0 && compareVersions("1.1.2-arcade-rc1", "1.1.2") < 0);
   CHECK(compareVersions("v1.4.15", "1.4.11") > 0 && compareVersions("1.2.0-beta1", "1.2.0") < 0);
   // prereleases of a release candidate (Patreon, 2023), builds named by date, and versions such as 1.0.4
   CHECK(compareVersions("1.0rc2.pr1", "1.0rc2") < 0 && compareVersions("1.0rc2.pr3", "1.0rc2.pr1.hotfix1") > 0 &&
