@@ -193,7 +193,8 @@ static int64_t startBoard(size_t & netFreed) {
   return keyboardStart;
 }
 
-static bool iniNotText = false;  // the user has to know, and was not told yet
+static bool iniNotText = false;   // the user has to know, and was not told yet
+static bool iniUnusable = false;  // the same, told or not: the WiFi mode does not open without its settings
 
 static void showSettings() {
   ui.lang = config.lang;
@@ -215,7 +216,7 @@ static void applySettings(size_t netFreed) {
     mountCardOrWait();
     config.load();
   }
-  iniNotText = config.notText;
+  iniNotText = iniUnusable = config.notText;
   if (!config.unread && !config.created && !config.videoAuto)
     starts.picture(config.video, config.centerX, config.centerY, config.compositeSync, config.lang);
   config.movePasswords();
@@ -844,7 +845,7 @@ static bool readSettingsAgain() {
   cardLock();  // the servers use the list of emulators it gives
   config = Config();
   config.load();
-  iniNotText = config.notText;
+  iniNotText = iniUnusable = config.notText;
   if (config.unread) config = was;
   cardUnlock();
   if (config.centerX != was.centerX || config.centerY != was.centerY) ui.setOrigin(config.centerX, config.centerY);
@@ -994,11 +995,19 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
   case fabgl::VK_w:
   case fabgl::VK_W:
     fingerprints.stop();
+    partial = false;
+    if (iniUnusable && !networkRunning()) {
+      restartDue = readSettingsAgain() || restartDue;  // it may have been put right since
+      if (iniUnusable) {
+        iniNotText = false;
+        ui.notice(N_INI_NOT_TEXT);
+        break;
+      }
+    }
     LOG("WiFi mode");
     logMemory("leaving the menu");
     if (!bigStacksInPsram()) toNetwork();
     openNetwork(m);
-    partial = false;
     break;
   case fabgl::VK_b:
   case fabgl::VK_B:

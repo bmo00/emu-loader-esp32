@@ -9,6 +9,7 @@ editar en un ordenador: los comentarios se conservan.
 Es un texto en UTF-8; el fin de línea puede ser el de Windows, el de Linux o el de un Mac antiguo. Un fichero
 en UTF-16 (el *Unicode* de algunos editores) no se usa ni se modifica: el loader arranca con los ajustes por
 defecto y el menú lo indica. Hay que guardarlo de nuevo en UTF-8. Tampoco se usa ni se modifica uno de más de 1 MB.
+Mientras siga así, el modo WiFi no se abre.
 
 Si el fichero tiene el atributo de solo lectura, el loader lo respeta: los cambios hechos en la placa solo duran
 hasta que se reinicia, y el menú lo avisa.

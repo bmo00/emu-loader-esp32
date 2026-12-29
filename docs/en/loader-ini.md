@@ -9,6 +9,7 @@ comments are kept.
 It is a plain text in UTF-8; the end of the lines can be the one of Windows, Linux or an old Mac. A file in
 UTF-16 (the *Unicode* of some editors) is not used nor changed: the loader starts with the default settings and
 the menu says so. Save it again in UTF-8. A file of more than 1 MB is not used nor changed either.
+While it is so, the WiFi mode does not open.
 
 If the file has the read-only attribute, the loader respects it: the changes made on the board only last until
 it restarts, and the menu says so.
