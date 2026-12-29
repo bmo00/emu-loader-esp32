@@ -94,7 +94,10 @@ The rules the tools do not cover:
   each public function: what it does, its arguments and its result. The `.cpp` includes its own
   header first, then the C and C++ library, the frameworks (ESP-IDF, Arduino, FabGL, Bluetooth) and
   the headers of the project (clang-format keeps this order). Modules that say *plain C++, tested on
-  the PC* do not use ESP-IDF and are part of `tests/run.sh`.
+  the PC* do not use ESP-IDF and are part of `tests/run.sh`. A new file goes in `main/sources.txt`, the only list of
+  them, with the tests that use it.
+- **Lists of what is on the card or comes from the network**: `addWithRoom` (`main/room.h`) and not `push_back`. Without
+  PSRAM a list that grows past the memory restarts the board, so it stops growing and what is left out is told.
 - **Names**: types `PascalCase`, functions and variables `camelCase`, constants and enumerators
   `UPPER_CASE`, files in lower case.
 - **Constants**: `constexpr` with a type. `#define` only for paths built by joining strings

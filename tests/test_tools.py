@@ -759,5 +759,23 @@ class BoardModes(unittest.TestCase):
         self.assertEqual(board_test.with_setting(b"a=1\n", "video", "auto"), b"a=1\nvideo=auto\n")
 
 
+class Sources(unittest.TestCase):
+    """main/sources.txt, the list of files of the build and of the PC tests."""
+
+    def test_list(self) -> None:
+        """Every source file is there, once, and those that say they are tested on the PC are."""
+        lines = (ROOT / "main/sources.txt").read_text().splitlines()
+        rows = [line.split() for line in lines if not line.startswith("#")]
+        names = [row[0] for row in rows]
+        there = {p.relative_to(ROOT / "main").as_posix() for p in (ROOT / "main").rglob("*.c*")}
+        there = {name for name in there if name.endswith((".c", ".cpp"))}
+        self.assertEqual(sorted(names), sorted(there))
+        self.assertTrue(all(set(row[1:]) <= {"pc", "ftp"} for row in rows))
+        for row in rows:
+            header = (ROOT / "main" / row[0]).with_suffix(".h")
+            if header.exists() and "tested on the PC" in header.read_text().replace("\n// ", " "):
+                self.assertTrue(row[1:], row[0] + " says it is tested on the PC")
+
+
 if __name__ == "__main__":
     unittest.main()
