@@ -145,6 +145,14 @@ Made by `.github/workflows/release.yml`:
   built again with the `replace` option (`tools/remove_release.py`). The optional `version` input
   names the run and must match `version.txt`.
 
+The section is made from the issues of the milestone of the version, once all of them are closed:
+
+    tools/make_changelog.py 1.2.0 --write
+
+Each issue has a part *Changelog* with the line the users read (`none` leaves it out). The script groups them by the
+type of the issue, links each one and stops if an issue is open or has no line. Read the result before the
+pull request.
+
 Before a version is published, its build is tried on real boards in every video mode, because each one leaves
 another amount of memory (1.1.1 failed only in VGA without PSRAM):
 
@@ -190,6 +198,7 @@ and `debug-<version>.zip` (the ELF and the map file, to decode the addresses of 
 | `tools/check_format.sh` | the format checks, as the job *Code format* |
 | `tools/check_commits.py [<range>]` | checks the commits of a branch against [Contributing](../../CONTRIBUTING.md) |
 | `tools/ci_plan.py` | what a run of CI has to do for the files that changed, and what merging does to the releases |
+| `tools/make_changelog.py <version> [--write] [--draft]` | the section of `CHANGELOG.md` for a version, from the closed issues of its milestone (needs `gh`); `--draft` shows it with issues still open |
 | `tools/release_notes.py <version> [--dated]` | prints the section of `CHANGELOG.md` for a version; `--dated` fails if its heading has no date |
 | `tools/package_release.sh <version>` | packs a build into the files of a release in `dist/`: `loader-full`, `loader`, bootloader, `loader.ini.example`, `debug-<version>.zip`, `SHA256SUMS` |
 | `tools/pages_site.py --repo <owner/repo>` | builds the site: the home page and the installer (`web/`), its screenshots, the full image of the latest three releases and `versions.json` |

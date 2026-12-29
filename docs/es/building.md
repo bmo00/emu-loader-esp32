@@ -148,6 +148,14 @@ Las hace `.github/workflows/release.yml`:
   borradores, o rehacer una release con la opción `replace` (`tools/remove_release.py`). La entrada
   opcional `version` da nombre a la ejecución y debe coincidir con `version.txt`.
 
+La sección sale de los issues del milestone de la versión, cuando todos están cerrados:
+
+    tools/make_changelog.py 1.2.0 --write
+
+Cada issue tiene un apartado *Changelog* con la línea que leen los usuarios (`none` lo deja fuera). El script los
+agrupa por el tipo del issue, enlaza cada uno y se para si alguno está abierto o no tiene su línea. Lee el
+resultado antes del pull request.
+
 Antes de publicar una versión, su compilación se prueba en placas reales en todos los modos de vídeo, porque
 cada uno deja una memoria distinta (la 1.1.1 solo fallaba en VGA sin PSRAM):
 
@@ -193,6 +201,7 @@ publicar el instalador web (`tools/pages_site.py`).
 | `tools/check_format.sh` | las comprobaciones de formato, como el job *Code format* |
 | `tools/check_commits.py [<rango>]` | comprueba los commits de una rama con las normas de [Contribuir](../../CONTRIBUTING.md) |
 | `tools/ci_plan.py` | qué tiene que hacer una ejecución de CI según los ficheros cambiados, y qué pasa con las releases al fusionar |
+| `tools/make_changelog.py <versión> [--write] [--draft]` | la sección de `CHANGELOG.md` de una versión, con los issues cerrados de su milestone (necesita `gh`); `--draft` la muestra con issues aún abiertos |
 | `tools/release_notes.py <versión> [--dated]` | muestra la sección de `CHANGELOG.md` de una versión; `--dated` falla si su título no tiene fecha |
 | `tools/package_release.sh <versión>` | empaqueta una compilación en los ficheros de una release, en `dist/`: `loader-full`, `loader`, bootloader, `loader.ini.example`, `debug-<versión>.zip`, `SHA256SUMS` |
 | `tools/pages_site.py --repo <propietario/repo>` | prepara el sitio: la página de inicio y el instalador (`web/`), sus capturas, la imagen completa de las tres últimas releases y `versions.json` |

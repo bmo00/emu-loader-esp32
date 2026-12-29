@@ -1,6 +1,6 @@
 """Tests of the tools the workflows depend on (run by tests/run.sh; only the standard library).
 
-What is checked: the release notes and their date, the plan of CI (which parts a change asks for and
+What is checked: the release notes and their date, the changelog made from the issues, the plan of CI (which parts a change asks for and
 what it does to the releases), the size table and its limits, and that the files generated from
 others (the fingerprint table, the default loader.ini) are the ones the tools write now, and that the
 test of a board short of memory tells a refusal from a failure (with a board made here).
@@ -29,6 +29,7 @@ import board_test  # noqa: E402  (tools/ is not a package)
 import check_commits  # noqa: E402
 import check_sizes  # noqa: E402
 import ci_plan  # noqa: E402
+import make_changelog  # noqa: E402
 import make_db  # noqa: E402
 import make_ini  # noqa: E402
 import make_page  # noqa: E402
@@ -86,6 +87,76 @@ class ReleaseNotes(unittest.TestCase):
         self.assertTrue(
             release_notes.section(text, version) or release_notes.section(text, version.split("-")[0])
         )
+
+
+def issue(number: int, kind: str, line: str, impact: str = "Low", **more: str) -> dict:
+    """Returns an issue as GitHub gives it, closed and with its line for the changelog."""
+    body = f"## Summary\nA fault.\n\n## Changelog\n{line}\n" if line else "## Summary\nA fault.\n"
+    field = {"name": impact, "field": {"name": "Impact"}}
+    return {
+        "number": number,
+        "title": f"Issue {number}",
+        "url": f"https://example.com/{number}",
+        "body": body,
+        "state": "CLOSED",
+        "stateReason": "COMPLETED",
+        "issueType": {"name": kind},
+        "issueFieldValues": {"nodes": [{}, field]},
+        **more,
+    }
+
+
+class Changelog(unittest.TestCase):
+    """The section of a version, made from the issues of its milestone."""
+
+    def test_entry(self) -> None:
+        """The first line and its explanation, wherever the part is in the issue."""
+        body = "## Changelog\r\nFaster.\r\n\r\nTwice\r\nas much.\r\n\r\n## Related\r\nNothing."
+        self.assertEqual(make_changelog.entry(body), ("Faster.", "Twice as much."))
+        self.assertEqual(make_changelog.entry("## Summary\nNothing."), ("", ""))
+
+    def test_notes(self) -> None:
+        """Groups in their order, most impact first, the link after the line, and equal lines once."""
+        issues = [
+            issue(1, "Bug", "Small fault."),
+            issue(2, "Bug", "Big fault.\nOnly without PSRAM.", "High"),
+            issue(3, "Feature", "Something new."),
+            issue(4, "Bug", "Small fault."),
+            issue(5, "Task", "none"),
+            issue(6, "Bug", "Not done.", stateReason="NOT_PLANNED"),
+        ]
+        self.assertEqual(
+            make_changelog.notes(issues),
+            "### Features\n\n- Something new ([#3](https://example.com/3)).\n\n"
+            "### Fixes\n\n- Big fault ([#2](https://example.com/2)). Only without PSRAM.\n"
+            "- Small fault ([#1](https://example.com/1), [#4](https://example.com/4)).",
+        )
+        self.assertEqual(make_changelog.missing(issues), [])
+
+    def test_missing(self) -> None:
+        """What is open, has no line, has it pending or has no type stops the section."""
+        issues = [
+            issue(1, "Bug", "Fixed.", state="OPEN", stateReason=""),
+            issue(2, "Bug", ""),
+            issue(3, "Task", "pending: to be decided"),
+            {**issue(4, "Bug", "Fixed."), "issueType": None},
+            issue(5, "Bug", "", stateReason="DUPLICATE"),
+        ]
+        self.assertEqual(
+            [fault.split()[0] for fault in make_changelog.missing(issues)], ["#1", "#2", "#3", "#4"]
+        )
+
+    def test_insert(self) -> None:
+        """A new section goes first; one that was there is only replaced when asked for."""
+        new = make_changelog.insert(CHANGELOG, "1.3.0", "## [1.3.0] - 2027-01-02\n\nNew.", False)
+        self.assertTrue(new.startswith("# Changelog\n\n## [1.3.0] - 2027-01-02\n\nNew.\n\n## [1.2.0]"))
+        self.assertEqual(release_notes.date(new, "1.3.0"), "2027-01-02")
+        with self.assertRaises(ValueError):
+            make_changelog.insert(CHANGELOG, "1.1.0", "## [1.1.0] - 2027-01-02\n\nNew.", False)
+        again = make_changelog.insert(CHANGELOG, "1.1.0", "## [1.1.0] - 2027-01-02\n\nNew.", True)
+        self.assertEqual(release_notes.section(again, "1.1.0"), "New.")
+        self.assertEqual(release_notes.section(again, "1.0.0"), "First.")
+        self.assertEqual(again.count("## [1.1.0]"), 1)
 
 
 class Plan(unittest.TestCase):
