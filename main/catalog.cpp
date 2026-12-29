@@ -160,7 +160,10 @@ Problem problem(Version const & v) {
   return PROBLEM_NONE;
 }
 
-// One line per file: "<compat> <path>"
+// One line per file: "<compat> <path>". What this loader cannot read is not kept, as it costs nothing to see again:
+// a zip replaced by a good one with the same name stayed blocked
+static bool cacheKeeps(int compat) { return compat == COMPAT_SPIFFS || compat == COMPAT_OK; }
+
 static void loadCompatCache(std::vector<Emulator> & list) {
   FILE * f = fopen(CACHE, "rb");
   if (!f) return;
@@ -169,10 +172,10 @@ static void loadCompatCache(std::vector<Emulator> & list) {
   while (fgets(line, LISTING_LINE, f)) {
     size_t length = strlen(line);
     while (length && (line[length - 1] == '\n' || line[length - 1] == '\r')) line[--length] = 0;
-    if (length < 3 || line[0] < '0' || line[0] > '2') continue;
+    if (length < 3 || !cacheKeeps(line[0] - '0')) continue;
     for (auto & m : list)
       for (auto & v : m.versions)
-        if (v.hasKey(line + 2, length - 2)) v.compat = line[0] - '0';
+        if (v.compat != COMPAT_UNREADABLE && v.hasKey(line + 2, length - 2)) v.compat = line[0] - '0';
   }
   fclose(f);
 }
@@ -185,7 +188,7 @@ void saveCompatCache(std::vector<Emulator> const & list) {
   if (!f) return;
   for (auto const & m : list)
     for (auto const & v : m.versions)
-      if (v.compat >= 0) fprintf(f, "%d %s\n", v.compat, v.key().c_str());
+      if (cacheKeeps(v.compat)) fprintf(f, "%d %s\n", v.compat, v.key().c_str());
   fclose(f);
   cacheDirty = false;
 }
