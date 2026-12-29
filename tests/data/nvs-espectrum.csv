@@ -1,0 +1,24 @@
+key,type,encoding,value
+storage,namespace,,
+arch,data,string,48K
+videomode,data,u8,0
+espectrum,namespace,,
+arch,data,string,128K
+romSet,data,string,128K
+ram,data,string,No File Selected
+videomode,data,u8,3
+CenterH,data,i8,-4
+CenterV,data,i8,2
+AluTiming,data,u8,0
+StartMsg,data,string,false
+SNA_Path,data,string,/juegos/año 1987
+SNA_begin_row,data,u16,1000
+AudioInGPIO,data,u8,34
+BTMode,data,u8,1
+btGP1MAC,data,string,02:00:00:00:00:01
+btKbdMAC,data,string,02:00:00:00:00:02
+Mouse,data,u8,1
+BTstack,namespace,,
+4C4B4431,data,hex2bin,00112233445566778899aabbccddeeff00112233445566
+CUSTOM,namespace,,
+palette,data,hex2bin,
