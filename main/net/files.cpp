@@ -587,3 +587,16 @@ std::string decimal(int64_t n) {
   } while (u);
   return n < 0 ? "-" + s : s;
 }
+
+bool localHost(std::string host) {
+  if (!host.empty() && host[0] == '[') return true;  // an IPv6 address
+  host = toLower(host.substr(0, host.find(':')));
+  if (!host.empty() && host.back() == '.') host.pop_back();
+  if (host.empty()) return false;
+  if (host.find('.') == std::string::npos) return true;
+  if (host.find_first_not_of("0123456789.") == std::string::npos) return true;  // no name ends in a number
+  for (const char * end :
+       { ".local", ".lan", ".home", ".internal", ".intranet", ".private", ".localdomain", ".home.arpa", ".fritz.box" })
+    if (endsWithNoCase(host, end)) return true;
+  return false;
+}

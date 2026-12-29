@@ -3860,11 +3860,11 @@
         if (!peek) $('vstate').textContent = tr('vsearching');
         $('vscan').disabled = true;
         try {
-          let v = await api('GET', '/api/github/scan?' + (peek ? 'peek=1' : 'start=1'), 30000);
+          let v = await api(peek ? 'GET' : 'POST', '/api/github/scan' + (peek ? '' : '?start=1'), 30000);
           while (v.running) {
             showSteps(v);
             await sleep(1500);
-            v = await api('GET', '/api/github/scan?peek=1', 30000);
+            v = await api('GET', '/api/github/scan', 30000);
           }
           showVersions(v);
         } catch (e) {

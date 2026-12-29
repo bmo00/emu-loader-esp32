@@ -128,6 +128,12 @@ void testZip() {
 // The explorer of the card on the page
 void testSdExplorer() {
   const std::string S = SD_ROOT;
+  for (const char * ours : { "192.168.1.40", "192.168.4.1:80", "[fe80::1]:80", "esp32loader", "ESP32Loader.local",
+                             "esp32loader.local.:80", "loader.home.arpa", "x.fritz.box", "a.lan" })
+    CHECK(localHost(ours));
+  for (const char * other : { "", ":80", "example.com", "1.2.3.4.example.com:80", "esp32loader.local.example.com",
+                              "evil.box", "notlocal.xlan", "local.com" })
+    CHECK(!localHost(other));
   CHECK(sdPath("", false) == S && sdPath("", true).empty());  // the root is read, never written as such
   CHECK(sdPath("games/Spectrum/x.tap", true) == S + "/games/Spectrum/x.tap");
   CHECK(sdPath(".p/x.tzx", true) == S + "/.p/x.tzx");  // hidden folders of the emulators are fine

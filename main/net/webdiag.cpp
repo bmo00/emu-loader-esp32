@@ -108,8 +108,10 @@ esp_err_t web::shots(httpd_req_t * r) {
   return httpd_resp_send_chunk(r, nullptr, 0);
 }
 
-// The figures of the diagnosis panel (stats.h): memory, load of the cores, stacks
+// The figures of the diagnosis panel (stats.h): memory, load of the cores, stacks. POST, for the tests: to the log
+// too, or leaving the WiFi mode
 esp_err_t web::statsApi(httpd_req_t * r) {
+  if (r->method == HTTP_GET) return json(r, sysStatsJson(sysStats()));
   if (query(r, "log") == "1") logMemory("asked from the page");  // with the stack left of every task
   if (query(r, "again") == "1") {
     std::lock_guard<std::mutex> g(activityLock);

@@ -672,6 +672,10 @@ What the page asks the board. Errors answer with JSON, `{"error": "<code>"}`.
 A `POST` that a browser sends from a page of another site (its `Origin` is not the address of the board) is refused
 with 403 and `origin`. Programs that send no `Origin` are not affected.
 
+So is any request, `GET` too, that names the board (`Host`) as a web site: only an address, a name without dots or one
+ending in `.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, `.intranet`, `.private`, `.localdomain` or `.fritz.box`
+is answered. It stops a page whose own name is made to lead to the board (DNS rebinding).
+
 **The whole card** (paths from its root; nothing inside `/.loader` is changed: `readonly`)
 
 | Request | Use |
@@ -685,6 +689,7 @@ with 403 and `origin`. Programs that send no `Origin` are not affected.
 
 | Request | Use |
 |---|---|
-| `GET /api/github/scan[?start=1\|peek=1]` | looks for versions (`peek`: the last result, without searching), with its steps while it runs |
+| `POST /api/github/scan[?start=1]` | looks for versions and answers with the result (`start`: at once, without waiting for it) |
+| `GET /api/github/scan` | the last result, without searching, with its steps while a search runs |
 | `POST /api/github/get?id=<n>[&tag=<tag>][&asset=<name>]` | gets version `n` of the last search, if it is still that one: saves an emulator image, or a new loader to be installed after a restart |
-| `GET /api/github/test?repo=<owner/repo>[&asset=<text>][&save=1]` | HTTPS test, for development: lists the releases, downloads a file checking its SHA-256 and answers with times, speed and the lowest free memory |
+| `POST /api/github/test?repo=<owner/repo>[&asset=<text>][&save=1]` | HTTPS test, for development: lists the releases, downloads a file checking its SHA-256 and answers with times, speed and the lowest free memory |

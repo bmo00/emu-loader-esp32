@@ -422,8 +422,15 @@ static bool fromOurPage(httpd_req_t * r) {
   return from && strcasecmp(from + 3, host) == 0;
 }
 
+// The name asked for, of reads too: the card has passwords. A program can send none
+static bool toUs(httpd_req_t * r) {
+  char host[128];
+  if (httpd_req_get_hdr_value_len(r, "Host") == 0) return true;
+  return httpd_req_get_hdr_value_str(r, "Host", host, sizeof(host)) == ESP_OK && localHost(host);
+}
+
 static esp_err_t guarded(httpd_req_t * r) {
-  if (r->method != HTTP_GET && !fromOurPage(r)) {
+  if (!toUs(r) || (r->method != HTTP_GET && !fromOurPage(r))) {
     LOG("web: a request from another site refused");
     httpd_resp_set_status(r, "403 Forbidden");
     httpd_resp_set_type(r, "application/json");
@@ -461,7 +468,7 @@ bool webStart(Lang lang, int kHz) {
   httpd_config_t c = HTTPD_DEFAULT_CONFIG();
   c.stack_size = 6144;
   c.core_id = 0;            // with WiFi: core 1 generates the picture (see github.cpp)
-  c.max_uri_handlers = 36;  // the routes of uris[] below, and room for two more
+  c.max_uri_handlers = 38;  // the routes of uris[] below, and room for two more
   c.lru_purge_enable = true;
   c.open_fn = connected;
   c.recv_wait_timeout = 10;
@@ -477,8 +484,9 @@ bool webStart(Lang lang, int kHz) {
     { "/api/download", HTTP_GET, download, nullptr },
     { "/api/system", HTTP_POST, updateApp, nullptr },
     { "/api/log", HTTP_GET, sendLog, nullptr },
-    { "/api/github/test", HTTP_GET, githubTest, nullptr },
+    { "/api/github/test", HTTP_POST, githubTest, nullptr },
     { "/api/github/scan", HTTP_GET, versionsScan, nullptr },
+    { "/api/github/scan", HTTP_POST, versionsScan, nullptr },
     { "/api/github/get", HTTP_POST, versionsGet, nullptr },
     { "/api/db", HTTP_GET, database, nullptr },
     { "/api/known", HTTP_GET, knownImages, nullptr },
@@ -502,6 +510,7 @@ bool webStart(Lang lang, int kHz) {
     { "/api/nvs", HTTP_GET, nvsApi, nullptr },
     { "/api/nvs", HTTP_POST, nvsEditApi, nullptr },
     { "/api/stats", HTTP_GET, statsApi, nullptr },
+    { "/api/stats", HTTP_POST, statsApi, nullptr },
   };
   for (httpd_uri_t u : uris) {
     u.user_ctx = (void *)u.handler;

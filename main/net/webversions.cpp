@@ -255,13 +255,13 @@ static esp_err_t sendOffers(httpd_req_t * r) {
 }
 
 esp_err_t web::versionsScan(httpd_req_t * r) {
-  // peek=1: what was found already (and the steps of a search running), without searching
-  if (query(r, "peek") == "1") return sendOffers(r);
+  // GET: what was found already (and the steps of a search running), without searching
+  if (r->method == HTTP_GET) return sendOffers(r);
   // a search of the loader alone does not count as one of everything
   if (query(r, "cached") != "1" || updatesState() == SCAN_NONE || updatesPartial()) {
     if (!updatesScan()) return error(r, "409 Conflict", "ftp");
   }
-  // start=1: answers at once; the page follows the search with peek=1
+  // start=1: answers at once; the page follows the search with GET
   if (query(r, "start") == "1") return sendOffers(r);
   while (updatesState() == SCAN_RUNNING) vTaskDelay(pdMS_TO_TICKS(200));
   return sendOffers(r);

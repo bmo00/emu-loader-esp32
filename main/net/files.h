@@ -96,6 +96,10 @@ struct AppInfo {
 bool checkApp(std::string const & path, AppInfo & info);
 
 std::string urlDecode(std::string const & s);
+// Whether the name a browser asked for (Host) is one of a home network: an address, a name without dots or with an
+// ending no web site has. A page of another site can make its own name lead to the board (DNS rebinding), and
+// then its requests look like those of the page of the board
+bool localHost(std::string host);
 std::string jsonString(std::string const & s);  // quoted and escaped
 // 64 bit numbers as text: the printf of newlib-nano (std::to_string) has no %lld
 std::string decimal(int64_t n);
