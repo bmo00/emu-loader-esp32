@@ -78,8 +78,14 @@ static std::recursive_mutex card;
 static const int CHUNK = 4096;
 // A piece of a transfer, reserved only while a request needs it: the memory is for TLS otherwise
 struct Piece {
-  char * data = (char *)cardBuffer(CHUNK);  // whole sectors go straight from and to the card
+  char * data;  // whole sectors go straight from and to the card
+  // waitForMemory() lets a request in with less than this in one piece: it is waited for a moment
+  Piece() {
+    for (int i = 0; !(data = (char *)cardBuffer(CHUNK)) && i < 20; ++i) vTaskDelay(pdMS_TO_TICKS(100));
+  }
   ~Piece() { free(data); }
+  Piece(Piece const &) = delete;
+  Piece & operator=(Piece const &) = delete;
 };
 
 void cardLock() { card.lock(); }
@@ -544,7 +550,7 @@ static esp_err_t receive(httpd_req_t * r, std::string const & part, std::string 
   Piece piece;
   char * buffer = piece.data;
   if (!buffer) {
-    error(r, "500 Internal Server Error", "memory");
+    noMemory(r);
     return ESP_ERR_INVALID_STATE;
   }
   // chunked, or without its length, it is not known what comes: taken as nothing, it left an empty file, over the one
@@ -829,7 +835,7 @@ static esp_err_t move(httpd_req_t * r) {
 static esp_err_t download(httpd_req_t * r) {
   Piece piece;
   char * buffer = piece.data;
-  if (!buffer) return error(r, "500 Internal Server Error", "memory");
+  if (!buffer) return noMemory(r);
   std::string rel = query(r, "path"), path = firmwarePath(rel, false), entry = query(r, "entry");
   if (path.empty()) return error(r, "400 Bad Request", "path");
   std::lock_guard<std::recursive_mutex> g(card);
@@ -915,7 +921,7 @@ static esp_err_t clearLog(httpd_req_t * r) {
 static esp_err_t sendLog(httpd_req_t * r) {
   Piece piece;
   char * buffer = piece.data;
-  if (!buffer) return error(r, "500 Internal Server Error", "memory");
+  if (!buffer) return noMemory(r);
   std::lock_guard<std::recursive_mutex> g(card);
   cardCheck();
   httpd_resp_set_type(r, "text/plain; charset=utf-8");
@@ -1187,7 +1193,7 @@ static esp_err_t sdFiles(httpd_req_t * r) {
     return error(r, "400 Bad Request", post && strncasecmp(rel.c_str(), ".loader", 7) == 0 ? "readonly" : "path");
   if (!post && op == "get") {
     Piece piece;
-    if (!piece.data) return error(r, "500 Internal Server Error", "memory");
+    if (!piece.data) return noMemory(r);
     std::lock_guard<std::recursive_mutex> g(card);
     cardCheck();
     CardFile f(path);
@@ -1436,7 +1442,7 @@ static esp_err_t shots(httpd_req_t * r) {
     return json(r, "{}");
   }
   Piece piece;
-  if (!piece.data) return error(r, "500 Internal Server Error", "memory");
+  if (!piece.data) return noMemory(r);
   CardFile f(path);
   if (!f.isOpen()) return error(r, "404 Not Found", "missing");
   httpd_resp_set_type(r, "image/bmp");
