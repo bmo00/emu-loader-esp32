@@ -43,7 +43,7 @@ void logFlush() {
     struct stat st;
     if (stat(LOG_FILE, &st) == 0 && st.st_size > LOG_LIMIT) {
       remove(OLD_FILE);
-      rename(LOG_FILE, OLD_FILE);
+      if (rename(LOG_FILE, OLD_FILE) != 0) remove(LOG_FILE);  // the old one cannot be deleted: this does not grow on
     }
     // opened and closed every time: the board can be reset at any moment
     FILE * f = fopen(LOG_FILE, "ab");
