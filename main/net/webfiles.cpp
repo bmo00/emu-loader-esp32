@@ -1,6 +1,7 @@
 // The files of the card on the web page: the images of the emulators, and the explorer of the whole card.
 #include <algorithm>
 #include <errno.h>
+#include <memory>
 #include <mutex>
 #include <stdio.h>
 #include <string.h>
@@ -327,6 +328,8 @@ esp_err_t web::upload(httpd_req_t * r) {
   if (path.empty()) return error(r, "400 Bad Request", "path");
   bool replace = query(r, "replace") == "1";
   long mtime = atol(query(r, "mtime").c_str());
+  TlsMemory alone(TURN_MS);
+  if (!memoryTurn(alone)) return noMemory(r);
   std::lock_guard<std::recursive_mutex> g(card);
   cardCheck();
   if (exists(path) && !replace) return error(r, "409 Conflict", "exists");
@@ -444,6 +447,8 @@ esp_err_t web::move(httpd_req_t * r) {
 // piece, more than this app has, so the page decompresses it (headers X-Zip-Method, X-Zip-Size,
 // X-Zip-Crc) and checks its CRC32.
 esp_err_t web::download(httpd_req_t * r) {
+  TlsMemory alone(TURN_MS);
+  if (!memoryTurn(alone)) return noMemory(r);
   Piece piece;
   char * buffer = piece.data;
   if (!buffer) return noMemory(r);
@@ -545,6 +550,12 @@ esp_err_t web::sdFiles(httpd_req_t * r) {
   std::string rel = query(r, "path"), path = sdPath(rel, post);
   if (path.empty())
     return error(r, "400 Bad Request", post && strncasecmp(rel.c_str(), ".loader", 7) == 0 ? "readonly" : "path");
+  // a file that goes or comes: not next to a connection of the search (memoryTurn)
+  std::unique_ptr<TlsMemory> alone;
+  if (post ? op == "upload" : op == "get") {
+    alone.reset(new TlsMemory(TURN_MS));
+    if (!memoryTurn(*alone)) return noMemory(r);
+  }
   if (!post && op == "get") {
     Piece piece;
     if (!piece.data) return noMemory(r);

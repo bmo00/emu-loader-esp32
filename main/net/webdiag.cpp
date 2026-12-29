@@ -12,6 +12,7 @@
 #include "cardfile.h"
 #include "faultlog.h"
 #include "files.h"
+#include "github.h"
 #include "logger.h"
 #include "stats.h"
 #include "webparts.h"
@@ -69,6 +70,8 @@ static bool shotName(std::string const & n) {
 
 esp_err_t web::shots(httpd_req_t * r) {
   std::string name = query(r, "name");
+  TlsMemory alone(TURN_MS);
+  if (!memoryTurn(alone)) return noMemory(r);
   std::lock_guard<std::recursive_mutex> g(card);
   cardCheck();
   if (name.empty()) {
