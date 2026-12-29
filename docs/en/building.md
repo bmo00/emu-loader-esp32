@@ -58,6 +58,7 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 and its BTstack 
   | Job | What it does |
   |---|---|
   | Plan | what changed and what runs; says if merging publishes a release, and then checks the section of the version in `CHANGELOG.md` (dated, for a pull request to `main`) |
+  | Commits | `tools/check_commits.py`: the titles as Conventional Commits, and no merge commits nor lines added by assistants ([Contributing](../../CONTRIBUTING.md)) |
   | Code format | `tools/check_format.sh` |
   | Tests | the PC tests twice (`tests.yml`): with Zig, measuring the heap, and with GCC and its address and undefined behaviour sanitizers |
   | Web pages | `tools/web_preview.js` in the five languages and `tools/installer_preview.js`; the screenshots are kept as an artifact |
@@ -177,6 +178,7 @@ and `debug-<version>.zip` (the ELF and the map file, to decode the addresses of 
 | `tools/build_nopsram.sh` | test build that does not find the PSRAM chip (`tools/test_nopsram.c`), to try a board without PSRAM on one that has it. Never for a release |
 | `tools/check_sizes.py` | sizes after a build, against the limits, the sizes of `main` (`--baseline`) and the latest release |
 | `tools/check_format.sh` | the format checks, as the job *Code format* |
+| `tools/check_commits.py [<range>]` | checks the commits of a branch against [Contributing](../../CONTRIBUTING.md) |
 | `tools/ci_plan.py` | what a run of CI has to do for the files that changed, and what merging does to the releases |
 | `tools/release_notes.py <version> [--dated]` | prints the section of `CHANGELOG.md` for a version; `--dated` fails if its heading has no date |
 | `tools/package_release.sh <version>` | packs a build into the files of a release in `dist/`: `loader-full`, `loader`, bootloader, `loader.ini.example`, `debug-<version>.zip`, `SHA256SUMS` |

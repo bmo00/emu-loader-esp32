@@ -3,6 +3,7 @@
 #   Plan         what changed, what runs, and whether merging publishes a release: a version.txt
 #                that differs from the one on main is released when it reaches main (release.yml),
 #                so its section of CHANGELOG.md has to be there, dated
+#   Commits      the titles and messages of the commits (tools/check_commits.py)
 #   Code format  tools/check_format.sh
 #   Tests        the PC tests, twice (tests.yml)
 #   Web pages    the page of the board in its five languages and the web installer, in a browser
@@ -74,6 +75,34 @@ jobs:
             *) args+=(--all) ;;
           esac
           python3 tools/ci_plan.py "${args[@]}"
+
+  commits:
+    name: Commits
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Conventional Commits (tools/check_commits.py, CONTRIBUTING.md)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$BASE" ]; then
+            range=$BASE..$HEAD
+          elif [ "$GITHUB_REF" != refs/heads/main ]; then
+            range=origin/main..$HEAD
+          elif git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
+            range=$BEFORE..$HEAD
+          else
+            range=$HEAD~1..$HEAD
+          fi
+          python3 tools/check_commits.py "$range"
 
   style:
     name: Code format
@@ -242,7 +271,7 @@ jobs:
 
   ci:
     name: CI
-    needs: [plan, style, tests, web, build]
+    needs: [plan, commits, style, tests, web, build]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -251,7 +280,7 @@ jobs:
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          echo "plan, style, tests, web, build: $RESULTS"
+          echo "plan, commits, style, tests, web, build: $RESULTS"
           case " $RESULTS " in
             *" failure "* | *" cancelled "*) exit 1 ;;
           esac

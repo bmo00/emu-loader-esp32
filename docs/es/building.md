@@ -59,6 +59,7 @@ ESP-IDF 4.4.8 con Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 y su BTstack como
   | Job | Qué hace |
   |---|---|
   | Plan | qué ha cambiado y qué se ejecuta; dice si al fusionar se publica una release, y entonces comprueba la sección de la versión en `CHANGELOG.md` (con fecha, en un pull request a `main`) |
+  | Commits | `tools/check_commits.py`: los títulos como Conventional Commits, sin commits de fusión ni líneas añadidas por asistentes ([Contribuir](../../CONTRIBUTING.md), en inglés) |
   | Code format | `tools/check_format.sh` |
   | Tests | los tests del PC dos veces (`tests.yml`): con Zig, midiendo la memoria, y con GCC y sus sanitizers de direcciones y de comportamiento indefinido |
   | Web pages | `tools/web_preview.js` en los cinco idiomas y `tools/installer_preview.js`; las capturas quedan como artefacto |
@@ -180,6 +181,7 @@ publicar el instalador web (`tools/pages_site.py`).
 | `tools/build_nopsram.sh` | compilación de pruebas que no encuentra el chip de PSRAM (`tools/test_nopsram.c`), para probar en una placa con PSRAM lo que pasa sin ella. Nunca para publicar |
 | `tools/check_sizes.py` | tamaños tras compilar, frente a los límites, a los tamaños de `main` (`--baseline`) y a la última release |
 | `tools/check_format.sh` | las comprobaciones de formato, como el job *Code format* |
+| `tools/check_commits.py [<rango>]` | comprueba los commits de una rama con las normas de [Contribuir](../../CONTRIBUTING.md) |
 | `tools/ci_plan.py` | qué tiene que hacer una ejecución de CI según los ficheros cambiados, y qué pasa con las releases al fusionar |
 | `tools/release_notes.py <versión> [--dated]` | muestra la sección de `CHANGELOG.md` de una versión; `--dated` falla si su título no tiene fecha |
 | `tools/package_release.sh <versión>` | empaqueta una compilación en los ficheros de una release, en `dist/`: `loader-full`, `loader`, bootloader, `loader.ini.example`, `debug-<versión>.zip`, `SHA256SUMS` |

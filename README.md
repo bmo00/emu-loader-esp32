@@ -189,6 +189,7 @@ CPCESP and MSPX before starting them, in the versions that have each option (not
 | [Emulator settings](docs/en/emulator-settings.md) | how the settings of each version are kept, and what the loader writes into them |
 | [How the loader works](docs/en/technical.md) | flash layout, flashing, updates, fingerprints, Bluetooth pairings, memory, web API |
 | [Building](docs/en/building.md) | building, patches, tests, releases, tools |
+| [Contributing](CONTRIBUTING.md) | branches, commits and pull requests |
 | [Changes](CHANGELOG.md) | what changed in each version of the loader |
 | [Roadmap](ROADMAP.md) | ideas for later versions |
 | History of the emulators: [ESPectrum](docs/changelogs/espectrum.md), [CPCESP](docs/changelogs/cpcesp.md), [MSPX](docs/changelogs/mspx.md) | the notes of every version the loader knows, from GitHub and Patreon |
