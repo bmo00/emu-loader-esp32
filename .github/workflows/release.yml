@@ -1,4 +1,4 @@
-# Publishes version.txt as a GitHub release (docs/en/building.md, "Releases").
+# Publishes version.txt as a GitHub release (docs/en/releases.md).
 #   By itself   when a change of version.txt reaches main, that is, when the pull request that
 #               prepares a version is merged. Nothing happens if that version is already released.
 #   By hand     Actions -> Release -> Run workflow, from a branch, tag or commit: test versions

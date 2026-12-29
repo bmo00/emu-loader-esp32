@@ -138,42 +138,7 @@ the screenshots change on `main`. `tools/installer_preview.js` checks both pages
 a board.
 
 ## Releases
-Made by `.github/workflows/release.yml`:
-
-- **Automatically**, when a change of `version.txt` reaches `main`: the pull request that prepares a
-  version (its number in `version.txt`, its section in [`CHANGELOG.md`](../../CHANGELOG.md) with the
-  date) is the release, published when it is merged. CI says so on the pull request, and fails if
-  the section or its date is missing or the version is already released.
-- **By hand** (Actions -> Release -> Run workflow), from a branch, tag or commit: test versions
-  (`1.2.0-beta1` is published as a prerelease, with the section of 1.2.0), drafts, or a release
-  built again with the `replace` option (`tools/remove_release.py`). The optional `version` input
-  names the run and must match `version.txt`.
-
-The section is made from the issues of the milestone of the version, once all of them are closed:
-
-    tools/make_changelog.py 1.2.0 --write
-
-Each issue has a part *Changelog* with the line the users read (`none` leaves it out). The script groups them by the
-type of the issue, links each one and stops if an issue is open or has no line. Read the result before the
-pull request.
-
-Before a version is published, its build is tried on real boards in every video mode, because each one leaves
-another amount of memory (1.1.1 failed only in VGA without PSRAM):
-
-    tools/board_test.py modes --host <address> --save modes.md
-
-It gives every signal, one after another: switch a 15 kHz television off first, as the VGA modes are not for it.
-
-The pull request of the version has the table of a board with PSRAM and the one of a board without, with every
-mode *ok*. CI has no board and cannot check it.
-
-The tag is `v<version>` and the description is the section of the changelog
-(`tools/release_notes.py`). The tests and the build run at once, without the compiler cache; only the
-last job can write to the repository, and it publishes with the GitHub CLI. The files come from
-`tools/package_release.sh`, which can also be run by hand after a build: the images, `SHA256SUMS`
-and `debug-<version>.zip` (the ELF and the map file, to decode the addresses of a fault in
-`loader.log`). After a release (not a draft) the web installer is published again
-(`tools/pages_site.py`).
+How a version is prepared and published is in [Releases](releases.md).
 
 ## Tools
 | Tool | Use |

@@ -17,7 +17,7 @@ Faults, new features, docs, tools and CI all go the same way:
 4. **Boards.** The change is tried on them before it is merged, and the results go in the issue. Without a board, say
    so in the pull request.
 5. **Pull request** to `main`, with `Closes #<issue>`.
-6. **Version.** With every issue of the milestone closed, a pull request of its own publishes it.
+6. **Version.** With every issue of the milestone closed, a pull request of its own publishes it: see [Releases](docs/en/releases.md).
 
 ## Version numbers
 The biggest change of the milestone decides:
@@ -70,4 +70,4 @@ CI runs the three of them again.
   it was written. Fix the commits of the branch (`git rebase -i origin/main`) instead of adding others that correct them.
 - What changes the screen, the memory or the network has to work in every video mode, with and without PSRAM.
 - The pull request of a version is the release, and has the tables of `tools/board_test.py modes` from a board with
-  PSRAM and from one without. See [Releases](docs/en/building.md#releases).
+  PSRAM and from one without. See [Releases](docs/en/releases.md).
