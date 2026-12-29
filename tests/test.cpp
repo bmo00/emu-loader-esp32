@@ -889,6 +889,13 @@ static void testMenu() {
   saveCompatCache(list);
   std::vector<Emulator> again = scanCatalog();
   CHECK(again[2].versions.back().compat == 0 && again[2].versions.front().compat == 1);
+  // an image that could not be read is not remembered as such: another one may come with its name
+  again[2].versions.front().compat = COMPAT_UNREADABLE;
+  again[2].versions.back().compat = -1;
+  isCompatible(again[2].versions.back());
+  saveCompatCache(again);
+  again = scanCatalog();
+  CHECK(again[2].versions.front().compat == -1 && again[2].versions.back().compat == 0);
 }
 
 static SaveResult save(std::string const & path, std::string const & data, bool keep = true) {
