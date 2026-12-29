@@ -85,7 +85,7 @@ CI (trabajo *Code format*):
 | C y C++ (todo menos `main/net/qrcodegen.*`, una copia) | clang-format 23 | `.clang-format` | `clang-format -i $(git ls-files '*.c' '*.cpp' '*.h' ':!main/net/qrcodegen.*')` | `--dry-run --Werror` |
 | Python (`tools/`, `tests/`) | ruff | `ruff.toml` | `ruff format tools tests` | `ruff check tools tests` |
 | Shell (`tools/*.sh`, `tests/run.sh`) | shfmt, shellcheck | opciones en `tools/check_format.sh` | `shfmt -i 2 -ci -bn -w tests/run.sh tools/*.sh` | `shellcheck tests/run.sh tools/*.sh` |
-| JavaScript, HTML y los workflows | prettier 3 | `.prettierrc.json` | `prettier --write web/*.html web/*.js web/install/*.html web/install/*.js tools/*.js main/net/page.html .github/workflows/*.yml` | `--check` |
+| JavaScript, HTML y el YAML de `.github/` | prettier 3 | `.prettierrc.json` | `prettier --write web/*.html web/*.js web/install/*.html web/install/*.js tools/*.js main/net/page.html .github/workflows/*.yml .github/ISSUE_TEMPLATE/*.yml .github/dependabot.yml` | `--check` |
 | Workflows (`.github/workflows/`) | actionlint | | | `actionlint .github/workflows/*.yml` |
 
 `tools/check_format.sh` hace todas las comprobaciones, igual que el trabajo *Code format*: ejecútalo antes de un push.

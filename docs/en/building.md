@@ -84,7 +84,7 @@ The format is set by tools, with their settings at the root of the repository, a
 | C and C++ (all but `main/net/qrcodegen.*`, a copy) | clang-format 23 | `.clang-format` | `clang-format -i $(git ls-files '*.c' '*.cpp' '*.h' ':!main/net/qrcodegen.*')` | `--dry-run --Werror` |
 | Python (`tools/`, `tests/`) | ruff | `ruff.toml` | `ruff format tools tests` | `ruff check tools tests` |
 | Shell (`tools/*.sh`, `tests/run.sh`) | shfmt, shellcheck | options in `tools/check_format.sh` | `shfmt -i 2 -ci -bn -w tests/run.sh tools/*.sh` | `shellcheck tests/run.sh tools/*.sh` |
-| JavaScript, HTML and the workflows | prettier 3 | `.prettierrc.json` | `prettier --write web/*.html web/*.js web/install/*.html web/install/*.js tools/*.js main/net/page.html .github/workflows/*.yml` | `--check` |
+| JavaScript, HTML and the YAML of `.github/` | prettier 3 | `.prettierrc.json` | `prettier --write web/*.html web/*.js web/install/*.html web/install/*.js tools/*.js main/net/page.html .github/workflows/*.yml .github/ISSUE_TEMPLATE/*.yml .github/dependabot.yml` | `--check` |
 | Workflows (`.github/workflows/`) | actionlint | | | `actionlint .github/workflows/*.yml` |
 
 `tools/check_format.sh` runs every check, as the job *Code format* does: run it before a push.
