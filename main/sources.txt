@@ -56,6 +56,7 @@ net/offers.cpp pc
 net/osk.cpp pc
 net/qrcodegen.c
 net/releases.cpp pc
+net/sendroom.cpp
 net/update.cpp
 net/updates.cpp
 net/web.cpp

@@ -33,6 +33,7 @@
 #include "room.h"
 #include "screen.h"
 #include "sdcard.h"
+#include "sendroom.h"
 #ifdef LOADER_TEST_MEMORY
 #include "../../tools/test_memory.h"
 #endif
@@ -325,7 +326,7 @@ static size_t sendsHeld = 0;
 static bool gathering = false;
 
 static int sendNow(int fd, const char * data, size_t size) {
-  int n = send(fd, data, size, 0);
+  int n = send(fd, data, roomToSend(fd, size), 0);
   return n < 0 ? (errno == EAGAIN || errno == EINTR ? HTTPD_SOCK_ERR_TIMEOUT : HTTPD_SOCK_ERR_FAIL) : n;
 }
 
