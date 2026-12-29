@@ -765,6 +765,15 @@ class BoardModes(unittest.TestCase):
         )
         self.assertEqual(board_test.with_setting(b"a=1\n", "video", "auto"), b"a=1\nvideo=auto\n")
 
+    def test_without_extras(self) -> None:
+        """The extra emulators are commented out, and nothing else changes."""
+        self.assertEqual(
+            board_test.without_extras(
+                b"video=auto\r\n; extra_emulator1=x\r\nextra_emulator2=nes | NES\r\nlog=1\r\n"
+            ),
+            b"video=auto\r\n; extra_emulator1=x\r\n;extra_emulator2=nes | NES\r\nlog=1\r\n",
+        )
+
 
 class Sources(unittest.TestCase):
     """main/sources.txt, the list of files of the build and of the PC tests."""

@@ -23,7 +23,7 @@ Commands:
                                               saved before. A board with PSRAM and one without (or
                                               the build of tools/build_nopsram.sh) give the two
                                               columns that no build on a PC can
-  modes    --host H [--only M,M] [--save F]   every video mode, one after another: starts the board in it,
+  modes    --host H [--only M,M] [--no-extras] [--save F]   every video mode, one after another: starts the board in it,
                                               downloads the last release of the loader (checked, and
                                               deleted), searches for new versions and measures the
                                               memory, as a Markdown table. A release needs it from a
@@ -34,7 +34,7 @@ Commands:
                                               board must have an emulator loaded. GitHub allows 60
                                               questions an hour from an address, and a mode asks up to 10 (20 with the extra emulators):
                                               it waits when few are left (this computer and the board share
-                                              the address)
+                                              the address). --no-extras does it without the extra emulators
   edges    --host H [--quick] [--https] [--ftp-password P] [--floor KB] [--save F]
                                               only with the build of tools/build_edges.sh: leaves the
                                               board short of memory on purpose, level by level, and
@@ -616,6 +616,11 @@ def with_setting(ini: bytes, key: str, value: str) -> bytes:
     return ini.rstrip(b"\r\n") + f"\n{key}={value}\n".encode()
 
 
+def without_extras(ini: bytes) -> bytes:
+    """Returns loader.ini with the lines of the extra emulators commented out."""
+    return re.sub(rb"(?im)^([ \t]*extra_emulator\d+[ \t]*=)", rb";\1", ini)
+
+
 def questions_left() -> tuple[int, float]:
     """Returns how many questions GitHub still answers to this address, and the seconds until all of them do."""
     try:
@@ -643,6 +648,7 @@ class Modes:
         if status != 200 or not isinstance(ini, bytes):
             sys.exit(f"{LOADER_INI}: HTTP {status}")
         self.ini = ini
+        self.tested = without_extras(ini) if args.no_extras else ini
 
     def write_ini(self, ini: bytes) -> None:
         """Puts a loader.ini on the card, and tries again if the network fails."""
@@ -738,7 +744,7 @@ class Modes:
 
     def measure(self, mode: str) -> dict[str, Any]:
         """Does everything in a mode and returns its row of the table."""
-        ini = with_setting(with_setting(self.ini, "video", mode), "video_sync", "0")
+        ini = with_setting(with_setting(self.tested, "video", mode), "video_sync", "0")
         self.write_ini(ini)  # video_sync=0: the emulator loaded keeps its own mode
         self.restart()
         if not self.in_mode(mode):
@@ -804,7 +810,7 @@ def cmd_modes(args: argparse.Namespace) -> None:
         sys.exit(f"no such mode: {', '.join(unknown)}. They are {', '.join(VIDEO_MODES)}")
     board = Modes(args)
     rows: dict[str, dict[str, Any]] = {}
-    extras = any(e.get("extra") for e in board.info.get("emulators", []))
+    extras = not args.no_extras and any(e.get("extra") for e in board.info.get("emulators", []))
     questions = QUESTIONS_WITH_EXTRAS if extras else QUESTIONS_OF_A_MODE
     try:
         for mode in wanted:
@@ -886,6 +892,9 @@ def parse_arguments() -> argparse.Namespace:
     command = commands.add_parser("modes", help="downloads, searches and memory in every video mode")
     command.add_argument("--host", required=True, help="address of the board, in its WiFi mode")
     command.add_argument("--only", help="these modes, separated by commas (default: all)")
+    command.add_argument(
+        "--no-extras", action="store_true", help="without the extra emulators: fewer questions"
+    )
     command.add_argument("--save", help="write the table to this file")
     command.add_argument("--poll", type=float, default=2, help=argparse.SUPPRESS)
     command = commands.add_parser("edges", help="short memory on purpose (tools/build_edges.sh)")
