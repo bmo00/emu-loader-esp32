@@ -148,6 +148,16 @@ Las hace `.github/workflows/release.yml`:
   borradores, o rehacer una release con la opción `replace` (`tools/remove_release.py`). La entrada
   opcional `version` da nombre a la ejecución y debe coincidir con `version.txt`.
 
+Antes de publicar una versión, su compilación se prueba en placas reales en todos los modos de vídeo, porque
+cada uno deja una memoria distinta (la 1.1.1 solo fallaba en VGA sin PSRAM):
+
+    tools/board_test.py modes --host <dirección> --save modes.md
+
+Da todas las señales, una tras otra: apaga antes un televisor de 15 kHz, porque los modos VGA no son para él.
+
+El pull request de la versión lleva la tabla de una placa con PSRAM y la de una sin ella, con todos los modos en
+*ok*. El CI no tiene placa y no puede comprobarlo.
+
 La etiqueta es `v<versión>` y la descripción es la sección del changelog
 (`tools/release_notes.py`). Los tests y la compilación van a la vez, sin la caché del compilador;
 solo el último job puede escribir en el repositorio, y publica con la CLI de GitHub. Los ficheros
@@ -176,7 +186,7 @@ publicar el instalador web (`tools/pages_site.py`).
 | `tools/installer_preview.js` | sirve el instalador web con versiones simuladas, lo prueba en un navegador y guarda `out/preview/installer-<idioma>.png` |
 | `tools/keyboards.js` | dibuja los teclados de [Teclados de los emuladores](keyboards.md) en `docs/images/keyboard-<emulador>-<idioma>.png` |
 | `tools/demo_preview.sh` | dibuja fotogramas de la pantalla de agradecimientos en `out/preview/demo.png` (con `tools/demo_preview.js`) |
-| `tools/board_test.py` | pruebas en una placa real: salida del puerto serie con resumen, chip, copia y comprobación de la flash (esptool), la API web (lectura y, con `--write`, una carpeta de prueba en la tarjeta), flasheo desde el modo WiFi, la memoria del modo WiFi en una tabla, y `edges`: la placa con poca memoria a propósito, nivel a nivel |
+| `tools/board_test.py` | pruebas en una placa real: salida del puerto serie con resumen, chip, copia y comprobación de la flash (esptool), la API web (lectura y, con `--write`, una carpeta de prueba en la tarjeta), flasheo desde el modo WiFi, la memoria del modo WiFi en una tabla, `modes`: una descarga, una búsqueda y la memoria en cada modo de vídeo, que hace falta para publicar, y `edges`: la placa con poca memoria a propósito, nivel a nivel |
 | `tools/build_edges.sh [nopsram]` | compilación de pruebas para `board_test.py edges`, con `/api/memtest` (`tools/test_memory.cpp` y `.h`); `nopsram`, además con el chip de PSRAM no encontrado. Nunca para publicar |
 | `tools/build_nopsram.sh` | compilación de pruebas que no encuentra el chip de PSRAM (`tools/test_nopsram.c`), para probar en una placa con PSRAM lo que pasa sin ella. Nunca para publicar |
 | `tools/check_sizes.py` | tamaños tras compilar, frente a los límites, a los tamaños de `main` (`--baseline`) y a la última release |

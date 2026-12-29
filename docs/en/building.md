@@ -145,6 +145,16 @@ Made by `.github/workflows/release.yml`:
   built again with the `replace` option (`tools/remove_release.py`). The optional `version` input
   names the run and must match `version.txt`.
 
+Before a version is published, its build is tried on real boards in every video mode, because each one leaves
+another amount of memory (1.1.1 failed only in VGA without PSRAM):
+
+    tools/board_test.py modes --host <address> --save modes.md
+
+It gives every signal, one after another: switch a 15 kHz television off first, as the VGA modes are not for it.
+
+The pull request of the version has the table of a board with PSRAM and the one of a board without, with every
+mode *ok*. CI has no board and cannot check it.
+
 The tag is `v<version>` and the description is the section of the changelog
 (`tools/release_notes.py`). The tests and the build run at once, without the compiler cache; only the
 last job can write to the repository, and it publishes with the GitHub CLI. The files come from
@@ -173,7 +183,7 @@ and `debug-<version>.zip` (the ELF and the map file, to decode the addresses of 
 | `tools/installer_preview.js` | serves the web installer with simulated versions, checks it in a browser and saves `out/preview/installer-<language>.png` |
 | `tools/keyboards.js` | draws the keyboards of [Emulator keyboards](keyboards.md) into `docs/images/keyboard-<emulator>-<language>.png` |
 | `tools/demo_preview.sh` | renders frames of the thanks screen into `out/preview/demo.png` (with `tools/demo_preview.js`) |
-| `tools/board_test.py` | tests on a real board: serial output with a summary, chip, backup and check of the flash (esptool), the web API (reading, and with `--write` a test folder on the card), flashing from the WiFi mode, the memory of the WiFi mode as a table, and `edges`: the board short of memory on purpose, level by level |
+| `tools/board_test.py` | tests on a real board: serial output with a summary, chip, backup and check of the flash (esptool), the web API (reading, and with `--write` a test folder on the card), flashing from the WiFi mode, the memory of the WiFi mode as a table, `modes`: a download, a search and the memory in every video mode, which a release needs; and `edges`: the board short of memory on purpose, level by level |
 | `tools/build_edges.sh [nopsram]` | test build for `board_test.py edges`, with `/api/memtest` (`tools/test_memory.cpp` and `.h`); `nopsram`, also with the PSRAM chip not found. Never for a release |
 | `tools/build_nopsram.sh` | test build that does not find the PSRAM chip (`tools/test_nopsram.c`), to try a board without PSRAM on one that has it. Never for a release |
 | `tools/check_sizes.py` | sizes after a build, against the limits, the sizes of `main` (`--baseline`) and the latest release |

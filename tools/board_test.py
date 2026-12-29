@@ -23,7 +23,18 @@ Commands:
                                               saved before. A board with PSRAM and one without (or
                                               the build of tools/build_nopsram.sh) give the two
                                               columns that no build on a PC can
-
+  modes    --host H [--only M,M] [--save F]   every video mode, one after another: starts the board in it,
+                                              downloads the last release of the loader (checked, and
+                                              deleted), searches for new versions and measures the
+                                              memory, as a Markdown table. A release needs it from a
+                                              board with PSRAM and one without. It changes video= and
+                                              video_sync= in loader.ini, and puts the file back as it
+                                              was at the end, also after Ctrl+C. Switch a 15 kHz
+                                              television off first: the VGA modes are not for it. The
+                                              board must have an emulator loaded. GitHub allows 60
+                                              questions an hour from an address, and a mode asks up to 10:
+                                              it waits when few are left (this computer and the board share
+                                              the address)
   edges    --host H [--quick] [--https] [--ftp-password P] [--floor KB] [--save F]
                                               only with the build of tools/build_edges.sh: leaves the
                                               board short of memory on purpose, level by level, and
@@ -572,6 +583,233 @@ def cmd_edges(args: argparse.Namespace) -> None:
     checks.finish()
 
 
+# ---- Every video mode ----
+
+VIDEO_MODES = (
+    "vga384_60",
+    "vga400_60",
+    "vga720_60",
+    "vga384_50",
+    "vga400_50",
+    "vga720_50",
+    "crt384",
+    "crt384_2e",
+    "crt768",
+    "vga720x576_50",
+)
+LOADER_REPO = "bmo00/emu-loader-esp32"
+LOADER_INI = "loader.ini"
+QUESTIONS_OF_A_MODE = 10  # to GitHub: the search at the start of the WiFi mode, the download and the search
+RESTART_TIMEOUT = 300  # video=auto shows every mode three times before the board goes on
+WRITE_TIMEOUT = 120  # a board that failed may be starting again
+SEARCH_TIMEOUT = 300
+DOWNLOAD_TIMEOUT = 600
+
+
+def with_setting(ini: bytes, key: str, value: str) -> bytes:
+    """Returns loader.ini with a setting changed: its line, or a new one at the end."""
+    line = re.compile(rb"(?im)^([ \t]*" + key.encode() + rb"[ \t]*=)[^\r\n]*")
+    if line.search(ini):
+        return line.sub(lambda m: m[1] + value.encode(), ini)
+    return ini.rstrip(b"\r\n") + f"\n{key}={value}\n".encode()
+
+
+def questions_left() -> tuple[int, float]:
+    """Returns how many questions GitHub still answers to this address, and the seconds until all of them do."""
+    try:
+        with urllib.request.urlopen("https://api.github.com/rate_limit", timeout=15) as response:
+            core = json.loads(response.read())["resources"]["core"]
+    except (OSError, ValueError, KeyError):
+        return QUESTIONS_OF_A_MODE, 0  # not known: the board will tell
+    return core["remaining"], max(0.0, core["reset"] - time.time())
+
+
+class Modes:
+    """A board taken through the video modes."""
+
+    def __init__(self, args: argparse.Namespace) -> None:
+        self.api = Api(args.host)
+        self.poll = args.poll
+        status, info = self.api.call("GET", "/api/info")
+        if status != 200 or not isinstance(info, dict):
+            sys.exit(f"/api/info: HTTP {status}")
+        self.info = info
+        self.loaded = info.get("loaded")
+        if not self.loaded:
+            sys.exit("no emulator is loaded: start one from the menu first (the board restarts through it)")
+        status, ini = self.api.call("GET", "/api/sd?" + query(op="get", path=LOADER_INI))
+        if status != 200 or not isinstance(ini, bytes):
+            sys.exit(f"{LOADER_INI}: HTTP {status}")
+        self.ini = ini
+
+    def write_ini(self, ini: bytes) -> None:
+        """Puts a loader.ini on the card, and tries again if the network fails."""
+        problem: object = ""
+        end = time.time() + WRITE_TIMEOUT
+        while time.time() < end:
+            try:
+                path = query(op="upload", path=LOADER_INI, replace=1, crc=f"{zlib.crc32(ini):08x}")
+                status, answer = self.api.call("POST", "/api/sd?" + path, ini, timeout=60)
+                if status == 200:
+                    return
+                problem = f"HTTP {status} {answer}"
+            except NO_ANSWER as e:
+                problem = e
+            time.sleep(self.poll)
+        raise OSError(f"{LOADER_INI} not written: {problem}")
+
+    def restart(self) -> None:
+        """Restarts the board and waits for its WiFi mode: it is asked for the version it has loaded already."""
+        status, answer = self.api.call("POST", "/api/boot?" + query(id=self.loaded, then="flash"), timeout=60)
+        if status != 200:
+            raise OSError(f"it does not restart: HTTP {status} {answer}")
+        went_away = False
+        end = time.time() + RESTART_TIMEOUT
+        while time.time() < end:
+            time.sleep(self.poll)
+            try:
+                status, _ = self.api.call("GET", "/api/stats", timeout=4)
+            except NO_ANSWER:
+                went_away = True
+                continue
+            if went_away and status == 200:
+                return
+        raise OSError("it did not come back" if went_away else "it did not restart")
+
+    def in_mode(self, mode: str) -> bool:
+        """Tells if the board started in a mode: loader.ini still has it, and the page says if it is a CRT one."""
+        _, ini = self.api.call("GET", "/api/sd?" + query(op="get", path=LOADER_INI))
+        _, settings = self.api.call("GET", "/api/settings")
+        return (
+            isinstance(ini, bytes)
+            and with_setting(ini, "video", mode) == ini
+            and isinstance(settings, dict)
+            and settings.get("crt") == int(mode.startswith("crt"))
+        )
+
+    def download(self) -> tuple[str, int]:
+        """Downloads the last release of the loader to the card and back; returns how it went and its KB/s."""
+        path = "/api/github/test?" + query(repo=LOADER_REPO, count=1, asset="loader-", save=1)
+        status, got = self.api.call("GET", path, timeout=DOWNLOAD_TIMEOUT)
+        if status != 200 or not isinstance(got, dict):
+            return f"HTTP {status}", 0
+        if got.get("error"):
+            return str(got["error"]), 0
+        if not got.get("sha256_ok") or not got.get("saved_and_read_back"):
+            return "OTHER BYTES", 0
+        return "ok", got.get("kb_per_s", 0)
+
+    def search(self) -> tuple[str, int]:
+        """Searches for new versions of everything; returns how it went and how many it found."""
+        end = time.time() + SEARCH_TIMEOUT
+        path, last = "/api/github/scan?start=1", "no answer"
+        while time.time() < end:
+            try:
+                status, found = self.api.call("GET", path, timeout=30)
+            except (*NO_ANSWER, ValueError) as e:  # busy with TLS, or an answer cut short
+                last = type(e).__name__
+                time.sleep(self.poll)
+                continue
+            if status != 200 or not isinstance(found, dict):
+                last = f"HTTP {status}"
+            elif found.get("running"):
+                path, last = "/api/github/scan?peek=1", "it does not end"
+            elif found.get("partial"):  # the one of the loader alone, at the start of the WiFi mode
+                path = "/api/github/scan?start=1"
+            else:
+                errors, count = found.get("errors", []), len(found.get("offers", []))
+                return ("; ".join(errors) or ("ok" if count else "nothing found")), count
+            time.sleep(self.poll)
+        return last, 0
+
+    def measure(self, mode: str) -> dict[str, Any]:
+        """Does everything in a mode and returns its row of the table."""
+        ini = with_setting(with_setting(self.ini, "video", mode), "video_sync", "0")
+        self.write_ini(ini)  # video_sync=0: the emulator loaded keeps its own mode
+        self.restart()
+        if not self.in_mode(mode):
+            return {"ok": False, "problem": "it started in another mode"}
+        # the download first: without PSRAM the list of a search stays in memory, and the loader puts it on the
+        # card for its own downloads, which this one is not
+        download, speed = self.download()
+        search, found = self.search()
+        _, stats = self.api.call("GET", "/api/stats")
+        return {
+            "ok": download == search == "ok",
+            "download": download,
+            "speed": speed,
+            "search": search,
+            "found": found,
+            "free": stats["ram"],
+            "largest": stats["ramLargest"],
+            "lowest": stats["ramMin"],
+        }
+
+    def put_back(self) -> None:
+        """Leaves loader.ini as it was and restarts; if it cannot, keeps the file here (it may have passwords)."""
+        try:
+            self.write_ini(self.ini)
+        except OSError as e:
+            kept = Path(f"loader-ini-{time.strftime('%Y%m%d-%H%M%S')}.ini")
+            kept.touch(mode=0o600)
+            kept.write_bytes(self.ini)
+            sys.exit(f"FAIL: {e}. The {LOADER_INI} of the board is in {kept}: copy it to the card")
+        try:
+            self.restart()
+        except OSError as e:
+            sys.exit(f"FAIL: {LOADER_INI} is as it was, but {e}")
+
+
+def modes_table(info: dict, rows: dict[str, dict[str, Any]]) -> str:
+    """Returns the Markdown table of the modes measured."""
+    psram = "with" if info.get("psram") else "without"
+    lines = [
+        f"Emu Loader {info.get('version')}, {info.get('board')}, {psram} PSRAM",
+        "",
+        "| mode | download | KB/s | search | versions | RAM free | largest block | lowest | |",
+        "|---|---|--:|---|--:|--:|--:|--:|---|",
+    ]
+    for mode, row in rows.items():
+        result = "ok" if row["ok"] else "**FAIL**"
+        if "problem" in row:
+            lines.append(f"| {mode} | {row['problem']} | | | | | | | {result} |")
+            continue
+        numbers = " | ".join(f"{row[name]:,d}" for name in ("free", "largest", "lowest"))
+        lines.append(
+            f"| {mode} | {row['download']} | {row['speed']} | {row['search']} | {row['found']} | {numbers} | {result} |"
+        )
+    return "\n".join(lines)
+
+
+def cmd_modes(args: argparse.Namespace) -> None:
+    """Uses the board in every video mode and prints the table a release needs."""
+    wanted = args.only.split(",") if args.only else list(VIDEO_MODES)
+    unknown = [mode for mode in wanted if mode not in VIDEO_MODES]
+    if unknown:
+        sys.exit(f"no such mode: {', '.join(unknown)}. They are {', '.join(VIDEO_MODES)}")
+    board = Modes(args)
+    rows: dict[str, dict[str, Any]] = {}
+    try:
+        for mode in wanted:
+            left, seconds = questions_left()
+            if left < QUESTIONS_OF_A_MODE and seconds:
+                print(f"GitHub answers {left} more questions: waiting {seconds / 60:.0f} min", flush=True)
+                time.sleep(seconds + 5)
+            print(f"{time.strftime('%H:%M:%S')} {mode}", flush=True)
+            try:
+                rows[mode] = board.measure(mode)
+            except (*NO_ANSWER, ValueError, KeyError, TypeError) as e:
+                rows[mode] = {"ok": False, "problem": str(e) or type(e).__name__}
+    finally:
+        print(f"{time.strftime('%H:%M:%S')} {LOADER_INI} as it was", flush=True)
+        board.put_back()
+    table = modes_table(board.info, rows)
+    print("\n" + table)
+    if args.save:
+        Path(args.save).write_text(table + "\n", encoding="utf-8")
+    sys.exit(0 if all(row["ok"] for row in rows.values()) else 1)
+
+
 # ---- Command line ----
 
 COMMANDS: dict[str, Callable[[argparse.Namespace], None]] = {
@@ -584,6 +822,7 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], None]] = {
     "flash": cmd_flash,
     "log": cmd_log,
     "memory": cmd_memory,
+    "modes": cmd_modes,
     "edges": cmd_edges,
 }
 
@@ -625,6 +864,11 @@ def parse_arguments() -> argparse.Namespace:
     command.add_argument("--host", required=True, help="address of the board")
     command.add_argument("--save", help="write the numbers to this JSON file")
     command.add_argument("--baseline", help="JSON file of an earlier --save to compare with")
+    command = commands.add_parser("modes", help="downloads, searches and memory in every video mode")
+    command.add_argument("--host", required=True, help="address of the board, in its WiFi mode")
+    command.add_argument("--only", help="these modes, separated by commas (default: all)")
+    command.add_argument("--save", help="write the table to this file")
+    command.add_argument("--poll", type=float, default=2, help=argparse.SUPPRESS)
     command = commands.add_parser("edges", help="short memory on purpose (tools/build_edges.sh)")
     command.add_argument("--host", required=True, help="address of the board")
     command.add_argument("--quick", action="store_true", help="fewer levels")
