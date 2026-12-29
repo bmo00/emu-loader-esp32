@@ -74,7 +74,8 @@ Ayuda. Las flechas cambian de sección.
 | ← → | emulador (en la [vista de lista](#vistas), pasar de los emuladores a las versiones y al revés) |
 | ↑ ↓ | versión (Re Pág / Av Pág: avanzar o retroceder 10 versiones; Inicio / Fin: la más reciente o la más antigua). En la vista de lista, moverse por la columna activa |
 | Enter | arrancar la versión |
-| 1-9 | arrancar el emulador de esa tarjeta, sin pulsar Enter ([más abajo](#teclas-numéricas)) |
+| 1-9 | arrancar el emulador y la versión de ese número, sin pulsar Enter ([más abajo](#teclas-numéricas)) |
+| N | [elegir lo que arranca cada número](#teclas-numéricas) |
 | número + letra a la vez | arrancar la versión con las [teclas de arranque del emulador](#teclas-de-arranque-de-los-emuladores) |
 | Supr | borrar la configuración guardada de la versión (solicita confirmación) |
 | F | filtrar versiones: mostrar solo un tipo (release, release candidate, prerelease, beta, alpha) |
@@ -95,16 +96,26 @@ Los joysticks, los mandos y el teclado ZX Spectrum tienen sus propias teclas: ve
 [Mandos](controllers.md).
 
 ### Teclas numéricas
-El 1 arranca el emulador de la primera tarjeta, el 2 el de la segunda, y así hasta el 9, incluidos los
-emuladores extra. Si ese emulador no es el cargado en la placa, el loader lo flashea antes.
+Cada número del 1 al 9 puede tener su propio emulador y versión: el 1 para ESPectrum 1.5, el 2 para ESPectrum 1.4.12,
+el 3 para CPCESP 1.0... Se eligen en la placa con N, o en Opciones > General > *Números 1-9*, y en la [página
+web](wifi.md#números-1-9). Se guardan en [loader.ini](loader-ini.md#arranque).
 
-Arranca la primera de estas versiones que exista:
+<img src="../images/numbers.png" width="480" alt="Lo que arranca cada número">
+
+- Enter elige el emulador y su versión, Supr deja el número sin nada y un número selecciona su línea.
+- Se ofrecen todas las versiones de la tarjeta, sea cual sea el filtro del menú, y el número arranca la suya aunque el
+  filtro la oculte.
+- Si la versión ya no está en la tarjeta, su línea sale en rojo y el número no arranca nada: lo avisa.
+
+Si no se ha elegido nada, el 1 arranca ESPectrum, el 2 CPCESP y el 3 MSPX, si están en la tarjeta, y del 4 al 9 no
+hacen nada. De ese emulador, arranca la primera de estas versiones que exista:
 
 1. La de `default` en [loader.ini](loader-ini.md#arranque), si es de ese emulador.
 2. La que está cargada en la placa.
 3. La última que se arrancó de ese emulador o, si no se ha arrancado ninguna, su release más reciente.
 
-Para arrancar otra versión, se selecciona con las flechas y se pulsa Enter.
+Si la versión no está en la placa, el loader la flashea antes. Para arrancar otra, se selecciona con las flechas y se
+pulsa Enter.
 
 El emulador arranca al **soltar** la tecla, porque un número pulsado junto con una letra tiene [otro
 uso](#teclas-de-arranque-de-los-emuladores). Los números pulsados al encender la placa eligen el [modo

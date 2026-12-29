@@ -656,7 +656,7 @@ Lo que la página le pide a la placa. Los errores responden con JSON, `{"error":
 | Petición | Uso |
 |---|---|
 | `GET /api/info` | versión, placa, PSRAM, red (nombre y señal, o la red propia), emulador cargado, capturas, idioma, espacio libre, emuladores (`extra`: no es uno de los tres de serie); `zx`: la placa tiene teclado ZX Spectrum |
-| `GET /api/settings`, `POST /api/settings?<clave>=<valor>...` | los ajustes que cambia la página; responde con todos (`crt`: la imagen está en un modo CRT; sin él, `csync` es 0 y no se puede cambiar) |
+| `GET /api/settings`, `POST /api/settings?<clave>=<valor>...` | los ajustes que cambia la página; responde con todos (`crt`: la imagen está en un modo CRT; sin él, `csync` es 0 y no se puede cambiar; `keys`: lo que arranca cada tecla numérica, que se cambia con `key_1` a `key_9` y puede quedar vacío) |
 | `GET /api/roms` | las ROMs personalizadas de ESPectrum: nombre y tamaño de la de cada hueco, el tamaño que admite y si se le añadió el BASIC 48 (`joined`) |
 | `POST /api/roms?slot=<48k\|128k\|tk>&op=<upload\|choose\|delete>&path=<ruta>` | la ROM de un hueco: el cuerpo, con su nombre en `path` (y `crc`, como en una subida), un fichero de la tarjeta, o ninguna |
 | `GET /api/nvs[?from=flash\|<id>[&prev=1]]` | la configuración de los emuladores: de dónde se puede leer (la partición NVS de la versión cargada y la copia guardada de cada versión), o los ajustes de una de ellas por espacio y clave (de los blobs, solo el tamaño y el principio de su SHA-256) |
@@ -670,7 +670,7 @@ Lo que la página le pide a la placa. Los errores responden con JSON, `{"error":
 
 | Petición | Uso |
 |---|---|
-| `GET /api/list?emu=<emulador>` | los ficheros de un emulador y las entradas de cada zip, con lo que sabe el menú de cada imagen: `v` versión, `stage`, `check`, `origin`, `upg`, `loaded`, `flashed`, `psram`, `fit` (en esta placa: -1 sin comprobar, 0 sin problemas, 1 particiones antiguas, 2 necesita PSRAM, 3 no lee el teclado de la placa) |
+| `GET /api/list?emu=<emulador>` | los ficheros de un emulador y las entradas de cada zip, con lo que sabe el menú de cada imagen: `id` (como en `default` y `key_1`...), `v` versión, `stage`, `check`, `origin`, `upg`, `loaded`, `flashed`, `psram`, `fit` (en esta placa: -1 sin comprobar, 0 sin problemas, 1 particiones antiguas, 2 necesita PSRAM, 3 no lee el teclado de la placa) |
 | `GET /api/db` | la lista de huellas, `[sha256, emulador, versión, oficial, origen, stage]`, para que la página reconozca un fichero antes de enviarlo |
 | `POST /api/upload?path=<ruta>&mtime=<segundos>&crc=<crc32>[&replace=1]` | el cuerpo es el fichero; se comprueba y se apunta su huella |
 | `GET /api/download?path=<ruta>[&entry=<nombre>]` | el fichero, o una entrada de un zip |

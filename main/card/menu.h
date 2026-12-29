@@ -29,6 +29,15 @@ int rememberedVersion(Emulator const & e);  // -1 if none
 // one loaded on the board, else the last one booted or the default of the emulator, among those shown
 int quickVersion(Emulator const & e, Filter filter, std::string const & loaded, std::string const & pinned);
 
+// What a number key has assigned (spec: key_1... of loader.ini, as findVersion takes it), for a version still on the
+// card: its emulator and its version, the one quickVersion() gives if only the emulator is said. False if it is not there
+bool numberVersion(std::vector<Emulator> const & list, std::string const & spec, std::string const & loaded,
+                   std::string const & pinned, int & emulator, int & version);
+
+// What a number key without anything assigned starts, from 0: the first ones, the emulators built in, always in the same
+// order (1 ESPectrum, 2 CPCESP, 3 MSPX). Its place in the list, -1 for the other numbers or if it is not on the card
+int numberEmulator(std::vector<Emulator> const & list, int number);
+
 // The number keys of the menu. A digit held with a letter is the boot keys of the emulators, so a digit
 // alone acts when it is let go, and only if it was pressed in the menu with no other key after it.
 class NumberKeys {

@@ -41,6 +41,20 @@ autoboot=3
 ; Default: empty
 default=
 
+; What the number keys of the menu start, 1 to 9: written as "default", so
+;   key_1=espectrum/1.5   makes 1 start that version. Also with the N key of the menu.
+;   (empty) = 1 espectrum, 2 cpcesp and 3 mspx, with the last version; 4 to 9 nothing
+; Default: empty
+key_1=
+key_2=
+key_3=
+key_4=
+key_5=
+key_6=
+key_7=
+key_8=
+key_9=
+
 ; Minutes without a key in the menu before the screen saver (the logo moving over a black
 ; screen; any key brings the menu back). Also in the O screen.
 ;   0 = never, 1..60

@@ -22,6 +22,9 @@ static const char * const OFFICIAL_WEB[WEB_COUNT] = { "https://retroespmachine.c
 static const int AUDIO_PINS[] = { 0, 34, 39, 26, 27 };
 static const int AUDIO_PIN_COUNT = sizeof(AUDIO_PINS) / sizeof(AUDIO_PINS[0]);
 
+// The number keys of the menu, 1 to 9 (key_1 to key_9)
+static const int NUMBER_KEYS = 9;
+
 // Whether a value can be a line of loader.ini: without line ends (the name of a network can have them)
 bool iniTextOk(std::string const & s);
 
@@ -67,6 +70,8 @@ struct Config {
   std::string defaultBoot;       // fixed auto boot, empty for the loaded firmware
   int centerX = 0, centerY = 0;  // picture position in CRT mode, -16 to 16
   int sdKHz = 19000;             // SD card clock; 19000 is what ESPectrum uses on this board
+  // What each number key starts, written as defaultBoot; empty: numberEmulator() (menu.h)
+  std::string numberBoot[NUMBER_KEYS];
   // WiFi transfer (WiFi mode)
   // The passwords are kept in the flash (secret.h), unless loader.ini has them: then they stay there
   std::string wifiSsid, wifiPassword;
@@ -106,7 +111,7 @@ struct Config {
   void keepFtpPassword();  // the same, of the FTP server
 
 private:
-  static constexpr int KEYS = 37 + WEB_COUNT;
+  static constexpr int KEYS = 37 + WEB_COUNT + NUMBER_KEYS;
   struct Values;
   bool read(class IniReader & in);
   void sums(uint32_t (&out)[KEYS]) const;

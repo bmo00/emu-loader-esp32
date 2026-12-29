@@ -320,7 +320,10 @@ static std::string audioPins(Config const & c) {
 }
 
 // The settings of loader.ini that make sense from the page (not the network: it is in use)
-static std::string settingsJson(Config const & c) {
+// Not inside settingsApi(): its pieces took 1.5 KB of the stack of the server while loader.ini was saved
+static __attribute__((noinline)) std::string settingsJson(Config const & c) {
+  std::string numbers;
+  for (auto const & n : c.numberBoot) numbers += (numbers.empty() ? "" : ",") + jsonString(n);
   return std::string("{\"language\":\"") + LANG_CODE[c.lang] + "\",\"theme\":\"" + THEME_KEYS[c.theme] +
          "\",\"menu\":\"" + MENU_KEYS[c.menu] + "\",\"autoboot\":" + decimal(c.autoboot) +
          ",\"screensaver\":" + decimal(c.screensaver) + ",\"verify\":" + (c.verify ? "1" : "0") +
@@ -336,11 +339,12 @@ static std::string settingsJson(Config const & c) {
          ",\"log\":" + (c.log ? "1" : "0") + ",\"prereleases\":" + (c.updatePrereleases ? "1" : "0") +
          ",\"update_check\":" + (c.updateCheck ? "1" : "0") + ",\"db_update\":" + (c.dbUpdate ? "1" : "0") +
          ",\"scan_seconds\":" + decimal(c.scanSeconds) + ",\"ftp\":" + (c.ftp ? "1" : "0") +
-         ",\"ftp_user\":" + jsonString(c.ftpUser) + ",\"ftp_password\":" + (c.ftpPassword.empty() ? "0" : "1") + "}";
+         ",\"ftp_user\":" + jsonString(c.ftpUser) + ",\"ftp_password\":" + (c.ftpPassword.empty() ? "0" : "1") +
+         ",\"keys\":[" + numbers + "]}";
 }
 
-// A name or password that can be kept in loader.ini: a parameter that is there, even empty
-static bool given(httpd_req_t * r, const char * key, std::string & value) {
+// A text that can be kept in loader.ini: a parameter that is there, even empty
+static bool given(httpd_req_t * r, const char * key, std::string & value, bool (*ok)(std::string const &) = ftpTextOk) {
   size_t n = httpd_req_get_url_query_len(r);
   std::string q(n + 1, 0);
   char one[4];
@@ -348,7 +352,7 @@ static bool given(httpd_req_t * r, const char * key, std::string & value) {
   esp_err_t e = httpd_query_key_value(q.c_str(), key, one, sizeof(one));
   if (e != ESP_OK && e != ESP_ERR_HTTPD_RESULT_TRUNC) return false;
   value = query(r, key);
-  return ftpTextOk(value);
+  return ok(value);
 }
 
 esp_err_t web::settingsApi(httpd_req_t * r) {
@@ -406,6 +410,10 @@ esp_err_t web::settingsApi(httpd_req_t * r) {
     if (given(r, "ftp_password", password)) {
       c.ftpPassword = password;
       c.keepFtpPassword();
+    }
+    for (int i = 0; i < NUMBER_KEYS; ++i) {
+      std::string id;
+      if (given(r, ("key_" + decimal(i + 1)).c_str(), id, iniTextOk)) c.numberBoot[i] = id;
     }
     if (!c.save()) return error(r, "500 Internal Server Error", "write");
     ftpConfigure(FtpSettings(c.ftp, c.ftpUser, c.ftpPassword));

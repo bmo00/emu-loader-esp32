@@ -146,6 +146,12 @@ tarjeta y un loader más moderno que el actual. Enter descarga una versión y R 
 Los [ajustes](loader-ini.md) que tienen *web* en la columna *Se cambia desde*. Se aplican al volver al
 menú.
 
+#### Números 1-9
+Lo que arranca cada [tecla numérica](menu.md#teclas-numéricas) del menú: un emulador y una de sus versiones de la
+tarjeta, también las que están dentro de un zip. La primera opción de la lista deja el número sin nada: del 1 al 3
+arrancan entonces ESPectrum, CPCESP y MSPX, y los demás nada. Una versión que ya no está en la
+tarjeta sale en rojo. Cada cambio se guarda al momento en `loader.ini`.
+
 #### Diagnóstico
 - **El último fallo**, si alguno reinició el loader: dónde ocurrió, un botón para copiarlo, un enlace para
   abrir un informe en GitHub, los ficheros de depuración de esa versión y *Borrar*.

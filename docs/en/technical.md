@@ -645,7 +645,7 @@ What the page asks the board. Errors answer with JSON, `{"error": "<code>"}`.
 | Request | Use |
 |---|---|
 | `GET /api/info` | version, board, PSRAM, network (name and signal, or the own network), emulator loaded, screenshots, language, free space, emulators (`extra`: not one of the three built in); `zx`: the board has a ZX Spectrum keyboard |
-| `GET /api/settings`, `POST /api/settings?<key>=<value>...` | the settings the page changes; answers with all of them (`crt`: the picture is in a CRT mode; without it `csync` is 0 and cannot be changed) |
+| `GET /api/settings`, `POST /api/settings?<key>=<value>...` | the settings the page changes; answers with all of them (`crt`: the picture is in a CRT mode; without it `csync` is 0 and cannot be changed; `keys`: what each number key starts, changed with `key_1` to `key_9`, which can be empty) |
 | `GET /api/roms` | the custom ROMs of ESPectrum: name and size of the one in each place, the size it takes and whether the 48 BASIC was added (`joined`) |
 | `POST /api/roms?slot=<48k\|128k\|tk>&op=<upload\|choose\|delete>&path=<path>` | the ROM of a place: the body, with its name in `path` (and `crc`, as in an upload), a file of the card, or none |
 | `GET /api/nvs[?from=flash\|<id>[&prev=1]]` | the settings of the emulators: where they can be read (the NVS partition of the version loaded, and the copy saved for each version), or the settings of one of them by namespace and key (blobs: size and start of their SHA-256 only) |
@@ -659,7 +659,7 @@ What the page asks the board. Errors answer with JSON, `{"error": "<code>"}`.
 
 | Request | Use |
 |---|---|
-| `GET /api/list?emu=<emulator>` | the files of an emulator and the entries of each zip, with what the menu knows of each image: `v` version, `stage`, `check`, `origin`, `upg`, `loaded`, `flashed`, `psram`, `fit` (on this board: -1 not checked, 0 no problems, 1 old partitions, 2 needs PSRAM, 3 does not read the keyboard of the board) |
+| `GET /api/list?emu=<emulator>` | the files of an emulator and the entries of each zip, with what the menu knows of each image: `id` (as in `default` and `key_1`...), `v` version, `stage`, `check`, `origin`, `upg`, `loaded`, `flashed`, `psram`, `fit` (on this board: -1 not checked, 0 no problems, 1 old partitions, 2 needs PSRAM, 3 does not read the keyboard of the board) |
 | `GET /api/db` | the fingerprint list, `[sha256, emulator, version, official, origin, stage]`, so the page recognises a file before sending it |
 | `POST /api/upload?path=<path>&mtime=<seconds>&crc=<crc32>[&replace=1]` | the body is the file; checked, and its fingerprint recorded |
 | `GET /api/download?path=<path>[&entry=<name>]` | the file, or an entry of a zip |

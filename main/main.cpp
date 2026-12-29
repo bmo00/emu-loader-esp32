@@ -81,6 +81,7 @@ struct MenuState {
   bool preselected = false;  // the loaded version or default= was found: auto boot allowed
   BootKeys keys;             // the boot keys the selected version is booted with
   int slot = -1;             // the slot chosen for it, -1 none
+  bool asked = false;        // chosen by its number: it boots though the filter hides it
   bool cut = false;          // the card has more images than fit, and nobody was told yet
 
   bool empty() const { return list.empty(); }  // no emulator images on the card
@@ -415,6 +416,13 @@ static void applyFilter(MenuState & m) {
   saveCompatCache(m.list);
 }
 
+// The menu again after a version that did not boot: one chosen by its number may be hidden by the filter
+static void backToMenu(MenuState & m) {
+  m.asked = false;
+  applyFilter(m);
+  m.draw();
+}
+
 // What is in the flash now: the version loaded and, on a board with slots, the others flashed.
 static void readFlash(MenuState & m) {
   m.loaded = loadedId();
@@ -599,8 +607,8 @@ static void installLoaderUpdate(MenuState & m) {
 static bool readyToBoot(MenuState & m, FingerprintWorker & fingerprints) {
   if (m.empty()) return false;
   Version const & v = m.selected();
-  // none of the kind, unless it was chosen in its slot
-  bool inSlot = std::find(ui.flashed.begin(), ui.flashed.end(), v.id) != ui.flashed.end();
+  // none of the kind, unless it was chosen in its slot or by its number
+  bool inSlot = m.asked || std::find(ui.flashed.begin(), ui.flashed.end(), v.id) != ui.flashed.end();
   if (!inSlot && visibleVersions(m.list[m.sel], ui.filter, m.loaded, ui.pinned).empty()) return false;
   if (v.app()) {
     // an update file (.upg) is only known by its fingerprint: computed now if it is not yet, and one
@@ -632,7 +640,7 @@ static void bootSelected(MenuState & m, FingerprintWorker & fingerprints, int sl
   if (networkRunning()) {
     if (networkBusy()) {  // chosen with its number, or in its slot
       ui.notice(S_NET_BUSY);
-      m.draw();
+      backToMenu(m);
       return;
     }
     ui.step(S_WAIT, m.selected().shown());
@@ -667,7 +675,7 @@ static void bootSelected(MenuState & m, FingerprintWorker & fingerprints, int sl
   waitKey();
   readFlash(m);
   PS2.keyboard()->emptyVirtualKeyQueue();
-  m.draw();
+  backToMenu(m);
 }
 
 // ---- Menu loop ----
@@ -824,6 +832,11 @@ static void openInfo(MenuState const & m) {
   ui.info(board, m.list.size(), versions);
 }
 
+// What the number keys start (N, or the options)
+static void openNumbers(MenuState const & m) {
+  if (ui.numberKeys(m.list, m.loaded, config) && !saveSettings()) ui.notSaved(config);
+}
+
 // The card read again with the version selected kept
 static void readAgain(MenuState & m, bool quiet) {
   std::string shown = m.empty() ? "" : m.selected().id;
@@ -906,10 +919,31 @@ static int digitHeld() {
   return 0;
 }
 
-// A number key: selects the emulator of that card, with the version it boots. False without such a card.
-static bool selectCard(MenuState & m, int digit) {
-  if (digit > (int)m.list.size()) return false;
-  m.sel = digit - 1;
+// A number key with a version of its own (loader.ini, N): selects it, also with a filter that hides it. False, with a
+// notice, if it is no longer on the card.
+static bool selectNumber(MenuState & m, int digit) {
+  int e, v;
+  if (!numberVersion(m.list, config.numberBoot[digit - 1], m.loaded, ui.pinned, e, v)) {
+    LOG("number key %d: %s is not on the card", digit, config.numberBoot[digit - 1].c_str());
+    ui.notice(S_NUM_GONE);
+    m.draw();
+    return false;
+  }
+  m.sel = e;
+  m.ver[e] = v;
+  m.keys = BootKeys{};
+  m.slot = -1;
+  m.asked = true;
+  LOG("number key %d: %s", digit, m.selected().id.c_str());
+  return true;
+}
+
+// A number key: selects what it has, or its emulator (numberEmulator) with the version it boots. False without either.
+static bool selectByNumber(MenuState & m, int digit) {
+  if (!config.numberBoot[digit - 1].empty()) return selectNumber(m, digit);
+  int e = numberEmulator(m.list, digit - 1);
+  if (e < 0) return false;
+  m.sel = e;
   m.ver[m.sel] = quickVersion(m.list[m.sel], ui.filter, m.loaded, ui.pinned);
   m.keys = BootKeys{};
   m.slot = -1;
@@ -923,6 +957,7 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
   // a digit held and a letter: the selected version boots with them (W is then not the WiFi mode)
   m.keys = bootKeysOf(k);
   m.slot = -1;
+  m.asked = false;
   if (m.keys) {
     LOG("boot keys in the menu: %d+%c", m.keys.digit, m.keys.letter);
     return !m.empty();
@@ -1019,6 +1054,11 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
     openInfo(m);
     partial = false;
     break;
+  case fabgl::VK_n:
+  case fabgl::VK_N:
+    openNumbers(m);
+    partial = false;
+    break;
   case fabgl::VK_r:
   case fabgl::VK_R:
     ui.customRoms();
@@ -1050,10 +1090,11 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
   case fabgl::VK_o:
   case fabgl::VK_O:
     partial = false;
-    do {  // the information goes back to the options
+    do {  // the information and the numbers go back to the options
       showOptions();
       if (ui.open == Ui::OPEN_INFO) openInfo(m);
-    } while (ui.open == Ui::OPEN_INFO);
+      if (ui.open == Ui::OPEN_NUMBERS) openNumbers(m);
+    } while (ui.open == Ui::OPEN_INFO || ui.open == Ui::OPEN_NUMBERS);
     applyFilter(m);
     if (!config.wifiStart) networkStop();
     if (ui.open == Ui::OPEN_NOTHING) break;
@@ -1193,9 +1234,12 @@ static void runMenu(MenuState & m) {
 
     bool boot = false;
     int number = k == fabgl::VK_NONE ? numbers.idle(digitHeld()) : numbers.key(digitOf(k), down);
-    if (number && selectCard(m, number)) {
-      m.draw();
+    if (number && selectByNumber(m, number)) {
+      if (!m.asked) m.draw();  // the filter may hide it
       boot = true;
+    } else if (number && !config.numberBoot[number - 1].empty()) {
+      numbers.ignore(digitHeld());  // the key that closed the notice
+      lastKey = nowMs();
     } else if (k != fabgl::VK_NONE && down) {
       bool counting = m.countdown > 0;  // any key stops the auto boot: its line goes
       m.countdown = 0;
@@ -1233,7 +1277,7 @@ static void runMenu(MenuState & m) {
     if (boot && !readyToBoot(m, fingerprints)) {
       boot = false;
       numbers.ignore(digitHeld());
-      m.draw();
+      backToMenu(m);
     }
     if (boot) {
       bootSelected(m, fingerprints, m.slot);

@@ -142,6 +142,12 @@ card, and a loader newer than the one running. Enter downloads a version, R sear
 The [settings](loader-ini.md) that have *web* in the column *Changed from*. They are applied when the menu
 starts again.
 
+#### Numbers 1-9
+What each [number key](menu.md#number-keys) of the menu starts: an emulator and one of its versions on the card, those
+inside a zip included. The first option of the list leaves the number without anything: 1 to 3 then start ESPectrum,
+CPCESP and MSPX, and the others nothing. A version that is no longer on the card is in red. Each change is saved at once
+in `loader.ini`.
+
 #### Diagnosis
 - **The last fault**, if one restarted the loader: where it was, a button to copy it, a link to open a
   report on GitHub, the debug files of that version and *Delete*.

@@ -92,6 +92,20 @@ int quickVersion(Emulator const & e, Filter filter, std::string const & loaded, 
   return snapVersion(visibleVersions(e, filter, loaded, pinned), last >= 0 ? last : defaultVersion(e));
 }
 
+bool numberVersion(std::vector<Emulator> const & list, std::string const & spec, std::string const & loaded,
+                   std::string const & pinned, int & emulator, int & version) {
+  if (!findVersion(list, spec, emulator, version)) return false;
+  if (version < 0) version = quickVersion(list[emulator], FILTER_ALL, loaded, pinned);
+  return true;
+}
+
+int numberEmulator(std::vector<Emulator> const & list, int number) {
+  if (number < 0 || number >= (int)emulators().size() || emulators()[number].extra) return -1;
+  for (int i = 0; i < (int)list.size(); ++i)
+    if (list[i].key == emulators()[number].key) return i;
+  return -1;
+}
+
 int NumberKeys::key(int digit, bool down) {
   if (down) {
     pending = digit == ignored ? 0 : digit;

@@ -178,6 +178,8 @@ let settings = {
   ftp: 0,
   ftp_user: '',
   ftp_password: 0,
+  // the number keys: a version, one of a zip, one that is gone and an emulator alone
+  keys: ['espectrum/ESPectrum.1.4.11', 'cpcesp/CPCESP-1.0', '', 'espectrum/1.4.pr6', 'mspx', '', '', '', ''],
 };
 let shots = ['screen-0001.bmp', 'screen-0002.bmp'];
 const bmp = () => {
@@ -378,8 +380,13 @@ const server = http.createServer(function answer(req, res) {
         .sort()
         .map(([p, [size, time, what]]) =>
           zips.has(p)
-            ? { path: p, size, time, entries: zips.get(p).map(([name, size, ok, w]) => ({ name, size, ok, ...w })) }
-            : { path: p, size, time, ...what, loaded: idOf(p) === loaded },
+            ? {
+                path: p,
+                size,
+                time,
+                entries: zips.get(p).map(([name, size, ok, w]) => ({ name, size, ok, id: w.v && idOf(p, name), ...w })),
+              }
+            : { path: p, size, time, id: idOf(p), ...what, loaded: idOf(p) === loaded },
         ),
     );
   // the last fault of the loader (faultlog.h), deleted from the page
@@ -586,7 +593,8 @@ const server = http.createServer(function answer(req, res) {
   if (u.pathname === '/api/settings') {
     if (req.method === 'POST')
       for (const [k, v] of u.searchParams)
-        if (k in settings)
+        if (/^key_[1-9]$/.test(k)) settings.keys[k[4] - 1] = v;
+        else if (k in settings)
           settings[k] = k === 'ftp_password' ? (v ? 1 : 0) : /^(language|theme|menu|ftp_user)$/.test(k) ? v : Number(v);
     return json(res, 200, settings);
   }
@@ -1236,7 +1244,32 @@ const server = http.createServer(function answer(req, res) {
     await p.$eval('#set_wifi_start', i => i.disabled && !i.checked),
     'no WiFi behind the menu on a board that cannot, even if loader.ini has it',
   );
-  await part(3);
+  // the number keys: what each one has, one that is gone, and another chosen
+  await part(2);
+  await p.waitForFunction(() => document.querySelectorAll('#numbers select').length === 13);
+  const shown = await p.$$eval('#numbers .number', rows =>
+    rows.map(r => [...r.querySelectorAll('select')].map(s => s.selectedOptions[0].textContent).join(' ')),
+  );
+  check(shown[0] === 'ESPectrum 1.4.11' && shown[1] === 'CPCESP 1.0', 'the version of a number, also in a zip');
+  check(shown[2].endsWith(': MSPX'), 'the first numbers with nothing are of the emulators built in');
+  check(shown[5] && !shown[5].includes(':') && shown[5] === shown[8], 'the others are not assigned');
+  check((await p.$$('#numbers select.bad')).length === 1 && shown[3] === 'ESPectrum 1.4.pr6', 'a version that is gone');
+  check(shown[4].startsWith('MSPX ') && settings.keys[4] === 'mspx', 'an emulator alone, written by hand');
+  await p.screenshot({ path: path.join(ROOT, `out/preview/web-numbers-${lang}.png`), fullPage: true, style: CLEAN });
+  await p.selectOption('#numbers .number:nth-child(3) select', 'cpcesp');
+  await p.waitForFunction(() => document.querySelectorAll('#numbers .number:nth-child(3) select').length === 2);
+  check(/^cpcesp\/./.test(settings.keys[2]), 'an emulator chosen: its newest version');
+  await p.selectOption('#numbers .number:nth-child(4) select:nth-of-type(2)', 'espectrum/ESPectrum.1.5.rc6');
+  await p.waitForFunction(() => !document.querySelector('#numbers select.bad'));
+  check(settings.keys[3] === 'espectrum/ESPectrum.1.5.rc6', 'another version chosen');
+  await p.selectOption('#numbers .number:nth-child(1) select', '');
+  await p.waitForFunction(() => document.querySelectorAll('#numbers .number:nth-child(1) select').length === 1);
+  check(settings.keys[0] === '', 'a number left without anything');
+  await p.selectOption('#numbers .number:nth-child(1) select', 'coco');
+  await p.waitForFunction(() => !document.querySelector('#numbers .number:nth-child(1) select').disabled);
+  check(settings.keys[0] === '', 'nothing saved for an emulator without versions');
+  await p.evaluate(() => (document.getElementById('toasts').textContent = ''));
+  await part(4);
 
   // settings of the emulators: one source, then the differences with another
   await p.waitForFunction(() => document.getElementById('nvsb').options.length > 2);
@@ -1275,7 +1308,7 @@ const server = http.createServer(function answer(req, res) {
   await p.screenshot({ path: path.join(ROOT, `out/preview/web-nvs-${lang}.png`), fullPage: true, style: CLEAN });
 
   // the update part: a new version on GitHub
-  await part(4);
+  await part(5);
   await p.waitForSelector('#sysnew button');
   check((await p.textContent('#sysnew')).includes(NEXT), 'new loader offered on the loader tab');
   check(
@@ -1311,7 +1344,7 @@ const server = http.createServer(function answer(req, res) {
   await p.waitForFunction(() => true);
   await new Promise(r => setTimeout(r, 300));
   check(settings.autoboot === 10, 'a value saved');
-  await part(2);
+  await part(3);
   // the last fault: what a report needs, ready to copy, and where to report it
   await p.waitForSelector('#fault:not([hidden])');
   const report = await p.inputValue('#faulttext');
