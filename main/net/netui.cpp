@@ -6,6 +6,7 @@
 
 #include "emulators.h"
 #include "fingerprint.h"
+#include "github.h"
 #include "input.h"
 #include "qrcodegen.h"
 
@@ -75,8 +76,9 @@ static std::string size(uint32_t n) {
   return b;
 }
 
-std::string NetUi::versionsLine(ScanState state, int fresh) {
+std::string NetUi::versionsLine(ScanState state, int fresh, bool limited) {
   if (state == SCAN_RUNNING) {
+    versionsColor = GREEN;
     // the step running and how far: "Looking for versions: CPCESP (3/5)"
     std::vector<ScanStep> steps = updatesSteps();
     for (size_t i = 0; i < steps.size(); ++i)
@@ -89,7 +91,10 @@ std::string NetUi::versionsLine(ScanState state, int fresh) {
       }
     return t(N_SEARCHING);
   }
+  versionsColor = fresh ? GREEN : limited ? AMBER : GREY;
   if (state != SCAN_DONE) return "";
+  // once GitHub can be asked again, the search is old: nothing is said of it
+  if (!fresh && limited) return githubWait() ? format(t(N_SEARCH_LIMIT), githubWait()) : "";
   return fresh ? format(t(N_FOUND_NEW), fresh) : std::string(t(N_NONE_NEW));
 }
 
@@ -157,6 +162,7 @@ int NetUi::chooseOffer(ScanResult const & r, int sel) {
       centered(160, 25 + e * 10,
                what == ERROR_SEARCH_MEMORY  ? t(N_SEARCH_MEMORY)
                : what == ERROR_SEARCH_CLOCK ? t(N_SEARCH_CLOCK)
+               : what == ERROR_SEARCH_LIMIT ? format(t(N_SEARCH_LIMIT), std::max(1, githubWait()))
                                             : what.substr(0, 52),
                RED, true);
     }
@@ -222,7 +228,6 @@ int NetUi::chooseOffer(ScanResult const & r, int sel) {
 
 void NetUi::status(WifiStatus const & w, std::string const & apPassword, std::string const & hostname,
                    Activity const & a, bool full, std::string const & versions) {
-  RGB888 versionsColor = versions.find_first_of("123456789") != std::string::npos ? GREEN : GREY;
   if (full) {
     statusBar = -1;
     qrShown.clear();
@@ -379,9 +384,10 @@ void NetUi::transfer(uint32_t done, uint32_t total, int ms) {
 struct SearchGroup {
   Target kind;
   std::vector<const ScanStep *> steps;
-  StepState state;  // working if one is, done when all are, failed when one failed and none works
+  StepState state;  // stepsTogether
   uint32_t bytes = 0;
   int offers = 0, fresh = 0;
+  bool limited = false;  // GitHub takes no more questions for a while
 };
 
 static std::vector<SearchGroup> searchGroups(std::vector<ScanStep> const & steps) {
@@ -399,25 +405,23 @@ static std::vector<SearchGroup> searchGroups(std::vector<ScanStep> const & steps
     g->steps.push_back(&st);
   }
   for (auto & g : groups) {
-    bool working = false, waiting = false, failed = false;
+    bool has[4] = {};
     for (auto const * st : g.steps) {
-      working = working || st->state == STEP_WORKING;
-      waiting = waiting || st->state == STEP_WAITING;
-      failed = failed || st->state == STEP_FAILED;
+      has[st->state] = true;
       if (st->state == STEP_WORKING) g.bytes += st->bytes;
       g.offers += st->offers;
       g.fresh += st->fresh;
+      g.limited = g.limited || st->limited;
     }
-    g.state = working   ? STEP_WORKING
-              : waiting ? (failed ? STEP_WORKING : STEP_WAITING)
-              : failed  ? STEP_FAILED
-                        : STEP_DONE;
-    // some sources done and others waiting: under way
-    if (g.state == STEP_WAITING)
-      for (auto const * st : g.steps)
-        if (st->state == STEP_DONE) g.state = STEP_WORKING;
+    g.state = stepsTogether(has, g.fresh > 0);
   }
   return groups;
+}
+
+// What the search says of a source that failed, up to 19 letters
+std::string NetUi::failedText(bool limited) {
+  int minutes = limited ? githubWait() : 0;
+  return minutes ? format(t(N_SCAN_LIMIT), minutes) : std::string(t(N_SCAN_ERROR));
 }
 
 std::string NetUi::groupTitle(int kind) {
@@ -473,7 +477,7 @@ void NetUi::searching(std::vector<ScanStep> const & steps, bool full) {
         color = GREEN;
         break;
       case STEP_FAILED:
-        state = t(N_SCAN_ERROR);
+        state = failedText(g.limited);
         color = RED;
         break;
       }
@@ -535,7 +539,7 @@ bool NetUi::searchSummary(std::vector<ScanStep> const & steps) {
     std::string what;
     RGB888 color = GREY;
     if (g.state == STEP_FAILED) {
-      what = t(N_SCAN_ERROR);
+      what = failedText(g.limited);
       color = RED;
     } else if (g.kind == TARGET_CLOCK)
       what = "OK";

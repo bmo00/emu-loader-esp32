@@ -35,6 +35,8 @@ ScanState updatesState();
 // Why there was no search at all: the screen and the page have a text of their own for them
 #define ERROR_SEARCH_MEMORY "search_memory"
 #define ERROR_SEARCH_CLOCK "search_clock"
+// GitHub takes no more questions for a while (githubWait): once, whatever the repositories left out
+#define ERROR_SEARCH_LIMIT "search_limit"
 
 struct ScanResult {
   std::vector<Offer> offers;        // by target, newest first
@@ -43,6 +45,7 @@ struct ScanResult {
   uint32_t serial = 0;              // changes with each search
   bool loaderRead = false;  // the releases of the loader were read: only then is it known whether there is a newer one
   bool partial = false;     // the loader alone was looked for
+  bool limited = false;     // ERROR_SEARCH_LIMIT is among the errors
 };
 // A copy of the last search: only where the list is needed for a while (the screen that chooses);
 // without PSRAM a copy of the whole list did not always fit
@@ -56,8 +59,8 @@ bool updatesPartial();
 // For a card without emulators: for each built-in emulator, the offer to install from the last search
 // (indexes into its offers): the one of its web installer, else its newest release, else its newest
 std::vector<size_t> updatesFirstInstall();
-// Of the last search, without copying its list: serial and how many offers are new
-void updatesSummary(uint32_t & serial, int & fresh);
+// Of the last search, without copying its list: serial, how many offers are new and whether GitHub limited it
+void updatesSummary(uint32_t & serial, int & fresh, bool & limited);
 
 // What the search is doing, to show it while it runs: the clock first, then each repository
 struct ScanStep {
@@ -66,6 +69,7 @@ struct ScanStep {
   StepState state = STEP_WAITING;
   uint32_t bytes = 0;         // received so far
   int offers = 0, fresh = 0;  // when done
+  bool limited = false;       // failed because GitHub takes no more questions for a while
 };
 std::vector<ScanStep> updatesSteps();
 

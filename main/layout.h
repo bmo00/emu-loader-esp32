@@ -45,6 +45,9 @@ std::string sizeText(uint64_t bytes);
 
 // What is being done of a list of steps on the screen (the search of versions, the start of the WiFi mode)
 enum StepState { STEP_WAITING, STEP_WORKING, STEP_DONE, STEP_FAILED };
+// Several of them told as one (the sources of an emulator). has: whether there is one in each state; found: whether
+// they gave something new, which is what is told though another one failed
+StepState stepsTogether(const bool has[4], bool found);
 
 // The space of the card at the foot of the screens: what is free, how much of the icon is filled (one to
 // `height` rows: what is free too) and whether it runs short. No text: not known

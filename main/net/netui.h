@@ -28,8 +28,9 @@ public:
   bool askLoader(std::string const & version);
   // An empty card: true to install what is listed (ENTER), false to leave it (ESC)
   bool askFirstInstall(std::vector<std::string> const & list);
-  // The line of the main screen about versions (search running, how many are new), "" for none
-  std::string versionsLine(ScanState state, int fresh);
+  // The line of the main screen about versions (search running, how many are new, or that GitHub limited it), "" for
+  // none
+  std::string versionsLine(ScanState state, int fresh, bool limited);
   void progress(int percent);  // under a message
   // A download: bar, bytes so far and speed (ms since it started)
   void transfer(uint32_t done, uint32_t total, int ms);
@@ -47,7 +48,9 @@ private:
   std::vector<std::string> searchRows;  // what each row of the search shows, to draw only changes
   bool sumKeys = false;                 // the summary of a search is shown: its keys go over the foot
   void footer();                        // foot(), with those keys
-  std::string groupTitle(int kind);     // of a group of the search: the emulator, the loader, the database
+  RGB888 versionsColor = GREY;          // of versionsLine
+  std::string failedText(bool limited);
+  std::string groupTitle(int kind);  // of a group of the search: the emulator, the loader, the database
   void qr(std::string const & data);
   bool nextKey(fabgl::VirtualKeyItem & item);
   bool inputEnds() override;

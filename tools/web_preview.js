@@ -229,6 +229,7 @@ const card = new Map([
 const cardRo = p => /^\.loader(\/|$)/i.test(p);
 const parentOf = p => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 let scanned = false,
+  limited = false, // GitHub takes no more questions
   scanning = 0,
   loaded = 'espectrum/ESPectrum.1.4.11',
   // the slots of a board with 16 MB: [KB, use (swap.h, SlotUse), version]
@@ -706,11 +707,13 @@ const server = http.createServer(function answer(req, res) {
         fresh: 1,
       },
     ];
+    if (limited) steps.filter(s => !s.repo.includes('.')).forEach(s => Object.assign(s, { state: 'failed', limited }));
     return json(res, 200, {
       running,
+      wait: limited ? 43 : 0,
       fresh: offers.filter(o => o.state === 'new').length,
-      offers: scanned ? offers : [],
-      errors: [],
+      offers: scanned ? offers.filter(o => !limited || o.web) : [],
+      errors: limited ? ['search_limit'] : [],
       steps,
     });
   }
@@ -1149,7 +1152,16 @@ const server = http.createServer(function answer(req, res) {
 
   // versions on GitHub: search, by what they are for, get one, get all the new ones
   await tab(3);
+  limited = true;
   await p.click('#vscan');
+  await p.waitForSelector('#vlist .offer');
+  check(
+    (await p.textContent('#vstate')).includes('43') && (await p.$$('#vlist .offer')).length === 1,
+    'the limit of GitHub with its minutes, and what the web installers gave',
+  );
+  limited = false;
+  await p.click('#vscan');
+  await p.waitForSelector('#vlist .offer:has-text("CPCESP")');
   await p.waitForSelector('#vlist .offer');
   check(
     (await p.$$eval('#vlist h4', h => h.map(x => x.firstChild.textContent.trim()))).join('|') ===

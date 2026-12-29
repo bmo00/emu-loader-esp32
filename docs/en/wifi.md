@@ -122,6 +122,9 @@ them. *Download* saves it into the folder of its emulator, and *Get the N new on
 - It needs a network with Internet (not the own network of the board). Downloads run at about
   100 KB/s and are checked against the SHA-256 GitHub gives. One that is cut goes on by itself where it
   was; after several attempts in a row with nearly nothing received, it is given up and has to be asked for again.
+- GitHub answers 60 questions an hour to all the devices of a network together, and a search asks one for each
+  repository. Past them, the page and the board say how many minutes are left; meanwhile only the web
+  installers are looked at.
 - Only releases on GitHub and the version of each web installer are found. Test versions, private
   or on Patreon, are uploaded in *Emulators*.
 - Test versions are offered with *Include test versions*; the search can also run by

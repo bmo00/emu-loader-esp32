@@ -205,6 +205,10 @@ static const char * const NSTRINGS[N_COUNT] = {
     "É o loader: instale-o na página web ou como .loader/update.bin",
     "È il loader: installalo dalla pagina web o come .loader/update.bin",
     "C'est le loader : installez-le par la page web ou comme .loader/update.bin"),
+  T("GitHub: in %d min", "GitHub: en %d min", "GitHub: em %d min", "GitHub: tra %d min", "GitHub: dans %d min"),
+  T("GitHub limit reached: search again in %d min", "Límite de GitHub: se puede buscar en %d min",
+    "Limite do GitHub: procurar de novo em %d min", "Limite di GitHub: cercare di nuovo tra %d min",
+    "Limite de GitHub : chercher dans %d min"),
 };
 
 const char * netTextOf(NStr s, Lang lang) { return textIn(NSTRINGS[s], lang); }
