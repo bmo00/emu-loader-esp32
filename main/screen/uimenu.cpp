@@ -50,6 +50,23 @@ Image const & Ui::logo(int n) {
   return a.image;
 }
 
+// The logo of an emulator (its title without one) in the middle of a card or, with border 0, of a black space.
+// Read from the card first and drawn over the one before, with nothing cleared: it blinked, passing them quickly
+void Ui::drawLogo(Card const & c, int y, int h, int spot, int n, std::string const & title, RGB888 color) {
+  Image const & l = logo(n);
+  if (!l.data) {
+    behind(c, c.x, y, c.w, spot);
+    rowText(c, y + spot, h - spot, title, color, false);
+    return;
+  }
+  int x = c.x + (c.w - l.w) / 2, top = y + (h - l.h) / 2;
+  behind(c, c.x, y, c.w, top - y);
+  behind(c, c.x, top, x - c.x, l.h);
+  behind(c, x + l.w, top, c.x + c.w - x - l.w, l.h);
+  behind(c, c.x, top + l.h, c.w, y + h - top - l.h);
+  image(x, top, l, true, 1, &c);
+}
+
 // Where the cards and the version box go: the minimal view has no "Select an emulator" nor keys, so
 // its cards and its box are taller
 Ui::CardsGeometry Ui::cardsGeometry() const {
@@ -175,25 +192,38 @@ static RGB888 heldColor(int held) { return held == 2 ? GREEN : CYAN; }
 
 // lit: the arrows are on the versions; otherwise the selected one only has a line around it
 void Ui::versionRow(int x0, int y, int w, Version const & v, bool on, Held where, bool marks, bool lit) {
-  box(x0, y - 3, w, 15, on && lit ? DARK : PANEL, !on ? PANEL : lit ? SELLINE : DIM, on ? 1 : 0);
+  Card row = { x0, y - 3, w, 15, on && lit ? DARK : PANEL, !on ? PANEL : lit ? SELLINE : DIM, on ? 1 : 0 };
+  behind(row, x0, y - 3, w, 3);
+  behind(row, x0, y, 6, 10);
+  behind(row, x0 + w - 2, y, 2, 10);
+  behind(row, x0, y + 10, w, 2);
   bool selected = on;
   on = on && lit;
   std::string name = latin1(v.shown());
   size_t room = marks ? 10 : NAME_CHARS;
-  text(x0 + 6, y, utf8(shorten(name, room)), on ? SELTEXT : where ? heldColor(where) : selected ? WHITE : GREY, true);
+  field(x0 + 6, y, marks ? 64 : 86, utf8(shorten(name, room)),
+        on         ? SELTEXT
+        : where    ? heldColor(where)
+        : selected ? WHITE
+                   : GREY,
+        row.fill);
+  if (marks) behind(row, x0 + 70, y, 22, 10);
   if (!marks) {
     // nothing else: the kind and the date below
   } else if (v.origin > ORIGIN_NONE && v.origin < ORIGIN_COUNT)
     icon(x0 + 70, y + 1, 10 + v.origin, WHITE);
   if (marks && verify) { icon(x0 + 80, y + 1, CHECK_ICON[(int)v.check], checkColor(v.check)); }
   int stage = v.stage >= 0 && v.stage < STAGE_COUNT ? (int)v.stage : (int)STAGE_RELEASE;
-  text(x0 + 92, y, STAGE_SHORT[stage], on ? SELTEXT : stage == STAGE_RELEASE ? RGB888(85, 255, 85) : PURE_AMBER, true);
-  if (v.date) {
-    char date[12];
+  field(x0 + 92, y, 50, STAGE_SHORT[stage],
+        on                       ? SELTEXT
+        : stage == STAGE_RELEASE ? RGB888(85, 255, 85)
+                                 : PURE_AMBER,
+        row.fill);
+  char date[12] = "";
+  if (v.date)
     snprintf(date, sizeof(date), "%02u/%02u/%02u", (unsigned)(v.date % 100), (unsigned)(v.date / 100 % 100),
              (unsigned)(v.date / 10000 % 100));
-    text(x0 + 142, y, date, on ? SELTEXT : GREY, true);
-  }
+  field(x0 + 142, y, w - 144, date, on ? SELTEXT : GREY, row.fill);
 }
 
 // The line under the versions of the list, each part always in the same place: on the left where the
@@ -302,16 +332,24 @@ void Ui::menuCards(std::vector<Emulator> const & list, std::vector<int> const & 
     int key = ((n * 2 + on) * FILTER_COUNT + filter) * 1000 + nv;
     if (cardKey[i] == key) continue;
     cardKey[i] = key;
-    box(x, g.cardY, 100, g.cardH, on ? DARK : BLACK, on ? SELLINE : DIM, on ? 3 : 1);
-    if (logo(n).data)
-      image(x + (100 - logo(n).w) / 2, g.cardY + g.artDy + (32 - logo(n).h) / 2, logo(n));
-    else
-      centered(x + 50, g.cardY + g.artDy + 10, e.title.substr(0, 11), WHITE);
+    Card card = { x, g.cardY, 100, g.cardH, on ? DARK : BLACK, on ? SELLINE : DIM, on ? 3 : 1 };
+    behind(card, x, g.cardY, 100, g.artDy);
     // the minimal view: the system in the big font when it fits
     bool small = layout != MENU_MINIMAL || latin1(e.system).size() > 11;
-    centered(x + 50, g.cardY + g.systemDy + (small ? 1 : 0), e.system, on ? WHITE : GREY, small);
-    centered(x + 50, g.cardY + g.countDy, format(tr(nv == 1 ? S_VERSIONS_ONE : S_VERSIONS_MANY), nv), on ? CYAN : GREY,
-             true);
+    int system = g.systemDy + small, end = system + (small ? 10 : 13);
+    drawLogo(card, g.cardY + g.artDy, 32, 10, n, e.title.substr(0, 11), WHITE);
+    behind(card, x, g.cardY + g.artDy + 32, 100, system - g.artDy - 32);
+    rowText(card, g.cardY + system, end - system, e.system, on ? WHITE : GREY, small);
+    // the models scroll in the selected one, over the ones before
+    bool scrolls = on && !e.models.empty();
+    behind(card, x, g.cardY + end, scrolls ? 4 : 100, g.countDy - end);
+    if (scrolls) {
+      behind(card, x + 96, g.cardY + end, 4, g.countDy - end);
+      behind(card, x + 4, g.cardY + end, 92, g.modelsDy - end);
+      behind(card, x + 4, g.cardY + g.modelsDy + 10, 92, g.countDy - g.modelsDy - 10);
+    }
+    rowText(card, g.cardY + g.countDy, g.cardH - g.countDy, format(tr(nv == 1 ? S_VERSIONS_ONE : S_VERSIONS_MANY), nv),
+            on ? CYAN : GREY, true);
     if (on) {
       models = e.models;
       modelsX = x;
@@ -466,17 +504,20 @@ void Ui::menuList(std::vector<Emulator> const & list, std::vector<int> const & v
     int key = ((n * 3 + on + lit) * FILTER_COUNT + filter) * 1000 + nv;
     if (cardKey[i] == key) continue;
     cardKey[i] = key;
-    box(2, y, 104, 51, lit ? DARK : PANEL, on ? SELLINE : DIM, lit ? 2 : 1);
-    box(6, y + 3, 96, 33, INK, INK, 0);
-    if (logo(n).data)
-      image(6 + (96 - logo(n).w) / 2, y + 3 + (33 - logo(n).h) / 2, logo(n));
-    else
-      centered(54, y + 13, e.title.substr(0, 11), PURE_WHITE);
+    Card card = { 2, y, 104, 51, lit ? DARK : PANEL, on ? SELLINE : DIM, lit ? 2 : 1 };
+    behind(card, 2, y, 104, 3);
+    behind(card, 2, y + 3, 4, 45);
+    behind(card, 102, y + 3, 4, 45);
+    behind(card, 2, y + 48, 104, 3);
+    drawLogo({ 6, y + 3, 96, 33, INK, INK, 0 }, y + 3, 33, 10, n, e.title.substr(0, 11), PURE_WHITE);
+    behind(card, 6, y + 36, 96, 2);
     std::string sys = latin1(e.system);
     std::string num = std::to_string(nv);
     if (sys.size() + num.size() > 15) sys = sys.substr(0, 14 - num.size());
-    text(8, y + 38, utf8(sys), lit ? SELTEXT : on ? WHITE : GREY, true);
-    text(100 - (int)num.size() * 6, y + 38, num, lit ? SELTEXT : CYAN, true);
+    int numX = 100 - (int)num.size() * 6;
+    behind(card, 6, y + 38, 2, 10);
+    field(8, y + 38, numX - 8, utf8(sys), lit ? SELTEXT : on ? WHITE : GREY, card.fill);
+    field(numX, y + 38, 102 - numX, num, lit ? SELTEXT : CYAN, card.fill);
   }
   // more than fit: where the selected one is among them, as in the versions
   if (count > 3) scrollBar(108, 28, 157, 3, sel, count);
@@ -489,14 +530,20 @@ void Ui::menuList(std::vector<Emulator> const & list, std::vector<int> const & v
   std::vector<int> visible = visibleVersions(e, filter, loaded, pinned);
   const int ROWS = LIST_ROWS;
   int tkey = (sel * FILTER_COUNT + filter) * 1000 + (int)visible.size();
+  const int EMPTY = -2, NOTHING = -3;
   if (tableKey != tkey) {
+    // whole from nothing, and with the message of no versions; else, row over row
+    bool whole = tableKey == -1 || rowKey[0] == NOTHING || visible.empty();
     tableKey = tkey;
-    for (auto & r : rowKey) r = -1;
-    box(112, 28, 204, 157, PANEL, DIM);
-    text(118, 32, tr(S_COL_VERSION), CYAN, true);
-    text(204, 32, tr(S_COL_TYPE), CYAN, true);
-    text(254, 32, tr(S_COL_DATE), CYAN, true);
-    box(116, 43, 196, 1, DIM, DIM, 0);
+    for (auto & r : rowKey) r = visible.empty() ? NOTHING : -1;
+    if (whole) box(112, 28, 204, 157, PANEL, DIM);
+    if (whole) {
+      text(118, 32, tr(S_COL_VERSION), CYAN, true);
+      text(204, 32, tr(S_COL_TYPE), CYAN, true);
+      text(254, 32, tr(S_COL_DATE), CYAN, true);
+      box(116, 43, 196, 1, DIM, DIM, 0);
+    }
+    if (visible.size() == 1) box(310, 47, 2, 133, PANEL, PANEL, 0);  // its bar
   }
   if (visible.empty()) {
     // what there is not, inside the table, cut between words; the key of the filter under it
@@ -521,7 +568,12 @@ void Ui::menuList(std::vector<Emulator> const & list, std::vector<int> const & v
   }
   int at = std::find(visible.begin(), visible.end(), ver[sel]) - visible.begin();
   int top = std::max(0, std::min(at - ROWS / 2, (int)visible.size() - ROWS));
-  for (int r = 0; r < ROWS && top + r < (int)visible.size(); ++r) {
+  for (int r = 0; r < ROWS; ++r) {
+    if (top + r >= (int)visible.size()) {
+      if (rowKey[r] != EMPTY) box(114, 47 + r * 16, 192, 15, PANEL, PANEL, 0);
+      rowKey[r] = EMPTY;
+      continue;
+    }
     Version const & v = e.versions[visible[top + r]];
     bool on = top + r == at;
     Held where = held(v, loaded);
@@ -556,25 +608,31 @@ void Ui::menuCarousel(std::vector<Emulator> const & list, std::vector<int> const
   if (cardKey[0] != key) {
     cardKey[0] = key;
     for (auto & r : rowKey) r = -1;  // the card reaches the top of the rows
-    box(0, 28, 320, 102, BLACK, BLACK, 0);
-    if (sel > 0) box(-1, 36, 22, 76, PANEL, DIM);
-    if (sel + 1 < count) box(299, 36, 22, 76, PANEL, DIM);
-    triangle(28, 74, 0, sel > 0 ? CYAN : BLACK);
-    triangle(291, 74, 1, sel + 1 < count ? CYAN : BLACK);
-    box(36, 28, 248, 92, DARK, SELLINE, 2);
-    box(110, 33, 100, 31, INK, INK, 0);
-    if (logo(sel).data)
-      image(110 + (100 - logo(sel).w) / 2, 33 + (31 - logo(sel).h) / 2, logo(sel));
-    else
-      centered(160, 42, e.title.substr(0, 12), PURE_WHITE);
-    centered(160, 67, e.system, SELTEXT);
-    centered(160, 104, format(tr(visible.size() == 1 ? S_VERSIONS_ONE : S_VERSIONS_MANY), visible.size()), SELTEXT,
-             true);
+    // Only the first time from nothing: passing the emulators, each part goes over the one before
+    if (cardKey[1] != count) {
+      cardKey[1] = count;
+      box(0, 28, 320, 102, BLACK, BLACK, 0);
+      box(36, 28, 248, 92, DARK, SELLINE, 2);
+    }
+    bool before = sel > 0, after = sel + 1 < count;
+    if (cardKey[2] != before + 2 * after) {
+      cardKey[2] = before + 2 * after;
+      box(-1, 36, 22, 76, before ? PANEL : BLACK, before ? DIM : BLACK);
+      box(299, 36, 22, 76, after ? PANEL : BLACK, after ? DIM : BLACK);
+      triangle(28, 74, 0, before ? CYAN : BLACK);
+      triangle(291, 74, 1, after ? CYAN : BLACK);
+    }
+    drawLogo({ 110, 33, 100, 32, INK, INK, 0 }, 33, 32, 9, sel, e.title.substr(0, 12), PURE_WHITE);
+    Card big = { 36, 28, 248, 92, DARK, SELLINE, 2 };
+    rowText(big, 67, 13, e.system, SELTEXT, false);
+    rowText(big, 104, 10, format(tr(visible.size() == 1 ? S_VERSIONS_ONE : S_VERSIONS_MANY), visible.size()), SELTEXT,
+            true);
     // one dot per emulator, the selected one lit
     int dx = std::min(8, 240 / std::max(1, count));
     int x = 160 - count * dx / 2;
     for (int i = 0; i < count; ++i)
       box(x + i * dx + 1, 123, dx - 3, 3, i == sel ? CYAN : DIM, i == sel ? CYAN : DIM, 0);
+    if (e.models.empty()) box(40, 86, 240, 10, DARK, DARK, 0);
     models = e.models;
     modelsX = 40;
     modelsStart = esp_timer_get_time() / 1000;
