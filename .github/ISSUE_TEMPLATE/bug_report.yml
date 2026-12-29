@@ -1,0 +1,72 @@
+name: Something does not work
+description: A fault of the loader, its web page or its installer. In English or Spanish.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For faults of the loader. Those of an emulator once it is running go to its author.
+        Para fallos del loader; se puede escribir en español.
+  - type: input
+    id: version
+    attributes:
+      label: Version of the loader
+      description: At the foot of the menu, or in the board information (I key).
+      placeholder: 1.1.2
+    validations:
+      required: true
+  - type: dropdown
+    id: board
+    attributes:
+      label: Board
+      options:
+        - ESPectrum
+        - ESPectrum+
+        - Lilygo TTGO VGA32
+        - Olimex ESP32-SBC-FabGL
+        - RobGo-RG+
+        - Another one, or I do not know
+    validations:
+      required: true
+  - type: dropdown
+    id: psram
+    attributes:
+      label: PSRAM
+      description: The board information (I key) says it.
+      options:
+        - 'Yes'
+        - 'No'
+        - I do not know
+    validations:
+      required: true
+  - type: dropdown
+    id: video
+    attributes:
+      label: Video mode
+      description: The V key shows it. The memory left changes with it, so it matters even if the fault is not of the picture.
+      options:
+        - VGA 384x288 60Hz
+        - VGA 400x300 60Hz
+        - VGA 720x288 60Hz
+        - VGA 384x288 50Hz
+        - VGA 400x300 50Hz
+        - VGA 720x288 50Hz
+        - CRT 384x288 50Hz
+        - CRT 768x288 50Hz
+        - VGA 720x576 50Hz
+        - I do not know
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, step by step, what you expected and what you saw. With the emulator and its version if one takes part.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: loader.log
+      description: From the root of the card, or from the web page of the board (`log=1` in `loader.ini` turns it on). Look first for names of your network that you do not want to publish.
+      render: text
