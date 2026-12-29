@@ -603,6 +603,7 @@ QUESTIONS_OF_A_MODE = 10  # to GitHub: the search at the start of the WiFi mode,
 RESTART_TIMEOUT = 300  # video=auto shows every mode three times before the board goes on
 WRITE_TIMEOUT = 120  # a board that failed may be starting again
 SEARCH_TIMEOUT = 300
+FIRST_SEARCH_WAIT = 20
 DOWNLOAD_TIMEOUT = 600
 
 
@@ -687,6 +688,18 @@ class Modes:
             and settings.get("crt") == int(mode.startswith("crt"))
         )
 
+    def first_search(self) -> None:
+        """Waits for the search at the start of the WiFi mode: without PSRAM two TLS connections do not fit."""
+        end = time.time() + FIRST_SEARCH_WAIT  # for it to start: it may be off in the options
+        while time.time() < end:
+            with contextlib.suppress(*NO_ANSWER, ValueError):
+                _, found = self.api.call("GET", "/api/github/scan?peek=1", timeout=30)
+                if isinstance(found, dict) and found.get("running"):
+                    end = time.time() + SEARCH_TIMEOUT
+                elif isinstance(found, dict) and found.get("steps"):
+                    return
+            time.sleep(self.poll)
+
     def download(self) -> tuple[str, int]:
         """Downloads the last release of the loader to the card and back; returns how it went and its KB/s."""
         path = "/api/github/test?" + query(repo=LOADER_REPO, count=1, asset="loader-", save=1)
@@ -729,6 +742,7 @@ class Modes:
         self.restart()
         if not self.in_mode(mode):
             return {"ok": False, "problem": "it started in another mode"}
+        self.first_search()
         # the download first: without PSRAM the list of a search stays in memory, and the loader puts it on the
         # card for its own downloads, which this one is not
         download, speed = self.download()

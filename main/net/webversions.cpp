@@ -27,6 +27,7 @@
 #include "update.h"
 #include "updates.h"
 #include "webparts.h"
+#include "wifi.h"
 
 using namespace web;
 
@@ -106,6 +107,8 @@ esp_err_t web::githubTest(httpd_req_t * r) {
   std::string out;
   uint32_t before = esp_get_free_heap_size();
   LOG("github test: %s, %u bytes free", repo.c_str(), (unsigned)before);
+  bool noPsram = !heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
+  if (noPsram) wifiPauseName(true);  // as a real download does
   runWithTlsStack([&]() {
     int64_t t = esp_timer_get_time();
     bool clock = githubClock(15000);
@@ -202,6 +205,7 @@ esp_err_t web::githubTest(httpd_req_t * r) {
                                 : "WRONG",
         (unsigned)dl.lowestFree, (unsigned)dl.lowestBlock);
   });
+  if (noPsram) wifiPauseName(false);
   if (out.empty()) return error(r, "503 Service Unavailable", "memory");  // no task for TLS
   return json(r, out);
 }
