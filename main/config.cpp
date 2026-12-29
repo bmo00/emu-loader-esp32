@@ -182,9 +182,11 @@ static bool isOn(std::string const & v, bool now) {
   return !v.empty() && v.find_first_not_of("0123456789") == std::string::npos ? atoi(v.c_str()) != 0 : now;
 }
 
-static int offset(std::string const & v) {
-  int n = atoi(v.c_str());
-  return n < -16 ? -16 : (n > 16 ? 16 : n);
+// A number, kept between two others. What does not start with one is ignored: the setting stays as it is
+static void readNumber(std::string const & v, int & to, int low, int high) {
+  char * end;
+  long n = strtol(v.c_str(), &end, 10);
+  if (end != v.c_str()) to = n < low ? low : (n > high ? high : (int)n);
 }
 
 // A line that came cut: only the comment after its value can be what is missing
@@ -270,8 +272,7 @@ bool Config::read(IniReader & in) {
     if (in.cut ? parseCut(line, key, value) : parse(line, key, value)) {
       passwordLine = passwordLine || passwordKey(key);
       if (key == "autoboot") {
-        int n = atoi(value.c_str());
-        autoboot = n < 0 ? 0 : (n > 600 ? 600 : n);
+        readNumber(value, autoboot, 0, 600);
       } else if (key == "video") {
         if (videoIndex(value) >= 0) {
           video = (VideoMode)videoIndex(value);
@@ -281,8 +282,7 @@ bool Config::read(IniReader & in) {
       } else if (key == "video_try") {
         videoTry = videoIndex(value);
       } else if (key == "scan_seconds") {
-        int n = atoi(value.c_str());
-        scanSeconds = n < 2 ? 2 : (n > 10 ? 10 : n);
+        readNumber(value, scanSeconds, 2, 10);
       } else if (key == "verify") {
         verify = isOn(value, verify);
       } else if (key == "joystick_sync") {
@@ -304,9 +304,10 @@ bool Config::read(IniReader & in) {
       } else if (key == "start_msg_off") {
         startMsgOff = isOn(value, startMsgOff);
       } else if (key == "audio_in") {
-        audioIn = 0;
+        int n = -1;
+        readNumber(value, n, -1, 99);
         for (int pin : AUDIO_PINS)
-          if (atoi(value.c_str()) == pin) audioIn = pin;
+          if (n == pin) audioIn = pin;
       } else if (key == "audio_on") {
         audioOn = isOn(value, audioOn);
       } else if (key == "loader_offer") {
@@ -318,7 +319,7 @@ bool Config::read(IniReader & in) {
       } else if (key == "bluetooth_share") {
         bluetoothShare = isOn(value, bluetoothShare);
       } else if (key == "screensaver") {
-        screensaver = std::max(0, std::min(60, atoi(value.c_str())));
+        readNumber(value, screensaver, 0, 60);
       } else if (key == "ps2_port2") {
         ps2Port2 = isOn(value, true);  // auto is on
       } else if (key == "video_sync") {
@@ -331,9 +332,9 @@ bool Config::read(IniReader & in) {
       } else if (key == "default") {
         defaultBoot = value;
       } else if (key == "center_x") {
-        centerX = offset(value);
+        readNumber(value, centerX, -16, 16);
       } else if (key == "center_y") {
-        centerY = offset(value);
+        readNumber(value, centerY, -16, 16);
       } else if (key == "wifi_ssid") {
         wifiSsid = value;
       } else if (key == "wifi_password") {
@@ -388,8 +389,7 @@ bool Config::read(IniReader & in) {
       } else if (key == "keyboard") {
         keyboard = toLower(value);
       } else if (key == "sd_khz") {
-        int n = atoi(value.c_str());
-        sdKHz = n < 400 ? 400 : (n > 40000 ? 40000 : n);
+        readNumber(value, sdKHz, 400, 40000);
       } else if (key == "language") {
         for (int i = 0; i < LANG_COUNT; ++i)
           if (strcasecmp(value.c_str(), LANG_CODE[i]) == 0) lang = (Lang)i;
