@@ -9,17 +9,17 @@ The changes of each version as the author published them, in the order they were
 | Version | Kind | Where | Date | Notes |
 |---|---|---|---|---|
 | [1.5](#15---2026-12-08) | release | web | 2026-12-08 | yes |
-| [1.5.rc6](#15rc6---2026-11-21) | release candidate | private | 2026-11-21 | not known |
-| [1.5.rc5](#15rc5---2026-09-21) | release candidate | private | 2026-09-21 | not known |
-| [1.5.rc4](#15rc4---2026-09-09) | release candidate | private | 2026-09-09 | not known |
-| [1.5.rc3](#15rc3---2026-09-04) | release candidate | private | 2026-09-04 | not known |
-| [1.5.rc2.1](#15rc21---2026-08-21) | release candidate | private | 2026-08-21 | not known |
-| [1.5.rc1](#15rc1---2026-07-23) | release candidate | private | 2026-07-23 | not known |
-| [1.5.pr4](#15pr4---2026-04-05) | prerelease | private | 2026-04-05 | not known |
+| [1.5.rc6](#15rc6---2026-11-21) | release candidate | private | 2026-11-21 | in 1.5 |
+| [1.5.rc5](#15rc5---2026-09-21) | release candidate | private | 2026-09-21 | in 1.5 |
+| [1.5.rc4](#15rc4---2026-09-09) | release candidate | private | 2026-09-09 | in 1.5 |
+| [1.5.rc3](#15rc3---2026-09-04) | release candidate | private | 2026-09-04 | in 1.5 |
+| [1.5.rc2.1](#15rc21---2026-08-21) | release candidate | private | 2026-08-21 | in 1.5 |
+| [1.5.rc1](#15rc1---2026-07-23) | release candidate | private | 2026-07-23 | in 1.5 |
+| [1.5.pr4](#15pr4---2026-04-05) | prerelease | private | 2026-04-05 | in 1.5 |
 | [1.4.15](#1415---2026-03-01) | release | GitHub | 2026-03-01 | yes |
-| [1.5.pr3](#15pr3---2026-01-20) | prerelease | private | 2026-01-20 | not known |
-| [1.5.pr2](#15pr2---2026-01-19) | prerelease | private | 2026-01-19 | not known |
-| [1.5.pr1](#15pr1---2026-01-14) | prerelease | private | 2026-01-14 | not known |
+| [1.5.pr3](#15pr3---2026-01-20) | prerelease | private | 2026-01-20 | in 1.5 |
+| [1.5.pr2](#15pr2---2026-01-19) | prerelease | private | 2026-01-19 | in 1.5 |
+| [1.5.pr1](#15pr1---2026-01-14) | prerelease | private | 2026-01-14 | in 1.5 |
 | [1.4.14](#1414---2025-11-16) | prerelease | Patreon | 2025-11-16 | yes |
 | [1.4.13](#1413---2025-11-14) | prerelease | Patreon | 2025-11-14 | yes |
 | [1.4.12](#1412---2025-11-12) | prerelease | Patreon | 2025-11-12 | yes |
@@ -35,7 +35,7 @@ The changes of each version as the author published them, in the order they were
 | [1.4.pr3.1](#14pr31---2024-12-03) | prerelease | Patreon | 2024-12-03 | yes |
 | [1.4.pr3](#14pr3---2024-12-02) | prerelease | Patreon | 2024-12-02 | yes |
 | [1.4.pr2](#14pr2---2024-11-28) | prerelease | Patreon | 2024-11-28 | yes |
-| [1.4.pr1](#14pr1---2024-11-25) | prerelease | Patreon | 2024-11-25 | yes |
+| [1.4.pr1](#14pr1---2024-11-11) | prerelease | Patreon | 2024-11-11 | yes |
 | [1.3.2](#132---2024-10-28) | release | GitHub | 2024-10-28 | yes |
 | [1.3.1](#131---2024-10-07) | prerelease | Patreon | 2024-10-07 | yes |
 | [1.3](#13---2024-10-07) | release | GitHub | 2024-10-07 | yes |
@@ -188,31 +188,31 @@ The changes of each version as the author published them, in the order they were
 
 ## 1.5.rc6 - 2026-11-21
 
-*Notes not known yet.*
+A private version: its own notes are not known. What it brought is among the changes of [1.5](#15---2026-12-08).
 
 ## 1.5.rc5 - 2026-09-21
 
-*Notes not known yet.*
+A private version: its own notes are not known. What it brought is among the changes of [1.5](#15---2026-12-08).
 
 ## 1.5.rc4 - 2026-09-09
 
-*Notes not known yet.*
+A private version: its own notes are not known. What it brought is among the changes of [1.5](#15---2026-12-08).
 
 ## 1.5.rc3 - 2026-09-04
 
-*Notes not known yet.*
+A private version: its own notes are not known. What it brought is among the changes of [1.5](#15---2026-12-08).
 
 ## 1.5.rc2.1 - 2026-08-21
 
-*Notes not known yet.*
+A private version: its own notes are not known. What it brought is among the changes of [1.5](#15---2026-12-08).
 
 ## 1.5.rc1 - 2026-07-23
 
-*Notes not known yet.*
+A private version: its own notes are not known. What it brought is among the changes of [1.5](#15---2026-12-08).
 
 ## 1.5.pr4 - 2026-04-05
 
-*Notes not known yet.*
+A private version: its own notes are not known. What it brought is among the changes of [1.5](#15---2026-12-08).
 
 ## 1.4.15 - 2026-03-01
 
@@ -229,15 +229,15 @@ The changes of each version as the author published them, in the order they were
 
 ## 1.5.pr3 - 2026-01-20
 
-*Notes not known yet.*
+A private version: its own notes are not known. What it brought is among the changes of [1.5](#15---2026-12-08).
 
 ## 1.5.pr2 - 2026-01-19
 
-*Notes not known yet.*
+A private version: its own notes are not known. What it brought is among the changes of [1.5](#15---2026-12-08).
 
 ## 1.5.pr1 - 2026-01-14
 
-*Notes not known yet.*
+A private version: its own notes are not known. What it brought is among the changes of [1.5](#15---2026-12-08).
 
 ## 1.4.14 - 2025-11-16
 
@@ -371,7 +371,7 @@ Its changes are listed in [1.4.11](#1411---2025-08-11).
 
 Its changes are listed in [1.4.11](#1411---2025-08-11).
 
-## 1.4.pr1 - 2024-11-25
+## 1.4.pr1 - 2024-11-11
 
 Its changes are listed in [1.4.11](#1411---2025-08-11).
 

@@ -14,18 +14,18 @@ The changes of each version as the author published them, in the order they were
 | [1.0.rc1](#10rc1---2026-10-12) | release candidate | Patreon | 2026-10-12 | yes |
 | [0.90.pr9](#090pr9---2025-12-20) | alpha | Patreon | 2025-12-20 | yes |
 | [0.90.pr8](#090pr8---2025-12-15) | alpha | Patreon | 2025-12-15 | yes |
-| [0.90.pr5](#090pr5---2025-11-20) | alpha | private | 2025-11-20 | not known |
+| [0.90.pr5](#090pr5---2025-11-20) | alpha | private | 2025-11-20 | in 1.0 |
 | [0.90.pr4](#090pr4---2025-08-03) | alpha | Patreon | 2025-08-03 | yes |
 | [0.90.pr3](#090pr3---2025-07-24) | alpha | Patreon | 2025-07-24 | yes |
-| [0.90.pr2](#090pr2---2025-07-18) | alpha | private | 2025-07-18 | not known |
-| [0.90.pr1.2](#090pr12---2025-07-07) | alpha | private | 2025-07-07 | not known |
-| [0.90.pr1.1](#090pr11---2025-07-01) | alpha | private | 2025-07-01 | not known |
-| [0.90.pr1](#090pr1---2025-07-01) | alpha | private | 2025-07-01 | not known |
+| [0.90.pr2](#090pr2---2025-07-18) | alpha | private | 2025-07-18 | in 1.0 |
+| [0.90.pr1.2](#090pr12---2025-07-07) | alpha | private | 2025-07-07 | in 1.0 |
+| [0.90.pr1.1](#090pr11---2025-07-01) | alpha | private | 2025-07-01 | in 1.0 |
+| [0.90.pr1](#090pr1---2025-07-01) | alpha | private | 2025-07-01 | in 1.0 |
 | [0.85 alpha](#085-alpha---2025-06-13) | alpha | GitHub | 2025-06-13 | yes |
 | [0.86.pr1](#086pr1---2025-06-02) | alpha | private | 2025-06-02 | not known |
-| [0.85.pr3](#085pr3---2025-06-02) | alpha | private | 2025-06-02 | not known |
-| [0.85.pr2](#085pr2---2025-06-02) | alpha | private | 2025-06-02 | not known |
-| [0.85.pr1](#085pr1---2025-05-27) | alpha | private | 2025-05-27 | not known |
+| [0.85.pr3](#085pr3---2025-06-02) | alpha | private | 2025-06-02 | in 0.85 alpha |
+| [0.85.pr2](#085pr2---2025-06-02) | alpha | private | 2025-06-02 | in 0.85 alpha |
+| [0.85.pr1](#085pr1---2025-05-27) | alpha | private | 2025-05-27 | in 0.85 alpha |
 | [0.84.1 alpha](#0841-alpha---2024-07-07) | alpha | GitHub | 2024-07-07 | yes |
 | [0.84 alpha](#084-alpha---2024-06-23) | alpha | Patreon | 2024-06-23 | yes |
 
@@ -110,6 +110,20 @@ If you are updating from 0.85 alpha, this release includes everything from the 0
 - Fixed a line lost in the monitor model, which made the logo in One Screen Colonies' scroller jump up one line.
 - A full-volume AY no longer wraps around at 150 % speed.
 
+### Only in the notes of GitHub
+
+The release of 2026-12-26 on GitHub has notes of its own, a summary of the same changes. What the ones above do not say:
+
+- Coming from any earlier version (alpha, beta or release candidate), the flash has to be erased before writing this one: the settings saved are lost. The files on the SD card are not touched.
+- Dk'tronics RAM expansions of 128K, 320K and 576K, on the 464 and 664 too, and snapshots of up to 576K in SNA v3 format.
+- Dandanator cartridge.
+- ZIP files can be opened from the file browser.
+- ZX keyboard of the ESPectrum and ESPectrum+ boards as the keyboard of the CPC.
+- DB9 joysticks through a PS/2 converter, with configurable buttons, and emulation of the AMX Mouse and the SYMBiFACE II from a PS/2 mouse.
+- VGA mode of 720x576 at 50 Hz (576p), scanlines, composite sync for VGA-SCART cables in the CRT modes, and an option to blend the pixels of mode 2.
+- Disks of 3" with two faces, and write protection.
+- Boards: Lilygo TTGO VGA32, Olimex ESP32-SBC-FabGL, ESPectrum, ESPectrum+ and RobGo-RG (mono and stereo).
+
 ## 1.0.rc3 - 2026-11-03
 
 Its changes are listed in [1.0](#10---2026-11-08).
@@ -132,7 +146,7 @@ Its changes are listed in [1.0](#10---2026-11-08).
 
 ## 0.90.pr5 - 2025-11-20
 
-*Notes not known yet.*
+A private version: its own notes are not known. What it brought is among the changes of [1.0](#10---2026-11-08).
 
 ## 0.90.pr4 - 2025-08-03
 
@@ -144,19 +158,19 @@ Its changes are listed in [1.0](#10---2026-11-08).
 
 ## 0.90.pr2 - 2025-07-18
 
-*Notes not known yet.*
+A private version: its own notes are not known. What it brought is among the changes of [1.0](#10---2026-11-08).
 
 ## 0.90.pr1.2 - 2025-07-07
 
-*Notes not known yet.*
+A private version: its own notes are not known. What it brought is among the changes of [1.0](#10---2026-11-08).
 
 ## 0.90.pr1.1 - 2025-07-01
 
-*Notes not known yet.*
+A private version: its own notes are not known. What it brought is among the changes of [1.0](#10---2026-11-08).
 
 ## 0.90.pr1 - 2025-07-01
 
-*Notes not known yet.*
+A private version: its own notes are not known. What it brought is among the changes of [1.0](#10---2026-11-08).
 
 ## 0.85 alpha - 2025-06-13
 
@@ -181,15 +195,15 @@ Its changes are listed in [1.0](#10---2026-11-08).
 
 ## 0.85.pr3 - 2025-06-02
 
-*Notes not known yet.*
+A private version: its own notes are not known. What it brought is among the changes of [0.85 alpha](#085-alpha---2025-06-13).
 
 ## 0.85.pr2 - 2025-06-02
 
-*Notes not known yet.*
+A private version: its own notes are not known. What it brought is among the changes of [0.85 alpha](#085-alpha---2025-06-13).
 
 ## 0.85.pr1 - 2025-05-27
 
-*Notes not known yet.*
+A private version: its own notes are not known. What it brought is among the changes of [0.85 alpha](#085-alpha---2025-06-13).
 
 ## 0.84.1 alpha - 2024-07-07
 
