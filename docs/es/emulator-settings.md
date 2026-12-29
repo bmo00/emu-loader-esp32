@@ -47,6 +47,8 @@ Para cargar cintas desde un reproductor o un móvil. Son dos opciones:
 Después se escribe `LOAD ""` (o `RUN"` en CPCESP) y se pone en marcha el reproductor.
 
 - **Con una cinta insertada** en el emulador, la entrada de audio no se usa.
+- **Probada** con una cinta real en una ESPectrum+, con ESPectrum 1.5. El circuito de las otras placas no se ha
+  probado.
 - **Solo funciona al 100 % de velocidad**: mientras está activada no hay turbo.
 - **En una placa ESPectrum**, mientras está activada no funciona una columna del teclado en ESPectrum ni en CPCESP, porque comparte
   el GPIO 3. Es mejor activarla solo para cargar.
