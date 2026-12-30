@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.1.4] - 2026-12-30
+
+### Features
+
+- Each number key, 1 to 9, can start the emulator and the version you choose, on the board or on the web page
+  ([#60](https://github.com/bmo00/emu-loader-esp32/issues/60)).
+- Options > System can put every option of the loader back to its default, without touching the images or the settings
+  of the emulators ([#94](https://github.com/bmo00/emu-loader-esp32/issues/94)).
+
+### Changes
+
+- Changing the video mode no longer releases the memory of the picture, which could leave lines out without PSRAM
+  ([#55](https://github.com/bmo00/emu-loader-esp32/issues/55)).
+- The screens are drawn faster, and the loader takes less space
+  ([#54](https://github.com/bmo00/emu-loader-esp32/issues/54)).
+- ESPectrum 1.5.1 rc1 is recognised ([#93](https://github.com/bmo00/emu-loader-esp32/issues/93)).
+
+### Fixes
+
+- The Bluetooth devices paired in the loader also reach ESPectrum 1.5.1, and those paired there come back
+  ([#103](https://github.com/bmo00/emu-loader-esp32/issues/103)).
+
 ## [1.1.3] - 2026-12-29
 
 ### Features

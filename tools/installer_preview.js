@@ -16,9 +16,9 @@ const image = crypto.randomBytes(200000);
 // as tools/pages_site.py leaves it: the latest three releases, and a test version newer than them
 const VERSIONS = [
   ['1.2.0-beta1', '2027-01-15'],
+  ['1.1.4', '2026-12-30'],
   ['1.1.3', '2026-12-29'],
   ['1.1.2', '2026-12-29'],
-  ['1.1.1', '2026-12-28'],
 ].map(([version, date]) => ({
   version,
   tag: `v${version}`,
@@ -120,7 +120,7 @@ server.listen(0, async () => {
       [...document.querySelectorAll('#version option')].some(o => o.value.startsWith('v')),
     );
     const stable = await page.$$eval('#version option', o => o.map(x => x.value));
-    check(stable.join() === 'v1.1.3,v1.1.2,v1.1.1', `${lang}: only the releases by default, newest first`);
+    check(stable.join() === 'v1.1.4,v1.1.3,v1.1.2', `${lang}: only the releases by default, newest first`);
     await page.check('#tests');
     const all = await page.$$eval('#version option', o => o.map(x => x.value));
     check(all.length === 4 && all[0] === 'v1.2.0-beta1', `${lang}: test versions with the checkbox, newest first`);
@@ -151,7 +151,7 @@ server.listen(0, async () => {
     const serial = await page.evaluate(() => 'serial' in navigator);
     check((await page.isDisabled('#connect')) === !serial, `${lang}: Connect once the card is out`);
     const notes = await page.getAttribute('#notes a', 'href');
-    check(notes && notes.endsWith('/releases/tag/v1.1.3'), `${lang}: link to the notes`);
+    check(notes && notes.endsWith('/releases/tag/v1.1.4'), `${lang}: link to the notes`);
     for (const n of [0, 63, 64, 1000, 65537]) {
       const data = crypto.randomBytes(n);
       const got = await page.evaluate(d => window.md5hex(new Uint8Array(d)), [...data]);
