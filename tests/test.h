@@ -66,6 +66,7 @@ long heapHeld();
 void testPasswords();
 void testConfigUnread();
 void testConfigReplaced();
+void testConfigReset();
 void testConfigFormats();
 void testConfig();
 void testConfigByHand();

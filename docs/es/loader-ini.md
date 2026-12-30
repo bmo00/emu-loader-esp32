@@ -14,6 +14,9 @@ Mientras siga así, el modo WiFi no se abre.
 Si el fichero tiene el atributo de solo lectura, el loader lo respeta: los cambios hechos en la placa solo duran
 hasta que se reinicia, y el menú lo avisa.
 
+*Restablecer las opciones*, en [Opciones > Sistema](menu.md#opciones), lo escribe de nuevo con los valores por
+defecto y solo conserva los emuladores extra.
+
 La columna *Se cambia desde* indica dónde se puede cambiar cada ajuste, además de en el fichero:
 
 - **O**: las [opciones](menu.md#opciones) del menú.

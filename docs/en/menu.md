@@ -230,11 +230,22 @@ and ESC leaves it as it was. These two and *Composite sync* are greyed in the VG
 before starting them, in groups: Video, Audio, Controllers and mouse, Board and start, and ROMs. The list scrolls with
 the arrows. It does not apply to the extra emulators.
 
-*System* has the [board information](#board-information), the [diagnosis panel](#diagnosis-panel), the thanks screen
-and, on boards that have them, the [flash slots](#flash-slots). The [custom ROMs](emulator-settings.md#custom-roms) are
+*System* has the [board information](#board-information), the [diagnosis panel](#diagnosis-panel), the thanks screen,
+*Reset the options* and, on boards that have them, the [flash slots](#flash-slots). The [custom ROMs](emulator-settings.md#custom-roms) are
 in Integrations.
 
 <img src="../images/options-system.png" width="480" alt="Options screen, the section System">
+
+*Reset the options* puts every option of the loader back to its default, after a confirmation:
+
+- The loader restarts as on the [first start](#first-start): it writes a new `loader.ini`, looks for the video mode and
+  asks for the language.
+- The images, the [extra emulators](extra-emulators.md), the settings of the emulators, the logos, the custom ROMs, the
+  screenshots, the flash slots and the paired Bluetooth pads stay.
+- The rest of `loader.ini` goes: also the WiFi network, the FTP server and the comments written by hand. The
+  passwords of the WiFi and of FTP are erased from the flash.
+- The search shows VGA modes too. With a CRT, hold the [keys of its mode](#video-modes) when the loader restarts,
+  for example 1+E.
 
 The full list of options and their values is in [Settings](loader-ini.md).
 

@@ -352,7 +352,7 @@ void testTextWidths() {
       name = "auto: " + name.substr(0, name.rfind(' '));
       fits("automatic mode", l, std::string(textOf(S_H_VIDEO, l)) + " " + name, (312 - 106) / 6);
     }
-    for (Str s : { S_H_INFO, S_H_CREDITS, S_H_SLOTS }) fits("option", l, textOf(s, l), (300 - 106) / 6);
+    for (Str s : { S_H_INFO, S_H_CREDITS, S_RESET, S_H_SLOTS }) fits("option", l, textOf(s, l), (300 - 106) / 6);
     fits("option", l, textOf(S_H_STATS, l), (318 - 122) / 6);
     for (int m = S_MENU_LIST; m <= S_MENU_MINIMAL; ++m)
       fits("option with value", l, std::string(textOf(S_OPT_MENU, l)) + " " + textOf((Str)m, l), (312 - 106) / 6);
@@ -418,7 +418,7 @@ void testTextWidths() {
                    S_HELP_FTP_USER,    S_HELP_FTP_PASSWORD, S_HELP_LOADER_OFFER, S_HELP_UPDATE_CHECK, S_HELP_DB_UPDATE,
                    S_HELP_PRERELEASES, S_HELP_BT_ON,        S_HELP_BT_SHARE,     S_HELP_INTEGRATIONS, S_HELP_AUDIO_IN,
                    S_HELP_AUDIO_ON,    S_HELP_VERSIONS,     S_HELP_VIDEO_MODE,   S_HELP_INFO,         S_HELP_STATS,
-                   S_HELP_CREDITS,     S_HELP_SLOTS,        S_HELP_NUMBERS }) {
+                   S_HELP_CREDITS,     S_HELP_SLOTS,        S_HELP_NUMBERS,      S_HELP_RESET }) {
       std::string all = latin1(textOf(s, l));
       int lines = 0;
       for (; !all.empty(); ++lines) {
@@ -453,7 +453,7 @@ void testTextWidths() {
     fits("bluetooth heading", l, textOf(S_BT_PAIRED, l), 48);
     for (Str s : { S_BT_PAIR_HINT, S_BT_FAILED, S_BT_STARTING, S_BT_OFF }) fits("bluetooth state", l, textOf(s, l), 53);
     fits("question", l, textOf(S_BT_Q_FORGET, l), 33);
-    for (Str s : { S_Q_FORCE, S_BT_Q_RESTART, S_FTP_Q_ANON })
+    for (Str s : { S_Q_FORCE, S_BT_Q_RESTART, S_FTP_Q_ANON, S_RESET_Q })
       fits("question over two lines", l, textOf(s, l), 2 * 44 - 10);
     // lines of help at the bottom, small font across the screen, with every device: keyboard, membrane,
     // DB9 joystick, Bluetooth pad (with or without the membrane); each text on its screen

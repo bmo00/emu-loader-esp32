@@ -48,7 +48,8 @@ enum Id {
   VERSIONS,
   INFO,
   STATS,
-  CREDITS
+  CREDITS,
+  RESET
 };
 struct Line {
   int section;
@@ -104,6 +105,7 @@ constexpr Line LINES[] = {
   { 7, LINK, S_H_INFO, S_HELP_INFO, INFO, nullptr },
   { 7, CHECK, S_H_STATS, S_HELP_STATS, STATS, nullptr },
   { 7, LINK, S_H_CREDITS, S_HELP_CREDITS, CREDITS, nullptr },
+  { 7, LINK, S_RESET, S_HELP_RESET, RESET, nullptr },
   { 7, LINK, S_H_SLOTS, S_HELP_SLOTS, SLOTS, nullptr },  // the last: not on a board of 4 MB
 };
 const int COUNT = sizeof(LINES) / sizeof(LINES[0]), TOP = 30, STEP = 18, LEFT = 106;
@@ -437,6 +439,12 @@ bool Ui::Options::change(Line const & l) {
     return false;
   } else if (l.id == CREDITS) {
     ui.credits();
+    full = true;
+  } else if (l.id == RESET) {
+    if (ui.confirm(S_RESET_Q)) {
+      if (Config::reset()) restartToMenu();
+      ui.notSaved(c);
+    }
     full = true;
   } else if (l.id == ROMS) {
     ui.customRoms();

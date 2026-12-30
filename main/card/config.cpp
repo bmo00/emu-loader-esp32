@@ -194,6 +194,13 @@ static bool parseCut(std::string const & line, std::string & key, std::string & 
   return line.find_first_of(";#") != std::string::npos && parse(line, key, value) && !rawKey(key);
 }
 
+// extra_emulator1 to extra_emulator32
+static bool extraKey(std::string const & key) {
+  return key.compare(0, 14, "extra_emulator") == 0 && key.size() >= 15 && key.size() <= 16 &&
+         key.find_first_not_of("0123456789", 14) == std::string::npos && key[14] != '0' &&
+         atoi(key.c_str() + 14) <= MAX_EXTRA_EMULATORS;
+}
+
 // False without memory for it, or if the card does not take it
 static bool writeTemplate(std::string & text) {
   FILE * f = inflateText(INI_DEFLATED, sizeof(INI_DEFLATED), INI_SIZE, text) ? fopen(INI, "wb") : nullptr;
@@ -374,10 +381,7 @@ bool Config::read(IniReader & in) {
             emulatorWeb[i] = value.empty() ? "" : OFFICIAL_WEB[i];
             otherWeb = otherWeb || value != emulatorWeb[i];
           }
-      } else if (key.compare(0, 14, "extra_emulator") == 0 && key.size() >= 15 && key.size() <= 16 &&
-                 key.find_first_not_of("0123456789", 14) == std::string::npos && key[14] != '0' &&
-                 atoi(key.c_str() + 14) <= MAX_EXTRA_EMULATORS && !value.empty() &&
-                 extraEmulators.size() < MAX_EXTRA_EMULATORS) {
+      } else if (extraKey(key) && !value.empty() && extraEmulators.size() < MAX_EXTRA_EMULATORS) {
         EmulatorInfo e;
         // no room for one: the rest are left out, a `new` that fails restarts the board
         if (parseExtraEmulator(value, e)) addWithRoom(extraEmulators, std::move(e), 4096, value.size());
@@ -399,6 +403,7 @@ bool Config::read(IniReader & in) {
       } else if (key == "sd_khz") {
         readNumber(value, sdKHz, 400, 40000);
       } else if (key == "language") {
+        created = created || value.empty();  // to be chosen, as in a first start: reset()
         for (int i = 0; i < LANG_COUNT; ++i)
           if (strcasecmp(value.c_str(), LANG_CODE[i]) == 0) lang = (Lang)i;
       }
@@ -406,6 +411,64 @@ bool Config::read(IniReader & in) {
   }
   if (in.whole()) setExtraEmulators(std::move(extraEmulators));
   return otherWeb;
+}
+
+// The text of the first start in loader.tmp, with the extra emulators of loader.ini and the language to be chosen
+static bool writeReset() {
+  std::string text, line, key, value;
+  if (!inflateText(INI_DEFLATED, sizeof(INI_DEFLATED), INI_SIZE, text)) return false;
+  FILE * f = fopen(TMP, "wb");
+  if (!f) return false;
+  bool ok = true, extras = false;
+  auto put = [&](std::string const & s) { ok = ok && fwrite(s.data(), 1, s.size(), f) == s.size(); };
+  auto copyExtras = [&]() {
+    FILE * in = fopen(INI, "rb");
+    if (!in) {
+      ok = ok && missing(INI);
+      return;
+    }
+    IniReader lines(in);
+    while (ok && lines.next(line)) {
+      if (!(lines.cut ? parseCut(line, key, value) : parse(line, key, value)) || !extraKey(key) || value.empty())
+        continue;
+      extras = true;
+      put(line);
+      while (ok && lines.cut) {
+        lines.rest(line);
+        put(line);
+      }
+      put("\n");
+    }
+    ok = ok && (lines.whole() || lines.notText);  // what is not a text has none to keep
+    fclose(in);
+  };
+  IniReader builtIn(text);
+  while (ok && builtIn.next(line)) {
+    bool setting = parse(line, key, value);
+    if (setting && extraKey(key)) {
+      std::string empty = line;
+      copyExtras();
+      if (!extras) put(empty + "\n");
+    } else
+      put((setting && key == "language" ? "language=" : line) + "\n");
+  }
+  ok = fclose(f) == 0 && ok;
+  if (!ok) remove(TMP);
+  return ok;
+}
+
+bool Config::reset() {
+  if (readOnly() || !writeReset()) return false;
+  if (remove(INI) != 0 && !missing(INI)) {
+    remove(TMP);
+    return false;
+  }
+  iniReplaced();
+  if (rename(TMP, INI) != 0) LOG("reset: loader.ini is taken from loader.tmp at the next start");
+  for (const char * key : { SECRET_WIFI, SECRET_AP, SECRET_FTP })
+    if (!secretWrite(key, "")) LOG("reset: a password could not be erased from the flash");
+  LOG("the options were reset: the next start is as the first one");
+  return true;
 }
 
 void Config::keepPasswords() {

@@ -232,10 +232,21 @@ antes de arrancarlos, en grupos: Vídeo, Audio, Mandos y ratón, Placa y arranqu
 las flechas. No se aplica a los emuladores extra.
 
 *Sistema* tiene la [información de la placa](#información-de-la-placa), el [panel de diagnóstico](#panel-de-diagnóstico),
-los agradecimientos y, en las placas que los tienen, los [huecos de la flash](#huecos-de-la-flash). Las [ROMs
-personalizadas](emulator-settings.md#roms-personalizadas) están en Integraciones.
+los agradecimientos, *Restablecer las opciones* y, en las placas que los tienen, los [huecos de la
+flash](#huecos-de-la-flash). Las [ROMs personalizadas](emulator-settings.md#roms-personalizadas) están en Integraciones.
 
 <img src="../images/options-system.png" width="480" alt="Pantalla de opciones, la sección Sistema">
+
+*Restablecer las opciones* devuelve todas las opciones del loader a su valor por defecto, tras una confirmación:
+
+- El loader se reinicia como en el [primer arranque](#primer-arranque): escribe un `loader.ini` nuevo, busca el modo de
+  vídeo y pregunta el idioma.
+- Se conservan las imágenes, los [emuladores extra](extra-emulators.md), la configuración de los emuladores, los logos,
+  las ROMs personalizadas, las capturas, los huecos de la flash y los mandos Bluetooth emparejados.
+- Se pierde lo demás de `loader.ini`: también la red WiFi, el servidor FTP y los comentarios escritos a mano.
+  Las contraseñas del WiFi y del FTP se borran de la flash.
+- La búsqueda muestra también modos VGA. Con un CRT hay que mantener pulsadas las [teclas de su
+  modo](#modos-de-vídeo) cuando el loader se reinicia, por ejemplo 1+E.
 
 La lista completa de opciones y sus valores está en [Ajustes](loader-ini.md).
 
