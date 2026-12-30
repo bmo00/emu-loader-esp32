@@ -43,13 +43,15 @@ Relación completa de las funciones del loader, por temas. Cada título enlaza c
 - Cinco idiomas: español, inglés, portugués, italiano y francés. Se seleccionan por su bandera en el primer
   arranque.
 - Una tarjeta por emulador, con su logo, el número de versiones y los ordenadores que emula.
-- Teclas numéricas: del 1 al 9 inician directamente el emulador de la tarjeta correspondiente.
+- Teclas numéricas: del 1 al 9 inician directamente el emulador y la versión elegidos para cada una.
 - Arranque automático del emulador cargado, o de una versión fija, tras un tiempo configurable.
 - Se recuerda la última versión iniciada de cada emulador.
 - Filtro por tipo: release, release candidate, prerelease, beta o alpha.
 - Ayuda en pantalla: teclas, botones de cada tipo de mando y significado de las marcas.
 - Las indicaciones de cada pantalla corresponden al último dispositivo utilizado (teclado, joystick o mando).
 - Opciones agrupadas por secciones, con una descripción de cada una, y salvapantallas.
+- Todas las opciones se pueden restablecer a sus valores por defecto, sin tocar las imágenes ni la configuración de los
+  emuladores.
 
 ### [Emuladores y versiones](docs/es/sd-card.md#imágenes-de-los-emuladores)
 - ESPectrum, CPCESP y MSPX. El número de versiones solo depende de la capacidad de la tarjeta.

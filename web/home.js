@@ -45,10 +45,10 @@ const T = {
   ],
   menu: ['Menú', 'Menu', 'Menu', 'Menu'],
   'menu-text': [
-    'Cuatro vistas y seis temas, en cinco idiomas. Inicio directo de cada emulador con las teclas numéricas, arranque automático y ayuda en pantalla.',
-    'Quatro vistas e seis temas, em cinco idiomas. Início direto de cada emulador com as teclas numéricas, arranque automático e ajuda no ecrã.',
-    'Quattro viste e sei temi, in cinque lingue. Avvio diretto di ogni emulatore con i tasti numerici, avvio automatico e aiuto sullo schermo.',
-    'Quatre vues et six thèmes, en cinq langues. Lancement direct de chaque émulateur avec les touches numériques, démarrage automatique et aide à l’écran.',
+    'Cuatro vistas y seis temas, en cinco idiomas. Inicio directo de la versión elegida para cada tecla numérica, arranque automático y ayuda en pantalla.',
+    'Quatro vistas e seis temas, em cinco idiomas. Início direto da versão escolhida para cada tecla numérica, arranque automático e ajuda no ecrã.',
+    'Quattro viste e sei temi, in cinque lingue. Avvio diretto della versione scelta per ogni tasto numerico, avvio automatico e aiuto sullo schermo.',
+    'Quatre vues et six thèmes, en cinq langues. Lancement direct de la version choisie pour chaque touche numérique, démarrage automatique et aide à l’écran.',
   ],
   versions: ['Emuladores y versiones', 'Emuladores e versões', 'Emulatori e versioni', 'Émulateurs et versions'],
   'versions-text': [

@@ -49,6 +49,7 @@ Complete list of the functions of the loader, by subject. Each title links to th
 - On-screen help: keys, buttons of each type of pad and meaning of the marks.
 - The instructions on each screen match the last device used (keyboard, joystick or pad).
 - Options grouped by section, with a description of each one, and a screen saver.
+- All the options can be reset to their defaults, without touching the images or the settings of the emulators.
 
 ### [Emulators and versions](docs/en/sd-card.md#emulator-images)
 - ESPectrum, CPCESP and MSPX. The number of versions is limited only by the capacity of the card.
