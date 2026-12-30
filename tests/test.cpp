@@ -136,6 +136,7 @@ int main() {
     { "config unread", testConfigUnread },
     { "config formats", testConfigFormats },
     { "config replaced", testConfigReplaced },
+    { "config reset", testConfigReset },
     { "menu", testMenu },
     { "store", testStore },
     { "flashSync", testFlashSync },

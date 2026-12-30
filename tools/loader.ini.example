@@ -63,6 +63,7 @@ screensaver=5
 
 ; Language of the menu (also in the O screen).
 ;   en = English, es = Español, pt = Português, it = Italiano, fr = Français
+;   (empty) = as the first start: looks for the video mode and asks for the language
 ; Default: en
 language=en
 

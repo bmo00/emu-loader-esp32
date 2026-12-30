@@ -39,7 +39,7 @@ struct Config {
   VideoMode video = VIDEO_VGA;
   bool videoAuto = true;  // video=auto (default): look for a mode at start-up
   int scanSeconds = 4;    // time on each mode while looking for one, 2 to 10
-  bool created = false;   // loader.ini did not exist: first start
+  bool created = false;   // loader.ini did not exist, or has no language chosen: first start
   bool unread = false;    // it is there and the card did not give it: these are not its settings, and are not saved
   bool notText = false;   // the same, as it is not a text in UTF-8 (UTF-16 of an editor of Windows): the menu says so
   mutable bool absent = false;  // it was not there, and could not be made: not saved over one that appears
@@ -103,6 +103,9 @@ struct Config {
   void load();             // creates the file if it does not exist, and puts the official web installers in it
   bool save() const;       // keeps the comments written by the user
   static bool readOnly();  // loader.ini has the read-only attribute: whoever put it does not want it changed
+  // Everything to its default but the extra emulators, which go with their images. With a restart after it, which is a
+  // first start. The passwords go from the flash too. False if it could not be written: nothing has changed
+  static bool reset();
   // Once after load(): the passwords of a loader.ini from before the flash kept them (without the note) go there
   void movePasswords();
   void readPasswords();    // from the flash, those loader.ini does not have

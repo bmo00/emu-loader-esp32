@@ -14,6 +14,9 @@ While it is so, the WiFi mode does not open.
 If the file has the read-only attribute, the loader respects it: the changes made on the board only last until
 it restarts, and the menu says so.
 
+*Reset the options*, in [Options > System](menu.md#options), writes it again with the default values and
+keeps only the extra emulators.
+
 The column *Changed from* says where each setting can be changed, besides the file:
 
 - **O**: the [options](menu.md#options) of the menu.

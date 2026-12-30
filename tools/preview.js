@@ -995,6 +995,7 @@ const OPTIONS = [
   [7, 'link', 'S_H_INFO', null, 'S_HELP_INFO'],
   [7, 'check', 'S_H_STATS', false, 'S_HELP_STATS'],
   [7, 'link', 'S_H_CREDITS', null, 'S_HELP_CREDITS'],
+  [7, 'link', 'S_RESET', null, 'S_HELP_RESET'],
   [7, 'link', 'S_H_SLOTS', null, 'S_HELP_SLOTS'],
 ];
 const SECTIONS = [
@@ -2356,7 +2357,7 @@ const shots = [
   ...LANGS.flatMap(l => [
     [`37-options-versions-${l}`, l, s => options(s, 7)],
     [`37-options-video-${l}`, l, s => options(s, 9)],
-    ...[33, 34, 35, 36].map(n => [`37-options-system-${n}-${l}`, l, s => options(s, n)]),
+    ...[34, 35, 36, 37, 38].map(n => [`37-options-system-${n}-${l}`, l, s => options(s, n)]),
   ]),
   ['pads-wifi-db9-es', 'es', s => wifi(s, { ssid: 'Casa', ip: '192.168.1.57', pad: 'pad' })],
   [

@@ -183,6 +183,57 @@ void testConfigReplaced() {
   remove(ini.c_str());
 }
 
+// The options back to their defaults: the start after it is a first start, without anything of before
+void testConfigReset() {
+  const std::string ini = SD_ROOT "/loader.ini", tmp = SD_ROOT "/loader.tmp";
+  const std::string extra = "extra_emulator3=mine | Mine | Computer ; " + std::string(3000, 'x');
+  write(ini, "language=fr\r\nvideo=crt384\r\nwifi_ssid=Home\r\nftp=1\r\nextra_emulator1=\r\n" + extra +
+                 "\r\nextra_emulator7=other | Other | | | |\r\n");
+  secrets = { { "wifi", "Home\nsecret12" }, { "ftp", "secret34" }, { "ap", "secret56" } };
+  Config c;
+  c.load();
+  c.readPasswords();
+  CHECK(!c.created && c.ftpPassword == "secret34");
+  write(tmp, "language=it\n");  // of a save that was cut: it does not come back
+  CHECK(Config::reset() && exists(ini) && !exists(tmp));
+  Config again;
+  again.load();
+  again.movePasswords();
+  again.readPasswords();
+  CHECK(again.created && again.lang == LANG_EN && again.videoAuto && !again.ftp && again.wifiSsid.empty());
+  CHECK(again.wifiPassword.empty() && again.ftpPassword.empty() && again.apPassword.empty());
+  // the built-in file but for the emulators and the language, which is asked until it is chosen
+  std::string text = read(ini);
+  CHECK(text.find("\nlanguage=\n") != std::string::npos && text.find("\r") == std::string::npos);
+  CHECK(text.find("\n" + extra + "\nextra_emulator7=other | Other | | | |\n") != std::string::npos);
+  CHECK(text.find("extra_emulator1=\n") == std::string::npos);
+  again.lang = LANG_ES;
+  CHECK(again.save());
+  Config chosen;
+  chosen.load();
+  CHECK(!chosen.created && chosen.lang == LANG_ES);
+  // without a file, and one that is not a text: as built in
+  remove(ini.c_str());
+  CHECK(Config::reset());
+  std::string plain = read(ini);
+  CHECK(plain.find("\nextra_emulator1=\n") != std::string::npos && plain.size() > 15000);
+  write(ini, std::string("\xFF\xFEl\0", 4));
+  CHECK(Config::reset() && read(ini) == plain);
+  // of whoever put the attribute: nothing changes, not even the passwords
+  write(ini, "language=fr\n");
+  secrets = { { "ftp", "secret34" } };
+  chmod(ini.c_str(), 0444);
+  if (access(ini.c_str(), W_OK) != 0) CHECK(!Config::reset() && exists(ini) && secrets["ftp"] == "secret34");
+  chmod(ini.c_str(), 0644);
+  // a flash that cannot be written does not stop it
+  secretsFail = true;
+  CHECK(Config::reset() && read(ini) == plain);
+  secretsFail = false;
+  remove(ini.c_str());
+  c.load();  // no extra emulators for the tests after this one
+  secrets.clear();
+}
+
 // A loader.ini made elsewhere: other ends of line, the mark of UTF-8, long lines, UTF-16
 void testConfigFormats() {
   const std::string ini = SD_ROOT "/loader.ini";
