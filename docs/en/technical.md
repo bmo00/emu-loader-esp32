@@ -433,7 +433,7 @@ does it. For an image the list knows, the loader takes them from the list: it kn
 needs, and whether it can be flashed, without opening the file again (a zip has to be unzipped for
 that). An image the list does not know, or a line without them, is read by the loader as below.
 
-It holds 239 fingerprints: 91 versions of ESPectrum, 21 of CPCESP, 3 of MSPX, 86 images of [extra
+It holds 241 fingerprints: 92 versions of ESPectrum, 21 of CPCESP, 3 of MSPX, 86 images of [extra
 emulators](extra-emulators.md) and that of [DrESPcast](extra-emulators.md#other-images). For ESPectrum
 it has every whole image with the `.upg` of its app when ESPectrum publishes one (1.2 on), and the date
 each one was published. The update files of the Patreon posts (`firmware.upg`) are there by their
@@ -445,7 +445,7 @@ fingerprint, whatever their name.
 | the extra emulators, in the repository of each one | `github` |
 | ESPectrum 1.5, CPCESP 1.0, MSPX 0.1 alpha | `web` |
 | the test versions and the versions for patrons of ESPectrum (1.0rc2.pr1 to 1.4.pr6.12, 1.0.4 to 1.4.14), CPCESP 0.84, 0.90.pr3, pr4, pr8, pr9 and 1.0.rc1 to rc3, MSPX 0.27.683 and 0.27.683.1 | `patreon` |
-| the test versions of ESPectrum 1.5 and those of CPCESP without a Patreon post (0.85.pr1 to 0.90.pr2, 0.90.pr5) | `private` |
+| the test versions of ESPectrum 1.5 and 1.5.1, and those of CPCESP without a Patreon post (0.85.pr1 to 0.90.pr2, 0.90.pr5) | `private` |
 
 The images of the extra emulators are listed under the folders of their page. In a folder with another
 name they are recognised too, unless the menu also has the one of that page. A version name without

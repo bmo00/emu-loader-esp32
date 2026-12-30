@@ -437,7 +437,7 @@ imagen, y si se puede flashear, sin volver a abrir el fichero (un zip hay que de
 eso). Una imagen que la lista no conoce, o una línea sin esos datos, la lee el loader como se explica
 abajo.
 
-Tiene 239 huellas: 91 versiones de ESPectrum, 21 de CPCESP, 3 de MSPX, 86 imágenes de [emuladores
+Tiene 241 huellas: 92 versiones de ESPectrum, 21 de CPCESP, 3 de MSPX, 86 imágenes de [emuladores
 extra](extra-emulators.md) y la de [DrESPcast](extra-emulators.md#otras-imágenes). De ESPectrum tiene
 cada imagen completa con el `.upg` de su aplicación cuando ESPectrum lo publica (desde la 1.2), y la
 fecha en que se publicó cada una. Los ficheros de actualización de los posts de Patreon
@@ -449,7 +449,7 @@ fecha en que se publicó cada una. Los ficheros de actualización de los posts d
 | los emuladores extra, en el repositorio de cada uno | `github` |
 | ESPectrum 1.5, CPCESP 1.0, MSPX 0.1 alpha | `web` |
 | las versiones de prueba y para mecenas de ESPectrum (de la 1.0rc2.pr1 a la 1.4.pr6.12, de la 1.0.4 a la 1.4.14), CPCESP 0.84, 0.90.pr3, pr4, pr8, pr9 y de la 1.0.rc1 a la rc3, MSPX 0.27.683 y 0.27.683.1 | `patreon` |
-| las versiones de prueba de ESPectrum 1.5 y las de CPCESP sin post en Patreon (de la 0.85.pr1 a la 0.90.pr2, 0.90.pr5) | `private` |
+| las versiones de prueba de ESPectrum 1.5 y 1.5.1, y las de CPCESP sin post en Patreon (de la 0.85.pr1 a la 0.90.pr2, 0.90.pr5) | `private` |
 
 Las imágenes de los emuladores extra figuran con las carpetas de su página. En una carpeta con otro
 nombre también se reconocen, salvo que el menú tenga además la de esa página. Un nombre de versión sin
