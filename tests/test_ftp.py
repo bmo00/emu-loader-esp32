@@ -4,10 +4,12 @@
 import ftplib
 import io
 import os
+import shutil
 import socket
 import struct
 import subprocess
 import sys
+import threading
 import unittest
 from collections.abc import Callable
 from pathlib import Path
@@ -38,10 +40,21 @@ class Ftp(unittest.TestCase):
         self.ftp = self.connect()
 
     def close(self) -> None:
-        """Stops the server."""
+        """Stops the server, and empties its folder: what a test that fails leaves is not for the next one."""
         self.server.kill()
         self.server.wait()
         self.server.stdout.close()
+        shutil.rmtree(ROOT)
+
+    def wait_gone(self) -> None:
+        """Waits until the server is done with a client that left, 10 seconds at most."""
+        limit = threading.Timer(10, self.server.kill)  # then what it says ends
+        limit.start()
+        try:
+            gone = any(line.startswith("client gone") for line in self.server.stdout)
+        finally:
+            limit.cancel()
+        self.assertTrue(gone, "the server is not done with the client that left")
 
     def connect(self) -> ftplib.FTP:
         """Returns a new client, logged in when the server asks for no password."""
@@ -190,6 +203,7 @@ class Session(Ftp):
                 self.ftp.close()
             data.close()
             if how == "leave":
+                self.wait_gone()  # no answer to wait for, as in the others
                 self.ftp = self.connect()
             else:
                 self.assertEqual(self.ftp.getmultiline()[:3], "426")
