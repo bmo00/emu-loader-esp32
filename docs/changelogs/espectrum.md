@@ -8,6 +8,7 @@ The changes of each version as the author published them, in the order they were
 
 | Version | Kind | Where | Date | Notes |
 |---|---|---|---|---|
+| [1.5.1rc1](#151rc1---2026-12-30) | release candidate | private | 2026-12-30 | not known |
 | [1.5](#15---2026-12-08) | release | web | 2026-12-08 | yes |
 | [1.5.rc6](#15rc6---2026-11-21) | release candidate | private | 2026-11-21 | in 1.5 |
 | [1.5.rc5](#15rc5---2026-09-21) | release candidate | private | 2026-09-21 | in 1.5 |
@@ -99,6 +100,10 @@ The changes of each version as the author published them, in the order they were
 | [1.0beta3](#10beta3---2023-02-18) | beta | GitHub | 2023-02-18 | yes |
 | [1.0beta2](#10beta2---2023-02-08) | beta | GitHub | 2023-02-08 | yes |
 | [1.0beta1](#10beta1---2023-02-08) | beta | GitHub | 2023-02-08 | yes |
+
+## 1.5.1rc1 - 2026-12-30
+
+A private version: its own notes are not known.
 
 ## 1.5 - 2026-12-08
 
