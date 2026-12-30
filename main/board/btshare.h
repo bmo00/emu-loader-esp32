@@ -46,7 +46,9 @@ int btShareWith(std::string const & emulator, int features);
 // Addresses as ESPectrum writes them: "00:1A:2B:3C:4D:5E"
 std::string btMacText(const uint8_t addr[6]);
 bool btMacParse(std::string const & text, uint8_t addr[6]);
-// The slots of ESPectrum 1.5 for Bluetooth devices: 0 btGP1MAC, 1 btGP2MAC, 2 btKbdMAC, 3 btMouseMAC
+// The slots of ESPectrum for Bluetooth devices: 0 joystick 1, 1 joystick 2, 2 keyboard, 3 mouse. 1.5 has them
+// among its settings (btGP1MAC, btGP2MAC, btKbdMAC, btMouseMAC); 1.5.1 in a namespace of their own, which it
+// makes at its first start with what 1.5 had (bt.cpp)
 enum { BT_SLOTS = 4 };
 // The slots of ESPectrum for the records it gets. The joystick
 // slots take the pads as the loader numbers them, by pairing order (`order`, addresses as text, the
@@ -57,3 +59,6 @@ enum { BT_SLOTS = 4 };
 void btSlots(std::string slot[BT_SLOTS], std::vector<BtRecord> const & records,
              std::vector<std::string> const & keyboards, std::vector<std::string> const & mice,
              std::vector<std::string> const & order);
+// What ESPectrum 1.5.1 keeps of the device of each slot next to its address (its ids and its name), when the
+// slots go from `was` to `slot`: it goes with its device, and is empty for one that had none
+void btSlotIds(std::string id[BT_SLOTS], const std::string was[BT_SLOTS], const std::string slot[BT_SLOTS]);

@@ -513,6 +513,9 @@ ESPectrum gets them, others not.
   slot all the same. Its Bluetooth (`BTMode`, u8 in its namespace) is turned on when it was off and
   something is paired. Its BLE identity keys (`SMIR`, `SMER`) are kept; the loader only writes its
   own where there are none.
+- **ESPectrum 1.5.1** has its slots and its switch in a place of their own. It makes it at its first start, with
+  what 1.5 had, and does not look at the others again. The loader never makes it; once it is there, it writes both
+  and reads only that one.
 - **When the loader starts after it ran**, its records become those of the emulator: the 4 newest
   devices, with its BLE identity keys, plus the devices without a key: those in its slots, and those
   of the list of the loader that had none either (one with a key that is gone was forgotten there).

@@ -520,6 +520,9 @@ ESPectrum los recibe, las demás no.
   igualmente. Su Bluetooth (`BTMode`, u8 en su espacio) se enciende si estaba apagado y hay algo
   emparejado. Sus claves de identidad BLE (`SMIR`, `SMER`) se conservan; el loader solo escribe las
   suyas donde no hay.
+- **ESPectrum 1.5.1** tiene sus posiciones y su interruptor en un sitio propio. Lo crea en su primer arranque, con
+  lo que tenía la 1.5, y no vuelve a mirar las otras. El loader nunca lo crea; cuando existe, escribe en los dos y
+  lee solo ese.
 - **Cuando el loader arranca después de él**, sus registros pasan a ser los del emulador: los 4
   dispositivos más nuevos, con sus claves de identidad BLE, más los dispositivos sin clave: los de sus
   posiciones y los de la lista del loader que tampoco la tenían (uno con clave que ya no está se

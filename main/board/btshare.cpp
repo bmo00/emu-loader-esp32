@@ -145,6 +145,17 @@ void btSlots(std::string slot[BT_SLOTS], std::vector<BtRecord> const & records,
   for (int s = 0; s < 2; ++s) slot[s] = s < (int)pads.size() ? pads[s] : "";
 }
 
+void btSlotIds(std::string id[BT_SLOTS], const std::string was[BT_SLOTS], const std::string slot[BT_SLOTS]) {
+  std::string before[BT_SLOTS];
+  for (int s = 0; s < BT_SLOTS; ++s) before[s].swap(id[s]);
+  for (int s = 0; s < BT_SLOTS; ++s)
+    for (int w = 0; w < BT_SLOTS && !slot[s].empty(); ++w)
+      if (was[w] == slot[s]) {
+        id[s] = before[w];
+        break;
+      }
+}
+
 int btShareWith(std::string const & emulator, int features) {
   if (features < 0) return emulator == "espectrum" ? BT_SHARE_SLOTS : BT_SHARE_NONE;
   if (!(features & FEATURE_BLUETOOTH)) return BT_SHARE_NONE;

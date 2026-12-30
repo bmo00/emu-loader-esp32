@@ -215,7 +215,7 @@ static bool writeSide(const char * part, Side const & side) {
 }
 
 static std::string readText(nvs_handle_t h, const char * key) {
-  char t[32] = "";
+  char t[96] = "";  // the longest: the ids and the name of a device
   size_t size = sizeof(t);
   if (nvs_get_str(h, key, t, &size) != ESP_OK) return "";
   return t;
@@ -243,34 +243,66 @@ void bluetoothShareCleared() {
   if (nvs_flash_init_partition(BT_PARTITION) == ESP_OK) setShared("");
 }
 
-// The slots of ESPectrum 1.5 for Bluetooth devices: Joystick 1, Joystick 2, Keyboard, Mouse
+// The slots of ESPectrum for Bluetooth devices: Joystick 1, Joystick 2, Keyboard, Mouse. In 1.5, among its settings
 static const char * const SLOT_KEY[BT_SLOTS] = { "btGP1MAC", "btGP2MAC", "btKbdMAC", "btMouseMAC" };
+// In 1.5.1, in a namespace of their own, with the switch of its Bluetooth ("mode"). It makes it at its first start,
+// with what 1.5 had, and looks no more at the ones above: the loader never makes it, and once it is there both are kept
+#define SLOT_SPACE "btrem"
+static const char * const SLOT_KEY_OWN[BT_SLOTS] = { "gp1MAC", "gp2MAC", "kbdMAC", "mouseMAC" };
+static const char * const SLOT_ID_OWN[BT_SLOTS] = { "gp1ID", "gp2ID", "kbdID", "mouseID" };
 
-// The devices in the slots of ESPectrum 1.5; false if it has none
-static bool espectrumSlots(const char * space, uint8_t addr[BT_SLOTS][6], bool has[BT_SLOTS]) {
-  for (int s = 0; s < BT_SLOTS; ++s) has[s] = false;
+// The slots the emulator uses, as text: those of the namespace of their own when it is there (true)
+static bool readSlots(const char * space, std::string slot[BT_SLOTS]) {
   nvs_handle_t h;
-  if (nvs_open_from_partition("nvs", space, NVS_READONLY, &h) != ESP_OK) return false;
-  bool any = false;
-  for (int s = 0; s < BT_SLOTS; ++s) any = (has[s] = btMacParse(readText(h, SLOT_KEY[s]), addr[s])) || any;
+  bool own = nvs_open_from_partition("nvs", SLOT_SPACE, NVS_READONLY, &h) == ESP_OK;
+  if (own || nvs_open_from_partition("nvs", space, NVS_READONLY, &h) == ESP_OK) {
+    for (int s = 0; s < BT_SLOTS; ++s) slot[s] = readText(h, (own ? SLOT_KEY_OWN : SLOT_KEY)[s]);
+    nvs_close(h);
+  }
+  return own;
+}
+
+// The slots become these in the namespace of their own, and its Bluetooth goes on if turnOn; true if it was off
+static bool writeOwnSlots(const std::string slot[BT_SLOTS], bool turnOn) {
+  nvs_handle_t h;
+  if (nvs_open_from_partition("nvs", SLOT_SPACE, NVS_READWRITE, &h) != ESP_OK) return false;
+  std::string was[BT_SLOTS], id[BT_SLOTS], wasId[BT_SLOTS];
+  for (int s = 0; s < BT_SLOTS; ++s) {
+    was[s] = readText(h, SLOT_KEY_OWN[s]);
+    wasId[s] = id[s] = readText(h, SLOT_ID_OWN[s]);
+  }
+  btSlotIds(id, was, slot);
+  bool changed = false;
+  for (int s = 0; s < BT_SLOTS; ++s) {
+    if (slot[s] != was[s] && nvs_set_str(h, SLOT_KEY_OWN[s], slot[s].c_str()) == ESP_OK) changed = true;
+    if (id[s] != wasId[s] && nvs_set_str(h, SLOT_ID_OWN[s], id[s].c_str()) == ESP_OK) changed = true;
+  }
+  uint8_t mode = 0;
+  bool turnedOn = turnOn && (nvs_get_u8(h, "mode", &mode) != ESP_OK || mode == 0) && nvs_set_u8(h, "mode", 1) == ESP_OK;
+  if (changed || turnedOn) nvs_commit(h);
   nvs_close(h);
-  return any;
+  return turnedOn;
 }
 
 void bluetoothOffInEmulator(const char * space) {
   if (!space || nvsBegin() != ESP_OK) return;
-  nvs_handle_t h;
-  if (nvs_open_from_partition("nvs", space, NVS_READWRITE, &h) == ESP_OK) {
-    std::string off;
-    for (const char * key : { "BTMode", "btScanBoot" }) {
-      uint8_t v = 0;
-      if (nvs_get_u8(h, key, &v) == ESP_OK && v && nvs_set_u8(h, key, 0) == ESP_OK) off += std::string(" ") + key;
-    }
-    if (!off.empty()) nvs_commit(h);
+  std::string off;
+  auto turnOff = [&](const char * where, const char * key) {
+    nvs_handle_t h;
+    // read first: opened to write, a namespace that is not there would be made
+    if (nvs_open_from_partition("nvs", where, NVS_READONLY, &h) != ESP_OK) return;
+    uint8_t v = 0;
+    bool on = nvs_get_u8(h, key, &v) == ESP_OK && v;
     nvs_close(h);
-    LOG("Bluetooth of the emulator: board without PSRAM, nothing shared%s",
-        off.empty() ? "" : (", turned off:" + off).c_str());
-  }
+    if (!on || nvs_open_from_partition("nvs", where, NVS_READWRITE, &h) != ESP_OK) return;
+    if (nvs_set_u8(h, key, 0) == ESP_OK && nvs_commit(h) == ESP_OK) off += std::string(" ") + key;
+    nvs_close(h);
+  };
+  turnOff(space, "BTMode");
+  turnOff(space, "btScanBoot");
+  turnOff(SLOT_SPACE, "mode");
+  LOG("Bluetooth of the emulator: board without PSRAM, nothing shared%s",
+      off.empty() ? "" : (", turned off:" + off).c_str());
   nvsEnd();
 }
 
@@ -301,10 +333,13 @@ void bluetoothShareToEmulator(const char * space, bool slots, bool scanOnBoot, s
       if (known[i].kind == BT_KIND_MOUSE) mice.push_back(order.back());
     }
     nvs_handle_t h;
+    std::string slot[BT_SLOTS];
+    bool own = readSlots(space, slot);
+    btSlots(slot, out.records, keyboards, mice, order);
+    bool ownTurnedOn = own && writeOwnSlots(slot, knownCount > 0);
     if (nvs_open_from_partition("nvs", space, NVS_READWRITE, &h) == ESP_OK) {
-      std::string slot[BT_SLOTS], was[BT_SLOTS];
-      for (int s = 0; s < BT_SLOTS; ++s) was[s] = slot[s] = readText(h, SLOT_KEY[s]);
-      btSlots(slot, out.records, keyboards, mice, order);
+      std::string was[BT_SLOTS];
+      for (int s = 0; s < BT_SLOTS; ++s) was[s] = readText(h, SLOT_KEY[s]);
       bool changed = false;
       for (int s = 0; s < BT_SLOTS; ++s)
         if (slot[s] != was[s] && nvs_set_str(h, SLOT_KEY[s], slot[s].c_str()) == ESP_OK) changed = true;
@@ -333,10 +368,10 @@ void bluetoothShareToEmulator(const char * space, bool slots, bool scanOnBoot, s
         scanOnBoot = false;
       if (changed) nvs_commit(h);
       nvs_close(h);
-      LOG("Bluetooth pairings to the emulator: %d records, slots %s %s %s %s%s%s%s", (int)out.records.size(),
-          slot[0].empty() ? "-" : "joy1", slot[1].empty() ? "-" : "joy2", slot[2].empty() ? "-" : "kbd",
-          slot[3].empty() ? "-" : "mouse", changed ? " (changed)" : "", turnedOn ? ", Bluetooth turned on" : "",
-          mouseTurnedOn ? ", mouse turned on" : "");
+      LOG("Bluetooth pairings to the emulator: %d records, slots%s %s %s %s %s%s%s%s", (int)out.records.size(),
+          own ? " of their own:" : "", slot[0].empty() ? "-" : "joy1", slot[1].empty() ? "-" : "joy2",
+          slot[2].empty() ? "-" : "kbd", slot[3].empty() ? "-" : "mouse", changed ? " (changed)" : "",
+          turnedOn || ownTurnedOn ? ", Bluetooth turned on" : "", mouseTurnedOn ? ", mouse turned on" : "");
       if (scanOnBoot) LOG("Bluetooth: scan on boot turned on in the emulator");
     }
     setShared(id);
@@ -350,7 +385,9 @@ static void shareFromEmulator(const char * space) {
   readSide("nvs", esp);
   uint8_t slot[BT_SLOTS][6];
   bool inSlot[BT_SLOTS];
-  espectrumSlots(space, slot, inSlot);
+  std::string inText[BT_SLOTS];
+  readSlots(space, inText);
+  for (int s = 0; s < BT_SLOTS; ++s) inSlot[s] = btMacParse(inText[s], slot[s]);
   nvsEnd();
   readSide(BT_PARTITION, mine);  // before it changes: which devices of the list had a record here
   esp.records = btKeep(esp.records, BT_ROOM);

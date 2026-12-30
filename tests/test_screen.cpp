@@ -134,6 +134,12 @@ void testBtShare() {
   std::string noMouse[BT_SLOTS] = { "", "", "", "98:B6:E9:00:00:01" };
   btSlots(noMouse, kept, {}, {}, {});
   CHECK(noMouse[3].empty());
+  // what 1.5.1 keeps of a device goes with it to its new slot; none for one the loader puts, or an empty slot
+  const std::string was[BT_SLOTS] = { "98:B6:E9:00:00:01", "98:B6:E9:00:00:02", "98:B6:E9:00:00:03", "" };
+  const std::string now[BT_SLOTS] = { "98:B6:E9:00:00:02", "98:B6:E9:00:00:04", "98:B6:E9:00:00:03", "" };
+  std::string id[BT_SLOTS] = { "1:1:one", "2:2:two", "3:3:keys", "lost" };
+  btSlotIds(id, was, now);
+  CHECK(id[0] == "2:2:two" && id[1].empty() && id[2] == "3:3:keys" && id[3].empty());
 }
 
 void testPads() {
