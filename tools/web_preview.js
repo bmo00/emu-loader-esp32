@@ -187,7 +187,12 @@ let settings = {
   ftp_password: 0,
   // the number keys: a version, one of a zip, one that is gone and an emulator alone
   keys: ['espectrum/ESPectrum.1.4.11', 'cpcesp/CPCESP-1.0', '', 'espectrum/1.4.pr6', 'mspx', '', '', '', ''],
+  key_presets: ['', '', '', '', '', '', '', '', ''],
 };
+// the presets of each emulator, as its file of the card, and where the versions of each keep their settings
+const presetFiles = new Map([['mspx', '[0.27] MSX2 turbo\nset\tespectrum\tturbo\tu8\t1\n']]);
+const presetSpace = (emu, v) =>
+  emu === 'espectrum' ? (/^1\.[0-4](\.|$)/.test(v) ? 'storage' : 'espectrum') : emu === 'mspx' ? 'espectrum' : '';
 let shots = ['screen-0001.bmp', 'screen-0002.bmp'];
 const bmp = () => {
   const w = 32,
@@ -646,11 +651,27 @@ const server = http.createServer(function answer(req, res) {
     if (req.method === 'POST')
       for (const [k, v] of u.searchParams)
         if (/^key_[1-9]$/.test(k)) settings.keys[k[4] - 1] = v;
+        else if (/^preset_[1-9]$/.test(k)) settings.key_presets[k[7] - 1] = v;
         else if (FOLDER_KEYS.includes(k)) settings.folders[FOLDER_KEYS.indexOf(k)] = v;
         else if (/^video_(espectrum|cpcesp|mspx)$/.test(k)) settings.video_own[k.slice(6)] = v;
         else if (k in settings)
           settings[k] = k === 'ftp_password' ? (v ? 1 : 0) : /^(language|theme|menu|ftp_user)$/.test(k) ? v : Number(v);
     return json(res, 200, settings);
+  }
+  if (u.pathname === '/api/presets') {
+    const emu = q('emu'),
+      parts = [];
+    if (req.method === 'GET')
+      return json(res, 200, { text: presetFiles.get(emu) || '', max: 8192, space: presetSpace(emu, q('v') || '') });
+    req.on('data', d => parts.push(d));
+    req.on('end', () => {
+      const text = Buffer.concat(parts).toString();
+      if (text && !/^(\[\d+\.\d+\] [^\n]+\n(set\t[^\n]*\n)+)+$/.test(text)) return json(res, 422, { error: 'preset' });
+      if (text) presetFiles.set(emu, text);
+      else presetFiles.delete(emu);
+      json(res, 200, {});
+    });
+    return;
   }
   if (u.pathname === '/api/shots') {
     if (!q('name'))
@@ -1427,7 +1448,7 @@ const server = http.createServer(function answer(req, res) {
   );
   // the number keys: what each one has, one that is gone, and another chosen
   await part('loader', 2);
-  await p.waitForFunction(() => document.querySelectorAll('#numbers select').length === 13);
+  await p.waitForFunction(() => document.querySelectorAll('#numbers select').length === 14);
   const shown = await p.$$eval('#numbers .number', rows =>
     rows.map(r => [...r.querySelectorAll('select')].map(s => s.selectedOptions[0].textContent).join(' ')),
   );
@@ -1437,6 +1458,14 @@ const server = http.createServer(function answer(req, res) {
   check((await p.$$('#numbers select.bad')).length === 1 && shown[3] === 'ESPectrum 1.4.pr6', 'a version that is gone');
   check(shown[4].startsWith('MSPX ') && settings.keys[4] === 'mspx', 'an emulator alone, written by hand');
   await p.screenshot({ path: path.join(ROOT, `out/preview/web-numbers-${lang}.png`), fullPage: true, style: CLEAN });
+  // the preset a number starts with: one of the release line of its version
+  await p.selectOption('#numbers .number:nth-child(5) select:nth-of-type(3)', 'MSX2 turbo');
+  await p.waitForFunction(() => document.getElementById('toasts').textContent.length > 0);
+  check(
+    settings.key_presets[4] === 'MSX2 turbo' && settings.keys[4] === 'mspx',
+    'a preset next to the version of a number',
+  );
+  await p.evaluate(() => (document.getElementById('toasts').textContent = ''));
   await p.selectOption('#numbers .number:nth-child(3) select', 'cpcesp');
   await p.waitForFunction(() => document.querySelectorAll('#numbers .number:nth-child(3) select').length === 2);
   check(/^cpcesp\/./.test(settings.keys[2]), 'an emulator chosen: its newest version');
@@ -1467,6 +1496,81 @@ const server = http.createServer(function answer(req, res) {
   check(settings.video_own[vownOf] === '' && (await p.$eval('#vown', e => e.value)) === '', 'and as the menu again');
   await p.evaluate(() => (document.getElementById('toasts').textContent = ''));
   await p.waitForFunction(() => document.getElementById('nvsb').options.length > 2);
+  // presets: one made with the form of the model, kept in the file of its emulator
+  const quiet = () => p.evaluate(() => (document.getElementById('toasts').textContent = ''));
+  const said = () => p.waitForFunction(() => document.getElementById('toasts').textContent.length > 0);
+  const TAB = String.fromCharCode(9);
+  const lines128 = space =>
+    [
+      ['arch', '128K'],
+      ['pref_arch', '128K'],
+      ['romSet', '+2es'],
+      ['pref_romSet_128', '+2es'],
+    ]
+      .map(([k, v]) => ['set', space, k, 'str', v].join(TAB) + '\n')
+      .join('');
+  check((await p.$$('#prelist .pre')).length === 0, 'an emulator without presets says so');
+  await p.click('#prenew');
+  await p.waitForSelector('#prename');
+  check((await p.$eval('#preline', e => e.value)) === '1.5', 'a new preset is for the line of the newest version');
+  await p.selectOption('#premodel', '128K');
+  await p.waitForFunction(() => document.querySelectorAll('#preout table tr').length === 6);
+  await p.selectOption('#premodel + select', '+2es');
+  await p.fill('#prename', 'bad]name');
+  await p.click('#preout .nvsbar .main');
+  await said();
+  check(!presetFiles.has('espectrum'), 'a name that cannot be one is refused');
+  await quiet();
+  await p.fill('#prename', 'Plus 2');
+  await p.screenshot({ path: path.join(ROOT, `out/preview/web-presets-${lang}.png`), fullPage: true, style: CLEAN });
+  await p.click('#preout .nvsbar .main');
+  await said();
+  check(presetFiles.get('espectrum') === '[1.5] Plus 2\n' + lines128('espectrum'), 'a preset made by the model');
+  await quiet();
+  // duplicated, taken to another line with a setting of a version more: its settings go where that line keeps them
+  await p.click('#prelist .pre button:nth-of-type(2)');
+  await p.waitForSelector('#prename');
+  await p.selectOption('#preline', '1.4');
+  await p.fill('#prename', 'Plus 2');
+  await p.selectOption('#preout .row:has(+ .pretake) select', 'espectrum/ESPectrum.1.4.11');
+  await p.click('#preout .row:has(+ .pretake) button');
+  await p.waitForSelector('.pretake input');
+  await p.check('.pretake label:has-text("scanlines") input');
+  await p.click('.pretake button');
+  await p.click('#preout .nvsbar .main');
+  await said();
+  const two = '[1.4] Plus 2\n' + lines128('storage') + ['set', 'storage', 'scanlines', 'u8', '1'].join(TAB) + '\n';
+  check(
+    presetFiles.get('espectrum') === '[1.5] Plus 2\n' + lines128('espectrum') + two,
+    'a copy for another line, with settings taken from a version',
+  );
+  await quiet();
+  // renamed: the number that starts with it follows
+  settings.keys[0] = 'espectrum/1.4.11';
+  settings.key_presets[0] = 'Plus 2';
+  await p.click('#prelist .pre:nth-child(2) button:nth-of-type(1)');
+  await p.waitForSelector('#prename');
+  await p.fill('#prename', 'Plus 2 ES');
+  await p.click('#preout .nvsbar .main');
+  await said();
+  check(
+    presetFiles.get('espectrum').includes('[1.4] Plus 2 ES\n') && settings.key_presets[0] === 'Plus 2 ES',
+    'a preset renamed, and the number that starts with it',
+  );
+  await quiet();
+  await p.click('#prelist .pre:nth-child(2) button:nth-of-type(3)');
+  await answer(true);
+  await said();
+  check(
+    presetFiles.get('espectrum') === '[1.5] Plus 2\n' + lines128('espectrum') && settings.key_presets[0] === '',
+    'a preset deleted, and the number left without it',
+  );
+  await quiet();
+  await p.click('#prelist .pre button:nth-of-type(3)');
+  await answer(true);
+  await said();
+  check(!presetFiles.has('espectrum'), 'the last one deleted: no file left');
+  await quiet();
   await p.click('#nvsshow');
   await p.waitForSelector('#nvsout table');
   check((await p.$$('#nvsout tr')).length === 5, 'settings of the emulator loaded, and a row for a new key');
@@ -1561,7 +1665,7 @@ const server = http.createServer(function answer(req, res) {
   };
   const about = JSON.parse(inZip('backup.json'));
   check(
-    about.format === 1 && about.board === 'TTGO VGA32' && about.files.length === 2 && zip.length < 4000,
+    about.format === 1 && about.board === 'TTGO VGA32' && about.files.length === 2 && zip.length < 4400,
     'a backup downloaded: what it is, and a version for each copy',
   );
   check(
@@ -1572,6 +1676,10 @@ const server = http.createServer(function answer(req, res) {
     inZip('settings/espectrum/ESPectrum.1.5.rc6/nvs.bin').equals(nvsRaw.get('flash')) &&
       inZip('settings/espectrum/ESPectrum.1.4.11/nvs.bin').equals(nvsRaw.get('espectrum/ESPectrum.1.4.11')),
     'the settings of the version loaded come from the flash, the others from the card',
+  );
+  check(
+    about.presets.join() === 'mspx' && inZip('presets/mspx.txt').toString() === presetFiles.get('mspx'),
+    'the presets of each emulator in it',
   );
   // a copy that is cut changes nothing
   const cut = path.join(tmp, 'cut.zip');
@@ -1584,6 +1692,8 @@ const server = http.createServer(function answer(req, res) {
   nvsRaw.set('flash', Buffer.alloc(NVS_SIZE, 9));
   nvsRaw.set('espectrum/ESPectrum.1.4.11', Buffer.alloc(NVS_SIZE, 8));
   card.set('loader.ini', Buffer.from('autoboot=9\nwifi_ssid=Other\nwifi_password=second\nvideo=crt384\n'));
+  const turbo = presetFiles.get('mspx');
+  presetFiles.delete('mspx');
   await p.setInputFiles('#bkpick', zipPath);
   await p.waitForSelector('#bkbox:not([hidden])');
   check(
@@ -1599,6 +1709,7 @@ const server = http.createServer(function answer(req, res) {
     nvsRaw.get('flash').equals(before[0]) && nvsRaw.get('espectrum/ESPectrum.1.4.11').equals(before[1]),
     'the settings of each version restored, those of the one loaded to the flash',
   );
+  check(presetFiles.get('mspx') === turbo, 'and the presets');
   const ini = card.get('loader.ini').toString().split('\n');
   check(
     ini.includes('autoboot=3') &&

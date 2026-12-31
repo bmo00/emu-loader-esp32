@@ -75,6 +75,7 @@ arrows change the section.
 | Enter | boot the version |
 | 1-9 | boot the emulator and version of that number, without pressing Enter ([below](#number-keys)) |
 | N | [choose what each number boots](#number-keys) |
+| P, Shift+Enter | boot the version with one of its [presets](emulator-settings.md#presets) |
 | digit + letter together | boot the version with the [boot keys of the emulator](#boot-keys-of-the-emulators) |
 | Delete | *Reset settings*: delete the saved settings of the version (asks for confirmation) |
 | F | show only one kind of version: release, release candidate, prerelease, beta, alpha |
@@ -119,6 +120,18 @@ press Enter.
 The emulator starts when the key is **released**, because a digit held with a letter has [another
 use](#boot-keys-of-the-emulators). Digits held while switching the board on choose the [video
 mode](#video-modes), not an emulator.
+
+### Presets
+A [preset](emulator-settings.md#presets) is a short list of settings with a name, made on the [web
+page](wifi.md#emulators): the model of the machine, its ROM...
+
+- **P**, or **Shift+Enter**, on a version lists the presets it can use; Enter boots it with the one chosen, and Esc goes
+  back. On the ZX Spectrum keyboard, use P.
+- A [number key](#number-keys) can have a preset next to its version: it is chosen on the web page. If that preset is
+  no longer there, the number starts nothing and says so.
+- Without presets for that version, the menu says where they are made.
+
+What the preset writes stays in the settings of the version, as if it had been changed inside the emulator.
 
 ### Hiding versions
 A version that is not used can be left out of the menu without deleting it:

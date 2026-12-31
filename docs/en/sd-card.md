@@ -108,6 +108,7 @@ the table indicates is lost:
 | `update.bin` | a new loader waiting to be installed |
 | `update.tries` | how many times it was tried: given up after two |
 | `update.restore` | the emulator loaded when the update started, flashed again after it |
+| `presets/<emulator>.txt` | the [presets](emulator-settings.md#presets) of each emulator |
 | `hidden.txt` | the versions [hidden](menu.md#hiding-versions) in the menu, one a line |
 | `slots.no` | the rest of the flash was not wanted: the question is not asked again |
 | `flash-start.bin` | the start of the flash (bootloader and partition table) before making the [flash slots](menu.md#flash-slots) |

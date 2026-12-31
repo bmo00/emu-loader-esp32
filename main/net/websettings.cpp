@@ -26,12 +26,14 @@
 #include "input.h"
 #include "logger.h"
 #include "logos.h"
+#include "presets.h"
 #include "room.h"
 #include "screen.h"
 #include "slotstate.h"
 #include "store.h"
 #include "swap.h"
 #include "updates.h"
+#include "video.h"
 #include "webparts.h"
 
 using namespace web;
@@ -462,6 +464,8 @@ static __attribute__((noinline)) esp_err_t settingsJson(httpd_req_t * r, Config 
         std::string(i ? "," : "") + "\"" + VIDEO_EMULATOR[i] + "\":\"" + (mode >= 0 ? VIDEO_INFO[mode].key : "") + "\"";
   }
   for (auto const & n : c.numberBoot) numbers += (numbers.empty() ? "" : ",") + jsonString(n);
+  std::string numberPresets;
+  for (auto const & n : c.numberPreset) numberPresets += (numberPresets.empty() ? "" : ",") + jsonString(n);
   int fixed = audioInputPin(hostBoard.board);
   Pieces p(r);
   p.member("language", jsonString(LANG_CODE[c.lang]));
@@ -495,6 +499,7 @@ static __attribute__((noinline)) esp_err_t settingsJson(httpd_req_t * r, Config 
   p.member("ftp_user", jsonString(c.ftpUser));
   p.member("ftp_password", !c.ftpPassword.empty());
   p.member("keys", "[" + numbers + "]");
+  p.member("key_presets", "[" + numberPresets + "]");
   p.member("folders", "[" + folders + "]");
   p.member("video_modes", "[" + modes + "]");
   p.member("video_own", "{" + own + "}");
@@ -502,6 +507,8 @@ static __attribute__((noinline)) esp_err_t settingsJson(httpd_req_t * r, Config 
 }
 
 // A text that can be kept in loader.ini: a parameter that is there, even empty
+static bool presetOrNone(std::string const & name) { return name.empty() || presetNameOk(name); }
+
 static bool given(httpd_req_t * r, const char * key, std::string & value, bool (*ok)(std::string const &) = ftpTextOk) {
   size_t n = httpd_req_get_url_query_len(r);
   std::string q(n + 1, 0);
@@ -572,6 +579,8 @@ esp_err_t web::settingsApi(httpd_req_t * r) {
     for (int i = 0; i < NUMBER_KEYS; ++i) {
       std::string id;
       if (given(r, ("key_" + decimal(i + 1)).c_str(), id, iniTextOk)) c.numberBoot[i] = id;
+      // its preset, by its name; empty: none
+      if (given(r, ("preset_" + decimal(i + 1)).c_str(), id, presetOrNone)) c.numberPreset[i] = id;
     }
     for (int i = 0; i < VIDEO_EMULATORS; ++i) {
       // the mode of its own of an emulator, by its key; empty: as the menu. Another text changes nothing
@@ -595,4 +604,53 @@ esp_err_t web::settingsApi(httpd_req_t * r) {
     ++activity.settings;
   }
   return settingsJson(r, *settings);
+}
+
+// The presets of an emulator (presets.h), which the page makes and changes: it reads the whole file, and sends it whole.
+//   GET  ?emu=<emulator>[&v=<version>]  {"text":<the file>,"max":<bytes it may take>,"space":<the namespace of the
+//                                       settings of that version, "" if not known>}
+//   POST ?emu=<emulator>                the body is the file as it has to be; without one, there are none left.
+//                                       422 if something in it is not a preset: nothing is written then
+esp_err_t web::presetsApi(httpd_req_t * r) {
+  std::string emulator = query(r, "emu"), path = presetsPath(emulator);
+  if (path.empty()) return error(r, "400 Bad Request", "emu");
+  std::lock_guard<std::recursive_mutex> g(card);
+  cardCheck();
+  if (r->method == HTTP_GET) {
+    std::string text;
+    if (FILE * f = fopen(path.c_str(), "rb")) {
+      text.resize(PRESETS_MAX);
+      text.resize(fread(&text[0], 1, text.size(), f));
+      fclose(f);
+    }
+    const char * space = emulatorNamespace(emulator.c_str(), query(r, "v"));
+    Pieces p(r);
+    p.member("text", jsonString(text));
+    p.member("max", (int64_t)PRESETS_MAX);
+    p.member("space", jsonString(space ? space : ""));
+    return p.close();
+  }
+  if (r->content_len > PRESETS_MAX) return error(r, "413 Payload Too Large", "preset");
+  if (r->content_len == 0) {
+    remove(path.c_str());
+    LOG("web: no presets left for %s", emulator.c_str());
+    return json(r, "{}");
+  }
+  Body body;
+  esp_err_t e;
+  if (!readBody(r, body, e)) return e;
+  std::vector<Preset> list;
+  if (!presetsParse(body.data, body.size, list) || list.empty()) return error(r, "422 Unprocessable Entity", "preset");
+  mkdir(LOADER_DIR, 0777);
+  mkdir(PRESETS_DIR, 0777);
+  std::string part = path + ".new";
+  FILE * f = fopen(part.c_str(), "wb");
+  bool ok = f && fwrite(body.data, 1, body.size, f) == body.size;
+  if (f) ok = fclose(f) == 0 && ok;
+  if (!ok || !replaceFile(part, path)) {
+    remove(part.c_str());
+    return error(r, "500 Internal Server Error", "write");
+  }
+  LOG("web: %d presets for %s", (int)list.size(), emulator.c_str());
+  return json(r, "{}");
 }

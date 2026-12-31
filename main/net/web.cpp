@@ -483,7 +483,7 @@ bool webStart(Lang lang, int kHz) {
   httpd_config_t c = HTTPD_DEFAULT_CONFIG();
   c.stack_size = 6144;
   c.core_id = 0;            // with WiFi: core 1 generates the picture (see github.cpp)
-  c.max_uri_handlers = 38;  // the routes of uris[] below, and room for two more
+  c.max_uri_handlers = 42;  // the routes of uris[] below, and room for two more
   c.lru_purge_enable = true;
   c.open_fn = connected;
   c.recv_wait_timeout = 10;
@@ -524,6 +524,8 @@ bool webStart(Lang lang, int kHz) {
     { "/api/roms", HTTP_POST, roms, nullptr },
     { "/api/nvs", HTTP_GET, nvsApi, nullptr },
     { "/api/nvs", HTTP_POST, nvsEditApi, nullptr },
+    { "/api/presets", HTTP_GET, presetsApi, nullptr },
+    { "/api/presets", HTTP_POST, presetsApi, nullptr },
     { "/api/stats", HTTP_GET, statsApi, nullptr },
     { "/api/stats", HTTP_POST, statsApi, nullptr },
   };

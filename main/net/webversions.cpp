@@ -16,6 +16,7 @@
 #include "fingerprint.h"
 #include "github.h"
 #include "logger.h"
+#include "presets.h"
 #include "slotstate.h"
 #include "store.h"
 #include "swap.h"
@@ -171,7 +172,8 @@ esp_err_t web::versionsGet(httpd_req_t * r) {
 }
 
 // A version of the card to flash: the menu does it at its next start (BOOT_REQUEST), then starts it
-// (then=boot) or comes back to the WiFi mode (then=flash), in the slot chosen (slot=<n>), if any. Answers with its id and version, and the
+// (then=boot) or comes back to the WiFi mode (then=flash), in the slot chosen (slot=<n>), if any, and with a preset
+// (preset=<name>), if one is named. Answers with its id and version, and the
 // board restarts.
 esp_err_t web::bootRequest(httpd_req_t * r) {
   std::string rel = query(r, "path"), entry = query(r, "entry"), path = firmwarePath(rel, false);
@@ -202,6 +204,9 @@ esp_err_t web::bootRequest(httpd_req_t * r) {
   if (!f) return error(r, "500 Internal Server Error", "write");
   std::string slot = query(r, "slot");
   if (!slot.empty()) slot = "\t" + decimal(atoi(slot.c_str()));
+  // with a preset of that version (presets.h), which the menu looks for when it writes the settings
+  std::string preset = query(r, "preset");
+  if (presetNameOk(preset)) slot += "\tpreset=" + preset;
   fprintf(f, "%s\t%s%s\n", found->id.c_str(), stay ? "flash" : "boot", slot.c_str());
   if (fclose(f) != 0) return error(r, "500 Internal Server Error", "write");
   LOG("web: %s %s requested", stay ? "flashing" : "booting", found->id.c_str());

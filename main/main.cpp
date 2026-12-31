@@ -34,6 +34,7 @@
 #include "menu.h"
 #include "netmem.h"
 #include "network.h"
+#include "presets.h"
 #include "restart.h"
 #include "room.h"
 #include "sdcard.h"
@@ -87,6 +88,7 @@ struct MenuState {
   int slot = -1;             // the slot chosen for it, -1 none
   bool asked = false;        // chosen by its number: it boots though the filter hides it
   bool cut = false;          // the card has more images than fit, and nobody was told yet
+  std::string preset;        // the preset the selected version is booted with (presets.h); empty: none
 
   bool empty() const { return list.empty(); }  // no emulator images on the card
   Version const & selected() const { return list[sel].versions[ver[sel]]; }
@@ -133,6 +135,11 @@ static bool ctrlAltDown() {
   auto kb = PS2.keyboard();
   return (kb->isVKDown(fabgl::VK_LCTRL) || kb->isVKDown(fabgl::VK_RCTRL)) &&
          (kb->isVKDown(fabgl::VK_LALT) || kb->isVKDown(fabgl::VK_RALT));
+}
+
+static bool shiftDown() {
+  auto kb = PS2.keyboard();
+  return kb->isVKDown(fabgl::VK_LSHIFT) || kb->isVKDown(fabgl::VK_RSHIFT);
 }
 
 static bool isUpKey(fabgl::VirtualKey k) {
@@ -598,9 +605,10 @@ struct WebAnswers : SwapUi {
 // Flashes the version `v` and, if `boot`, starts it (then it does not return); otherwise returns after
 // flashing. slot: the one chosen by hand, or -1. reset_button_off goes to it when it has the setting.
 static Failure launchVersion(Version const & v, SwapUi & answers, bool shareBluetooth, bool boot, int slot = -1,
-                             BootKeys keys = {}, void (*quiet)() = nullptr) {
+                             BootKeys keys = {}, void (*quiet)() = nullptr, std::string const & preset = "") {
   LaunchSettings s;
   s.slot = slot;
+  s.preset = preset;
   s.quiet = quiet;
   if (quiet) s.quietSoon = bluetoothStopSoon;
   // the mode of its own of the emulator, always; else the one of the menu, if asked for (video_sync): one chosen by
@@ -635,7 +643,8 @@ static Failure launchVersion(Version const & v, SwapUi & answers, bool shareBlue
 }
 
 // A version chosen on the web page of the WiFi mode (/api/boot): "<id>" boots it, "<id>\tflash"
-// flashes it and goes back to the WiFi mode. After it, "\t<slot>" if one was chosen.
+// flashes it and goes back to the WiFi mode. After it, "\t<slot>" if one was chosen, and "\tpreset=<name>" at the end
+// when the menu left it for after a restart with a preset.
 static void webRequest(MenuState & m) {
   FILE * f = fopen(BOOT_REQUEST, "rb");
   if (!f) return;
@@ -643,7 +652,13 @@ static void webRequest(MenuState & m) {
   if (!fgets(line, sizeof(line), f)) line[0] = 0;
   fclose(f);
   remove(BOOT_REQUEST);
-  std::string request = line, id = request.substr(0, request.find('\t'));
+  std::string request = line, id = request.substr(0, request.find('\t')), preset;
+  while (!request.empty() && (request.back() == '\n' || request.back() == '\r')) request.pop_back();
+  size_t named = request.find("\tpreset=");
+  if (named != std::string::npos) {
+    preset = request.substr(named + 8);
+    request.erase(named);
+  }
   bool stay = request.find("\tflash") != std::string::npos;
   size_t last = request.rfind('\t');
   int slot = last != std::string::npos && isdigit((uint8_t)request[last + 1]) ? atoi(&request[last + 1]) : -1;
@@ -658,7 +673,8 @@ static void webRequest(MenuState & m) {
   }
   m.draw();
   WebAnswers answers;
-  Failure failure = launchVersion(*version, answers, config.bluetoothShare && config.bluetooth, !stay, slot);
+  Failure failure =
+      launchVersion(*version, answers, config.bluetoothShare && config.bluetooth, !stay, slot, {}, nullptr, preset);
   if (failed(failure)) {
     ui.error(failure);
     waitKeyFor(BOOT_ERROR_MS);
@@ -738,7 +754,9 @@ static void bootSelected(MenuState & m, FingerprintWorker & fingerprints, int sl
   if (radio && hostBoard.psramKB <= 0 && !chosen.entry.empty() && !inEmulatorSlot(chosen)) {
     FILE * f = fopen(BOOT_REQUEST, "wb");
     if (f) {
-      fprintf(f, slot < 0 ? "%s\tboot\n" : "%s\tboot\t%d\n", chosen.id.c_str(), slot);
+      fprintf(f, slot < 0 ? "%s\tboot" : "%s\tboot\t%d", chosen.id.c_str(), slot);
+      if (!m.preset.empty()) fprintf(f, "\tpreset=%s", m.preset.c_str());
+      fputc('\n', f);
       fclose(f);
       stopRadio();
       LOG("%s is in a zip: flashed after a restart, without Bluetooth", chosen.id.c_str());
@@ -746,7 +764,7 @@ static void bootSelected(MenuState & m, FingerprintWorker & fingerprints, int sl
       restartToMenu();
     }
   }
-  ui.error(launchVersion(m.selected(), ui, config.bluetoothShare && radio, true, slot, m.keys, stopRadio));
+  ui.error(launchVersion(m.selected(), ui, config.bluetoothShare && radio, true, slot, m.keys, stopRadio, m.preset));
   // Bluetooth only comes back with a restart: after a key, or by itself (a pad cannot press one now)
   if (radioStopped) {
     waitKeyFor(RADIO_RESTART_MS);
@@ -1012,17 +1030,32 @@ static bool selectNumber(MenuState & m, int digit) {
     m.draw();
     return false;
   }
+  // with its preset, which has to be one of that version still
+  std::string const & preset = config.numberPreset[digit - 1];
+  if (!preset.empty()) {
+    Version const & version = m.list[e].versions[v];
+    bool found = false;
+    for (auto const & p : presetsFor(emulatorKey(version.id), version.version)) found = found || p.name == preset;
+    if (!found) {
+      LOG("number key %d: the preset %s is not one of %s", digit, preset.c_str(), version.id.c_str());
+      ui.notice(S_PRESET_GONE);
+      m.draw();
+      return false;
+    }
+  }
   m.sel = e;
   m.ver[e] = v;
   m.keys = BootKeys{};
   m.slot = -1;
   m.asked = true;
-  LOG("number key %d: %s", digit, m.selected().id.c_str());
+  m.preset = preset;
+  LOG("number key %d: %s%s%s", digit, m.selected().id.c_str(), preset.empty() ? "" : ", preset ", preset.c_str());
   return true;
 }
 
 // A number key: selects what it has, or its emulator (numberEmulator) with the version it boots. False without either.
 static bool selectByNumber(MenuState & m, int digit) {
+  m.preset.clear();
   if (!config.numberBoot[digit - 1].empty()) return selectNumber(m, digit);
   int e = numberEmulator(m.list, digit - 1);
   if (e < 0) return false;
@@ -1034,6 +1067,21 @@ static bool selectByNumber(MenuState & m, int digit) {
   return true;
 }
 
+// The presets of the selected version (P, or Shift+Enter): true to boot it with the one chosen
+static bool choosePreset(MenuState & m, bool & partial) {
+  partial = false;
+  if (m.empty()) return false;
+  Version const & v = m.selected();
+  int bad = 0;
+  cardLock();
+  std::vector<Preset> list = presetsFor(emulatorKey(v.id), v.version, &bad);
+  cardUnlock();
+  if (bad || list.empty()) ui.notice(bad ? S_PRESET_BAD : S_PRESET_NONE);
+  if (list.empty() || !ui.choosePreset(list, m.list[m.sel].title + " " + v.shown(), m.preset)) return false;
+  LOG("preset chosen for %s: %s", v.id.c_str(), m.preset.c_str());
+  return true;
+}
+
 // nothing: the key does nothing here (the screen stays as it is).
 static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fingerprints, bool & partial,
                       bool & nothing) {
@@ -1041,6 +1089,7 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
   m.keys = bootKeysOf(k);
   m.slot = -1;
   m.asked = false;
+  m.preset.clear();
   if (m.keys) {
     LOG("boot keys in the menu: %d+%c", m.keys.digit, m.keys.letter);
     return !m.empty();
@@ -1223,8 +1272,10 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
     deleteSettings(m);
     partial = false;
     break;
+  case fabgl::VK_p:
+  case fabgl::VK_P: return choosePreset(m, partial);
   case fabgl::VK_RETURN:
-  case fabgl::VK_KP_ENTER: return true;
+  case fabgl::VK_KP_ENTER: return !shiftDown() || choosePreset(m, partial);
   default: nothing = true; break;
   }
   return false;

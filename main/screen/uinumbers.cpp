@@ -37,7 +37,7 @@ bool Ui::numberKeys(std::vector<Emulator> const & list, std::string const & load
     if (there) {
       Version const & x = list[e].versions[v];
       title = list[e].title;
-      name = x.shown();
+      name = x.shown() + (c.numberPreset[i].empty() ? "" : " [" + c.numberPreset[i] + "]");
       int stage = std::max(0, std::min<int>(x.stage, STAGE_RELEASE));
       kind = tr((Str)(S_STAGE_ALPHA + stage));
       color = on ? SELTEXT : stage == STAGE_RELEASE ? RGB888(85, 255, 85) : PURE_AMBER;
@@ -83,11 +83,15 @@ bool Ui::numberKeys(std::vector<Emulator> const & list, std::string const & load
       return changed;
     else if (k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER || k == fabgl::VK_SPACE) {
       if (list.empty()) continue;  // nothing to choose
-      changed = chooseNumber(list, loaded, sel, c.numberBoot[sel]) || changed;
+      if (chooseNumber(list, loaded, sel, c.numberBoot[sel])) {
+        c.numberPreset[sel].clear();  // the one of the version there was
+        changed = true;
+      }
       draw();
     } else if ((k == fabgl::VK_DELETE || k == fabgl::VK_KP_DELETE || k == fabgl::VK_BACKSPACE) &&
                !c.numberBoot[sel].empty()) {
       c.numberBoot[sel].clear();
+      c.numberPreset[sel].clear();
       changed = true;
       row(sel);
       foot();

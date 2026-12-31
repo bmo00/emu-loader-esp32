@@ -96,6 +96,7 @@ void testSlotChoice();
 void testNvsRead();
 void testSettingsRoundTrip();
 void testNvsEdit();
+void testPresets();
 void testStarts();
 void testFault();
 

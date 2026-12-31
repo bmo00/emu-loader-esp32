@@ -529,6 +529,21 @@
         min-width: 0;
         width: 100%;
       }
+      .number.pre {
+        grid-template-columns: 3em 1fr auto auto auto;
+        max-width: none;
+      }
+      .number.pre small {
+        grid-column: auto;
+      }
+      .number.pre .btn {
+        margin: 0;
+      }
+      .pretake label {
+        display: block;
+        padding: 2px 0;
+        overflow-wrap: anywhere;
+      }
       .number select.free,
       .number small {
         grid-column: 2/4;
@@ -722,28 +737,28 @@
         white-space: pre;
         overflow: auto;
       }
-      #nvsout table {
+      .nvs table {
         border-collapse: collapse;
         font-size: 14px;
         margin-top: 6px;
         width: 100%;
       }
-      #nvsout td,
-      #nvsout th {
+      .nvs td,
+      .nvs th {
         padding: 3px 8px 3px 0;
         text-align: left;
         vertical-align: top;
         border-bottom: 1px solid #2a2a2a;
         word-break: break-all;
       }
-      #nvsout th {
+      .nvs th {
         color: #9a9a9a;
         font-weight: normal;
       }
-      #nvsout .added {
+      .nvs .added {
         color: #0f0;
       }
-      #nvsout .removed {
+      .nvs .removed {
         color: #f55;
       }
       .setsec {
@@ -790,37 +805,37 @@
       #stats .bad {
         color: #f55;
       }
-      #nvsout .pending {
+      .nvs .pending {
         color: #fa0;
       }
-      #nvsout .pending.gone {
+      .nvs .pending.gone {
         text-decoration: line-through;
       }
-      #nvsout table.nvsedit td {
+      .nvs table.nvsedit td {
         padding: 1px 6px 1px 0;
         vertical-align: middle;
       }
-      #nvsout .nvsedit input[type='text'],
-      #nvsout .nvsedit select {
+      .nvs .nvsedit input[type='text'],
+      .nvs .nvsedit select {
         width: 100%;
         margin: 0;
       }
-      #nvsout .nvsedit .bad {
+      .nvs .nvsedit .bad {
         border-color: #f55;
         color: #f55;
       }
-      #nvsout .nvsedit tr.edited td {
+      .nvs .nvsedit tr.edited td {
         background: #2a2200;
       }
-      #nvsout .nvsedit tr.gone td {
+      .nvs .nvsedit tr.gone td {
         text-decoration: line-through;
         color: #888;
       }
-      #nvsout .nvsedit td.tools {
+      .nvs .nvsedit td.tools {
         width: 48px;
         white-space: nowrap;
       }
-      #nvsout .nvsedit .icon {
+      .nvs .nvsedit .icon {
         min-height: 0;
         margin: 0 2px 0 0;
         padding: 0 5px;
@@ -832,21 +847,21 @@
         border-radius: 3px;
         cursor: pointer;
       }
-      #nvsout .nvsedit .icon:hover {
+      .nvs .nvsedit .icon:hover {
         color: #f55;
         border-color: #f55;
       }
-      #nvsout .nvsedit tr.new td {
+      .nvs .nvsedit tr.new td {
         padding-top: 6px;
       }
-      #nvsout .nvsbar {
+      .nvs .nvsbar {
         position: sticky;
         top: 0;
         background: #000;
         padding: 4px 0;
         z-index: 1;
       }
-      #nvsout .changed {
+      .nvs .changed {
         color: #fa0;
       }
       #fmtable table {
@@ -955,13 +970,19 @@
             ><select id="vown"></select>
           </div>
           <p class="hint" id="vownhint" hidden></p>
+          <h3 id="t_presets"></h3>
+          <p class="hint" id="t_prehint"></p>
+          <div id="prelist"></div>
+          <div class="row"><button class="btn" id="prenew"></button></div>
+          <div class="nvs" id="preout"></div>
+          <h3 id="t_nvstitle"></h3>
           <p class="hint" id="t_nvshint"></p>
           <div class="row">
             <select id="nvsa"></select
             ><select id="nvsb"></select
             ><button class="btn" id="nvsshow"></button><button class="btn" id="nvscmp"></button>
           </div>
-          <div id="nvsout"></div>
+          <div class="nvs" id="nvsout"></div>
         </div>
         <div id="e_roms" hidden>
           <p class="hint" id="t_romhint"></p>
@@ -1132,11 +1153,11 @@
         ],
         pbackup: ['Backup', 'Copia', 'Cópia', 'Copia', 'Sauvegarde'],
         bkhint: [
-          'One zip with loader.ini and the settings of every version of each emulator, to take them to another card or to go back after trying things. No password goes in it (WiFi, own network, FTP): on another board they are typed again. Images, games, logos and custom ROMs are not in it.',
-          'Un zip con loader.ini y los ajustes de cada versión de cada emulador, para llevarlos a otra tarjeta o volver atrás después de probar cosas. No incluye ninguna contraseña (WiFi, red propia, FTP): en otra placa hay que escribirlas de nuevo. Tampoco incluye imágenes, juegos, logos ni ROMs personalizadas.',
-          'Um zip com o loader.ini e as configurações de cada versão de cada emulador, para os levar para outro cartão ou voltar atrás depois de experimentar. Não inclui nenhuma palavra-passe (WiFi, rede própria, FTP): noutra placa têm de ser escritas de novo. Também não inclui imagens, jogos, logótipos nem ROMs personalizadas.',
-          'Uno zip con loader.ini e le impostazioni di ogni versione di ogni emulatore, per portarle su un’altra scheda SD o tornare indietro dopo delle prove. Non contiene nessuna password (WiFi, rete propria, FTP): su un’altra scheda vanno scritte di nuovo. Non contiene nemmeno immagini, giochi, loghi né ROM personalizzate.',
-          'Un zip avec loader.ini et les réglages de chaque version de chaque émulateur, pour les emporter sur une autre carte SD ou revenir en arrière après des essais. Aucun mot de passe n’y figure (WiFi, réseau propre, FTP) : sur une autre carte, il faut les saisir à nouveau. Il ne contient ni images, ni jeux, ni logos, ni ROM personnalisées.',
+          'One zip with loader.ini , the settings of every version of each emulator and their presets, to take them to another card or to go back after trying things. No password goes in it (WiFi, own network, FTP): on another board they are typed again. Images, games, logos and custom ROMs are not in it.',
+          'Un zip con loader.ini , los ajustes de cada versión de cada emulador y sus presets, para llevarlos a otra tarjeta o volver atrás después de probar cosas. No incluye ninguna contraseña (WiFi, red propia, FTP): en otra placa hay que escribirlas de nuevo. Tampoco incluye imágenes, juegos, logos ni ROMs personalizadas.',
+          'Um zip com o loader.ini , as configurações de cada versão de cada emulador e os seus presets, para os levar para outro cartão ou voltar atrás depois de experimentar. Não inclui nenhuma palavra-passe (WiFi, rede própria, FTP): noutra placa têm de ser escritas de novo. Também não inclui imagens, jogos, logótipos nem ROMs personalizadas.',
+          'Uno zip con loader.ini , le impostazioni di ogni versione di ogni emulatore e i loro preset, per portarle su un’altra scheda SD o tornare indietro dopo delle prove. Non contiene nessuna password (WiFi, rete propria, FTP): su un’altra scheda vanno scritte di nuovo. Non contiene nemmeno immagini, giochi, loghi né ROM personalizzate.',
+          'Un zip avec loader.ini , les réglages de chaque version de chaque émulateur et leurs préréglages, pour les emporter sur une autre carte SD ou revenir en arrière après des essais. Aucun mot de passe n’y figure (WiFi, réseau propre, FTP) : sur une autre carte, il faut les saisir à nouveau. Il ne contient ni images, ni jeux, ni logos, ni ROM personnalisées.',
         ],
         bkget: [
           'Download a copy',
@@ -2497,6 +2518,102 @@
           'Questa versione non è più sulla scheda',
           'Cette version n\u2019est plus sur la carte',
         ],
+        presets: ['Presets', 'Presets', 'Presets', 'Preset', 'Préréglages'],
+        nvstitle: [
+          'Settings of each version',
+          'Ajustes de cada versión',
+          'Definições de cada versão',
+          'Impostazioni di ogni versione',
+          'Réglages de chaque version',
+        ],
+        prehint: [
+          'A preset is a short list of settings with a name, for all the versions of a release line (1.5, 1.6...). In the menu of the board, P or Shift+Enter on a version shows its presets, and Enter starts it with the one chosen. What a preset writes stays in the settings of that version.',
+          'Un preset es una lista corta de ajustes con nombre, para todas las versiones de una línea (1.5, 1.6...). En el menú de la placa, P o Mayúsculas+Enter sobre una versión muestra sus presets, y Enter la arranca con el elegido. Lo que escribe un preset se queda en los ajustes de esa versión.',
+          'Um preset é uma lista curta de definições com nome, para todas as versões de uma linha (1.5, 1.6...). No menu da placa, P ou Shift+Enter sobre uma versão mostra os seus presets, e Enter arranca-a com o escolhido. O que um preset escreve fica nas definições dessa versão.',
+          'Un preset è un breve elenco di impostazioni con un nome, per tutte le versioni di una linea (1.5, 1.6...). Nel menu della scheda, P o Maiusc+Invio su una versione mostra i suoi preset, e Invio la avvia con quello scelto. Ciò che un preset scrive resta nelle impostazioni di quella versione.',
+          'Un préréglage est une courte liste de réglages avec un nom, pour toutes les versions d’une ligne (1.5, 1.6...). Dans le menu de la carte, P ou Maj+Entrée sur une version affiche ses préréglages, et Entrée la démarre avec celui choisi. Ce qu’un préréglage écrit reste dans les réglages de cette version.',
+        ],
+        prenew: ['New preset', 'Nuevo preset', 'Novo preset', 'Nuovo preset', 'Nouveau préréglage'],
+        preempty: [
+          'No presets for this emulator yet',
+          'Aún no hay presets de este emulador',
+          'Ainda não há presets deste emulador',
+          'Ancora nessun preset per questo emulatore',
+          'Pas encore de préréglage pour cet émulateur',
+        ],
+        prename: ['Name', 'Nombre', 'Nome', 'Nome', 'Nom'],
+        preline: ['For the versions', 'Para las versiones', 'Para as versões', 'Per le versioni', 'Pour les versions'],
+        premodel: ['Model', 'Modelo', 'Modelo', 'Modello', 'Modèle'],
+        prerom: ['ROM', 'ROM', 'ROM', 'ROM', 'ROM'],
+        prefrom: [
+          'Take settings from',
+          'Tomar ajustes de',
+          'Tirar definições de',
+          'Prendi impostazioni da',
+          'Prendre des réglages de',
+        ],
+        preadd: [
+          'Add the ones marked',
+          'Añadir los marcados',
+          'Adicionar as marcadas',
+          'Aggiungi quelle segnate',
+          'Ajouter ceux cochés',
+        ],
+        presave: ['Save preset', 'Guardar preset', 'Guardar preset', 'Salva preset', 'Enregistrer le préréglage'],
+        predone: [
+          'Presets saved',
+          'Presets guardados',
+          'Presets guardados',
+          'Preset salvati',
+          'Préréglages enregistrés',
+        ],
+        preedit: ['Change', 'Cambiar', 'Alterar', 'Modifica', 'Modifier'],
+        predup: ['Duplicate', 'Duplicar', 'Duplicar', 'Duplica', 'Dupliquer'],
+        predel: ['Delete', 'Borrar', 'Apagar', 'Elimina', 'Supprimer'],
+        predelq: [
+          'Delete the preset %1?',
+          '¿Borrar el preset %1?',
+          'Apagar o preset %1?',
+          'Eliminare il preset %1?',
+          'Supprimer le préréglage %1 ?',
+        ],
+        precount: ['%1 settings', '%1 ajustes', '%1 definições', '%1 impostazioni', '%1 réglages'],
+        prebad: [
+          'Damaged: it is not used',
+          'Dañado: no se usa',
+          'Danificado: não é usado',
+          'Danneggiato: non viene usato',
+          'Endommagé : il n’est pas utilisé',
+        ],
+        prenone: ['No preset', 'Sin preset', 'Sem preset', 'Nessun preset', 'Sans préréglage'],
+        e_preset: [
+          'The presets are not valid, or they take too much',
+          'Los presets no son válidos, o ocupan demasiado',
+          'Os presets não são válidos, ou ocupam demasiado',
+          'I preset non sono validi, o occupano troppo',
+          'Les préréglages ne sont pas valides, ou prennent trop de place',
+        ],
+        e_prename: [
+          'The name takes 1 to 24 characters, without [ ] = ;',
+          'El nombre lleva de 1 a 24 caracteres, sin [ ] = ;',
+          'O nome leva de 1 a 24 caracteres, sem [ ] = ;',
+          'Il nome ha da 1 a 24 caratteri, senza [ ] = ;',
+          'Le nom fait de 1 à 24 caractères, sans [ ] = ;',
+        ],
+        e_pretwice: [
+          'There is already a preset with that name',
+          'Ya hay un preset con ese nombre',
+          'Já há um preset com esse nome',
+          'Esiste già un preset con quel nome',
+          'Il y a déjà un préréglage avec ce nom',
+        ],
+        e_prevoid: [
+          'A preset needs at least one setting',
+          'Un preset necesita al menos un ajuste',
+          'Um preset precisa de pelo menos uma definição',
+          'Un preset richiede almeno un’impostazione',
+          'Un préréglage a besoin d’au moins un réglage',
+        ],
         numnone: [
           'No versions of it on the card',
           'No hay versiones suyas en la tarjeta',
@@ -3063,6 +3180,7 @@
           if (k === 'settings') {
             vownShow();
             nvsSources();
+            preLoad();
           }
           if (k === 'roms') romsLoad();
           if (k === 'logo') logoLoad();
@@ -5137,6 +5255,353 @@
         }
       };
 
+      // ---- presets of the emulator chosen (/api/presets): short lists of settings with a name, each for the versions
+      // of a release line. Their file is read whole, changed here and sent whole
+      // [model, its ROM sets, the key that keeps the ROM set of that model]
+      const PRE_MODELS = {
+        espectrum: [
+          ['48K', ['48K', '48Kes', '48Kcs'], 'pref_romSet_48'],
+          ['128K', ['128K', '128Kes', '+2', '+2es', 'ZX81+', '128Kcs'], 'pref_romSet_128'],
+          ['+2A', ['+2A'], 'pref_romSet_2A'],
+          ['Pentagon', ['Pentagon'], ''],
+          ['TK90X', ['v1es', 'v1pt', 'v2es', 'v2pt', 'v3es', 'v3pt', 'v3en', 'TKcs'], 'pref_romSet_90X'],
+          ['TK95', ['95es', '95pt'], 'pref_romSet_95'],
+        ],
+        cpcesp: [
+          ['464', [], ''],
+          ['664', [], ''],
+          ['6128', [], ''],
+        ],
+      };
+      const PRE_KEYS = /^(arch|romSet|pref_arch|pref_romSet_\w+)$/;
+      let presets = [],
+        preMax = 8192,
+        preTurn = 0;
+      // the release line of a version: its first two numbers
+      const preLine = v => {
+        const m = /^(\d+)\.(\d+)/.exec(v);
+        return m ? +m[1] + '.' + +m[2] : '';
+      };
+      const preNameOk = n => {
+        const bytes = new TextEncoder().encode(n).length;
+        return bytes >= 1 && bytes <= 24 && n === n.trim() && !/[\x00-\x1f\x7f[\]=;]/.test(n);
+      };
+      // a damaged one is left without settings
+      function preParse(text) {
+        const out = [];
+        let p = null;
+        for (const l of text.split(/\r?\n/)) {
+          const h = /^\[([^\]]+)\] (.+)$/.exec(l);
+          if (l[0] === '[') {
+            p = h ? { line: h[1], name: h[2], edits: [], bad: false } : null;
+            if (p) out.push(p);
+          } else if (l && p) {
+            const [op, s, k, t, v] = l.split('\t');
+            if (op === 'set' && nvsNameOk(s || '') && nvsNameOk(k || '') && nvsValid(t, v || ''))
+              p.edits.push({ s, k, t, v });
+            else p.bad = true;
+          }
+        }
+        for (const x of out) if (x.bad) x.edits = [];
+        return out;
+      }
+      const preText = list =>
+        list
+          .filter(p => p.edits.length)
+          .map(
+            p =>
+              '[' +
+              p.line +
+              '] ' +
+              p.name +
+              '\n' +
+              p.edits.map(e => ['set', e.s, e.k, e.t, e.v].join('\t') + '\n').join(''),
+          )
+          .join('');
+      // the versions of an emulator, the newest first
+      async function emuVersions(key) {
+        const all = await api('GET', '/api/list?emu=' + enc(key), 30000);
+        return all
+          .flatMap(f => (f.entries || [f]).filter(v => v.id && v.ok !== false))
+          .sort((a, b) => newer(a.v, b.v) || a.id.localeCompare(b.id));
+      }
+      async function preLoad() {
+        const turn = ++preTurn;
+        $('preout').textContent = '';
+        let r = { text: '', max: 8192 };
+        try {
+          r = await api('GET', '/api/presets?emu=' + enc(emu));
+        } catch (e) {}
+        if (turn !== preTurn) return;
+        presets = preParse(r.text);
+        preMax = r.max;
+        preList();
+      }
+      async function preSend(list) {
+        const text = preText(list);
+        if (new TextEncoder().encode(text).length > preMax) throw new Error(tr('e_preset'));
+        await api('POST', '/api/presets?emu=' + enc(emu), 20000, text);
+        presets = list.filter(p => p.edits.length);
+      }
+      // the numbers of the menu that start a version of that line with a preset follow its new name, or lose it
+      async function preNumbers(line, from, to) {
+        try {
+          const files = await emuVersions(emu);
+          settings = await api('GET', '/api/settings');
+          const q = [];
+          settings.key_presets.forEach((p, n) => {
+            const low = settings.keys[n].toLowerCase(),
+              name = low.slice(emu.length + 1);
+            if (p !== from || low.split('/')[0] !== emu) return;
+            const v =
+              files.find(x => x.id.toLowerCase() === low) ||
+              files.find(x => name && x.v.toLowerCase() === name) ||
+              (!name && files[0]);
+            if (v && preLine(v.v) === line) q.push('preset_' + (n + 1) + '=' + enc(to));
+          });
+          if (q.length) settings = await api('POST', '/api/settings?' + q.join('&'));
+        } catch (e) {}
+      }
+      function preList() {
+        const box = $('prelist');
+        box.textContent = '';
+        if (!presets.length) box.append(el('p', tr('preempty'), 'hint'));
+        for (const p of presets) {
+          const r = el('div', null, 'number pre');
+          const good = p.edits.length > 0;
+          r.append(el('b', p.line), el('span', p.name));
+          r.append(el('small', good ? tr('precount', p.edits.length) : tr('prebad'), good ? '' : 'bad'));
+          const button = (text, run) => {
+            const b = el('button', text, 'btn', { type: 'button' });
+            b.onclick = run;
+            r.append(b);
+          };
+          if (good) {
+            button(tr('preedit'), () => preEdit(p));
+            button(tr('predup'), () => preEdit({ line: p.line, name: '', edits: p.edits }));
+          }
+          button(tr('predel'), async () => {
+            if (!(await ask(tr('predelq', p.name), '', tr('predel'), null, true))) return;
+            try {
+              await preSend(presets.filter(x => x !== p));
+              await preNumbers(p.line, p.name, '');
+              toast(tr('predone'));
+            } catch (e) {
+              toast(tr('error') + ': ' + e.message, true);
+            }
+            $('preout').textContent = '';
+            preList();
+          });
+          box.append(r);
+        }
+      }
+      // one preset, new or not: its name, its line, the model where it is known, and its settings one by one or
+      // taken from those of a version
+      async function preEdit(p) {
+        const turn = ++preTurn,
+          out = $('preout'),
+          was = presets.includes(p) ? p : null,
+          edits = p.edits.map(e => ({ ...e })),
+          spaces = {};
+        let files = [];
+        try {
+          files = await emuVersions(emu);
+        } catch (e) {}
+        if (turn !== preTurn) return;
+        const lines = [...new Set([p.line, ...files.map(f => preLine(f.v))].filter(Boolean))];
+        if (!lines.length) return toast(tr('numnone'), true);
+        const name = el('input', null, null, { type: 'text', value: p.name, maxLength: 24, id: 'prename' });
+        const line = el('select', null, null, { id: 'preline' });
+        for (const l of lines) line.append(el('option', l, null, { value: l, selected: l === p.line }));
+        // where the versions of a line keep their settings, if it is known
+        const spaceOf = async l => {
+          if (spaces[l] === undefined) {
+            const v = files.find(f => preLine(f.v) === l);
+            try {
+              spaces[l] = (await api('GET', '/api/presets?emu=' + enc(emu) + '&v=' + enc(v ? v.v : l))).space;
+            } catch (e) {
+              spaces[l] = '';
+            }
+          }
+          return spaces[l];
+        };
+        const space = async () => (await spaceOf(line.value)) || (edits[0] && edits[0].s) || 'storage';
+        const first = await space();
+        if (turn !== preTurn) return;
+        const cols = tr('nvscols').split('|'),
+          t = el('table', null, 'nvsedit');
+        const put = x => {
+          const i = edits.findIndex(e => e.s === x.s && e.k === x.k);
+          if (i < 0) edits.push(x);
+          else edits[i] = x;
+        };
+        const draw = () => {
+          t.textContent = '';
+          const head = el('tr');
+          for (const c of cols.concat([''])) head.append(el('th', c));
+          t.append(head);
+          for (const e of edits) {
+            const r = el('tr'),
+              value = el('td'),
+              tools = el('td', null, 'tools');
+            for (const c of [e.s, e.k, e.t]) r.append(el('td', c));
+            const f = nvsField(e.t, e.v, () => (e.v = f.value));
+            value.append(f);
+            tools.append(
+              nvsIcon('✕', tr('nvsdel'), () => {
+                edits.splice(edits.indexOf(e), 1);
+                draw();
+              }),
+            );
+            r.append(value, tools);
+            t.append(r);
+          }
+          // the last row: a setting by its name
+          const row = el('tr', null, 'new'),
+            ns = el('input', null, null, { type: 'text', value: (edits[0] && edits[0].s) || first, maxLength: 15 }),
+            key = el('input', null, null, { type: 'text', placeholder: cols[1], maxLength: 15 }),
+            type = el('select'),
+            val = el('input', null, null, { type: 'text', placeholder: cols[3] });
+          type.append(el('option', 'str', null, { value: 'str' }));
+          for (const v of NVS_TYPES) if (v !== 'str') type.append(el('option', v, null, { value: v }));
+          const plus = nvsIcon('+', tr('nvsadd'), () => {
+            const x = { s: ns.value.trim(), k: key.value.trim(), t: type.value, v: val.value };
+            if (!nvsNameOk(x.s) || !nvsNameOk(x.k)) return toast(tr(nvsNameOk(x.s) ? 'e_nvskey' : 'e_nvsspace'), true);
+            if (!nvsValid(x.t, x.v)) return toast(tr('e_nvsvalue'), true);
+            put(x);
+            draw();
+          });
+          for (const f of [ns, key, type, val, plus]) {
+            const td = el('td', null, f === plus ? 'tools' : '');
+            td.append(f);
+            row.append(td);
+          }
+          t.append(row);
+        };
+        // taken to a line that keeps its settings under another name, they go under that one
+        let lineNow = line.value;
+        line.onchange = async () => {
+          const a = await spaceOf(lineNow),
+            b = await spaceOf(line.value);
+          lineNow = line.value;
+          if (a && b && a !== b) for (const e of edits) if (e.s === a) e.s = b;
+          draw();
+        };
+        const head = el('div', null, 'row');
+        head.append(el('label', tr('prename'), null, { htmlFor: 'prename' }), name);
+        head.append(el('label', tr('preline'), null, { htmlFor: 'preline' }), line);
+        out.replaceChildren(head);
+        const models = PRE_MODELS[emu];
+        if (models) {
+          const model = el('select', null, null, { id: 'premodel' }),
+            rom = el('select', null, null, { ariaLabel: tr('prerom') }),
+            of = () => models.find(m => m[0] === model.value);
+          model.append(el('option', '…', null, { value: '' }));
+          for (const m of models) model.append(el('option', m[0], null, { value: m[0] }));
+          const roms = () => {
+            const m = of();
+            rom.textContent = '';
+            for (const r of m ? m[1] : []) rom.append(el('option', r, null, { value: r }));
+            rom.hidden = !m || m[1].length < 2;
+          };
+          const now = edits.find(e => e.k === 'pref_arch') || edits.find(e => e.k === 'arch'),
+            set = edits.find(e => e.k === 'romSet');
+          if (now && models.some(m => m[0] === now.v)) model.value = now.v;
+          roms();
+          if (set && [...rom.options].some(o => o.value === set.v)) rom.value = set.v;
+          // the model is what the emulator starts with (pref_arch), and what it had last (arch)
+          const write = async () => {
+            const s = await space(),
+              m = of();
+            for (let i = edits.length; i--;) if (PRE_KEYS.test(edits[i].k)) edits.splice(i, 1);
+            if (m) {
+              for (const k of ['arch', 'pref_arch']) put({ s, k, t: 'str', v: m[0] });
+              if (m[1].length) put({ s, k: 'romSet', t: 'str', v: rom.value });
+              if (m[2]) put({ s, k: m[2], t: 'str', v: rom.value });
+            }
+            draw();
+          };
+          model.onchange = () => {
+            roms();
+            write();
+          };
+          rom.onchange = write;
+          const r = el('div', null, 'row');
+          r.append(el('label', tr('premodel'), null, { htmlFor: 'premodel' }), model, rom);
+          out.append(r);
+        }
+        draw();
+        out.append(t);
+        // the settings of a version, to mark the ones that go in
+        const sources = [...$('nvsa').options];
+        if (sources.length) {
+          const from = el('select', null, null, { ariaLabel: tr('prefrom') }),
+            take = el('button', tr('prefrom'), 'btn', { type: 'button' }),
+            pick = el('div', null, 'pretake'),
+            r = el('div', null, 'row');
+          for (const o of sources) from.append(el('option', o.textContent, null, { value: o.value }));
+          take.onclick = async () => {
+            let all;
+            try {
+              all = (await nvsRead(from.value)).filter(x => NVS_TYPES.includes(x.t) && nvsValid(x.t, x.v));
+            } catch (e) {
+              return toast(tr('error') + ': ' + e.message, true);
+            }
+            const marks = all.map(x => {
+              const c = el('input', null, null, { type: 'checkbox' }),
+                l = el('label');
+              l.append(c, ' ' + x.s + ' · ' + x.k + ' = ' + x.v);
+              return [c, x, l];
+            });
+            const add = el('button', tr('preadd'), 'btn', { type: 'button' });
+            add.onclick = () => {
+              for (const [c, x] of marks) if (c.checked) put({ s: x.s, k: x.k, t: x.t, v: x.v });
+              pick.textContent = '';
+              draw();
+            };
+            pick.replaceChildren(...marks.map(m => m[2]), add);
+            if (!all.length) pick.replaceChildren(el('p', tr('nvsempty'), 'hint'));
+          };
+          r.append(take, from);
+          out.append(r, pick);
+        }
+        const save = el('button', tr('presave'), 'btn main', { type: 'button' }),
+          cancel = el('button', tr('cancel'), 'btn', { type: 'button' }),
+          bar = el('div', null, 'row nvsbar');
+        cancel.onclick = () => (out.textContent = '');
+        save.onclick = async () => {
+          const n = name.value.trim(),
+            made = { line: line.value, name: n, edits };
+          if (!preNameOk(n)) return toast(tr('e_prename'), true);
+          if (presets.some(x => x !== was && x.line === made.line && x.name === n))
+            return toast(tr('e_pretwice'), true);
+          if (!edits.length) return toast(tr('e_prevoid'), true);
+          if (edits.some(e => !nvsValid(e.t, e.v))) return toast(tr('e_nvsvalue'), true);
+          save.disabled = true;
+          try {
+            await preSend(was ? presets.map(x => (x === was ? made : x)) : [...presets, made]);
+            if (was && (was.name !== n || was.line !== made.line))
+              await preNumbers(was.line, was.name, was.line === made.line ? n : '');
+            toast(tr('predone'));
+            out.textContent = '';
+          } catch (e) {
+            toast(tr('error') + ': ' + e.message, true);
+            save.disabled = false;
+          }
+          preList();
+        };
+        bar.append(save, cancel);
+        out.append(bar);
+        name.focus();
+      }
+      $('prenew').onclick = async () => {
+        let files = [];
+        try {
+          files = await emuVersions(emu);
+        } catch (e) {}
+        preEdit({ line: files.length ? preLine(files[0].v) : '', name: '', edits: [] });
+      };
+
       // ---- what the number keys of the menu start (key_1... of loader.ini): an emulator and a version
       let numbersTurn = 0;
 
@@ -5227,8 +5692,17 @@
             files.push({ name: 'settings/' + id + '/nvs.bin', data });
             what.push({ id, crc: hex8(crc32(data)) });
           }
+          // the presets of each emulator, as they would be written
+          const named = [];
+          for (const x of emulators) {
+            const text = preText(preParse((await api('GET', '/api/presets?emu=' + enc(x.key))).text));
+            if (!text) continue;
+            files.push({ name: 'presets/' + x.key + '.txt', data: enc8(text) });
+            named.push(x.key);
+          }
           const made = new Date().toISOString(),
             about = { format: 1, date: made, board: last.board || '', loader: last.version, loaded, files: what };
+          if (named.length) about.presets = named;
           files.unshift({ name: 'backup.json', data: enc8(JSON.stringify(about)) });
           const name = 'emu-loader-backup-' + made.slice(0, 10) + '.zip';
           saveAs(await zipMake(files), name);
@@ -5254,7 +5728,12 @@
             if (!e || !e.data || hex8(crc32(e.data)) !== f.crc || crc32(e.data) !== e.sum) throw 0;
             f.data = e.data;
           }
-          bkCopy = { about, ini: new TextDecoder().decode(ini.data) };
+          const named = (about.presets || []).map(key => {
+            const e = find('presets/' + key + '.txt');
+            if (!e || !e.data || crc32(e.data) !== e.sum) throw 0;
+            return [key, new TextDecoder().decode(e.data)];
+          });
+          bkCopy = { about, ini: new TextDecoder().decode(ini.data), named };
           $('bkof').textContent = tr(
             'bkof',
             new Date(about.date).toLocaleString(LANGS[lang]),
@@ -5305,6 +5784,7 @@
             bkState(tr('bkapply', i + 1, n));
             await api('POST', '/api/nvs?op=apply', 120000, id);
           }
+          for (const [key, text] of bkCopy.named) await api('POST', '/api/presets?emu=' + enc(key), 20000, text);
           $('bkbox').hidden = true;
           bkCopy = null;
           bkState(tr('bkdone'));
@@ -5326,20 +5806,24 @@
       async function numbersPage() {
         const turn = ++numbersTurn, // the page may be opened again meanwhile
           box = $('numbers'),
-          lists = {};
+          lists = {},
+          named = {};
         // the versions of an emulator, the newest first; asked for once, and only those needed
         const versions = async key => {
-          if (!lists[key]) {
-            const all = await api('GET', '/api/list?emu=' + enc(key), 30000);
-            lists[key] = all
-              .flatMap(f => (f.entries || [f]).filter(v => v.id && v.ok !== false))
-              .sort((a, b) => newer(a.v, b.v) || a.id.localeCompare(b.id));
-          }
+          if (!lists[key]) lists[key] = await emuVersions(key);
           return lists[key];
         };
-        const save = async (n, id) => {
+        // and its presets
+        const presetsOf = async key => {
+          if (!named[key])
+            named[key] = preParse((await api('GET', '/api/presets?emu=' + enc(key)).catch(() => ({ text: '' }))).text);
+          return named[key];
+        };
+        // a number with another version starts without a preset
+        const save = async (n, id, preset = '') => {
           try {
-            settings = await api('POST', '/api/settings?key_' + (n + 1) + '=' + enc(id));
+            const q = 'key_' + (n + 1) + '=' + enc(id) + '&preset_' + (n + 1) + '=' + enc(preset);
+            settings = await api('POST', '/api/settings?' + q);
             toast(tr('setsaved'));
           } catch (e) {
             toast(tr('error') + ': ' + e.message, true);
@@ -5391,7 +5875,29 @@
             await save(n, v.value);
             row(r, n);
           };
+          // its preset: one of the release line of that version
+          const version = mine || (!name && all[0]),
+            now = settings.key_presets[n] || '',
+            list = (await presetsOf(key)).filter(p => p.edits.length && version && p.line === preLine(version.v));
+          if (turn !== numbersTurn) return;
           r.replaceChildren(el('b', n + 1), e, v);
+          if (list.length || now) {
+            const p = el('select', null, null, { ariaLabel: tr('presets') + ' ' + (n + 1) });
+            p.append(el('option', tr('prenone'), null, { value: '' }));
+            for (const x of list) p.append(el('option', x.name, null, { value: x.name }));
+            if (now && !list.some(x => x.name === now)) {
+              p.append(el('option', now, null, { value: now }));
+              p.className = 'bad';
+            }
+            p.value = now;
+            p.style.gridColumn = '2/4';
+            p.onchange = async () => {
+              p.disabled = true;
+              await save(n, v.value, p.value);
+              row(r, n);
+            };
+            r.append(p);
+          }
           if (gone) r.append(el('small', tr('numgone'), 'bad'));
         };
         try {
@@ -5624,6 +6130,8 @@
         $('t_shots').textContent = tr('shots');
         $('t_emu').textContent = tr('emu1');
         $('t_nvshint').textContent = tr('nvshint');
+        for (const k of ['presets', 'prehint', 'nvstitle']) $('t_' + k).textContent = tr(k);
+        $('prenew').textContent = tr('prenew');
         $('t_vown').textContent = tr('vown');
         $('vownhint').textContent = tr('vownhint');
         for (const k of ['bkhint', 'bkkeep']) $('t_' + k).textContent = tr(k);

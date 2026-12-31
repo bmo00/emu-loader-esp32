@@ -93,6 +93,12 @@ bool sameReleaseLine(std::string const & a, std::string const & b) {
   return x[0] == y[0] && x[1] == y[1];
 }
 
+std::string releaseLine(std::string const & version) {
+  std::vector<unsigned long> v = parseVersion(version).release;
+  if (v.size() < 2) return "";
+  return std::to_string(v[0]) + "." + std::to_string(v[1]);
+}
+
 bool settingsCarryOver(std::string const & emulator, std::string const & from, std::string const & to) {
   if (!sameReleaseLine(from, to) || compareVersions(from, to) > 0) return false;
   return emulator != "cpcesp" || versionBefore(to, "1.0") || !versionBefore(from, "1.0");

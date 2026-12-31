@@ -594,6 +594,20 @@ void testConfig() {
   Config back;
   back.load();
   CHECK(back.numberBoot[4] == "mspx/MSPX 0.28" && back.numberBoot[8].empty());
+  // and the preset of each one: a name that cannot be one is not taken
+  CHECK(text.find("preset_") == std::string::npos);
+  write(SD_ROOT "/loader.ini", "key_1=espectrum/1.5\npreset_1 = 128K es ; mine\npreset_2=a[b\npreset_3=\npreset_0=x\n");
+  Config pk;
+  pk.load();
+  CHECK(pk.numberPreset[0] == "128K es" && pk.numberPreset[1].empty() && pk.numberPreset[2].empty());
+  pk.numberPreset[0] = "48K";
+  pk.numberPreset[6] = "Pentagon";
+  CHECK(pk.save());
+  text = read(SD_ROOT "/loader.ini");
+  CHECK(text.find("preset_1=48K\n") != std::string::npos && text.find("preset_7=Pentagon\n") != std::string::npos);
+  // a line that was there stays, with what is in use
+  CHECK(text.find("preset_2=\n") != std::string::npos && text.find("preset_3=\n") != std::string::npos);
+  CHECK(text.find("preset_4") == std::string::npos && text.find("preset_0=x\n") != std::string::npos);
 
   // the folders of the games: the ones that cannot be a folder are not taken, and one with nothing has no line
   CHECK(folderTextOk("") && folderTextOk("GAMES/ZX Spectrum") && !folderTextOk("/A") && !folderTextOk("A/"));

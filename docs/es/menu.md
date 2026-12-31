@@ -76,6 +76,7 @@ Ayuda. Las flechas cambian de sección.
 | Enter | arrancar la versión |
 | 1-9 | arrancar el emulador y la versión de ese número, sin pulsar Enter ([más abajo](#teclas-numéricas)) |
 | N | [elegir lo que arranca cada número](#teclas-numéricas) |
+| P, Mayús+Enter | arrancar la versión con uno de sus [presets](emulator-settings.md#presets) |
 | número + letra a la vez | arrancar la versión con las [teclas de arranque del emulador](#teclas-de-arranque-de-los-emuladores) |
 | Supr | borrar la configuración guardada de la versión (solicita confirmación) |
 | F | filtrar versiones: mostrar solo un tipo (release, release candidate, prerelease, beta, alpha) |
@@ -120,6 +121,18 @@ pulsa Enter.
 El emulador arranca al **soltar** la tecla, porque un número pulsado junto con una letra tiene [otro
 uso](#teclas-de-arranque-de-los-emuladores). Los números pulsados al encender la placa eligen el [modo
 de vídeo](#modos-de-vídeo), no un emulador.
+
+### Presets
+Un [preset](emulator-settings.md#presets) es una lista corta de ajustes con nombre, hecha en la [página
+web](wifi.md#emuladores): el modelo de la máquina, su ROM...
+
+- **P**, o **Mayús+Enter**, sobre una versión muestra los presets que puede usar; Enter la arranca con el elegido y Esc
+  vuelve atrás. En el teclado del ZX Spectrum, se usa P.
+- Una [tecla numérica](#teclas-numéricas) puede llevar un preset junto a su versión: se elige en la página web. Si ese
+  preset ya no existe, el número no arranca nada y lo indica.
+- Si no hay presets para esa versión, el menú dice dónde se hacen.
+
+Lo que escribe el preset se queda en los ajustes de la versión, como si se hubiera cambiado dentro del emulador.
 
 ### Ocultar versiones
 Una versión que no se usa se puede quitar del menú sin borrarla:

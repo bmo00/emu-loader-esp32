@@ -19,6 +19,7 @@
 //   GET  /api/shots[?name=N]     screenshots: the list, or one; POST /api/shots?name=N deletes it
 //   GET  /api/settings           settings of loader.ini; POST with key=value changes and saves them
 //   POST /api/nvs?op=begin|put|apply   a backup of the settings restored (websettings.cpp)
+//   GET  /api/presets?emu=E[&v=V]  the presets of an emulator (presets.h); POST, with the file as it has to be
 // Paths are relative to /.loader/firmwares (files.h). Errors: JSON {"error": "<code>"}.
 #pragma once
 #include <stdint.h>

@@ -159,6 +159,7 @@ int main() {
     { "logos", testLogos },
     { "nvsRead", testNvsRead },
     { "nvsEdit", testNvsEdit },
+    { "presets", testPresets },
     { "sortByDate", testSortByDate },
     { "pads", testPads },
     { "btShare", testBtShare },

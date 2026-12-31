@@ -181,6 +181,37 @@ ESPectrum.
 
 <img src="../images/custom-roms-explorer.png" width="480" alt="Explorador de la tarjeta para una ROM personalizada">
 
+## Presets
+Un preset es una lista corta de ajustes con nombre: «128K en español», «6128», «48K con scanlines»... No es una copia
+entera de la configuración: solo se escriben los valores que nombra, sobre los ajustes de la versión que se arranca con
+él.
+
+- **Se hacen en la página web**, pestaña *Emuladores*, parte *Ajustes*, de dos maneras que se pueden mezclar: eligiendo
+  el **modelo** de la máquina (ESPectrum: el modelo y su ROM; CPCESP: 464, 664 o 6128), y **tomando ajustes** de los de
+  una versión, marcando los que entran. Cualquier otro ajuste se puede añadir por su nombre. *Cambiar* abre uno de
+  nuevo, también para darle otro nombre; *Duplicar* hace una copia, que puede ser para otras versiones; *Borrar* lo
+  quita.
+- **Para las versiones de una línea**: las que coinciden en sus dos primeros números. Un preset hecho para la 1.5 sirve
+  para 1.5.rc1, 1.5.rc2 y 1.5, y no se ofrece a la 1.4 ni a la 1.6, donde los ajustes pueden tener otros nombres o
+  valores. Una copia llevada a otra línea se escribe donde esa línea guarda sus ajustes.
+- **Se usan en el menú** con [P o Mayús+Enter](menu.md#presets), o con una [tecla numérica](menu.md#teclas-numéricas)
+  que tenga uno.
+- **Se queda aplicado.** Después de arrancar con un preset, los ajustes de esa versión conservan lo que escribió.
+- **Lo que el loader escribe antes de arrancar** (modo de vídeo, adaptador DB9, Bluetooth) va por encima del preset.
+
+Se guardan en `/.loader/presets/<emulador>.txt`, y la [copia](wifi.md#copia) los incluye.
+
+Tres cosas evitan que un preset deje la configuración en mal estado:
+
+- Un ajuste que la versión ya tiene con otro tipo de valor (un número donde el preset trae un texto) se deja como está,
+  y el registro lo indica.
+- La copia de los ajustes hecha antes de flashear sigue ahí: también se conserva la anterior, y Suprimir en el menú
+  empieza con la configuración vacía.
+- Un preset cuyo fichero tiene una línea que no es un ajuste no se usa, y el menú lo indica.
+
+El emulador tiene que conocer el modelo que nombra un preset: una versión antigua puede no tener uno que sí tiene otra
+más nueva.
+
 ## Guardada para cada versión
 - **Se guarda y se restaura automáticamente.** Antes de flashear otra versión, el loader copia la configuración a la
   tarjeta, en `/.loader/settings/<emulador>/<versión>/`. Al volver a arrancar esa versión, la recupera.

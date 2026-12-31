@@ -17,6 +17,7 @@
 #include "flashsync.h"
 #include "input.h"
 #include "logger.h"
+#include "presets.h"
 #include "slotstate.h"
 #include "store.h"
 #include "swapparts.h"
@@ -553,7 +554,9 @@ static nvs_type_t typeOf(const char * space, const char * key) {
 }
 
 // Writes a change into the partition, initialised by the caller
-static esp_err_t writeEdit(NvsEdit const & e) {
+// keepType: a key held with another type is left as it is (a preset made for another version must not change what
+// the emulator reads there)
+static esp_err_t writeEdit(NvsEdit const & e, bool keepType = false) {
   nvs_handle_t h;
   esp_err_t err = nvs_open_from_partition("nvs", e.space.c_str(), NVS_READWRITE, &h);
   if (err != ESP_OK) return err;
@@ -567,6 +570,11 @@ static esp_err_t writeEdit(NvsEdit const & e) {
   for (auto const & t : TYPES)
     if (e.type == t.name) wanted = t.type;
   nvs_type_t now = typeOf(e.space.c_str(), key);
+  if (keepType && !e.erase && now != NVS_TYPE_ANY && now != wanted) {
+    nvs_close(h);
+    LOG("preset: %s/%s is not %s here, left as it is", e.space.c_str(), key, e.type.c_str());
+    return ESP_OK;
+  }
   // a key of another type is removed first: NVS would keep both
   if (e.erase || (now != NVS_TYPE_ANY && now != wanted)) {
     err = nvs_erase_key(h, key);
@@ -616,11 +624,26 @@ static void applyPendingEdits(Version const & version) {
   remove(path.c_str());
 }
 
+// The preset chosen for this start, over the settings of the version. False if it is not there any more
+static bool applyPreset(Version const & version, std::string const & name) {
+  for (auto const & p : presetsFor(emulatorKey(version.id), version.version)) {
+    if (p.name != name) continue;
+    LOG("preset %s for %s: %d settings", name.c_str(), version.id.c_str(), (int)p.edits.size());
+    if (nvsBegin() != ESP_OK) return false;
+    for (auto const & e : p.edits) writeEdit(e, true);
+    nvsEnd();
+    return true;
+  }
+  LOG("preset %s for %s: not on the card", name.c_str(), version.id.c_str());
+  return false;
+}
+
 // The settings of LaunchSettings, written into the NVS partition the emulator will read
 void swapping::writeSettings(Version const & version, SwapUi & ui, LaunchSettings const & s) {
   int64_t t = nowMs();
   std::unique_ptr<NvsOpen> open(new NvsOpen);
   applyPendingEdits(version);  // the NVS editor first: the options of the loader go over them
+  if (!s.preset.empty() && !applyPreset(version, s.preset)) ui.notice(S_PRESET_GONE);
   if (s.videoMode >= 0 || s.keys || s.compositeSync >= 0 || s.boardSync || s.joystick || s.resetButtonOff ||
       s.easterEggs || s.startMsgOff || s.audioIn || s.audioOn)
     seedArch(version);

@@ -7,6 +7,7 @@
 #include "config.h"
 #include "layout.h"
 #include "net_i18n.h"
+#include "presets.h"
 #include "screen.h"
 #include "swap.h"
 
@@ -33,6 +34,8 @@ public:
   // The custom ROMs of ESPectrum (customrom.h): one per place, chosen on the card; from the options or
   // with R
   void customRoms();
+  // The presets of a version, to start it with one: true with the name of the one chosen
+  bool choosePreset(std::vector<Preset> const & list, std::string const & forVersion, std::string & name);
   // What each number key of the menu starts (key_1... of loader.ini), from the options or with N. True if it changed
   bool numberKeys(std::vector<Emulator> const & list, std::string const & loaded, Config & c);
   // The slots of the flash (swap.h), from the options or with S. chosen: the version of the menu, which can

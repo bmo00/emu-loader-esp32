@@ -21,6 +21,7 @@ card/fingerprint.cpp pc
 card/hidden.cpp pc
 card/logos.cpp pc
 card/menu.cpp pc
+card/presets.cpp pc
 card/sdcard.cpp
 card/sha256.cpp pc ftp
 card/store.cpp pc ftp
@@ -80,6 +81,7 @@ screen/uihelp.cpp
 screen/uimenu.cpp
 screen/uinumbers.cpp
 screen/uioptions.cpp
+screen/uipresets.cpp
 screen/uiroms.cpp
 screen/uislots.cpp
 screen/video.cpp pc

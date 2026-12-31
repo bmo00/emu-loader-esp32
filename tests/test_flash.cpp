@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <string>
+#include <sys/stat.h>
 #include <vector>
 
 #include "nvsedit.h"
@@ -12,6 +13,7 @@
 #include "faultlog.h"
 #include "flashsync.h"
 #include "layout.h"
+#include "presets.h"
 #include "room.h"
 #include "slots.h"
 #include "slotstate.h"
@@ -472,6 +474,62 @@ void testSettingsRoundTrip() {
 }
 
 // The NVS editor: checks of a change, pending changes kept in a file, and how they show
+void testPresets() {
+  CHECK(releaseLine("1.5.rc6") == "1.5" && releaseLine("v1.4.15") == "1.4" && releaseLine("0.90.pr5") == "0.90");
+  CHECK(releaseLine("1").empty() && releaseLine("DrESPcast").empty());
+  CHECK(presetNameOk("128K es") && presetNameOk(std::string(PRESET_NAME_MAX, 'a')));
+  CHECK(!presetNameOk("") && !presetNameOk(" a") && !presetNameOk("a ") && !presetNameOk("a]b") &&
+        !presetNameOk("a=b") && !presetNameOk("a\tb") && !presetNameOk(std::string(PRESET_NAME_MAX + 1, 'a')));
+  CHECK(presetsPath("espectrum") == std::string(PRESETS_DIR) + "/espectrum.txt");
+  CHECK(presetsPath("").empty() && presetsPath("../x").empty() && presetsPath(".x").empty());
+
+  std::vector<Preset> list;
+  auto parse = [&](std::string const & t) {
+    list.clear();
+    return presetsParse(t.data(), t.size(), list);
+  };
+  std::string a = "[1.5] 128K es\nset\tespectrum\tarch\tstr\t128K\nset\tespectrum\tromSet\tstr\t128Kes\n";
+  std::string b = "[1.4] 48K\r\nset\tstorage\tarch\tstr\t48K\r\n\r\n";
+  CHECK(parse(a + b) && list.size() == 2);
+  CHECK(list[0].line == "1.5" && list[0].name == "128K es" && list[0].edits.size() == 2 && !list[0].bad);
+  CHECK(list[0].edits[1].key == "romSet" && list[0].edits[1].value == "128Kes");
+  CHECK(list[1].line == "1.4" && list[1].name == "48K" && list[1].edits.size() == 1);
+  CHECK(parse("") && list.empty());
+  CHECK(parse("\n\n" + a) && list.size() == 1);
+  // what is not a preset: the rest is still read
+  CHECK(!parse("hello\n" + a) && list.size() == 1);
+  CHECK(!parse(a + a) && list.size() == 2);                               // twice the same
+  CHECK(!parse("[1.5] empty\n" + b) && list.size() == 2 && list[0].bad);  // without changes
+  CHECK(!parse("[1.5] x\nset\tespectrum\tarch\tu8\t999\n" + b) && list[0].bad && list[0].edits.empty() && !list[1].bad);
+  CHECK(!parse("[1.5.2] x\nset\ts\tk\tu8\t1\n" + b) && list.size() == 1 && list[0].name == "48K");  // not a line
+  CHECK(!parse("[1.5]x\nset\ts\tk\tu8\t1\n") && list.empty());
+  CHECK(!parse("[1.5] a=b\nset\ts\tk\tu8\t1\n") && list.empty());
+
+  mkdir(LOADER_DIR, 0777);
+  mkdir(PRESETS_DIR, 0777);
+  std::string path = presetsPath("espectrum");
+  remove(path.c_str());
+  CHECK(presetsRead("espectrum").empty() && presetsFor("espectrum", "1.5.rc6").empty());
+  std::string all = a + b + "[1.5] broken\nnothing\n";
+  FILE * f = fopen(path.c_str(), "wb");
+  CHECK(f && fwrite(all.data(), 1, all.size(), f) == all.size());
+  if (f) fclose(f);
+  CHECK(presetsRead("espectrum").size() == 3);
+  int bad = -1;
+  std::vector<Preset> mine = presetsFor("espectrum", "1.5.rc6", &bad);
+  CHECK(mine.size() == 1 && mine[0].name == "128K es" && bad == 1);
+  mine = presetsFor("espectrum", "1.4.15", &bad);
+  CHECK(mine.size() == 1 && mine[0].name == "48K" && bad == 0);
+  CHECK(presetsFor("espectrum", "1.3", &bad).empty() && presetsFor("espectrum", "snapshot", &bad).empty());
+  // a file too big is not read
+  f = fopen(path.c_str(), "wb");
+  std::string big = a + std::string(PRESETS_MAX, '\n');
+  CHECK(f && fwrite(big.data(), 1, big.size(), f) == big.size());
+  if (f) fclose(f);
+  CHECK(presetsRead("espectrum").empty());
+  remove(path.c_str());
+}
+
 void testNvsEdit() {
   NvsEdit a = { false, "storage", "videomode", "u8", "007" };
   CHECK(nvsEditCheck(a).empty() && a.value == "7");
