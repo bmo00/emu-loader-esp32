@@ -22,7 +22,8 @@ public:
   // A step of a longer task, with what it works on under it (the progress goes under both)
   void step(std::string const & title, std::string const & detail);
   // New versions found (GitHub, web installers), without those the board has already or older ones of
-  // the loader: index in r.offers of the chosen one, CHOOSE_SCAN or -1 (ESC)
+  // the loader: index in r.offers of the chosen one, CHOOSE_SCAN, CHOOSE_ALL (all the new ones of the emulators) or
+  // -1 (ESC). The older versions of the emulators go last, told as such
   int chooseOffer(ScanResult const & r, int selected);
   // A newer loader found: true to install it (ENTER), false to leave it (ESC)
   bool askLoader(std::string const & version);
@@ -32,6 +33,8 @@ public:
   // none
   std::string versionsLine(ScanState state, int fresh, bool limited);
   void progress(int percent);  // under a message
+  // One small line more under the bar of a message
+  void note(std::string const & text, RGB888 color = GREY) { line(0, 176, 53, text, color, true); }
   // A download: bar, bytes so far and speed (ms since it started)
   void transfer(uint32_t done, uint32_t total, int ms);
   // The search running: each step with what it is doing; full draws the frame too
@@ -40,7 +43,7 @@ public:
   bool searchSummary(std::vector<ScanStep> const & steps);
   // List of networks: index of the chosen one, CHOOSE_HIDDEN, CHOOSE_OWN, CHOOSE_SCAN or -1 (ESC)
   int chooseNetwork(std::vector<Network> const & list, std::string const & current);
-  enum { CHOOSE_HIDDEN = 1000, CHOOSE_OWN, CHOOSE_SCAN };
+  enum { CHOOSE_HIDDEN = 1000, CHOOSE_OWN, CHOOSE_SCAN, CHOOSE_ALL };
 
 private:
   int messageBar = -1, statusBar = -1;  // progress bars (Screen::bar)

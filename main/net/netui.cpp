@@ -142,12 +142,19 @@ int NetUi::chooseOffer(ScanResult const & r, int sel) {
                                  { N_FIT_WHY_KEYBOARD, N_FIT_WHY_KEYBOARD2 },
                                  { N_FIT_WHY_LAYOUT, N_FIT_WHY_LAYOUT2 } };
   auto tint = [](int fit) { return fit == FIT_UNKNOWN ? AMBER : RED; };
-  // only what the board does not have; `sel` comes and goes as an index of r.offers
+  // only what the board does not have: the new ones, and under them the older versions of the emulators, which do not
+  // count. `sel` comes and goes as an index of r.offers. Over them all, with two new ones or more, getting them all
+  const int ALL = -1;
   std::vector<int> fresh;
-  int at = 0;
-  for (int i = 0; i < (int)r.offers.size(); ++i)
-    if (r.offers[i].state == OFFER_NEW) {
-      if (i < sel) ++at;
+  int at = 0, all = 0;
+  for (auto const & o : r.offers)
+    if (o.target != TARGET_LOADER && o.state == OFFER_NEW && o.fit == FIT_OK) ++all;
+  if (all > 1) fresh.push_back(ALL);
+  for (int older = 0; older < 2; ++older)
+    for (int i = 0; i < (int)r.offers.size(); ++i) {
+      Offer const & o = r.offers[i];
+      if (older ? o.target == TARGET_LOADER || o.state != OFFER_OLDER : o.state != OFFER_NEW) continue;
+      if (i == sel) at = fresh.size();
       fresh.push_back(i);
     }
   int count = fresh.size();
@@ -169,21 +176,25 @@ int NetUi::chooseOffer(ScanResult const & r, int sel) {
     int first = std::max(0, std::min(sel - ROWS / 2, count - ROWS));
     for (int row = 0; row < ROWS && first + row < count; ++row) {
       int i = first + row, y = 46 + row * 15;
-      Offer const & o = r.offers[fresh[i]];
       bool on = i == sel;
       if (on) box(8, y - 3, 304, 14, DARK, SELLINE);
+      if (fresh[i] == ALL) {
+        text(14, y, format(t(N_UPDATE_ALL), all), on ? WHITE : GREEN, true);
+        continue;
+      }
+      Offer const & o = r.offers[fresh[i]];
       text(14, y, targetTitle(o.target).substr(0, 10), on ? WHITE : GREY, true);
       // amber: not known to work on this board; red: known not to
       std::string v = (o.version + (o.prerelease ? " pre" : "")).substr(0, 24);
       text(80, y, v, o.fit ? tint(o.fit) : on ? WHITE : GREY, true);
-      if (o.fit) {  // said in words too
-        std::string label = t(o.fit == FIT_UNKNOWN ? N_FIT_UNKNOWN : N_FIT_NO);
-        text(306 - (int)latin1(label).size() * 6, y, label, tint(o.fit), true);
+      if (o.fit || o.state == OFFER_OLDER) {  // said in words too
+        std::string label = t(!o.fit ? N_OLDER : o.fit == FIT_UNKNOWN ? N_FIT_UNKNOWN : N_FIT_NO);
+        text(306 - (int)latin1(label).size() * 6, y, label, o.fit ? tint(o.fit) : GREY, true);
       }
     }
     if (first > 0) triangle(160, 39, 2, WHITE);
     if (first + ROWS < count) triangle(160, 166, 3, WHITE);
-    int fit = count ? r.offers[fresh[sel]].fit : 0;
+    int fit = count && fresh[sel] != ALL ? r.offers[fresh[sel]].fit : 0;
     if (fit) {
       box(8, 171, 304, 28, BLACK, tint(fit));
       centered(160, 175, t(WHY[fit][0]), tint(fit), true);
@@ -207,6 +218,7 @@ int NetUi::chooseOffer(ScanResult const & r, int sel) {
     else if (k == fabgl::VK_ESCAPE)
       return -1;
     else if ((k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER) && count) {
+      if (fresh[sel] == ALL) return CHOOSE_ALL;
       if (!fit) return fresh[sel];
       // not without saying so: it is downloaded all the same when that is what is wanted
       box(16, 84, 288, 64, BLACK, tint(fit), 2);

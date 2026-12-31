@@ -479,6 +479,7 @@
         color: #0f0;
       }
       .st-on_card,
+      .st-same,
       .st-older {
         color: #9a9a9a;
       }
@@ -1604,6 +1605,7 @@
         v_new: ['new', 'nueva', 'nova', 'nuova', 'nouvelle'],
         v_on_card: ['on the card', 'en la tarjeta', 'no cartão', 'sulla scheda', 'sur la carte'],
         v_installed: ['installed', 'instalada', 'instalada', 'installata', 'installée'],
+        v_same: ['repeated', 'repetida', 'repetida', 'ripetuta', 'en double'],
         v_older: ['older', 'anterior', 'anterior', 'precedente', 'plus ancienne'],
         // whether a version found suits this board (fit of /api/github/scan): 1 not in the list, 2 to 4 why not
         fit1: ['untested', 'sin probar', 'não testada', 'non provata', 'non testée'],
@@ -4338,7 +4340,7 @@
           const system = o.target === 'loader',
             b = el(
               'button',
-              system ? tr('vinstall') : o.state === 'new' ? tr('vget') : tr('vagain'),
+              system ? tr('vinstall') : o.state === 'on_card' ? tr('vagain') : tr('vget'),
               'btn' + (o.state === 'new' ? ' main' : ''),
             );
           // amber: not known to work on this board; red: known not to. Downloaded all the same, once asked

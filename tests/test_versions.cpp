@@ -210,6 +210,44 @@ void testOffers() {
   o = offersOf("EremusOne/ESPectrum", TARGET_ESPECTRUM, zx, false, have);
   CHECK(o.size() == 2 && o[1].state == OFFER_ON_CARD);
 
+  // what is new: only what is more modern than the most modern version of the card
+  std::vector<Release> many = { release("v1.5", false, { "ESPectrum.1.5.bin" }),
+                                release("v1.5rc6", false, { "ESPectrum.1.5.rc6.bin" }),
+                                release("v1.4.15", false, { "ESPectrum.1.4.15.bin" }),
+                                release("v1.4.11", false, { "ESPectrum.1.4.11.bin" }),
+                                release("v1.0", false, { "ESPectrum.1.0.bin" }) };
+  o = offersOf("EremusOne/ESPectrum", TARGET_ESPECTRUM, many, false, have);
+  CHECK(o.size() == 5 && o[3].state == OFFER_ON_CARD);
+  keepNewer(o, "1.4.15");  // a file of the card that is not offered under that name
+  CHECK(o[0].state == OFFER_NEW && o[1].state == OFFER_NEW && o[2].state == OFFER_OLDER);
+  CHECK(o[3].state == OFFER_ON_CARD && o[4].state == OFFER_OLDER);
+  o = offersOf("EremusOne/ESPectrum", TARGET_ESPECTRUM, many, false, have);
+  keepNewer(o, "1.5");
+  CHECK(o[0].state == OFFER_OLDER && o[1].state == OFFER_OLDER && o[4].state == OFFER_OLDER);
+  // none on the card: the most modern one alone
+  Installed none;
+  o = offersOf("EremusOne/ESPectrum", TARGET_ESPECTRUM, many, false, none);
+  keepNewer(o, "");
+  CHECK(o[0].state == OFFER_NEW && o[1].state == OFFER_OLDER && o[3].state == OFFER_OLDER && o[4].state == OFFER_OLDER);
+  // offered by GitHub and by the web installer: new once, the one of the installer
+  o = offersOf("EremusOne/ESPectrum", TARGET_ESPECTRUM, many, false, none);
+  Offer web = o[0];
+  web.url = "https://example.com/ESPectrum-1.5.bin";
+  o.push_back(web);
+  o.push_back(o[1]);
+  newOnce(o);
+  CHECK(o[0].state == OFFER_SAME && o[5].state == OFFER_NEW && o[1].state == OFFER_NEW && o[6].state == OFFER_SAME);
+  // the loader is told against the one running, not here
+  o = offersOf("bmo00/emu-loader-esp32", TARGET_LOADER, mine, true, have);
+  keepNewer(o, "9.9");
+  CHECK(o.size() == 2 && o[0].state == OFFER_OLDER && o[1].state == OFFER_OLDER);
+  CHECK(versionOnCard(TARGET_ESPECTRUM, "ESPectrum.1.4.15.bin") == "1.4.15");
+  CHECK(versionOnCard(TARGET_ESPECTRUM, "espectrum-1.5.rc6.bin") == "1.5.rc6");
+  CHECK(versionOnCard(TARGET_ESPECTRUM, "ESPectrum.bin").empty() &&
+        versionOnCard(TARGET_ESPECTRUM, "mine.bin").empty());
+  CHECK(versionOnCard(TARGET_ESPECTRUM, "ESPectrum.1.5.zip").empty() &&
+        versionOnCard(TARGET_LOADER, "loader-1.bin").empty());
+
   // a web installer: the manifest of its Install button (ESP Web Tools)
   WebManifest m;
   const std::string MANIFEST = "https://example.com/firmware/espectrum/manifest.json";

@@ -150,24 +150,36 @@ static bool chooseNetwork() {
 [[noreturn]] static void backToMenu();
 
 // U key: the versions on GitHub, and getting the one chosen
-// Downloads offer c of the last search; a loader goes to the menu, which installs it
-static void getOffer(int c) {
+// Downloads offer c of the last search; a loader goes to the menu, which installs it. `of`: one of several ("2/5"),
+// and then ESC stops it and what fails is not told here: true if it is on the card, with `stopped` if it was stopped
+static bool getOffer(int c, const char * of = nullptr, bool * stopped = nullptr) {
   Offer o;
-  if (!updatesOffer(c, o)) return;
-  net->ui.message(format(netTextOf(N_DOWNLOADING, net->ui.lang), o.file.c_str()));
+  if (!updatesOffer(c, o)) return false;
+  std::string title = format(netTextOf(N_DOWNLOADING, net->ui.lang), o.file.c_str());
+  if (of) title = format(netTextOf(N_ALL_ONE, net->ui.lang), of) + " " + o.file;
+  net->ui.message(title);
   std::string err;
   uint64_t missing = 0;
   int64_t start = esp_timer_get_time() / 1000, shown = 0;
   GetResult got = updatesGet(
       c,
       [&](uint32_t done, uint32_t total) {
+        // ESC, or B of a pad, when it is one of several
+        fabgl::VirtualKeyItem item;
+        while (of && PS2.keyboard()->virtualKeyAvailable())
+          if (PS2.keyboard()->getNextVirtualKey(&item, 0) && item.down && item.vk == fabgl::VK_ESCAPE) updatesGetStop();
         int64_t now = esp_timer_get_time() / 1000;
         if (now - shown < 250 && done < total) return;  // four times a second is enough
         shown = now;
         net->ui.transfer(done, total, (int)(now - start));
+        if (of) net->ui.note(netTextOf(N_ALL_STOP, net->ui.lang));
       },
       err, [&](NStr s) { net->ui.message(format(netTextOf(s, net->ui.lang), o.file.c_str())); }, &missing);
   if (got == GET_UPDATE_SAVED) backToMenu();  // the menu installs it and comes back here
+  if (of) {
+    if (stopped) *stopped = got == GET_FAILED && err == "stopped";
+    return got == GET_SAVED;
+  }
   if (got == GET_FAILED && err == "ftp") {
     net->ui.message(N_FTP_BUSY, AMBER);
     vTaskDelay(pdMS_TO_TICKS(3000));
@@ -178,6 +190,43 @@ static void getOffer(int c) {
     net->ui.message(format(netTextOf(N_GET_FAILED, net->ui.lang), (o.file + " (" + err + ")").c_str()), RED);
     vTaskDelay(pdMS_TO_TICKS(3000));
   }
+  return got == GET_SAVED;
+}
+
+// All the new versions of the emulators, one after another. One that fails does not stop the others, and the end says
+// which; ESC stops, and the one half done is not left on the card
+static void getAll() {
+  uint64_t bytes = 0, missing = 0;
+  std::vector<size_t> picks = updatesNew(&bytes);
+  if (picks.empty()) return;
+  cardLock();
+  bool room = sdFits(bytes);
+  uint64_t left = sdSpaceKnown().free;
+  cardUnlock();
+  if (!room) {
+    missing = bytes > left ? bytes - left : 0;
+    net->ui.message(format(netTextOf(N_NO_SPACE, net->ui.lang), sizeText(missing).c_str()), RED);
+    vTaskDelay(pdMS_TO_TICKS(4000));
+    return;
+  }
+  LOG("WiFi mode: getting the %d new versions, %u KB", (int)picks.size(), (unsigned)(bytes / 1024));
+  int done = 0;
+  bool stopped = false;
+  std::string failed;
+  for (size_t k = 0; k < picks.size() && !stopped && !webActivity().restart; ++k) {
+    Offer o;
+    if (!updatesOffer(picks[k], o)) continue;
+    std::string of = std::to_string(k + 1) + "/" + std::to_string(picks.size());
+    if (getOffer(picks[k], of.c_str(), &stopped))
+      ++done;
+    else if (!stopped)
+      failed += (failed.empty() ? "" : ", ") + targetTitle(o.target) + " " + o.version;
+  }
+  LOG("WiFi mode: %d of %d downloaded%s%s", done, (int)picks.size(), stopped ? ", stopped" : "",
+      failed.empty() ? "" : (", failed: " + failed).c_str());
+  net->ui.message(format(netTextOf(N_ALL_DONE, net->ui.lang), done), failed.empty() && !stopped ? GREEN : AMBER);
+  if (!failed.empty()) net->ui.note(format(netTextOf(N_ALL_FAILED, net->ui.lang), failed.c_str()), RED);
+  waitKey();
 }
 
 // A card without emulators: the latest version of each built-in one, once, if wanted
@@ -232,6 +281,11 @@ static void versionsScreen() {
     if (c < 0 || webActivity().restart) return;
     if (c == NetUi::CHOOSE_SCAN) {
       search = true;
+      continue;
+    }
+    if (c == NetUi::CHOOSE_ALL) {
+      getAll();
+      sel = 0;
       continue;
     }
     sel = c;

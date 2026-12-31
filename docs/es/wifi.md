@@ -197,8 +197,17 @@ las tiene. *Descargar* la guarda en la carpeta de su emulador, y *Descargar las 
   puede ser automática al arrancar el modo WiFi. Las dos cosas están en [Ajustes](loader-ini.md#versiones-nuevas),
   con los repositorios y los instaladores web.
 
-En la placa, **U** busca y después muestra solo las nuevas: las versiones de los emuladores que no están en la
-tarjeta y un loader más moderno que el actual. Enter descarga una versión y R vuelve a buscar.
+Una versión de un emulador solo es *nueva* si es más moderna que la más moderna de ese emulador que hay en la
+tarjeta: con la 1.1 en ella, la 1.0 es *anterior* y no cuenta. Si de un emulador no hay ninguna, solo es nueva la
+última. Las anteriores se pueden seguir descargando una a una. Una versión nueva que ofrecen a la vez GitHub y
+el instalador web cuenta una sola vez, y la otra sale como *repetida*.
+
+En la placa, **U** busca y después muestra lo que la placa no tiene: un loader más moderno que el actual y las
+versiones nuevas de los emuladores, y debajo las anteriores, indicadas como tales. Enter descarga una versión y R
+vuelve a buscar. Con dos nuevas o más, *Actualizar todos* las descarga una detrás de otra: antes comprueba que
+caben en la tarjeta, sigue si una falla y al final dice cuáles, y ESC lo para sin dejar a medias la que estaba
+bajando. No incluye el loader, que necesita reiniciar, ni las versiones sin probar o no compatibles. No se borra
+nada de lo que había en la tarjeta.
 
 <img src="../images/versions.png" width="480" alt="Versiones en GitHub, en la placa">
 

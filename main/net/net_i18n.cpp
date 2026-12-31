@@ -209,6 +209,13 @@ static const char * const NSTRINGS[N_COUNT] = {
   T("GitHub limit reached: search again in %d min", "Límite de GitHub: se puede buscar en %d min",
     "Limite do GitHub: procurar de novo em %d min", "Limite di GitHub: cercare di nuovo tra %d min",
     "Limite de GitHub : chercher dans %d min"),
+  T("Update all (%d)", "Actualizar todos (%d)", "Atualizar todos (%d)", "Aggiorna tutti (%d)",
+    "Tout mettre à jour (%d)"),
+  T("older", "anterior", "anterior", "precedente", "plus ancienne"),
+  T("%s: downloading", "%s: descargando", "%s: a transferir", "%s: download", "%s : téléchargement"),
+  T("ESC Stop", "ESC Parar", "ESC Parar", "ESC Ferma", "ESC Arrêter"),
+  T("%d downloaded", "%d descargadas", "%d transferidas", "%d scaricate", "%d téléchargées"),
+  T("Failed: %s", "Han fallado: %s", "Falharam: %s", "Non riuscite: %s", "Échecs : %s"),
 };
 
 const char * netTextOf(NStr s, Lang lang) { return textIn(NSTRINGS[s], lang); }

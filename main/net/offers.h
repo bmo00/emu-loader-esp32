@@ -28,9 +28,10 @@ enum OfferState {
   OFFER_NEW,        // newer than the loader running / not on the card
   OFFER_ON_CARD,    // an emulator file with that name is on the card already
   OFFER_INSTALLED,  // the same version as the loader running
-  OFFER_OLDER,      // older than the loader running
+  OFFER_OLDER,      // older than the loader running / than the most modern version of the emulator on the card
+  OFFER_SAME,       // a new version of an emulator that another source offers too: one of them is the new one
 };
-static const char * const OFFER_STATE_KEY[] = { "new", "on_card", "installed", "older" };
+static const char * const OFFER_STATE_KEY[] = { "new", "on_card", "installed", "older", "same" };
 
 struct Offer {
   Target target;
@@ -66,6 +67,18 @@ std::vector<Offer> offersOfManifest(std::string const & manifestUrl, Target emul
 
 // Version of an emulator file: its name without the emulator name and the extension
 std::string versionOfAsset(std::string const & name, const char * emulator);
+
+// Version of an image of the card by its name, which starts with the name of its emulator ("ESPectrum.1.5.bin"); empty
+// for any other file, and when what follows has no numbers
+std::string versionOnCard(Target emulator, std::string const & name);
+
+// What is new: of the offers of one emulator that are not on its card, only those more modern than the most modern
+// version there (newestOnCard; empty: none, and then the most modern offer alone). The others are OFFER_OLDER: they
+// can be downloaded, but they are not counted, nor taken when all the new ones are asked for
+void keepNewer(std::vector<Offer> & offers, std::string const & newestOnCard);
+// A new version of an emulator that two sources offer (GitHub and its web installer) is new once: the one of the web
+// installer, or the first. The other is OFFER_SAME
+void newOnce(std::vector<Offer> & offers);
 
 // Download address of an offer: its url, or https://github.com/<repo>/releases/download/<tag>/<file>
 std::string offerUrl(Offer const & o);
