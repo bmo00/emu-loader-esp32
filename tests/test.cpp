@@ -160,6 +160,7 @@ int main() {
     { "nvsRead", testNvsRead },
     { "nvsEdit", testNvsEdit },
     { "presets", testPresets },
+    { "serial", testSerial },
     { "sortByDate", testSortByDate },
     { "pads", testPads },
     { "btShare", testBtShare },

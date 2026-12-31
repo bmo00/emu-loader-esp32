@@ -522,11 +522,17 @@ int inputPadPorts() { return padPorts; }
 // ---- waiting for a key
 
 void (*keyWaitHook)(bool waiting) = nullptr;
+fabgl::VirtualKey (*serialKeyHook)(bool * down) = nullptr;
 
 fabgl::VirtualKey waitKeyOf(fabgl::Keyboard * keyboard, bool * down, int ms) {
-  static constexpr int STEP_MS = 200;
-  if (!keyWaitHook) return keyboard->getNextVirtualKey(down, ms);
+  if (!keyWaitHook && !serialKeyHook) return keyboard->getNextVirtualKey(down, ms);
+  // with commands on the serial port, they are looked for more often than the servers need their turn
+  const int STEP_MS = serialKeyHook ? 50 : 200;
   for (;;) {
+    if (serialKeyHook) {
+      fabgl::VirtualKey k = serialKeyHook(down);
+      if (k != fabgl::VK_NONE) return k;
+    }
     int part = ms < 0 ? STEP_MS : std::min(ms, STEP_MS);
     KeyWait wait;
     fabgl::VirtualKey k = keyboard->getNextVirtualKey(down, part);

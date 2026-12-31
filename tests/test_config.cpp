@@ -330,11 +330,12 @@ void testConfig() {
   for (int e = 0; e < 3; ++e)
     CHECK(c.emulatorWeb[e] == fresh.emulatorWeb[e] && c.emulatorRepo[e] == fresh.emulatorRepo[e]);
 
-  write(SD_ROOT "/loader.ini",
-        "; my note\r\n[loader]\r\n autoboot = 8 ; slow TV\r\nVIDEO=CRT384\r\nlanguage=es\r\nlog=1\r\n");
+  write(SD_ROOT "/loader.ini", "; my note\r\n[loader]\r\n autoboot = 8 ; slow "
+                               "TV\r\nVIDEO=CRT384\r\nlanguage=es\r\nlog=1\r\nserial_control=1\r\n");
   Config d;
   d.load();
   CHECK(d.autoboot == 8 && d.video == V_CRT384 && !d.videoAuto && d.lang == LANG_ES && d.log);
+  CHECK(d.serialControl && !fresh.serialControl);
 
   // the web installers are always the official ones, in the file too; an empty one stays off
   write(SD_ROOT "/loader.ini",

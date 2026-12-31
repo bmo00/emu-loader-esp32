@@ -116,6 +116,8 @@ struct Config {
   // FTP server of the WiFi mode (net/ftpserver.h). Without a user or a password any is taken; the password
   // is kept as those of the WiFi
   bool ftp = false;
+  // commands over the serial port (board/serialctl.h): off unless asked for, the port is shared on some boards
+  bool serialControl = false;
   std::string ftpUser, ftpPassword;
   bool ftpPasswordInIni = false;
 
@@ -135,7 +137,7 @@ struct Config {
   void keepFtpPassword();  // the same, of the FTP server
 
 private:
-  static constexpr int KEYS = 37 + WEB_COUNT + 2 * NUMBER_KEYS + GAME_FOLDERS + VIDEO_EMULATORS;
+  static constexpr int KEYS = 38 + WEB_COUNT + 2 * NUMBER_KEYS + GAME_FOLDERS + VIDEO_EMULATORS;
   struct Values;
   bool read(class IniReader & in);
   void sums(uint32_t (&out)[KEYS]) const;

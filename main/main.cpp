@@ -38,6 +38,7 @@
 #include "restart.h"
 #include "room.h"
 #include "sdcard.h"
+#include "serialctl.h"
 #ifdef LOADER_TEST_MEMORY
 #include "../tools/test_memory.h"
 #endif
@@ -95,6 +96,34 @@ struct MenuState {
   // full: the whole screen; otherwise only what changed
   void draw(bool full = true) const { ui.menu(list, ver, sel, loaded, countdown, full); }
 };
+
+// ---- what the commands of the serial port ask the menu (serialctl.h)
+static MenuState * serialMenu = nullptr;
+
+static void serialInfo(void (*put)(std::string const & line)) {
+  put(std::string("board=") + (boardShortName(board) ? boardShortName(board) : ""));
+  put("psram_kb=" + std::to_string(board.psramKB));
+  put(std::string("video=") + VIDEO_INFO[config.video].key);
+  put(std::string("language=") + LANG_CODE[config.lang]);
+}
+
+static void serialList(void (*put)(std::string const & line)) {
+  if (!serialMenu) return;
+  for (auto const * list : { &serialMenu->list, &serialMenu->away })
+    for (auto const & e : *list)
+      for (auto const & v : e.versions)
+        put(v.id + "\t" + v.shown() + "\t" + (v.id == serialMenu->loaded ? "loaded" : "-") + "\t" +
+            (v.hidden ? "hidden" : "-"));
+}
+
+static bool serialHas(std::string const & id) {
+  if (!serialMenu) return false;
+  for (auto const * list : { &serialMenu->list, &serialMenu->away })
+    for (auto const & e : *list)
+      for (auto const & v : e.versions)
+        if (v.id == id) return true;
+  return false;
+}
 
 // loader.ini, shared with the servers of the WiFi mode when they go on behind the menu
 static bool saveSettings() {
@@ -642,7 +671,7 @@ static Failure launchVersion(Version const & v, SwapUi & answers, bool shareBlue
   restartToNetwork();
 }
 
-// A version chosen on the web page of the WiFi mode (/api/boot): "<id>" boots it, "<id>\tflash"
+// A version chosen on the web page of the WiFi mode (/api/boot) or over the serial port: "<id>" boots it, "<id>\tflash"
 // flashes it and goes back to the WiFi mode. After it, "\t<slot>" if one was chosen, and "\tpreset=<name>" at the end
 // when the menu left it for after a restart with a preset.
 static void webRequest(MenuState & m) {
@@ -663,9 +692,11 @@ static void webRequest(MenuState & m) {
   size_t last = request.rfind('\t');
   int slot = last != std::string::npos && isdigit((uint8_t)request[last + 1]) ? atoi(&request[last + 1]) : -1;
   Version const * version = nullptr;
-  for (auto const & e : m.list)
-    for (auto const & v : e.versions)
-      if (v.id == id) version = &v;
+  // also of an emulator that is out of the menu with all its versions hidden: who asks knows its id
+  for (auto const * list : { &m.list, &m.away })
+    for (auto const & e : *list)
+      for (auto const & v : e.versions)
+        if (v.id == id) version = &v;
   LOG("web: %s %s%s", stay ? "flash" : "boot", id.c_str(), version ? "" : " (not found)");
   if (!version) {
     if (stay) toNetwork();
@@ -1536,6 +1567,14 @@ extern "C" void app_main() {
   bool trying = false;
   videoCompositeSync(config.compositeSync);
   MenuState m;
+  if (config.serialControl) {
+    serialMenu = &m;
+    SerialHost host;
+    host.info = serialInfo;
+    host.list = serialList;
+    host.has = serialHas;
+    serialStart(host, board.zxKeyboard);
+  }
   // with memory for it, the card is read while the keys held at power on are waited for: they stay in the
   // queue of the keyboard
   bool listed = board.psramKB > 0 && !resumed;

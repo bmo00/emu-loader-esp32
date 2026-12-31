@@ -7,6 +7,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "rom/ets_sys.h"
+#include "rom/gpio.h"
+#include "soc/gpio_sig_map.h"
 
 #include "input.h"
 
@@ -18,6 +20,7 @@ static const gpio_num_t COLUMNS[5] = { GPIO_NUM_3, GPIO_NUM_34, GPIO_NUM_35, GPI
 static const uint8_t ROW_PATTERN[8] = { 0xDF, 0xFB, 0xFD, 0xFE, 0xF7, 0xEF, 0xBF, 0x7F };
 
 static ZxKind kind = ZX_SHIFT_REGISTER;
+bool (*zxColumnBusy)() = nullptr;
 
 // The MCP23017 of the ESPectrum+ on its I2C bus, driven here pin by pin, not by the I2C driver of
 // ESP-IDF: with Bluetooth in use a transfer of that one sometimes ran out of its time, and an
@@ -100,6 +103,8 @@ void zxSetup(ZxKind k) {
       gpio_reset_pin(p);
       gpio_set_direction(p, GPIO_MODE_INPUT);
     }
+    // the serial port goes on reading its pin, next to the keyboard
+    if (zxColumnBusy) gpio_matrix_in(COLUMNS[0], U0RXD_IN_IDX, false);
     return;
   }
   if (i2cReady) return;
@@ -303,6 +308,9 @@ static void task(void *) {
     uint8_t again[8];
     vTaskDelay(pdMS_TO_TICKS(5));
     zxScan(again);  // the same twice: no bounces
+    // bytes on the serial port look like keys of the first column: it stays as it was meanwhile
+    if (kind == ZX_SHIFT_REGISTER && zxColumnBusy && zxColumnBusy())
+      for (int r = 0; r < 8; ++r) now[r] = again[r] = (now[r] & ~1) | (last[r] & 1);
     bool caps = !(now[0] & 1), sym = !(now[7] & 2);
     // EXTEND MODE (both shifts) is TAB
     static bool extend = false;

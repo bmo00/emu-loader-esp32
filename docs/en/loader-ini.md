@@ -42,6 +42,7 @@ With a space **before** the `=`, as in `wifi_ssid = MyNet`, the spaces around th
 | Screen saver | `screensaver` | minutes without a key before the logo moves over a black screen; 0 never | 5 | O, web |
 | Versions shown | `filter` | `all`, `release`, `rc`, `prerelease`, `beta`, `alpha` | `all` | F, O |
 | Log file | `log` | 1 writes `/loader.log` (the WiFi mode too) | 0 | O, web |
+| [Serial commands](serial.md) | `serial_control` | 1 attends the commands a computer sends through the USB port of the board, from the next start. On the ESPectrum board the port shares a pin with the keyboard: off unless it is used | 0 | web |
 | Card speed | `sd_khz` | clock of the card in kHz, 400 to 40000 (19000 is what ESPectrum uses) | 19000 | |
 
 ## Video

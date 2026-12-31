@@ -196,6 +196,7 @@ CPCESP y MSPX antes de iniciarlos, en las versiones que disponen de cada opción
 | [Configuración de los emuladores](docs/es/emulator-settings.md) | cómo se guarda la configuración de cada versión, y qué escribe en ella el loader |
 | [Cómo funciona el loader](docs/es/technical.md) | mapa de la flash, flasheo, actualizaciones, huellas, emparejamientos Bluetooth, memoria, API web |
 | [Compilar](docs/es/building.md) | compilar, parches, tests, herramientas |
+| [Órdenes por el puerto serie](docs/es/serial.md) | el loader manejado desde un ordenador por el puerto USB, para pruebas automáticas |
 | [Ciclo de vida de un cambio](docs/es/lifecycle.md) | todas las fases de una idea a una versión, los estados y los datos de un issue |
 | [Releases](docs/es/releases.md) | cómo se prepara, se numera y se publica una versión |
 | [Contribuir](CONTRIBUTING.md) | de un issue a una versión, ramas, commits y pull requests (en inglés) |

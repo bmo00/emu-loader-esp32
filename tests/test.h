@@ -97,6 +97,7 @@ void testNvsRead();
 void testSettingsRoundTrip();
 void testNvsEdit();
 void testPresets();
+void testSerial();
 void testStarts();
 void testFault();
 

@@ -43,6 +43,7 @@ forman parte de él.
 | Salvapantallas | `screensaver` | minutos sin actividad antes de que el logo se mueva sobre fondo negro; 0 nunca | 5 | O, web |
 | Versiones mostradas | `filter` | `all`, `release`, `rc`, `prerelease`, `beta`, `alpha` | `all` | F, O |
 | Fichero de log | `log` | 1 escribe `/loader.log` (también el modo WiFi) | 0 | O, web |
+| [Órdenes por el puerto serie](serial.md) | `serial_control` | 1 atiende las órdenes que envía un ordenador por el puerto USB de la placa, desde el siguiente arranque. En la placa ESPectrum el puerto comparte un pin con el teclado: apagado salvo que se use | 0 | web |
 | Velocidad de la tarjeta | `sd_khz` | reloj de la tarjeta en kHz, de 400 a 40000 (ESPectrum usa 19000) | 19000 | |
 
 ## Vídeo

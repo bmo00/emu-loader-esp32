@@ -9,6 +9,13 @@ Commands:
   monitor  --port P [--seconds N] [--reset] [--out F]
                                               serial output with times and a summary of what it saw;
                                               --reset restarts the board first (to watch a boot)
+  serial   --port P [--timeout S] [--out F] <command> [arguments]
+                                              a command over the serial port (docs/en/serial.md; the
+                                              board needs serial_control=1): info, list, boot <id>
+                                              [preset], key <name>, shot, log [bytes], settings, nvs,
+                                              ls [folder], get <file>, restart. Prints the answer; get
+                                              writes the file (--out, or its own name here). It ends
+                                              with 1 if the board says error, 2 if it does not answer
   web      --host H [--write]                 the web API: reads everything; with --write it also
                                               creates, checks, renames and deletes a test folder on
                                               the card (/_board_test) and writes a setting back
@@ -51,6 +58,7 @@ file. pyserial and esptool come with ESP-IDF (. .tools/env.sh), or: pip install 
 """
 
 import argparse
+import base64
 import contextlib
 import ftplib
 import http.client
@@ -77,6 +85,7 @@ SERIAL_BAUD = 115200
 ESPTOOL_BAUD = "460800"
 FLASH_SIZE = 0x400000
 LOADER_PARTITION = 0x220000
+SERIAL_MARK = "@emu"
 TEST_FOLDER = "_board_test"
 TEST_FILE_SIZE = 70000
 # what the summary of the serial output counts, and which of them are worth reading first
@@ -193,6 +202,69 @@ def cmd_monitor(args: argparse.Namespace) -> None:
     print("\n--- summary:", ", ".join(f"{name} {count}" for name, count in counts.items() if count))
     for line in worth[-20:]:
         print("   ", line)
+
+
+def serial_command(port: "serial.Serial", words: list[str], timeout: float) -> tuple[list[str], str]:
+    """Sends a command of the loader and returns the lines of its answer and how it ended.
+
+    The end is "ok", "error <code>", or "" if nothing came for `timeout` seconds. What the port brings
+    in between that is not of the answer (the log) is left out. `port` reads with a short timeout of
+    its own.
+    """
+    # an empty line first: whatever noise came before does not take the command with it
+    port.write(f"\n{SERIAL_MARK} {' '.join(words)}\n".encode())
+    lines: list[str] = []
+    pending = b""
+    end = time.time() + timeout
+    while time.time() < end:
+        part = port.read(4096)
+        if part:
+            end = time.time() + timeout  # a long file takes its time: what counts is the silence
+        pending += part
+        while b"\n" in pending:
+            raw, pending = pending.split(b"\n", 1)
+            line = raw.decode("utf-8", "replace").rstrip("\r")
+            if line.startswith(SERIAL_MARK + ": "):
+                lines.append(line[len(SERIAL_MARK) + 2 :])
+            elif line == SERIAL_MARK + " ok" or line.startswith(SERIAL_MARK + " error "):
+                return lines, line[len(SERIAL_MARK) + 1 :]
+    return lines, ""
+
+
+def serial_file(lines: list[str]) -> bytes:
+    """Returns the file that the answer of `get` holds: its size, then lines of base64."""
+    if not lines or not lines[0].startswith("size="):
+        raise ValueError("no size")
+    data = b"".join(base64.b64decode(line, validate=True) for line in lines[1:])
+    if len(data) != int(lines[0][5:]):
+        raise ValueError(f"{len(data)} bytes of {lines[0][5:]}")
+    return data
+
+
+def cmd_serial(args: argparse.Namespace) -> None:
+    """Sends a command over the serial port and prints its answer."""
+    import serial  # noqa: PLC0415 (pyserial is only needed by the USB commands)
+
+    port = serial.Serial(baudrate=SERIAL_BAUD, timeout=0.1)
+    port.port = args.port
+    port.dtr = port.rts = False  # opening the port must not restart the board
+    port.open()
+    with port:
+        port.reset_input_buffer()
+        lines, end = serial_command(port, args.words, args.timeout)
+    if args.words[0].lower() == "get" and end == "ok":
+        out = Path(args.out or Path(args.words[-1]).name)
+        try:
+            out.write_bytes(serial_file(lines))
+        except ValueError as problem:
+            sys.exit(f"the file came damaged: {problem}")
+        print(f"{out}: {out.stat().st_size} bytes")
+    else:
+        for line in lines:
+            print(line)
+    if end != "ok":
+        print(end or "no answer: is serial_control=1 in loader.ini, and the menu on screen?", file=sys.stderr)
+        sys.exit(1 if end else 2)
 
 
 # ---- Network: the web API of the WiFi mode ----
@@ -875,6 +947,7 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], None]] = {
     "backup": cmd_backup,
     "verify": cmd_verify,
     "monitor": cmd_monitor,
+    "serial": cmd_serial,
     "web": cmd_web,
     "flash": cmd_flash,
     "log": cmd_log,
@@ -907,6 +980,13 @@ def parse_arguments() -> argparse.Namespace:
             command.add_argument("--seconds", type=float, default=0, help="stop after this time (0: Ctrl+C)")
             command.add_argument("--reset", action="store_true", help="restart the board first")
             command.add_argument("--out", help="also append the output to this file")
+    command = commands.add_parser("serial", help="a command over the serial port")
+    command.add_argument("--port", required=True, help="serial port of the board")
+    command.add_argument(
+        "--timeout", type=float, default=10, help="seconds without anything from the board before giving up"
+    )
+    command.add_argument("--out", help="file that get writes (default: the name of the file, here)")
+    command.add_argument("words", nargs="+", metavar="command", help="the command and its arguments")
     command = commands.add_parser("web", help="check the web API")
     command.add_argument("--host", required=True, help="address of the board")
     command.add_argument("--write", action="store_true", help="also write a test folder on the card")

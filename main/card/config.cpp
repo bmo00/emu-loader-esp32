@@ -439,6 +439,8 @@ bool Config::read(IniReader & in) {
         updateCheck = isOn(value, updateCheck);
       } else if (key == "db_update") {
         dbUpdate = isOn(value, dbUpdate);
+      } else if (key == "serial_control") {
+        serialControl = isOn(value, serialControl);
       } else if (key == "ftp") {
         ftp = isOn(value, ftp);
       } else if (key == "ftp_user") {
@@ -595,6 +597,7 @@ static const char * const KEY[] = { "autoboot",
                                     "loader_offer",
                                     "update_check",
                                     "db_update",
+                                    "serial_control",
                                     "ftp",
                                     "ftp_user",
                                     "ftp_password",
@@ -678,6 +681,7 @@ struct Config::Values {
                                c.loaderOffer ? "1" : "0",
                                c.updateCheck ? "1" : "0",
                                c.dbUpdate ? "1" : "0",
+                               c.serialControl ? "1" : "0",
                                c.ftp ? "1" : "0",
                                c.ftpUser.c_str(),
                                c.ftpPasswordInIni ? c.ftpPassword.c_str() : nullptr,
@@ -713,7 +717,7 @@ struct Config::Values {
   }
 };
 
-static_assert(sizeof(KEY) / sizeof(KEY[0]) == 37 + WEB_COUNT + 2 * NUMBER_KEYS + GAME_FOLDERS + VIDEO_EMULATORS,
+static_assert(sizeof(KEY) / sizeof(KEY[0]) == 38 + WEB_COUNT + 2 * NUMBER_KEYS + GAME_FOLDERS + VIDEO_EMULATORS,
               "the keys");
 
 static int keyOf(const char * key) {
