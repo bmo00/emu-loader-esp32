@@ -663,9 +663,11 @@ static void webRequest(MenuState & m) {
   size_t last = request.rfind('\t');
   int slot = last != std::string::npos && isdigit((uint8_t)request[last + 1]) ? atoi(&request[last + 1]) : -1;
   Version const * version = nullptr;
-  for (auto const & e : m.list)
-    for (auto const & v : e.versions)
-      if (v.id == id) version = &v;
+  // also of an emulator that is out of the menu with all its versions hidden: who asks knows its id
+  for (auto const * list : { &m.list, &m.away })
+    for (auto const & e : *list)
+      for (auto const & v : e.versions)
+        if (v.id == id) version = &v;
   LOG("web: %s %s%s", stay ? "flash" : "boot", id.c_str(), version ? "" : " (not found)");
   if (!version) {
     if (stay) toNetwork();
