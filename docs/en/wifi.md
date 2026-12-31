@@ -192,8 +192,17 @@ them. *Download* saves it into the folder of its emulator, and *Get the N new on
 - Test versions are offered with *Include test versions*; the search can also run by
   itself when the WiFi mode starts. Both are in [Settings](loader-ini.md#new-versions), with the repositories and the web installers.
 
-On the board, **U** searches and then lists only the new ones: the versions of the emulators that are not on the
-card, and a loader newer than the one running. Enter downloads a version, R searches again.
+A version of an emulator is *new* only when it is more modern than the most modern one of that emulator on the
+card: with the 1.1 there, the 1.0 is *older* and does not count. With no version of an emulator, only its last one
+is new. The older ones can still be downloaded one by one. A new version that GitHub and the web installer both
+offer counts once, and the other is *repeated*.
+
+On the board, **U** searches and then lists what the board does not have: a loader newer than the one running and
+the new versions of the emulators, and under them the older ones, told as such. Enter downloads a version, R
+searches again. With two new ones or more, *Update all* downloads them one after another: it checks first that
+they fit on the card, goes on if one fails and says at the end which ones did, and ESC stops it without leaving the
+one half done. It leaves out the loader, which needs a restart, and the versions that are untested or not
+compatible. Nothing that was on the card is deleted.
 
 <img src="../images/versions.png" width="480" alt="Versions on GitHub, on the board">
 

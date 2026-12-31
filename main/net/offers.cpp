@@ -119,6 +119,42 @@ std::vector<Offer> offersOf(std::string const & repo, Target emulator, std::vect
   return out;
 }
 
+std::string versionOnCard(Target emulator, std::string const & name) {
+  if (emulator < 1 || emulator > (int)emulators().size() || !endsWithNoCase(name, ".bin")) return "";
+  EmulatorInfo const & e = emulators()[emulator - 1];
+  for (const std::string * n : { &e.key, &e.title }) {
+    if (strncasecmp(name.c_str(), n->c_str(), n->size()) != 0) continue;
+    std::string v = versionOfAsset(name, n->c_str());
+    if (!parseVersion(v).release.empty()) return v;
+  }
+  return "";
+}
+
+void keepNewer(std::vector<Offer> & offers, std::string const & newestOnCard) {
+  std::string top = newestOnCard;
+  if (top.empty())  // nothing there: the most modern one that is offered
+    for (auto const & o : offers)
+      if (o.target != TARGET_LOADER && (top.empty() || compareVersions(o.version, top) > 0)) top = o.version;
+  for (auto & o : offers) {
+    if (o.target == TARGET_LOADER || o.state != OFFER_NEW) continue;
+    int c = compareVersions(o.version, top);
+    if (newestOnCard.empty() ? c < 0 : c <= 0) o.state = OFFER_OLDER;
+  }
+}
+
+void newOnce(std::vector<Offer> & offers) {
+  for (size_t i = 0; i < offers.size(); ++i) {
+    Offer & o = offers[i];
+    if (o.target == TARGET_LOADER || o.state != OFFER_NEW) continue;
+    for (size_t j = 0; j < i && o.state == OFFER_NEW; ++j) {
+      Offer & e = offers[j];
+      if (e.target != o.target || e.state != OFFER_NEW || strcasecmp(e.version.c_str(), o.version.c_str()) != 0)
+        continue;
+      (!o.url.empty() && e.url.empty() ? e : o).state = OFFER_SAME;
+    }
+  }
+}
+
 std::vector<Offer> offersOfManifest(std::string const & manifestUrl, Target emulator, WebManifest const & m,
                                     Installed const & have) {
   std::vector<Offer> out;

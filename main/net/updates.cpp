@@ -103,10 +103,13 @@ bool updatesPartial() {
 // of them (94 of ESPectrum) took 8 KB in one piece, and without PSRAM the board restarted when there was none
 static void findOnCard(std::vector<Offer> & offers, Target target) {
   if (offers.empty() || target < 1 || target > (int)emulators().size()) return;
+  std::string newest;  // the most modern version there, by the names
   auto found = [&](std::string const & path) {
     const char * name = path.c_str() + path.rfind('/') + 1;  // the whole of it without a folder: npos + 1 is 0
     for (auto & o : offers)
       if (strcasecmp(o.file.c_str(), name) == 0) o.state = OFFER_ON_CARD;
+    std::string v = versionOnCard(target, name);
+    if (!v.empty() && (newest.empty() || compareVersions(v, newest) > 0)) newest = v;
   };
   cardLock();
   eachFirmware(emulators()[target - 1].key, [&](std::string const & path) {
@@ -116,6 +119,7 @@ static void findOnCard(std::vector<Offer> & offers, Target target) {
       for (ZipEntry z; zip.next(z);) found(z.name);
   });
   cardUnlock();
+  keepNewer(offers, newest);
 }
 
 // The manifest of a web installer (manifest.h), read whole: it is small
@@ -414,6 +418,7 @@ static void scan() {
   // loader and WiFi mode first, then the emulators, as in TARGET order; newest first in each
   std::stable_sort(r.offers.begin(), r.offers.end(),
                    [](Offer const & a, Offer const & b) { return a.target < b.target; });
+  newOnce(r.offers);
   for (auto const & o : r.offers)
     if (o.state == OFFER_NEW) ++r.fresh;
   std::lock_guard<std::mutex> g(lock);
@@ -461,6 +466,22 @@ std::vector<size_t> updatesFirstInstall() {
   }
   return out;
 }
+
+std::vector<size_t> updatesNew(uint64_t * bytes) {
+  std::lock_guard<std::mutex> g(lock);
+  std::vector<size_t> out;
+  if (bytes) *bytes = 0;
+  for (size_t i = 0; i < result.offers.size(); ++i) {
+    Offer const & o = result.offers[i];
+    if (o.target == TARGET_LOADER || o.state != OFFER_NEW || o.fit != FIT_OK) continue;
+    out.push_back(i);
+    if (bytes) *bytes += o.size;
+  }
+  return out;
+}
+
+static std::atomic<bool> getStopped{ false };
+void updatesGetStop() { getStopped = true; }
 
 bool updatesScan(bool loaderOnly) {
   // asked for twice at once (the page and the menu): only one starts it
@@ -556,6 +577,7 @@ GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const
     }
     o = result.offers[index];
   }
+  getStopped = false;
   bool emulator = o.target != TARGET_LOADER;
   std::string dest = emulator ? std::string(FIRMWARES_DIR "/") + targetKey(o.target) + "/" + o.file : "";
   std::string part = emulator ? dest + UPLOAD_SUFFIX : std::string(LOADER_DIR "/update" UPLOAD_SUFFIX);
@@ -633,6 +655,7 @@ GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const
       cardUnlock();
       progress(stats.bytes, o.size ? o.size : stats.length);
       last = esp_timer_get_time();
+      if (getStopped) written = false;
       return written;
     };
     // a download cut goes on where it was, with a new connection
@@ -660,6 +683,10 @@ GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const
       sha.reset();
       asked = false;
       if (!written) break;
+    }
+    if (getStopped) {
+      error = "stopped";
+      got = false;
     }
     if (got && o.size && stats.bytes != o.size) {
       // not the file of the list: published again since, or something else in its place

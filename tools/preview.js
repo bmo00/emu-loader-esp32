@@ -1975,22 +1975,27 @@ function message(s, str) {
 }
 
 // versions on GitHub (U key of the WiFi mode), as NetUi::chooseOffer
-// offers: [title, version, state, fit] with fit as Fit of fingerprint.h (0 fine, 1 not in the database,
-// 2 needs PSRAM, 3 no ESPectrum+ keyboard, 4 old partitions); ask: the question before a download
+// offers: [title, version, fit, older] with fit as Fit of fingerprint.h (0 fine, 1 not in the database,
+// 2 needs PSRAM, 3 no ESPectrum+ keyboard, 4 old partitions) and older for a version before the ones of the card;
+// [null, n] is the row that gets the n new ones; ask: the question before a download
 function versions(s, offers, sel, ask = false) {
   s.fill(0, 0, 320, 240, BLACK);
   header(s, s.tr('N_VERSIONS'), WHITE);
   const WHY = [null, 'N_FIT_WHY_UNKNOWN', 'N_FIT_WHY_PSRAM', 'N_FIT_WHY_KEYBOARD', 'N_FIT_WHY_LAYOUT'];
   const tint = fit => (fit === 1 ? AMBER : RED);
-  offers.forEach(([title, version, fit = 0], i) => {
+  offers.forEach(([title, version, fit = 0, older = false], i) => {
     const y = 46 + i * 15,
       on = i === sel;
     if (on) s.box(8, y - 3, 304, 14, DARK, CYAN);
+    if (title === null) {
+      s.text(14, y, s.tr('N_UPDATE_ALL').replace('%d', version), on ? WHITE : GREEN, true);
+      return;
+    }
     s.text(14, y, title, on ? WHITE : GREY, true);
     s.text(80, y, version, fit ? tint(fit) : on ? WHITE : GREY, true);
-    if (fit) {
-      const label = s.tr(fit === 1 ? 'N_FIT_UNKNOWN' : 'N_FIT_NO');
-      s.text(306 - label.length * 6, y, label, tint(fit), true);
+    if (fit || older) {
+      const label = s.tr(!fit ? 'N_OLDER' : fit === 1 ? 'N_FIT_UNKNOWN' : 'N_FIT_NO');
+      s.text(306 - label.length * 6, y, label, fit ? tint(fit) : GREY, true);
     }
   });
   const fit = offers[sel][2] || 0;
@@ -2013,12 +2018,14 @@ function versions(s, offers, sel, ask = false) {
 const CUR = VERSION.replace(/-.*/, '');
 const NEXT = CUR.replace(/^(\d+)\.(\d+)\..*/, (m, a, b) => `${a}.${Number(b) + 1}.0`);
 const FIT_OFFERS = [
+  [null, 2],
   ['Loader', NEXT],
   ['ESPectrum', '1.6.pr1', 1],
   ['ESPectrum', '1.5'],
   ['ESPectrum', '1.0beta5', 4],
   ['CPCESP', '1.0'],
   ['CPCESP', '0.85', 2],
+  ['CPCESP', '0.84.1', 0, true],
 ];
 const ROMS_CHOSEN = [['Gosh Wonderful.rom', '16 KB'], ['Derby menu.rom', '16 KB + BASIC 48'], null];
 const ROM_PICK = {
@@ -2153,7 +2160,7 @@ const shots = [
       ]),
   ],
   ['13-download-es', 'es', s => download(s, 'ESPectrum.1.4.15.bin', 38, '620 KB / 1.5 MB   124 KB/s')],
-  ['readme-versions', 'en', s => versions(s, FIT_OFFERS, 1)],
+  ['readme-versions', 'en', s => versions(s, FIT_OFFERS, 2)],
   [
     '10-flash-es',
     'es',
@@ -2434,9 +2441,9 @@ const shots = [
     },
   ],
   ['30-options-top-es', 'es', s => options(s, 4)],
-  ['34-versions-fit-unknown-es', 'es', s => versions(s, FIT_OFFERS, 1)],
-  ['35-versions-fit-no-fr', 'fr', s => versions(s, FIT_OFFERS, 3)],
-  ['36-versions-fit-ask-es', 'es', s => versions(s, FIT_OFFERS, 5, true)],
+  ['34-versions-fit-unknown-es', 'es', s => versions(s, FIT_OFFERS, 2)],
+  ['35-versions-fit-no-fr', 'fr', s => versions(s, FIT_OFFERS, 4)],
+  ['36-versions-fit-ask-es', 'es', s => versions(s, FIT_OFFERS, 6, true)],
   ['32-first-language-es', 'es', s => firstLanguage(s, 1, 10)],
   ['readme-first-language', 'en', s => firstLanguage(s, 0, 7)],
   ['33-first-language-fr', 'fr', s => firstLanguage(s, 4, 6)],

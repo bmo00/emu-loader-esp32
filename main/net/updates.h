@@ -59,6 +59,11 @@ bool updatesPartial();
 // For a card without emulators: for each built-in emulator, the offer to install from the last search
 // (indexes into its offers): the one of its web installer, else its newest release, else its newest
 std::vector<size_t> updatesFirstInstall();
+// The versions of the emulators that are new and known to suit the board (indexes into the offers), for getting them
+// all; bytes: what they take, when the list says it
+std::vector<size_t> updatesNew(uint64_t * bytes = nullptr);
+// Stops the download that updatesGet is doing, which fails with the error "stopped" and leaves nothing on the card
+void updatesGetStop();
 // Of the last search, without copying its list: serial, how many offers are new and whether GitHub limited it
 void updatesSummary(uint32_t & serial, int & fresh, bool & limited);
 
