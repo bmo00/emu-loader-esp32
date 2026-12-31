@@ -664,12 +664,13 @@ What the page asks the board. Errors answer with JSON, `{"error": "<code>"}`.
 
 | Request | Use |
 |---|---|
-| `GET /api/list?emu=<emulator>` | the files of an emulator and the entries of each zip, with what the menu knows of each image: `id` (as in `default` and `key_1`...), `v` version, `stage`, `check`, `origin`, `upg`, `loaded`, `flashed`, `psram`, `fit` (on this board: -1 not checked, 0 no problems, 1 old partitions, 2 needs PSRAM, 3 does not read the keyboard of the board) |
+| `GET /api/list?emu=<emulator>` | the files of an emulator and the entries of each zip, with what the menu knows of each image: `id` (as in `default` and `key_1`...), `v` version, `stage`, `check`, `origin`, `upg`, `loaded`, `flashed`, `psram`, `hidden` (left out of the menu), `fit` (on this board: -1 not checked, 0 no problems, 1 old partitions, 2 needs PSRAM, 3 does not read the keyboard of the board) |
 | `GET /api/db` | the fingerprint list, `[sha256, emulator, version, official, origin, stage]`, so the page recognises a file before sending it |
 | `POST /api/upload?path=<path>&mtime=<seconds>&crc=<crc32>[&replace=1]` | the body is the file; checked, and its fingerprint recorded |
 | `GET /api/download?path=<path>[&entry=<name>]` | the file, or an entry of a zip |
 | `POST /api/rename?path=<path>[&entry=<name>]` | rename or move a file, or rename an entry of a zip; the new path goes in the body |
 | `POST /api/delete?path=<path>[&entry=<name>]` | delete a file, or an entry of a zip |
+| `POST /api/hide?id=<version>&hide=<1\|0>` | leave a version out of the menu of the board, or put it back |
 | `POST /api/boot?path=<path>[&entry=<name>]&then=boot\|flash[&slot=<n>]` | flash a version at the next start of the menu, then start it (`boot`) or come back to the WiFi mode (`flash`); answers with its `id` and `version`. `id=<id>` instead of `path` for a version by its id; `slot`, the flash slot to use |
 | `GET /api/slots` | the flash slots, `{n, name, size, use, id}`: `name` is the one shown (6a is 8); `use` is 0 free, 1 replaced, 2 flashed, 3 loaded, 4 the loader, 5 the spare one. Empty on a board without them |
 | `POST /api/slots?op=free&slot=<n>` | empty a slot; answers with the list |

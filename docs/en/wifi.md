@@ -74,6 +74,7 @@ what was sent) before it replaces an older one, which it asks first.
 |---|---|
 | Boot it | the board leaves the WiFi mode, flashes the version if needed and starts it, as Enter in the menu. The page stops answering; reset and W bring it back |
 | Flash it, stay in WiFi | the board flashes it and comes back to the WiFi mode, in about a minute. The page waits and marks it as loaded |
+| Hide in the menu, Show in the menu | the version leaves the menu of the board, or comes back to it; here it is in grey. See [Hiding versions](menu.md#hiding-versions) |
 | Rename or move | a new name, or another folder |
 | Delete | asks for confirmation. The settings saved for that version stay on the card |
 

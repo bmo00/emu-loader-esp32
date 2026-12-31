@@ -120,6 +120,21 @@ The emulator starts when the key is **released**, because a digit held with a le
 use](#boot-keys-of-the-emulators). Digits held while switching the board on choose the [video
 mode](#video-modes), not an emulator.
 
+### Hiding versions
+A version that is not used can be left out of the menu without deleting it:
+
+- **H** hides the selected version.
+- **Shift+H** lists the hidden ones too, in grey and with the word `hidden`; there, H shows the selected one again.
+  Shift+H again leaves them out.
+- On the [web page](wifi.md#versions), *Hide in the menu* and *Show in the menu*, under **⋯** of each version.
+
+With some hidden, the number of versions is in amber, as with a filter: `4/9 (31)`. An emulator with all its versions
+hidden leaves the menu, and Shift+H brings it back. If none is left, the menu says so.
+
+A hidden version is only out of the lists: it still boots by itself if it is the one loaded or the one of `default`,
+and with the [number key](#number-keys) that has it. Its file and its settings stay on the card. The list is kept in
+`/.loader/hidden.txt`.
+
 ### Diagnosis panel
 X, or Options > System > *Diagnosis panel*, shows and hides it; X does it in the WiFi mode too. The web page has the
 same one. It shows:
@@ -158,7 +173,8 @@ fingerprint](#fingerprints-and-origin)) and some of these texts:
 | Text | Meaning |
 |---|---|
 | `11/31` | it is number 11 of the 31 versions |
-| `4/9 (31)` | the same, in amber, with a filter on: number 4 of the 9 shown, out of 31 |
+| `4/9 (31)` | the same, in amber, with a filter on or [versions hidden](#hiding-versions): number 4 of the 9 shown, out of 31 |
+| `hidden` | it is [hidden](#hiding-versions), and listed because Shift+H asked for all |
 | `(upg)` | it is an [update file](sd-card.md#emulator-images) |
 | `loaded` | it is already on the board: it boots immediately, without flashing |
 | `flashed` | it is in another of the [flash slots](#flash-slots): it boots without flashing, once the settings are changed |

@@ -6,8 +6,17 @@
 #include "catalog.h"
 #include "config.h"
 
+// The hidden versions (Version::hidden) are out of the menu, unless all are asked for (hiddenView) or it is the one
+// kept in view (hiddenKeep): one that boots by itself or by its number key, while it is the selected one
+void hiddenView(bool all);
+bool hiddenViewAll();
+void hiddenKeep(std::string const & id);
+std::string const & hiddenKept();
+bool versionShown(Version const & v);
+bool emulatorShown(Emulator const & e);  // some version of it is
+
 // Indices of the versions shown with a filter, newest first. keep and pinned (version ids) are
-// always shown. Empty if nothing else passes the filter.
+// always shown, but not when hidden. Empty if nothing else passes the filter.
 std::vector<int> visibleVersions(Emulator const & e, Filter filter, std::string const & keep,
                                  std::string const & pinned);
 

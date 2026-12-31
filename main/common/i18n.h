@@ -321,6 +321,10 @@ enum Str {
   S_NUM_KEY,
   S_NUM_HELP,
   S_NUM_GONE,
+  S_HIDDEN,
+  S_ALL_HIDDEN,
+  S_ALL_HIDDEN_HINT,
+  S_HV_HIDE,
   S_COUNT
 };
 

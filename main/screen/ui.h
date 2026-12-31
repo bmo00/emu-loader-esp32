@@ -41,6 +41,7 @@ public:
   enum Open { OPEN_NOTHING, OPEN_SLOTS, OPEN_VIDEO, OPEN_INFO, OPEN_NUMBERS } open = OPEN_NOTHING;
   std::vector<std::string> flashed;  // the versions that start without flashing (ids)
   bool onVersions = false;           // the list (MENU_LIST): the arrows are on the versions, not on the emulators
+  bool allHidden = false;            // no emulator in the menu because every version is hidden
   void loadImages(std::vector<Emulator> const & list);
   void message(Str s);
   void opening();  // the bar of the menu alone, while the card is read

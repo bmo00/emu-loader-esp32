@@ -675,12 +675,13 @@ Lo que la página le pide a la placa. Los errores responden con JSON, `{"error":
 
 | Petición | Uso |
 |---|---|
-| `GET /api/list?emu=<emulador>` | los ficheros de un emulador y las entradas de cada zip, con lo que sabe el menú de cada imagen: `id` (como en `default` y `key_1`...), `v` versión, `stage`, `check`, `origin`, `upg`, `loaded`, `flashed`, `psram`, `fit` (en esta placa: -1 sin comprobar, 0 sin problemas, 1 particiones antiguas, 2 necesita PSRAM, 3 no lee el teclado de la placa) |
+| `GET /api/list?emu=<emulador>` | los ficheros de un emulador y las entradas de cada zip, con lo que sabe el menú de cada imagen: `id` (como en `default` y `key_1`...), `v` versión, `stage`, `check`, `origin`, `upg`, `loaded`, `flashed`, `psram`, `hidden` (fuera del menú), `fit` (en esta placa: -1 sin comprobar, 0 sin problemas, 1 particiones antiguas, 2 necesita PSRAM, 3 no lee el teclado de la placa) |
 | `GET /api/db` | la lista de huellas, `[sha256, emulador, versión, oficial, origen, stage]`, para que la página reconozca un fichero antes de enviarlo |
 | `POST /api/upload?path=<ruta>&mtime=<segundos>&crc=<crc32>[&replace=1]` | el cuerpo es el fichero; se comprueba y se apunta su huella |
 | `GET /api/download?path=<ruta>[&entry=<nombre>]` | el fichero, o una entrada de un zip |
 | `POST /api/rename?path=<ruta>[&entry=<nombre>]` | renombrar o mover un fichero, o renombrar una entrada de un zip; la ruta nueva va en el cuerpo |
 | `POST /api/delete?path=<ruta>[&entry=<nombre>]` | borrar un fichero, o una entrada de un zip |
+| `POST /api/hide?id=<versión>&hide=<1\|0>` | dejar una versión fuera del menú de la placa, o volver a ponerla |
 | `POST /api/boot?path=<ruta>[&entry=<nombre>]&then=boot\|flash[&slot=<n>]` | flashear una versión en el siguiente arranque del menú, y luego arrancarla (`boot`) o volver al modo WiFi (`flash`); responde con su `id` y su `version`. `id=<id>` en lugar de `path` para indicar la versión por su id; `slot`, el hueco de la flash |
 | `GET /api/slots` | los huecos de la flash, `{n, name, size, use, id}`: `name` es el nombre que se muestra (6a es el 8); `use` es 0 libre, 1 sustituida, 2 grabada, 3 cargada, 4 el loader, 5 la reserva. Vacío en una placa sin huecos |
 | `POST /api/slots?op=free&slot=<n>` | vacía un hueco; responde con la lista |

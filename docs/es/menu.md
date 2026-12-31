@@ -121,6 +121,21 @@ El emulador arranca al **soltar** la tecla, porque un número pulsado junto con 
 uso](#teclas-de-arranque-de-los-emuladores). Los números pulsados al encender la placa eligen el [modo
 de vídeo](#modos-de-vídeo), no un emulador.
 
+### Ocultar versiones
+Una versión que no se usa se puede quitar del menú sin borrarla:
+
+- **H** oculta la versión seleccionada.
+- **Mayús+H** muestra también las ocultas, en gris y con la palabra `oculta`; ahí, H vuelve a mostrar la seleccionada.
+  Con Mayús+H otra vez dejan de verse.
+- En la [página web](wifi.md#versiones), *Ocultar en el menú* y *Mostrar en el menú*, en **⋯** de cada versión.
+
+Con alguna oculta, el número de versiones sale en ámbar, como con un filtro: `4/9 (31)`. Un emulador con todas sus
+versiones ocultas desaparece del menú, y vuelve con Mayús+H. Si no queda ninguno, el menú lo indica.
+
+Una versión oculta solo deja de salir en las listas: sigue arrancando sola si es la cargada o la de `default`, y con
+la [tecla de número](#teclas-numéricas) que la tenga. Su fichero y su configuración siguen en la tarjeta. La lista se
+guarda en `/.loader/hidden.txt`.
+
 ### Panel de diagnóstico
 Se muestra y se oculta con X, también en el modo WiFi, o en Opciones > Sistema > *Panel de diagnóstico*. También está
 disponible en la página web. Muestra:
@@ -159,7 +174,8 @@ huella](#huellas-y-origen)) y alguno de estos textos:
 | Texto | Significado |
 |---|---|
 | `11/31` | es la 11 de las 31 versiones |
-| `4/9 (31)` | lo mismo, en ámbar, con un filtro activo: la 4 de las 9 mostradas, de 31 en total |
+| `4/9 (31)` | lo mismo, en ámbar, con un filtro activo o [versiones ocultas](#ocultar-versiones): la 4 de las 9 mostradas, de 31 en total |
+| `oculta` | está [oculta](#ocultar-versiones), y se ve porque se pidieron todas con Mayús+H |
 | `(upg)` | es un [fichero de actualización](sd-card.md#imágenes-de-los-emuladores) |
 | `cargada` | ya está en la placa: arranca de inmediato, sin flashear |
 | `grabada` | está en otro de los [huecos de la flash](#huecos-de-la-flash): arranca sin flashear, tras cambiar la configuración |

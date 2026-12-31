@@ -662,6 +662,13 @@ static const char * const STRINGS[S_COUNT] = {
   T("The version of this number is not on the card", "La versión de este número no está en la tarjeta",
     "A versão deste número não está no cartão", "La versione di questo numero non è sulla scheda",
     "La version de ce numéro n'est pas sur la carte"),
+  T("hidden", "oculta", "oculta", "nascosta", "masquée"),
+  T("All the versions are hidden", "Todas las versiones están ocultas", "Todas as versões estão ocultas",
+    "Tutte le versioni sono nascoste", "Toutes les versions sont masquées"),
+  T("Shift+H shows them", "Mayús+H las muestra", "Shift+H mostra-as", "Maiusc+H le mostra", "Maj+H les affiche"),
+  T("hide a version; with Shift, see them all", "ocultar una versión; con Mayús, verlas",
+    "ocultar uma versão; com Shift, vê-las", "nascondere una versione; con Maiusc, tutte",
+    "masquer une version ; avec Maj, toutes"),
 };
 
 const char * textIn(const char * all, Lang lang) {

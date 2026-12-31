@@ -457,6 +457,15 @@ Emulator scanFiles(std::string const & key, std::vector<ScanFile> const & files)
 
 Emulator scanFile(std::string const & key, std::string const & path) { return scanFiles(key, { { path, 0, 0 } }); }
 
+bool emulatorBefore(Emulator const & a, Emulator const & b) {
+  auto rank = [](Emulator const & m) {
+    int i = emulatorIndex(m.key);
+    return i < 0 ? (int)emulators().size() : i;
+  };
+  int ra = rank(a), rb = rank(b);
+  return ra != rb ? ra < rb : a.key < b.key;
+}
+
 std::vector<Emulator> scanCatalog(std::string const & only, std::string const & id) {
   std::vector<Emulator> list;
   leftOut = false;
@@ -487,15 +496,7 @@ std::vector<Emulator> scanCatalog(std::string const & only, std::string const & 
   }
   list.erase(std::remove_if(list.begin(), list.end(), [](Emulator const & m) { return m.versions.empty(); }),
              list.end());
-  // built-in emulators first, then the extra ones of loader.ini, in their order; the rest alphabetically
-  auto rank = [](Emulator const & m) {
-    int i = emulatorIndex(m.key);
-    return i < 0 ? (int)emulators().size() : i;
-  };
-  std::sort(list.begin(), list.end(), [&](Emulator const & a, Emulator const & b) {
-    int ra = rank(a), rb = rank(b);
-    return ra != rb ? ra < rb : a.key < b.key;
-  });
+  std::sort(list.begin(), list.end(), emulatorBefore);
   for (auto & m : list) std::sort(m.versions.begin(), m.versions.end(), newer);
   loadCompatCache(list);
   return list;
