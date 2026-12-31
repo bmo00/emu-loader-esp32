@@ -820,6 +820,9 @@ const server = http.createServer(function answer(req, res) {
     return question;
   };
   const tab = n => p.click(`#tabs button:nth-child(${n})`);
+  // a part of a tab, by its place in the second row; an emulator, by its place in the list
+  const part = (of, n) => p.click(`#parts_${of} button:nth-child(${n})`);
+  const emulator = n => p.selectOption('#emu', { index: n - 1 });
   const toastText = () => p.$$eval('.toast', t => t.map(x => x.textContent).join(' | '));
 
   await p.goto(url);
@@ -921,9 +924,8 @@ const server = http.createServer(function answer(req, res) {
   check(bootSlot === '4', 'flashed in the slot chosen');
 
   // the board, and the versions that do not run on it
-  check((await p.textContent('#fits')).includes('PSRAM'), 'what the board has');
-  check((await p.$$('#fits .item')).length === 2, 'the versions by what they need of the board');
-  await p.click('#t_fits');
+  check((await p.textContent('#fitbox')).includes('PSRAM'), 'what the board has');
+  check((await p.$$('#fitbox .item')).length === 0, 'only the versions with something to say of the board');
   // on an ESPectrum without PSRAM, with a version of each kind
   await p.evaluate(() => {
     const keep = [files, last];
@@ -940,26 +942,29 @@ const server = http.createServer(function answer(req, res) {
     fitDraw();
     [files, last] = keep;
   });
-  check((await p.$$('#fits .item')).length === 5, 'the versions that do not run there, and why');
+  check((await p.$$('#fitbox .item')).length === 3, 'the versions that do not run there, and why');
   await p.locator('#fitbox').screenshot({ path: path.join(ROOT, `out/preview/web-fits-${lang}.png`) });
   await p.evaluate(() => fitDraw());
-  await p.click('#t_fits');
-  await p.click('#emus button:nth-child(4)');
-  await p.waitForFunction(() => document.querySelector('#fits p.hint'));
+  await emulator(4);
+  await p.waitForFunction(() => document.querySelectorAll('#fitbox p.hint').length === 2);
   check(true, 'an extra emulator has no integrations, said there');
-  await p.click('#emus button:nth-child(1)');
-  await p.waitForSelector('#fits .item', { state: 'attached' });
+  await emulator(1);
+  await p.waitForFunction(() => document.querySelectorAll('#fitbox p.hint').length === 1);
   // the slots: what each one has, and one emptied
-  await p.click('#t_slots');
+  await tab(4);
+  await part('loader', 3);
+  await p.waitForSelector('#slots .item');
   check((await p.$$('#slots .item')).length === 8, 'a row for each slot');
   check((await p.$$('#slots .slot-empty')).length === 3, 'the loader cannot be emptied');
-  await p.locator('#slotbox').screenshot({ path: path.join(ROOT, `out/preview/web-slots-${lang}.png`) });
+  await p.locator('#l_slots').screenshot({ path: path.join(ROOT, `out/preview/web-slots-${lang}.png`) });
   await p.click('#slots .item:nth-child(3) .slot-empty');
   await p.waitForFunction(() => document.querySelectorAll('#slots .slot-empty').length === 2);
   check(slots[2][1] === 0, 'a slot emptied');
-  await p.click('#t_slots');
+  await part('loader', 1);
+  await tab(1);
 
   // logo of the emulator: an image of the computer fitted and saved, then removed
+  await part('emus', 4);
   await p.waitForFunction(() => document.getElementById('logoset').textContent);
   check(!(await p.isVisible('#logodel')), 'the logo built in cannot be removed');
   await p.setInputFiles('#logopick', [path.join(ROOT, 'docs/images/menu.png')]);
@@ -978,7 +983,8 @@ const server = http.createServer(function answer(req, res) {
   check(!logos.has('espectrum'), 'logo removed');
 
   // custom ROMs: sent, chosen on the card (one of another size cannot be), removed; only of ESPectrum
-  await p.click('#t_roms');
+  await part('emus', 3);
+  await p.waitForSelector('#roms .item');
   check((await p.$$('#roms .item')).length === 3, 'a line for each place of a ROM');
   const romFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rom-')), 'Gosh Wonderful.rom');
   fs.writeFileSync(romFile, Buffer.alloc(16384, 3));
@@ -1012,11 +1018,14 @@ const server = http.createServer(function answer(req, res) {
   await p.click('#roms .item:nth-child(1) .rom-del');
   await p.waitForSelector('#roms .item:nth-child(1) .rom-del', { state: 'detached' });
   check(!roms[0].name && roms[1].name, 'a ROM removed');
-  await p.click('#emus button:nth-child(2)');
-  check(await p.isHidden('#rombox'), 'no custom ROMs in another emulator');
-  await p.click('#emus button:nth-child(1)');
-  await p.waitForSelector('#rombox:not([hidden])');
-  await p.click('#t_roms');
+  await emulator(2);
+  check(
+    (await p.$$('#parts_emus button')).length === 3 && (await p.isHidden('#e_roms')),
+    'no custom ROMs in another emulator',
+  );
+  await emulator(1);
+  await p.waitForFunction(() => document.querySelectorAll('#parts_emus button').length === 4);
+  await p.waitForSelector('#files .item');
 
   // picture: a transfer in progress
   await p.evaluate(() => {
@@ -1035,7 +1044,7 @@ const server = http.createServer(function answer(req, res) {
   });
 
   // entries of a zip
-  await p.click('#emus button:nth-child(2)');
+  await emulator(2);
   await p.waitForSelector('#files .item.zip');
   check(true, 'emulators');
   await p.click('#files .item.zip:has-text("all.zip") button.v');
@@ -1064,7 +1073,7 @@ const server = http.createServer(function answer(req, res) {
     document.getElementById('toasts').textContent = '';
   });
   await p.screenshot({ path: path.join(ROOT, `out/preview/web-zip-${lang}.png`), style: CLEAN });
-  await p.click('#emus button:nth-child(1)');
+  await emulator(1);
 
   // the explorer of the card
   await tab(2);
@@ -1208,10 +1217,9 @@ const server = http.createServer(function answer(req, res) {
   check(offers[1].state === 'on_card', 'another one');
 
   // the loader tab: its settings first, then the other parts
-  const part = n => p.click(`#subtabs button:nth-child(${n})`);
   await tab(4);
   await p.waitForSelector('#settings .set');
-  check(await p.isHidden('#l_update'), 'the loader tab opens on its settings');
+  check(await p.isHidden('#l_diag'), 'the board tab opens on its settings');
   if (lang !== 'en')
     check(
       !(await p.textContent('#set_autoboot')).includes('off') && (await p.$$('#settings .setsec')).length === 7,
@@ -1245,7 +1253,7 @@ const server = http.createServer(function answer(req, res) {
     'no WiFi behind the menu on a board that cannot, even if loader.ini has it',
   );
   // the number keys: what each one has, one that is gone, and another chosen
-  await part(2);
+  await part('loader', 2);
   await p.waitForFunction(() => document.querySelectorAll('#numbers select').length === 13);
   const shown = await p.$$eval('#numbers .number', rows =>
     rows.map(r => [...r.querySelectorAll('select')].map(s => s.selectedOptions[0].textContent).join(' ')),
@@ -1269,9 +1277,11 @@ const server = http.createServer(function answer(req, res) {
   await p.waitForFunction(() => !document.querySelector('#numbers .number:nth-child(1) select').disabled);
   check(settings.keys[0] === '', 'nothing saved for an emulator without versions');
   await p.evaluate(() => (document.getElementById('toasts').textContent = ''));
-  await part(4);
+  await part('loader', 1);
 
-  // settings of the emulators: one source, then the differences with another
+  // settings of the emulators, in the tab of the emulators
+  await tab(1);
+  await part('emus', 2);
   await p.waitForFunction(() => document.getElementById('nvsb').options.length > 2);
   await p.click('#nvsshow');
   await p.waitForSelector('#nvsout table');
@@ -1308,9 +1318,11 @@ const server = http.createServer(function answer(req, res) {
   await p.screenshot({ path: path.join(ROOT, `out/preview/web-nvs-${lang}.png`), fullPage: true, style: CLEAN });
 
   // the update part: a new version on GitHub
-  await part(5);
+  await part('emus', 1);
+  await tab(3);
+  await part('news', 2);
   await p.waitForSelector('#sysnew button');
-  check((await p.textContent('#sysnew')).includes(NEXT), 'new loader offered on the loader tab');
+  check((await p.textContent('#sysnew')).includes(NEXT), 'new loader offered in its part of the news');
   check(
     (await p.textContent('#loadernotice')).includes(NEXT) && !(await p.$eval('#loadernotice', n => n.hidden)),
     'notice of the new loader at the top of the page',
@@ -1335,7 +1347,8 @@ const server = http.createServer(function answer(req, res) {
   check(true, 'the page waits for the restart');
 
   // settings, then the log and the screenshots of the diagnosis part
-  await part(1);
+  await part('news', 1);
+  await tab(4);
   await p.waitForSelector('#set_bluetooth');
   await p.uncheck('#set_bluetooth');
   await p.waitForFunction(() => document.querySelectorAll('.toast').length > 0);
@@ -1344,7 +1357,7 @@ const server = http.createServer(function answer(req, res) {
   await p.waitForFunction(() => true);
   await new Promise(r => setTimeout(r, 300));
   check(settings.autoboot === 10, 'a value saved');
-  await part(3);
+  await part('loader', 4);
   // the last fault: what a report needs, ready to copy, and where to report it
   await p.waitForSelector('#fault:not([hidden])');
   const report = await p.inputValue('#faulttext');
@@ -1370,6 +1383,9 @@ const server = http.createServer(function answer(req, res) {
     'diagnosis panel live, the stack that runs short in amber',
   );
   check(true, 'the log in its box');
+  // the screenshots, with the card
+  await tab(2);
+  await part('sd', 2);
   await p.waitForSelector('#shots figure');
   check((await p.$$('#shots figure')).length === 2, 'screenshots listed');
   check(
@@ -1386,6 +1402,8 @@ const server = http.createServer(function answer(req, res) {
   await answer(true);
   await p.waitForFunction(() => document.querySelectorAll('#shots figure').length === 1);
   check(shots.length === 1, 'screenshot deleted');
+  await part('sd', 1);
+  await tab(4);
   await p.click('#logclear');
   await answer(true);
   for (let i = 0; i < 50 && !logCleared; i++) await new Promise(r => setTimeout(r, 100));
