@@ -190,6 +190,7 @@ CPCESP and MSPX before starting them, in the versions that have each option (not
 | [Emulator settings](docs/en/emulator-settings.md) | how the settings of each version are kept, and what the loader writes into them |
 | [How the loader works](docs/en/technical.md) | flash layout, flashing, updates, fingerprints, Bluetooth pairings, memory, web API |
 | [Building](docs/en/building.md) | building, patches, tests, tools |
+| [Commands over the serial port](docs/en/serial.md) | the loader used from a computer through the USB port, for automatic tests |
 | [Lifecycle of a change](docs/en/lifecycle.md) | every phase from an idea to a version, the statuses and the data of an issue |
 | [Releases](docs/en/releases.md) | how a version is prepared, numbered and published |
 | [Contributing](CONTRIBUTING.md) | from an issue to a version, branches, commits and pull requests |

@@ -18,6 +18,7 @@ demás páginas.
 - [Tamaño de cada parte](#tamaño-de-cada-parte)
 - [Tiempos y velocidades](#tiempos-y-velocidades)
 - [Servidor FTP](#servidor-ftp)
+- [Órdenes por el puerto serie](#órdenes-por-el-puerto-serie)
 - [API web](#api-web)
 
 ## Visión general
@@ -656,6 +657,22 @@ placa.
   activo (PORT), añadir (APPE) ni TLS.
 - Con `log=1` cada transferencia escribe en el log su tamaño, duración y velocidad, y cada cliente el mínimo de
   memoria interna mientras estuvo conectado.
+
+## Órdenes por el puerto serie
+Lo que un ordenador puede pedir por el puerto USB, con `serial_control=1`: [Órdenes por el puerto
+serie](serial.md). `main/common/serialcmd.cpp` convierte los bytes en órdenes, en C++ sin más, probado en el PC;
+`main/board/serialctl.cpp` las ejecuta.
+
+- **Sin tarea y sin driver.** `waitKeyOf`, donde todas las pantallas del menú esperan una tecla, mira el puerto cada
+  50 ms y ejecuta ahí la orden, en la tarea de la pantalla: una orden ve el menú entre dos teclas, nunca a mitad de
+  algo. Los bytes se leen directamente de los 128 del puerto; el driver de ESP-IDF ocupa 10 KB.
+- **Una tecla de una orden** sale de `waitKeyOf` como una del teclado, pulsada y luego soltada.
+- **El ruido no hace nada**: una línea que no empieza por la marca se descarta desde su primer byte.
+- **En la placa ESPectrum** el GPIO 3 es el pin del puerto y la primera columna del teclado de membrana. El pin
+  sigue siendo del teclado y el puerto lo lee a su lado. Una tecla de esa columna le parece bytes al puerto, y los
+  bytes parecen teclas suyas: la tarea del teclado lee el puerto tras cada barrido, y solo mientras lo que llega es
+  el principio de una orden, y 100 ms después, la columna se queda como estaba.
+- **Arrancar** deja la misma petición que `/api/boot` y reinicia: el menú flashea y arranca la versión.
 
 ## API web
 Lo que la página le pide a la placa. Los errores responden con JSON, `{"error": "<código>"}`.

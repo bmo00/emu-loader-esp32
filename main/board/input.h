@@ -22,6 +22,9 @@ struct KeyWait {
     if (keyWaitHook) keyWaitHook(false);
   }
 };
+// The commands of the serial port (serialctl.h), asked between two looks at the keyboard: the key one of them
+// presses, or VK_NONE. Null: nobody listens
+extern fabgl::VirtualKey (*serialKeyHook)(bool * down);
 // getNextVirtualKey() for the screens of the menu
 fabgl::VirtualKey waitKeyOf(fabgl::Keyboard * keyboard, bool * down, int ms);
 

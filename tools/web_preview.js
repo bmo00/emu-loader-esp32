@@ -183,6 +183,7 @@ let settings = {
   scan_seconds: 4,
   db_update: 1,
   ftp: 0,
+  serial_control: 0,
   ftp_user: '',
   ftp_password: 0,
   // the number keys: a version, one of a zip, one that is gone and an emulator alone

@@ -24,4 +24,7 @@ void zxScan(uint8_t rows[8]);
 std::string zxDump(uint8_t const rows[8]);  // "1f 1f ...", for the log
 void zxRelease();                           // gives back the pins (and the I2C bus) when there is no membrane
 void zxStart(fabgl::Keyboard * keyboard, ZxKind kind);  // scans in a task and puts the keys into the queue
-void zxStop();                                          // before the PS/2 controller ends; waits for the task to stop
+// On the ESPectrum board the first column is also the pin where the serial port listens: while this says that bytes
+// are coming (serialctl.h), the keys of that column stay as they were. Null: nobody listens there
+extern bool (*zxColumnBusy)();
+void zxStop();  // before the PS/2 controller ends; waits for the task to stop

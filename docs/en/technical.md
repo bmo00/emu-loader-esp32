@@ -18,6 +18,7 @@ in the other pages.
 - [Size of each part](#size-of-each-part)
 - [Times and speeds](#times-and-speeds)
 - [FTP server](#ftp-server)
+- [Commands over the serial port](#commands-over-the-serial-port)
 - [Web API](#web-api)
 
 ## Overview
@@ -645,6 +646,22 @@ runs it on the PC with a real client; `main/net/ftpserver.cpp`, the task and the
   mode (PORT), append (APPE) nor TLS.
 - With `log=1` each transfer writes its size, time and speed in the log, and each client the lowest internal
   memory while it was connected.
+
+## Commands over the serial port
+What a computer can ask through the USB port, with `serial_control=1`: [Commands over the serial port](serial.md).
+`main/common/serialcmd.cpp` turns bytes into commands, in plain C++ tested on the PC; `main/board/serialctl.cpp`
+carries them out.
+
+- **No task and no driver.** `waitKeyOf`, where every screen of the menu waits for a key, looks at the port every
+  50 ms and runs the command there, in the task of the screen: a command sees the menu between two keys, never in the
+  middle of something. The bytes are read straight from the 128 of the port; the driver of ESP-IDF takes 10 KB.
+- **A key of a command** comes out of `waitKeyOf` as one of the keyboard, pressed and then released.
+- **Noise does nothing**: a line that does not start with the mark is dropped from its first byte.
+- **On the ESPectrum board** GPIO 3 is the pin of the port and the first column of the membrane keyboard. The pin
+  stays with the keyboard and the port reads it next to it. A key of that column looks like bytes to the port, and
+  bytes look like its keys: the task of the keyboard reads the port after each scan, and only while what comes is the
+  start of a command, and for 100 ms after it, the column stays as it was.
+- **Booting** leaves the same request as `/api/boot` and restarts: the menu flashes and starts the version.
 
 ## Web API
 What the page asks the board. Errors answer with JSON, `{"error": "<code>"}`.

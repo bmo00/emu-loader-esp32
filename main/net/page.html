@@ -2070,6 +2070,13 @@
           'WiFi attivo con il menu aperto (richiede PSRAM e chip di revisione 3)',
           'WiFi actif avec le menu ouvert (PSRAM et puce de révision 3 nécessaires)',
         ],
+        s_serial_control: [
+          'Commands over the serial port, to use the loader from a computer (from the next start)',
+          'Órdenes por el puerto serie, para usar el loader desde un ordenador (desde el próximo arranque)',
+          'Comandos pela porta série, para usar o loader a partir de um computador (a partir do próximo arranque)',
+          'Comandi sulla porta seriale, per usare il loader da un computer (dal prossimo avvio)',
+          'Commandes par le port série, pour utiliser le loader depuis un ordinateur (au prochain démarrage)',
+        ],
         s_ftp: [
           'FTP server in the WiFi mode (not encrypted: only on your own network)',
           'Servidor FTP en el modo WiFi (sin cifrar: solo en una red propia)',
@@ -4889,6 +4896,7 @@
             ['language', LANGS.map((l, i) => [l, NAMES[i]])],
             ['autoboot', [0, 1, 2, 3, 5, 10, 15, 30].map(n => [String(n), n ? n + ' s' : tr('off')])],
             ['log'],
+            ['serial_control'],
           ],
         ],
         [

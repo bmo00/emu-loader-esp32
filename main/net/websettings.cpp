@@ -496,6 +496,7 @@ static __attribute__((noinline)) esp_err_t settingsJson(httpd_req_t * r, Config 
   p.member("db_update", c.dbUpdate);
   p.member("scan_seconds", c.scanSeconds);
   p.member("ftp", c.ftp);
+  p.member("serial_control", c.serialControl);
   p.member("ftp_user", jsonString(c.ftpUser));
   p.member("ftp_password", !c.ftpPassword.empty());
   p.member("keys", "[" + numbers + "]");
@@ -569,6 +570,7 @@ esp_err_t web::settingsApi(httpd_req_t * r) {
     flag("log", c.log);
     flag("prereleases", c.updatePrereleases);
     flag("ftp", c.ftp);
+    flag("serial_control", c.serialControl);
     // these two can be left empty: the parameter counts when it is there
     std::string user, password;
     if (given(r, "ftp_user", user)) c.ftpUser = user;

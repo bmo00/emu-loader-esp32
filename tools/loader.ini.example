@@ -114,6 +114,13 @@ filter=all
 ; Default: 0
 log=0
 
+; Commands over the serial port (the USB one of the board), to use the loader
+; from a computer: docs/en/serial.md. On the ESPectrum the pin of the port is
+; also a column of the keyboard: leave it off unless you use it.
+;   0 = off, 1 = on
+; Default: 0
+serial_control=0
+
 ; --- Video --------------------------------------------------------------------
 
 ; Video mode. Names, numbers, keys and timings are those of CPCESP 1.0 (its table

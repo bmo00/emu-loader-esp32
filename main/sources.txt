@@ -10,6 +10,7 @@ board/faultlog.cpp pc
 board/hid.cpp pc
 board/input.cpp
 board/pad.cpp pc
+board/serialctl.cpp
 board/vddsdio.cpp
 board/zxkeyboard.cpp
 card/binfile.cpp pc ftp
@@ -32,6 +33,7 @@ common/i18n.cpp pc
 common/logger.cpp
 common/netmem.cpp
 common/secret.cpp
+common/serialcmd.cpp pc
 common/smallc.c
 common/smallrt.cpp
 common/stats.cpp

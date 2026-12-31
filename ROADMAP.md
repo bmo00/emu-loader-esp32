@@ -6,14 +6,7 @@ doing. An idea that is going to be made has its issue and its version, said here
 
 ## Ideas
 
-In no fixed order.
-
-### Commands over the serial port
-
-No version yet: [#64](https://github.com/bmo00/emu-loader-esp32/issues/64).
-
-The loader driven from a computer through its USB port: listing and booting versions, reading the
-log and the settings, for tests without anybody at the board.
+None waiting now: the last ones went into 1.2.0.
 
 ## Done
 
@@ -25,6 +18,7 @@ log and the settings, for tests without anybody at the board.
 | Games and ROMs sent from the web page to the folder each emulator reads | [#58](https://github.com/bmo00/emu-loader-esp32/issues/58) | [Send games](docs/en/wifi.md#send-games) |
 | A video mode for each emulator, apart from the one of the menu | [#59](https://github.com/bmo00/emu-loader-esp32/issues/59) | [A video mode for each emulator](docs/en/emulator-settings.md#a-video-mode-for-each-emulator) |
 | Versions hidden from the menu without deleting them | [#61](https://github.com/bmo00/emu-loader-esp32/issues/61) | [Hiding versions](docs/en/menu.md#hiding-versions) |
+| The loader used from a computer through the USB port, for automatic tests | [#64](https://github.com/bmo00/emu-loader-esp32/issues/64) | [Commands over the serial port](docs/en/serial.md) |
 | Presets of settings for each emulator, made on the web page and chosen in the menu | [#65](https://github.com/bmo00/emu-loader-esp32/issues/65) | [Presets](docs/en/emulator-settings.md#presets) |
 | All the emulators updated at once | [#67](https://github.com/bmo00/emu-loader-esp32/issues/67) | [New versions](docs/en/wifi.md#new-versions) |
 | The web page in four tabs, ordered the same way in all of them | [#92](https://github.com/bmo00/emu-loader-esp32/issues/92) | [The page](docs/en/wifi.md#the-page) |

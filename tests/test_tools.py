@@ -6,6 +6,7 @@ others (the fingerprint table, the default loader.ini) are the ones the tools wr
 test of a board short of memory tells a refusal from a failure (with a board made here).
 """
 
+import base64
 import contextlib
 import email.message
 import fnmatch
@@ -871,6 +872,57 @@ class Sources(unittest.TestCase):
             header = (ROOT / "main" / row[0]).with_suffix(".h")
             if header.exists() and "tested on the PC" in header.read_text().replace("\n// ", " "):
                 self.assertTrue(row[1:], row[0] + " says it is tested on the PC")
+
+
+class FakeSerial:
+    """A serial port that answers what is written to it with `answer`, a few bytes a read."""
+
+    def __init__(self, answer: bytes) -> None:
+        self.answer = answer
+        self.written = b""
+
+    def write(self, data: bytes) -> None:
+        """Keeps what the tool sends."""
+        self.written += data
+
+    def read(self, _size: int) -> bytes:
+        """Returns the next bytes of the answer."""
+        part, self.answer = self.answer[:7], self.answer[7:]
+        return part
+
+
+class BoardSerial(unittest.TestCase):
+    """board_test.py serial: the answer of a command among the lines of the log."""
+
+    def test_answer(self) -> None:
+        """The lines of the answer and its end, also when the board says error or nothing."""
+        port = FakeSerial(
+            b"loader: menu\r\n@emu: version=1.2.0\r\nloader: @emu ok not this\r\n@emu: loaded=a/b\r\n"
+            b"@emu ok\r\n@emu: late\r\n"
+        )
+        lines, end = board_test.serial_command(port, ["info"], 1)
+        self.assertEqual((lines, end), (["version=1.2.0", "loaded=a/b"], "ok"))
+        self.assertEqual(port.written, b"\n@emu info\n")
+        port = FakeSerial(b"@emu error missing\n")
+        self.assertEqual(
+            board_test.serial_command(port, ["boot", "msx/x", "my preset"], 1), ([], "error missing")
+        )
+        self.assertEqual(port.written, b"\n@emu boot msx/x my preset\n")
+        self.assertEqual(
+            board_test.serial_command(FakeSerial(b"@emu: half\n@emu o"), ["info"], 0.05), (["half"], "")
+        )
+
+    def test_file(self) -> None:
+        """The file of `get` comes back whole, and a damaged one is refused."""
+        data = bytes(range(256)) * 3
+        lines = [f"size={len(data)}"] + [
+            base64.b64encode(data[at : at + 57]).decode() for at in range(0, len(data), 57)
+        ]
+        self.assertEqual(board_test.serial_file(lines), data)
+        self.assertEqual(board_test.serial_file(["size=0"]), b"")
+        for damaged in ([], ["Zg=="], ["size=2", "Zg=="], ["size=1", "Z!=="], [lines[0], *lines[2:]]):
+            with self.assertRaises(ValueError):
+                board_test.serial_file(damaged)
 
 
 if __name__ == "__main__":
