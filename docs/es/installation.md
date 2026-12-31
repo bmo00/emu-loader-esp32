@@ -64,7 +64,7 @@ La versión en uso está en el pie del menú, a la derecha.
 
 | Cómo | |
 |---|---|
-| Sin cable | desde la página web de la placa o desde GitHub: ver [Actualizaciones del loader](wifi.md#loader). La configuración guardada y la tarjeta no cambian |
+| Sin cable | desde la página web de la placa o desde GitHub: ver [Actualizar el loader](wifi.md#actualizar-el-loader). La configuración guardada y la tarjeta no cambian |
 | Por USB | el [instalador web](https://bmo00.github.io/emu-loader-esp32/install/) (borra toda la flash, también los emparejamientos Bluetooth; la tarjeta debe extraerse antes de la placa), o `esptool.py --chip esp32 --baud 460800 write_flash 0x220000 loader-<versión>.bin` |
 
 En una placa con [huecos de la flash](menu.md#huecos-de-la-flash), por USB solo deben usarse el instalador web o

@@ -20,7 +20,7 @@ keeps only the extra emulators.
 The column *Changed from* says where each setting can be changed, besides the file:
 
 - **O**: the [options](menu.md#options) of the menu.
-- **web**: the *Loader* tab of the [web page](wifi.md#loader).
+- **web**: the *Board* tab of the [web page](wifi.md#board).
 - Another letter: that key of the menu.
 
 In the settings that are only 0 or 1, 1 is on and 0 is off; `yes`/`no`, `on`/`off` and `true`/`false` are the same.
@@ -155,7 +155,7 @@ The loader [saves and restores](emulator-settings.md) the settings of the extra 
 others, but they have no [integrations](#integrations): it does not write the video mode, the board, the DB9 adapter or Bluetooth in them. Images that
 cannot run on the board are marked like the others.
 
-**Logo.** Without one, the card shows the name. One can be added from the [web page](wifi.md#emulators)
+**Logo.** Without one, the card shows the name. One can be added from the [web page](wifi.md#logo)
 (*Change logo*, any image) or with `tools/make_logo.py <image.png> <folder> <card>`; it is saved as
 `/.loader/logos/<folder>.img`.
 

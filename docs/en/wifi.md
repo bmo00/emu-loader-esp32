@@ -35,26 +35,26 @@ It is in the language of the loader. At the top, the state of the board: network
 emulator loaded and the free space, with a bar of what is used. If the board stops answering (it is restarting, or out of
 range), a banner says so and the page keeps trying.
 
+It has four tabs, each one with its parts in a second row:
+
+| Tab | Parts |
+|---|---|
+| [Emulators](#emulators) | Versions, Settings, ROMs (ESPectrum) and Logo of the emulator chosen |
+| [SD card](#sd-card) | Files and Screenshots |
+| [News](#news) | New versions and Update the loader |
+| [Board](#board) | Settings, Numbers 1-9, Slots (on the boards that have them) and Diagnosis |
+
 ### Emulators
 <img src="../images/web.png" width="640" alt="Emulators tab">
 
+The list at the top chooses the emulator, and the parts below are about that one.
+
+#### Versions
 The images of each emulator, newest first, each one as the [menu](menu.md#on-screen-information)
 shows it: version, kind, *loaded* or *flashed*, origin and fingerprint mark.
 
-**Logo**: the one on the card of the menu. *Change logo* takes any image (PNG, JPG...): the page
-removes its transparent margins, fits it in 92x28 points of the 64 colours of the menu and saves it
-as `/.loader/logos/<folder>.img`. It goes before the logo built in, so it also changes the logo of
-ESPectrum, CPCESP or MSPX; *Remove logo* restores that one. The menu shows it the next time it
-starts. Without a logo, the card shows the name of the emulator.
-
-**Custom ROMs** (ESPectrum): the [48K, 128K and TK ROMs](emulator-settings.md#custom-roms) it is flashed with.
-*Upload* sends a `.rom` from the computer, *From the card* chooses one that is there, and *Remove* takes it away.
-
-**Flash slots**, only on boards that have [them](menu.md#flash-slots): what each one holds, with its size. *Boot it* starts
-its emulator and *Empty* frees the slot.
-
-**Compatibility with this board**: the board, its PSRAM and its keyboard, and which versions of that emulator
-[can run on it](boards.md#what-can-run) and which cannot, with the reason.
+Over them, the board, its PSRAM and its keyboard, and the versions of that emulator that
+[cannot run on it](boards.md#what-can-run) or that run with a warning, with the reason.
 
 **To add images**: *Upload files*, or drop them anywhere on the page, into the folder chosen.
 Before sending a file the page recognises it:
@@ -62,7 +62,7 @@ Before sending a file the page recognises it:
 | The file is | What happens |
 |---|---|
 | a known image | it is sent immediately, named with its version |
-| an image of another emulator | the page offers to send it to its own tab |
+| an image of another emulator | the page offers to send it to its own emulator |
 | not known | it waits for *Upload anyway* or *Skip* |
 
 The board checks every file received (that it is an image, and that what is on the card is exactly
@@ -87,9 +87,45 @@ flashed one by one.
 
 <img src="../images/web-zip.png" width="640" alt="Images inside a zip">
 
+#### NVS explorer
+The part *Settings* shows what the emulator chosen keeps (in an area of the flash called NVS): its settings on
+the board, if it is the one loaded, and the copy of each of its versions on the card. *Show* lists them and
+*Compare* shows only what differs between two.
+
+They can also be changed:
+
+- Edit a value in place. Numbers are checked against their type.
+- ✕ deletes a key; pressed again, it keeps it.
+- The last row adds a key: namespace, key, type (`u8` to `i32`, or `str`) and value.
+- *Save* writes all the changes at once and *Revert* drops them.
+
+When the changes are applied:
+
+| Settings | When |
+|---|---|
+| those of the emulator loaded | immediately. A copy is made first, and *Undo the last change* restores it |
+| the copy of another version | when that version is booted. Until then they are in amber, and ↶ drops one |
+
+Binary data (blobs), such as the Bluetooth pairings, is neither shown nor changed: only its size and the
+start of its SHA-256 are seen. Previous copies cannot be changed either.
+
+<img src="../images/web-nvs.png" width="640" alt="Two copies of the settings of ESPectrum compared">
+
+#### Custom ROMs
+Only in ESPectrum, in the part *ROMs*: the [48K, 128K and TK ROMs](emulator-settings.md#custom-roms) it is flashed with.
+*Upload* sends a `.rom` from the computer, *From the card* chooses one that is there, and *Remove* takes it away.
+
+#### Logo
+The one on the card of the menu. *Change logo* takes any image (PNG, JPG...): the page
+removes its transparent margins, fits it in 92x28 points of the 64 colours of the menu and saves it
+as `/.loader/logos/<folder>.img`. It goes before the logo built in, so it also changes the logo of
+ESPectrum, CPCESP or MSPX; *Remove logo* restores that one. The menu shows it the next time it
+starts. Without a logo, the card shows the name of the emulator.
+
 ### SD card
 <img src="../images/web-sd.png" width="640" alt="Explorer of the SD card">
 
+#### Files
 An explorer of the whole card, for games and programs:
 
 - Click a folder to go in; the path at the top goes back.
@@ -103,9 +139,13 @@ An explorer of the whole card, for games and programs:
 `/.loader`, the files of the loader, can be looked at but not changed here: its images are managed in
 *Emulators*.
 
+#### Screenshots
+Those taken with Print Screen in the menu. A click enlarges one, ↓ downloads it and ✕ deletes it.
+
 ### News
 <img src="../images/web-versions.png" width="640" alt="Versions on GitHub">
 
+#### New versions
 *Look for versions* checks for new versions of the loader and of the emulators, on GitHub and in the web
 installers of the emulators (ESPectrum from 1.5 and CPCESP from 1.0 are published there). The tab shows how
 many are new.
@@ -135,8 +175,16 @@ card, and a loader newer than the one running. Enter downloads a version, R sear
 
 <img src="../images/versions.png" width="480" alt="Versions on GitHub, on the board">
 
-### Loader
-<img src="../images/web-loader.png" width="640" alt="Loader tab">
+#### Update the loader
+Press *Install* if a new version was found on GitHub, or choose the file `loader-<version>.bin` of a release.
+
+The board restarts twice and comes back in about a minute. The screen and the page show the steps. **Do not
+switch it off meanwhile**; if the power fails, it recovers at the next start.
+
+The emulator that was loaded is flashed again at the end, with its settings.
+
+### Board
+<img src="../images/web-loader.png" width="640" alt="Board tab">
 
 #### Settings
 The [settings](loader-ini.md) that have *web* in the column *Changed from*. They are applied when the menu
@@ -148,45 +196,16 @@ inside a zip included. The first option of the list leaves the number without an
 CPCESP and MSPX, and the others nothing. A version that is no longer on the card is in red. Each change is saved at once
 in `loader.ini`.
 
+#### Flash slots
+Only on boards that have [them](menu.md#flash-slots): what each one holds, with its size. *Boot it* starts
+its emulator and *Empty* frees the slot.
+
 #### Diagnosis
 - **The last fault**, if one restarted the loader: where it was, a button to copy it, a link to open a
   report on GitHub, the debug files of that version and *Delete*.
 - **The [diagnosis panel](menu.md#diagnosis-panel)**, updated once a second.
 - **The log**, which can be reloaded, downloaded or cleared. It is only written with the option *Write the
   log file* on.
-- **The screenshots** taken with Print Screen. A click enlarges one, ↓ downloads it and ✕ deletes it.
-
-#### NVS explorer
-It shows the settings each emulator keeps (in an area of the flash called NVS): those of the emulator loaded
-on the board and the copy of each version on the card. *Show* lists them and *Compare* shows only what
-differs between two.
-
-They can also be changed:
-
-- Edit a value in place. Numbers are checked against their type.
-- ✕ deletes a key; pressed again, it keeps it.
-- The last row adds a key: namespace, key, type (`u8` to `i32`, or `str`) and value.
-- *Save* writes all the changes at once and *Revert* drops them.
-
-When the changes are applied:
-
-| Settings | When |
-|---|---|
-| those of the emulator loaded | immediately. A copy is made first, and *Undo the last change* restores it |
-| the copy of another version | when that version is booted. Until then they are in amber, and ↶ drops one |
-
-Binary data (blobs), such as the Bluetooth pairings, is neither shown nor changed: only its size and the
-start of its SHA-256 are seen. Previous copies cannot be changed either.
-
-#### Update
-Press *Install* if a new version was found on GitHub, or choose the file `loader-<version>.bin` of a release.
-
-The board restarts twice and comes back in about a minute. The screen and the page show the steps. **Do not
-switch it off meanwhile**; if the power fails, it recovers at the next start.
-
-The emulator that was loaded is flashed again at the end, with its settings.
-
-<img src="../images/web-nvs.png" width="640" alt="Two copies of the settings of ESPectrum compared">
 
 <img src="../images/web-phone.png" width="300" alt="The page on a phone">
 

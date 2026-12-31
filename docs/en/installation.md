@@ -61,7 +61,7 @@ The version running is at the foot of the menu, on the right.
 
 | How | |
 |---|---|
-| Without a cable | from the web page of the board or from GitHub: see [Updates of the loader](wifi.md#loader). Settings and card stay as they are |
+| Without a cable | from the web page of the board or from GitHub: see [Update the loader](wifi.md#update-the-loader). Settings and card stay as they are |
 | Over USB | the [web installer](https://bmo00.github.io/emu-loader-esp32/install/) (it erases the whole flash, the Bluetooth pairings too; take the card out of the board first), or `esptool.py --chip esp32 --baud 460800 write_flash 0x220000 loader-<version>.bin` |
 
 On a board with [flash slots](menu.md#flash-slots), over USB use only the web installer or `loader-full-<version>.bin`: the

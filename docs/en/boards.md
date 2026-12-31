@@ -63,7 +63,7 @@ pins. If its keyboard does not answer in the loader, set `ps2_port2=off`. In the
 
 - Where the keyboard of the board is not read, a PS/2 one is needed.
 - Of the extra emulators, the loader only knows what their image says: it may not warn that one needs PSRAM.
-- The [web page](wifi.md#emulators) sums up, for each emulator, which versions of the card run on the board.
+- The [web page](wifi.md#emulators) says, for each emulator, which versions of the card do not run on the board.
 - What the loader sets up in each emulator is apart: see [Integrations](emulator-settings.md#integrations).
 
 ### What can run

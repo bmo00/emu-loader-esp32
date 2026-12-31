@@ -62,7 +62,7 @@ pines. Si su teclado no responde en el loader, conviene poner `ps2_port2=off`. P
 
 - Donde el teclado de la placa no se lee, se necesita uno PS/2.
 - De los emuladores extra, el loader solo conoce lo que indica su imagen: puede no avisar de que uno necesita PSRAM.
-- La [página web](wifi.md#emuladores) resume, para cada emulador, qué versiones de la tarjeta funcionan en la placa.
+- La [página web](wifi.md#emuladores) indica, para cada emulador, qué versiones de la tarjeta no funcionan en la placa.
 - Lo que el loader configura en cada emulador es aparte: ver [Integraciones](emulator-settings.md#integraciones).
 
 ### Qué puede arrancar

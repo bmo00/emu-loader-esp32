@@ -36,27 +36,26 @@ Está en el idioma del loader. Arriba, el estado de la placa: red, placa, emulad
 libre, con una barra de lo ocupado. Si la placa deja de responder (se está reiniciando, o está fuera de alcance), se muestra
 un aviso y la página sigue intentando la conexión.
 
+Tiene cuatro pestañas, cada una con sus apartados en una segunda fila:
+
+| Pestaña | Apartados |
+|---|---|
+| [Emuladores](#emuladores) | Versiones, Ajustes, ROMs (ESPectrum) y Logo del emulador elegido |
+| [Tarjeta SD](#tarjeta-sd) | Ficheros y Capturas |
+| [Novedades](#novedades) | Versiones nuevas y Actualizar el loader |
+| [Placa](#placa) | Ajustes, Números 1-9, Huecos (en las placas que los tienen) y Diagnóstico |
+
 ### Emuladores
 <img src="../images/web.png" width="640" alt="Pestaña Emuladores">
 
+La lista de arriba elige el emulador, y los apartados de debajo tratan de ese.
+
+#### Versiones
 Las imágenes de cada emulador, de la más nueva a la más antigua, con los mismos datos que el
 [menú](menu.md#información-en-pantalla): versión, tipo, *cargada* o *grabada*, origen y marca de huella.
 
-**Logo**: el de la tarjeta del menú. *Cambiar logo* acepta cualquier imagen (PNG, JPG...): la página
-elimina los márgenes transparentes, la ajusta a 92x28 puntos de los 64 colores del menú y la guarda
-como `/.loader/logos/<carpeta>.img`. Tiene prioridad sobre el logo de serie, por lo que también
-sustituye al de ESPectrum, CPCESP o MSPX; *Quitar logo* recupera el de serie. El menú lo muestra la próxima vez que
-arranca. Sin logo, la tarjeta muestra el nombre del emulador.
-
-**ROMs personalizadas** (ESPectrum): las [ROMs 48K, 128K y TK](emulator-settings.md#roms-personalizadas) con las que
-se flashea. *Subir* envía un `.rom` desde el ordenador, *De la tarjeta* elige uno que ya está en ella, y *Quitar*
-lo retira.
-
-**Huecos de la flash**, solo en las placas que [los tienen](menu.md#huecos-de-la-flash): qué hay en cada uno, con su
-tamaño. *Arrancar* inicia su emulador y *Vaciar* libera el hueco.
-
-**Compatibilidad con esta placa**: la placa, su PSRAM y su teclado, y qué versiones de ese emulador
-[pueden arrancar en ella](boards.md#qué-puede-arrancar) y cuáles no, con el motivo.
+Encima, la placa, su PSRAM y su teclado, y las versiones de ese emulador que
+[no pueden arrancar en ella](boards.md#qué-puede-arrancar) o que arrancan con un aviso, con el motivo.
 
 **Para añadir imágenes**: *Subir ficheros*, o arrastrarlas a cualquier parte de la página; se guardan
 en la carpeta seleccionada. Antes de enviar un fichero, la página lo identifica:
@@ -64,7 +63,7 @@ en la carpeta seleccionada. Antes de enviar un fichero, la página lo identifica
 | El fichero es | Resultado |
 |---|---|
 | una imagen conocida | se envía de inmediato, con su versión como nombre |
-| una imagen de otro emulador | la página ofrece enviarla a su pestaña |
+| una imagen de otro emulador | la página ofrece enviarla a su emulador |
 | desconocido | espera a *Subir de todos modos* u *Omitir* |
 
 La placa comprueba cada fichero recibido: que es una imagen y que lo escrito en la tarjeta es
@@ -90,9 +89,46 @@ renombrar, borrar o flashear una a una.
 
 <img src="../images/web-zip.png" width="640" alt="Imágenes dentro de un zip">
 
+#### Explorador NVS
+El apartado *Ajustes* muestra lo que guarda el emulador elegido (en una zona de la flash llamada NVS): su configuración en
+la placa, si es el cargado, y la copia de cada una de sus versiones de la tarjeta. *Ver* la muestra y *Comparar* presenta
+solo las diferencias entre dos.
+
+También permite modificarla:
+
+- Los valores se editan directamente en la tabla. Los números se comprueban según su tipo.
+- ✕ borra una clave; al pulsarlo de nuevo, la conserva.
+- La última fila añade una clave: espacio, clave, tipo (de `u8` a `i32`, o `str`) y valor.
+- *Guardar* escribe todos los cambios a la vez y *Revertir* los descarta.
+
+Cuándo se aplican los cambios:
+
+| Configuración | Cuándo |
+|---|---|
+| la del emulador cargado | de inmediato. Antes se hace una copia, y *Deshacer el último cambio* la recupera |
+| la copia de otra versión | al arrancar esa versión. Mientras tanto aparecen en ámbar, y ↶ descarta uno |
+
+Los datos binarios (blobs), como los emparejamientos Bluetooth, no se muestran ni se cambian: solo se ve
+su tamaño y el principio de su SHA-256. Las copias anteriores tampoco se pueden cambiar.
+
+<img src="../images/web-nvs.png" width="640" alt="Dos copias de la configuración de ESPectrum comparadas">
+
+#### ROMs personalizadas
+Solo en ESPectrum, en el apartado *ROMs*: las [ROMs 48K, 128K y TK](emulator-settings.md#roms-personalizadas) con las que
+se flashea. *Subir* envía un `.rom` desde el ordenador, *De la tarjeta* elige uno que ya está en ella, y *Quitar*
+lo retira.
+
+#### Logo
+El de la tarjeta del menú. *Cambiar logo* acepta cualquier imagen (PNG, JPG...): la página
+elimina los márgenes transparentes, la ajusta a 92x28 puntos de los 64 colores del menú y la guarda
+como `/.loader/logos/<carpeta>.img`. Tiene prioridad sobre el logo de serie, por lo que también
+sustituye al de ESPectrum, CPCESP o MSPX; *Quitar logo* recupera el de serie. El menú lo muestra la próxima vez que
+arranca. Sin logo, la tarjeta muestra el nombre del emulador.
+
 ### Tarjeta SD
 <img src="../images/web-sd.png" width="640" alt="Explorador de la tarjeta SD">
 
+#### Ficheros
 Un explorador de toda la tarjeta, para juegos y programas:
 
 - Un clic en una carpeta la abre; la ruta superior permite volver.
@@ -106,9 +142,13 @@ Un explorador de toda la tarjeta, para juegos y programas:
 `/.loader`, donde el loader guarda sus ficheros, se puede consultar pero no modificar desde aquí:
 sus imágenes se gestionan en *Emuladores*.
 
+#### Capturas
+Las hechas con Impr Pant en el menú. Un clic amplía una, ↓ la descarga y ✕ la borra.
+
 ### Novedades
 <img src="../images/web-versions.png" width="640" alt="Versiones en GitHub">
 
+#### Versiones nuevas
 *Buscar versiones* comprueba si hay versiones nuevas del loader y de los emuladores, en GitHub y en los
 instaladores web de los emuladores (ESPectrum desde la 1.5 y CPCESP desde la 1.0 se publican en ellos).
 La pestaña muestra cuántas hay nuevas.
@@ -139,8 +179,18 @@ tarjeta y un loader más moderno que el actual. Enter descarga una versión y R 
 
 <img src="../images/versions.png" width="480" alt="Versiones en GitHub, en la placa">
 
-### Loader
-<img src="../images/web-loader.png" width="640" alt="Pestaña Loader">
+#### Actualizar el loader
+Pulsar *Instalar* si se ha encontrado una versión nueva en GitHub, o seleccionar el fichero
+`loader-<versión>.bin` de una release.
+
+La placa se reinicia dos veces y vuelve en aproximadamente un minuto. La pantalla y la página muestran
+los pasos. **No debe apagarse durante el proceso**; si se interrumpe la alimentación, la actualización se
+recupera en el siguiente arranque.
+
+El emulador que estaba cargado se vuelve a grabar al final, con su configuración.
+
+### Placa
+<img src="../images/web-loader.png" width="640" alt="Pestaña Placa">
 
 #### Ajustes
 Los [ajustes](loader-ini.md) que tienen *web* en la columna *Se cambia desde*. Se aplican al volver al
@@ -152,47 +202,16 @@ tarjeta, también las que están dentro de un zip. La primera opción de la list
 arrancan entonces ESPectrum, CPCESP y MSPX, y los demás nada. Una versión que ya no está en la
 tarjeta sale en rojo. Cada cambio se guarda al momento en `loader.ini`.
 
+#### Huecos de la flash
+Solo en las placas que [los tienen](menu.md#huecos-de-la-flash): qué hay en cada uno, con su
+tamaño. *Arrancar* inicia su emulador y *Vaciar* libera el hueco.
+
 #### Diagnóstico
 - **El último fallo**, si alguno reinició el loader: dónde ocurrió, un botón para copiarlo, un enlace para
   abrir un informe en GitHub, los ficheros de depuración de esa versión y *Borrar*.
 - **El [panel de diagnóstico](menu.md#panel-de-diagnóstico)**, actualizado cada segundo.
 - **El log**, que se puede actualizar, descargar o borrar. Solo se escribe con la opción *Escribir el
   fichero de log* activada.
-- **Las capturas** hechas con Impr Pant. Un clic amplía una, ↓ la descarga y ✕ la borra.
-
-#### Explorador NVS
-Muestra la configuración que guarda cada emulador (en una zona de la flash llamada NVS): la del emulador
-cargado en la placa y la copia de cada versión que hay en la tarjeta. *Ver* la muestra y *Comparar* presenta
-solo las diferencias entre dos.
-
-También permite modificarla:
-
-- Los valores se editan directamente en la tabla. Los números se comprueban según su tipo.
-- ✕ borra una clave; al pulsarlo de nuevo, la conserva.
-- La última fila añade una clave: espacio, clave, tipo (de `u8` a `i32`, o `str`) y valor.
-- *Guardar* escribe todos los cambios a la vez y *Revertir* los descarta.
-
-Cuándo se aplican los cambios:
-
-| Configuración | Cuándo |
-|---|---|
-| la del emulador cargado | de inmediato. Antes se hace una copia, y *Deshacer el último cambio* la recupera |
-| la copia de otra versión | al arrancar esa versión. Mientras tanto aparecen en ámbar, y ↶ descarta uno |
-
-Los datos binarios (blobs), como los emparejamientos Bluetooth, no se muestran ni se cambian: solo se ve
-su tamaño y el principio de su SHA-256. Las copias anteriores tampoco se pueden cambiar.
-
-#### Actualizar
-Pulsar *Instalar* si se ha encontrado una versión nueva en GitHub, o seleccionar el fichero
-`loader-<versión>.bin` de una release.
-
-La placa se reinicia dos veces y vuelve en aproximadamente un minuto. La pantalla y la página muestran
-los pasos. **No debe apagarse durante el proceso**; si se interrumpe la alimentación, la actualización se
-recupera en el siguiente arranque.
-
-El emulador que estaba cargado se vuelve a grabar al final, con su configuración.
-
-<img src="../images/web-nvs.png" width="640" alt="Dos copias de la configuración de ESPectrum comparadas">
 
 <img src="../images/web-phone.png" width="300" alt="La página en un móvil">
 
