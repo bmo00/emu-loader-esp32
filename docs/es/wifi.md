@@ -142,6 +142,29 @@ Un explorador de toda la tarjeta, para juegos y programas:
 `/.loader`, donde el loader guarda sus ficheros, se puede consultar pero no modificar desde aquí:
 sus imágenes se gestionan en *Emuladores*.
 
+##### Enviar juegos
+<img src="../images/web-games.png" width="320" alt="Lista de juegos antes de enviarlos, cada uno con su carpeta">
+
+*Enviar juegos*, o soltar los ficheros en la raíz de la tarjeta, pone cada uno en la carpeta del
+emulador que lo lee. Está pensado para pocos ficheros pequeños: la tarjeta y el WiFi de la placa mueven
+unos 200 KB por segundo, así que una colección entera se copia mejor con un lector de tarjetas.
+
+- Primero sale una lista con cada fichero, su emulador y su carpeta. No se envía nada hasta pulsar
+  *Enviar*, y solo va lo que está marcado.
+- El emulador se elige por la extensión. Un `.sna` y un `.zip` se miran por dentro, porque los lee más
+  de un emulador. Un `.dsk` se pregunta: la respuesta vale para los demás discos de la lista.
+- Un `.rom` puede ser un cartucho de MSPX o de CPCESP, o una ROM del Spectrum. La página propone lo
+  primero cuando tiene la cabecera de un cartucho de MSX. Una ROM del Spectrum solo se guarda en su
+  carpeta: se elige después en [ROMs personalizadas](#roms-personalizadas) con *De la tarjeta*, o en la
+  placa.
+- Un fichero que no lee ningún emulador se indica y no se marca.
+- Con más de 20 ficheros o 10 MB, la lista dice cuánto tardará más o menos.
+- Si un fichero ya está, se pregunta: *Reemplazar* u *Omitir*, para ese o para todos.
+
+Las carpetas son `SPECTRUM`, `CPC`, `MSX` y `SPECTRUM/ROMS`. Se cambian en *Carpetas*, en la misma
+lista, y se guardan en [`loader.ini`](loader-ini.md#wifi). Los ficheros soltados dentro de una
+carpeta se quedan en ella.
+
 #### Capturas
 Las hechas con Impr Pant en el menú. Un clic amplía una, ↓ la descarga y ✕ la borra.
 

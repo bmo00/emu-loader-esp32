@@ -290,6 +290,16 @@ ftp=0
 ftp_user=
 ;ftp_password=
 
+; Folders of the card where the web page puts the games sent with "Send games":
+; those of ESPectrum, CPCESP and MSPX, and the ROMs of the Spectrum to choose later
+; in the custom ROMs. Also changed on the page, before sending.
+;   (empty) = SPECTRUM, CPC, MSX and SPECTRUM/ROMS
+; Default: empty
+folder_spectrum=
+folder_cpc=
+folder_msx=
+folder_roms=
+
 ; Keyboard layout for typing network names and passwords (F2 changes it):
 ;   us, uk, es, it, fr, de, be, no
 ;   (empty) = from the language (Portuguese uses us)

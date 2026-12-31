@@ -61,6 +61,20 @@ bool ftpTextOk(std::string const & s) {
   return s.size() <= 63;
 }
 
+bool folderTextOk(std::string const & s) {
+  if (s.size() > 63) return false;
+  for (size_t from = 0; from < s.size();) {
+    size_t to = std::min(s.find('/', from), s.size());
+    // FAT drops the spaces and the dots a name ends with
+    if (to == from || to + 1 == s.size() || s[from] == '.' || s[from] == ' ' || s[to - 1] == '.' || s[to - 1] == ' ')
+      return false;
+    from = to + 1;
+  }
+  for (unsigned char c : s)
+    if (c < 32 || c == 127 || strchr("\\:*?\"<>|;#", c)) return false;
+  return true;
+}
+
 // Splits "key = value ; comment"; false for comments, sections and empty lines
 static bool parse(std::string const & line, std::string & key, std::string & value) {
   std::string s = trim(line.substr(0, line.find_first_of(";#")));
@@ -274,6 +288,13 @@ static int numberKey(std::string const & key) {
   return is ? key[4] - '1' : -1;
 }
 
+// Which folder of the games a setting is of; -1: another setting
+static int folderKey(std::string const & key) {
+  for (int i = 0; i < GAME_FOLDERS; ++i)
+    if (key == FOLDER_KEY[i]) return i;
+  return -1;
+}
+
 // The settings of the lines. True if one of them has an address that is not the official one: the file is written again
 bool Config::read(IniReader & in) {
   std::string line, key, value;
@@ -346,6 +367,8 @@ bool Config::read(IniReader & in) {
         defaultBoot = value;
       } else if (numberKey(key) >= 0) {
         numberBoot[numberKey(key)] = value;
+      } else if (folderKey(key) >= 0) {
+        if (folderTextOk(value)) gameFolder[folderKey(key)] = value;
       } else if (key == "center_x") {
         readNumber(value, centerX, -16, 16);
       } else if (key == "center_y") {
@@ -561,7 +584,11 @@ static const char * const KEY[] = { "autoboot",
                                     "key_6",
                                     "key_7",
                                     "key_8",
-                                    "key_9" };
+                                    "key_9",
+                                    FOLDER_KEY[0],
+                                    FOLDER_KEY[1],
+                                    FOLDER_KEY[2],
+                                    FOLDER_KEY[3] };
 
 // What save() writes for each key; nullptr: nothing
 struct Config::Values {
@@ -623,12 +650,16 @@ struct Config::Values {
                                c.numberBoot[5].c_str(),
                                c.numberBoot[6].c_str(),
                                c.numberBoot[7].c_str(),
-                               c.numberBoot[8].c_str() };
+                               c.numberBoot[8].c_str(),
+                               c.gameFolder[0].c_str(),
+                               c.gameFolder[1].c_str(),
+                               c.gameFolder[2].c_str(),
+                               c.gameFolder[3].c_str() };
     memcpy(value, all, sizeof(value));
   }
 };
 
-static_assert(sizeof(KEY) / sizeof(KEY[0]) == 37 + WEB_COUNT + NUMBER_KEYS, "the keys");
+static_assert(sizeof(KEY) / sizeof(KEY[0]) == 37 + WEB_COUNT + NUMBER_KEYS + GAME_FOLDERS, "the keys");
 
 static int keyOf(const char * key) {
   int i = 0;
@@ -709,8 +740,8 @@ bool Config::save() const {
     fclose(in);
   }
   for (int i = 0; i < KEYS; ++i)
-    // a number with nothing only has a line if it was there
-    if (!done[i] && ours[i] && values[i] && (*values[i] || numberKey(KEY[i]) < 0))
+    // a number or a folder with nothing only has a line if it was there
+    if (!done[i] && ours[i] && values[i] && (*values[i] || (numberKey(KEY[i]) < 0 && folderKey(KEY[i]) < 0)))
       put(std::string(KEY[i]) + "=" + values[i] + "\n");
   ok = (fclose(f) == 0) && ok;
   if (!ok) {

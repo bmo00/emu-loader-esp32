@@ -25,11 +25,20 @@ static const int AUDIO_PIN_COUNT = sizeof(AUDIO_PINS) / sizeof(AUDIO_PINS[0]);
 // The number keys of the menu, 1 to 9 (key_1 to key_9)
 static const int NUMBER_KEYS = 9;
 
+// Where the web page puts the games it sends: one folder of the card for each built-in emulator, and one for the
+// ROMs of the Spectrum (folder_spectrum, folder_cpc, folder_msx, folder_roms)
+static const int GAME_FOLDERS = 4;
+static const char * const GAME_FOLDER[GAME_FOLDERS] = { "SPECTRUM", "CPC", "MSX", "SPECTRUM/ROMS" };
+static const char * const FOLDER_KEY[GAME_FOLDERS] = { "folder_spectrum", "folder_cpc", "folder_msx", "folder_roms" };
+
 // Whether a value can be a line of loader.ini: without line ends (the name of a network can have them)
 bool iniTextOk(std::string const & s);
 
 // What the user and the password of the FTP server can be: up to 63 characters, no control ones
 bool ftpTextOk(std::string const & s);
+// A folder of the card as loader.ini keeps it: "A/B", up to 63 characters, nothing hidden, and none of the characters
+// that a name of the card or a line of the file cannot have
+bool folderTextOk(std::string const & s);
 
 // loader.ini was written, renamed or deleted, and not by save(): what was read of it is old (web page, FTP)
 void iniReplaced();
@@ -72,6 +81,9 @@ struct Config {
   int sdKHz = 19000;             // SD card clock; 19000 is what ESPectrum uses on this board
   // What each number key starts, written as defaultBoot; empty: numberEmulator() (menu.h)
   std::string numberBoot[NUMBER_KEYS];
+  // Where the games sent from the web page go; empty: GAME_FOLDER
+  std::string gameFolder[GAME_FOLDERS];
+  std::string folderOf(int which) const { return gameFolder[which].empty() ? GAME_FOLDER[which] : gameFolder[which]; }
   // WiFi transfer (WiFi mode)
   // The passwords are kept in the flash (secret.h), unless loader.ini has them: then they stay there
   std::string wifiSsid, wifiPassword;
@@ -114,7 +126,7 @@ struct Config {
   void keepFtpPassword();  // the same, of the FTP server
 
 private:
-  static constexpr int KEYS = 37 + WEB_COUNT + NUMBER_KEYS;
+  static constexpr int KEYS = 37 + WEB_COUNT + NUMBER_KEYS + GAME_FOLDERS;
   struct Values;
   bool read(class IniReader & in);
   void sums(uint32_t (&out)[KEYS]) const;

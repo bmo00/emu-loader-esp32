@@ -139,6 +139,28 @@ An explorer of the whole card, for games and programs:
 `/.loader`, the files of the loader, can be looked at but not changed here: its images are managed in
 *Emulators*.
 
+##### Send games
+<img src="../images/web-games.png" width="320" alt="List of games before sending them, each with its folder">
+
+*Send games*, or dropping the files at the root of the card, puts each one in the folder of the emulator
+that reads it. It is meant for a few small files: the card and the WiFi of the board move about 200 KB
+a second, so a whole collection is better copied with a card reader.
+
+- First comes a list with each file, its emulator and its folder. Nothing is sent until *Send* is
+  pressed, and only what is ticked goes.
+- The emulator is chosen by the extension. A `.sna` and a `.zip` are looked into, as more than one
+  emulator reads them. A `.dsk` is asked: the answer serves for the other disks of the list.
+- A `.rom` can be a cartridge of MSPX or CPCESP, or a ROM of the Spectrum. The page proposes the first
+  when it has the header of an MSX cartridge. A ROM of the Spectrum is only kept in its folder: it is
+  chosen later in [Custom ROMs](#custom-roms) with *From the card*, or on the board.
+- A file no emulator reads is told as such and is not ticked.
+- Over 20 files or 10 MB, the list says about how long it will take.
+- A file that is already there is asked: *Replace* or *Skip*, for that one or for all.
+
+The folders are `SPECTRUM`, `CPC`, `MSX` and `SPECTRUM/ROMS`. They are changed in *Folders*, in the
+same list, and are kept in [`loader.ini`](loader-ini.md#wifi). Files dropped inside a folder stay
+in it.
+
 #### Screenshots
 Those taken with Print Screen in the menu. A click enlarges one, ↓ downloads it and ✕ deletes it.
 
