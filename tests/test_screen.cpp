@@ -327,6 +327,10 @@ void testTextWidths() {
     // menu without emulator images: centred where the cards go (320 pixels)
     fits("no images", l, textOf(S_NO_BIN, l), 38);
     fits("no images hint", l, textOf(S_NO_BIN_HINT, l), 52);
+    // the line of the key in the help of the versions, and what the menu says about the presets in two lines
+    fits("help line", l, textOf(S_HV_PRESET, l), 41);
+    for (Str s : { S_PRESET_NONE, S_PRESET_GONE, S_PRESET_BAD }) fits("notice", l, textOf(s, l), 80);
+    fits("title", l, textOf(S_PRESETS, l), 40);
     // options, from x 106: checkboxes, their text from x 122 to 318; values, right-aligned at 312 (the
     // longest one of the row, "< ... >" while the picture moves), with a space before
     // the integrations scroll, with a bar at the right: up to x 304
