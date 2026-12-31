@@ -167,6 +167,7 @@ int main() {
     { "charset", testCharset },
     { "starts", testStarts },
     { "textWidths", testTextWidths },
+    { "packedTexts", testPackedTexts },
     { "fileFit", testFileFit },
     { "spaceMark", testSpaceMark },
     { "osk", testOsk },

@@ -1,11 +1,16 @@
 // The texts of the loader (UTF-8), in the order of Str and Lang (i18n.h). Here and not in the header, so
 // the firmware holds them once.
+//
+// The firmware does not hold them as they are written here, but packed (tools/pack_texts.py, which makes
+// i18n_packed.inc from this file): the pairs of bytes most used are one byte, and a text is expanded when
+// it is asked for. They take about 60 % of their size that way. This table is only compiled by the PC
+// tests (TEXTS_PLAIN), which check that every text comes back as it is written.
 #include "i18n.h"
 
 #include <string.h>
 
-// One text in every language, in the order of Lang, as a single piece with a 0 between them: a pointer for each
-// text and not for each language of it (4 bytes each: 4.7 KB of flash in all)
+#ifdef TEXTS_PLAIN
+// One text in every language, in the order of Lang, as a single piece with a 0 between them
 #define T(en, es, pt, it, fr) en "\0" es "\0" pt "\0" it "\0" fr
 
 static const char * const STRINGS[S_COUNT] = {
@@ -679,9 +684,53 @@ static const char * const STRINGS[S_COUNT] = {
     "Non essayé ici : si rien ne s'affiche, changez-le"),
 };
 
-const char * textIn(const char * all, Lang lang) {
+const char * textOf(Str s, Lang lang) {
+  const char * all = STRINGS[s];
   for (int i = 0; i < lang; ++i) all += strlen(all) + 1;
   return all;
 }
+#undef T
+#else
+#include <atomic>
 
-const char * textOf(Str s, Lang lang) { return textIn(STRINGS[s], lang); }
+#include "i18n_packed.inc"
+
+static_assert(sizeof(TEXT_AT) / sizeof(TEXT_AT[0]) == S_COUNT, "run tools/pack_texts.py");
+
+// The texts expanded live here, one after another and starting again at the end: a text lasts until the
+// ones asked for after it fill the room, more than a screen puts together at a time (the longest takes
+// TEXT_LONGEST bytes, and most of them a fourth of that). Whoever keeps one for longer copies it.
+static constexpr unsigned ROOM = 640;
+static char room[ROOM];
+static std::atomic<unsigned> roomAt(0);
+
+const char * textIn(const uint8_t * packed, Lang lang) {
+  for (int i = 0; i < lang; ++i)
+    while (*packed++) {}
+  char text[TEXT_LONGEST + 1];
+  uint8_t waiting[TEXT_DEPTH];
+  unsigned n = 0, held = 0;
+  const uint8_t * p = packed;
+  for (;;) {
+    uint8_t c;
+    if (held)
+      c = waiting[--held];
+    else if (!(c = *p++))
+      break;
+    while (TEXT_PAIRS[c * 2]) {
+      waiting[held++] = TEXT_PAIRS[c * 2 + 1];
+      c = TEXT_PAIRS[c * 2];
+    }
+    text[n++] = c;
+  }
+  if (n == (unsigned)(p - 1 - packed)) return (const char *)packed;  // no pairs in it: it is the text
+  text[n++] = 0;
+  // its place: tasks may ask at the same time
+  unsigned at = roomAt.load(), from;
+  do from = at + n > ROOM ? 0 : at;
+  while (!roomAt.compare_exchange_weak(at, from + n));
+  return (const char *)memcpy(room + from, text, n);
+}
+
+const char * textOf(Str s, Lang lang) { return textIn(TEXT_PACKED + TEXT_AT[s], lang); }
+#endif

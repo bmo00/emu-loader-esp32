@@ -50,7 +50,7 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 and its BTstack 
   `CXX="python -m ziglang c++"` after `pip install -r tools/requirements-dev.txt`. `testTextWidths` checks that every text
   fits its place in every language and with every keyboard (from `main/screen/layout.h`).
   `tests/test_tools.py` follows: the tools the workflows depend on (release notes, the plan of CI,
-  the size table) and that the generated files (`main/card/firmware_db.inc`, `main/card/loader_ini.inc`) are
+  the size table) and that the generated files (`main/card/firmware_db.inc`, `main/card/loader_ini.inc`, the packed texts) are
   up to date. Each test prints its time and the heap it took on the PC; `TEST_FLAGS` builds them with
   other options, such as the sanitizers.
 - Every push and pull request runs `.github/workflows/ci.yml`, whose jobs run at once and only when
@@ -151,6 +151,7 @@ How a version is prepared and published is in [Releases](releases.md).
 | `tools/make_db.py revision` | raises the revision of `tools/firmware.db` after an edit by hand (CI asks for it) |
 | `tools/make_db.py add [--origin github\|patreon\|web\|private] <folders>` | adds images to the fingerprint database, and the `.upg` of every `.bin` of ESPectrum 1.2 or later; `tools/make_db.py` regenerates `main/card/firmware_db.inc` |
 | `tools/make_ini.py` | makes `main/card/loader_ini.inc` from `tools/loader.ini.example`: the `loader.ini` the loader creates is that file, compressed in the program (the PC tests check they match) |
+| `tools/pack_texts.py` | makes the texts the program holds (`main/common/i18n_packed.inc`, `main/net/net_i18n_packed.inc`) from the tables of `main/common/i18n.cpp` and `main/net/net_i18n.cpp`. Run it after changing or adding a text: the PC tests stop if it was not, and check that every text expands to what is written |
 | `tools/make_page.py <page.html> <page.html.gz>` | the page of the WiFi mode as it goes in the program: minified and compressed (the build runs it). It takes two optional parts, and says so when one is missing: the packages of `tools/minify_page.js` (4.7 KB less; without them, only the indentation and the comments go) and Zopfli (`pip install zopfli`, 2.5 KB less) |
 | `tools/minify_page.js` | minifies that page: HTML, CSS and script, with the texts of each language together, which compress better (`make_page.py` runs it; `npm install --prefix tools`, Node 22.13 or later) |
 | `tools/nvs_dump.py <source> [<other>]` | the settings in an NVS partition (an `nvs.bin` the loader saves, or a whole flash backup), or only what differs between two |

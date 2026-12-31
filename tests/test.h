@@ -113,6 +113,9 @@ void testRateLimit();
 void testResume();
 void testOffers();
 
+// test_texts.cpp
+void testPackedTexts();
+
 // test_screen.cpp
 void testSpaceMark();
 void testHid();
