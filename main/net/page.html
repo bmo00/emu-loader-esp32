@@ -1005,6 +1005,22 @@
           <p class="hint" id="t_slothint"></p>
           <div id="slots"></div>
         </div>
+        <div id="l_backup" hidden>
+          <p class="hint" id="t_bkhint"></p>
+          <div class="row">
+            <button class="btn main" id="bkget"></button><button class="btn" id="bkbtn"></button
+            ><input type="file" id="bkpick" accept=".zip" hidden />
+          </div>
+          <div id="bkstate"></div>
+          <div class="box" id="bkbox" hidden>
+            <p id="bkof"></p>
+            <p class="hint" id="bkhas"></p>
+            <p>
+              <label><input type="checkbox" id="bkkeep" /> <span id="t_bkkeep"></span></label>
+            </p>
+            <button class="btn main" id="bkdo"></button>
+          </div>
+        </div>
         <div id="l_diag" hidden>
           <div class="box fault" id="fault" hidden>
             <h4 id="t_fault"></h4>
@@ -1065,6 +1081,101 @@
           'Atualizar o loader',
           'Aggiorna il loader',
           'Mettre à jour le loader',
+        ],
+        pbackup: ['Backup', 'Copia', 'Cópia', 'Copia', 'Sauvegarde'],
+        bkhint: [
+          'One zip with loader.ini and the settings of every version of each emulator, to take them to another card or to go back after trying things. No password goes in it (WiFi, own network, FTP): on another board they are typed again. Images, games, logos and custom ROMs are not in it.',
+          'Un zip con loader.ini y los ajustes de cada versión de cada emulador, para llevarlos a otra tarjeta o volver atrás después de probar cosas. No incluye ninguna contraseña (WiFi, red propia, FTP): en otra placa hay que escribirlas de nuevo. Tampoco incluye imágenes, juegos, logos ni ROMs personalizadas.',
+          'Um zip com o loader.ini e as configurações de cada versão de cada emulador, para os levar para outro cartão ou voltar atrás depois de experimentar. Não inclui nenhuma palavra-passe (WiFi, rede própria, FTP): noutra placa têm de ser escritas de novo. Também não inclui imagens, jogos, logótipos nem ROMs personalizadas.',
+          'Uno zip con loader.ini e le impostazioni di ogni versione di ogni emulatore, per portarle su un’altra scheda SD o tornare indietro dopo delle prove. Non contiene nessuna password (WiFi, rete propria, FTP): su un’altra scheda vanno scritte di nuovo. Non contiene nemmeno immagini, giochi, loghi né ROM personalizzate.',
+          'Un zip avec loader.ini et les réglages de chaque version de chaque émulateur, pour les emporter sur une autre carte SD ou revenir en arrière après des essais. Aucun mot de passe n’y figure (WiFi, réseau propre, FTP) : sur une autre carte, il faut les saisir à nouveau. Il ne contient ni images, ni jeux, ni logos, ni ROM personnalisées.',
+        ],
+        bkget: [
+          'Download a copy',
+          'Descargar una copia',
+          'Descarregar uma cópia',
+          'Scarica una copia',
+          'Télécharger une copie',
+        ],
+        bkbtn: [
+          'Restore a copy…',
+          'Restaurar una copia…',
+          'Restaurar uma cópia…',
+          'Ripristina una copia…',
+          'Restaurer une copie…',
+        ],
+        bkread: ['Reading %1 of %2', 'Leyendo %1 de %2', 'A ler %1 de %2', 'Lettura %1 di %2', 'Lecture %1 sur %2'],
+        bksend: ['Sending %1 of %2', 'Enviando %1 de %2', 'A enviar %1 de %2', 'Invio %1 di %2', 'Envoi %1 sur %2'],
+        bkapply: [
+          'Applying %1 of %2',
+          'Aplicando %1 de %2',
+          'A aplicar %1 de %2',
+          'Applicazione %1 di %2',
+          'Application %1 sur %2',
+        ],
+        bkbad: [
+          'This file is not a whole copy of the settings: nothing was changed.',
+          'Este fichero no es una copia completa de los ajustes: no se ha cambiado nada.',
+          'Este ficheiro não é uma cópia completa das configurações: nada foi alterado.',
+          'Questo file non è una copia completa delle impostazioni: non è stato modificato nulla.',
+          'Ce fichier n’est pas une copie complète des réglages : rien n’a été modifié.',
+        ],
+        bkof: [
+          'Copy of %1, made on %2 with loader %3',
+          'Copia del %1, hecha en %2 con el loader %3',
+          'Cópia de %1, feita em %2 com o loader %3',
+          'Copia del %1, fatta su %2 con il loader %3',
+          'Copie du %1, faite sur %2 avec le loader %3',
+        ],
+        bkhas: [
+          'It has %1 and the settings of %2 versions: %3',
+          'Contiene %1 y los ajustes de %2 versiones: %3',
+          'Contém %1 e as configurações de %2 versões: %3',
+          'Contiene %1 e le impostazioni di %2 versioni: %3',
+          'Elle contient %1 et les réglages de %2 versions : %3',
+        ],
+        bkkeep: [
+          'Keep the picture of this board (video mode, centring and composite sync)',
+          'Mantener la imagen de esta placa (modo de vídeo, centrado y sincronismo compuesto)',
+          'Manter a imagem desta placa (modo de vídeo, centragem e sincronismo composto)',
+          'Mantieni l’immagine di questa scheda (modo video, centratura e sincronismo composito)',
+          'Garder l’image de cette carte (mode vidéo, centrage et synchro composite)',
+        ],
+        bkdo: ['Restore', 'Restaurar', 'Restaurar', 'Ripristina', 'Restaurer'],
+        bkq: [
+          'Restore this copy?',
+          '¿Restaurar esta copia?',
+          'Restaurar esta cópia?',
+          'Ripristinare questa copia?',
+          'Restaurer cette copie ?',
+        ],
+        bkq2: [
+          'The settings of the versions in it are replaced, and the others stay as they are. This board keeps its network and its passwords.',
+          'Se sustituyen los ajustes de las versiones que contiene, y los demás quedan como están. Esta placa conserva su red y sus contraseñas.',
+          'As configurações das versões que contém são substituídas, e as outras ficam como estão. Esta placa mantém a sua rede e as suas palavras-passe.',
+          'Le impostazioni delle versioni contenute vengono sostituite, le altre restano come sono. Questa scheda conserva la sua rete e le sue password.',
+          'Les réglages des versions qu’elle contient sont remplacés, les autres restent tels quels. Cette carte garde son réseau et ses mots de passe.',
+        ],
+        bkdone: [
+          'Copy restored. The options are applied when the menu starts again.',
+          'Copia restaurada. Las opciones se aplican cuando el menú arranque de nuevo.',
+          'Cópia restaurada. As opções são aplicadas quando o menu arrancar de novo.',
+          'Copia ripristinata. Le opzioni vengono applicate al prossimo avvio del menu.',
+          'Copie restaurée. Les options s’appliquent au prochain démarrage du menu.',
+        ],
+        bksaved: [
+          'Copy downloaded: %1',
+          'Copia descargada: %1',
+          'Cópia descarregada: %1',
+          'Copia scaricata: %1',
+          'Copie téléchargée : %1',
+        ],
+        e_restore: [
+          'the copy does not fit this board',
+          'la copia no vale para esta placa',
+          'a cópia não serve para esta placa',
+          'la copia non è adatta a questa scheda',
+          'la copie ne convient pas à cette carte',
         ],
         pslots: ['Slots', 'Huecos', 'Espaços', 'Spazi', 'Emplacements'],
         logoset: ['Change logo', 'Cambiar logo', 'Mudar logótipo', 'Cambia logo', 'Changer le logo'],
@@ -2637,7 +2748,7 @@
         return db;
       }
       // the images in a zip (stored or deflated), decompressed here
-      async function zipImages(bytes) {
+      async function zipImages(bytes, want = /\.(bin|upg)$/i) {
         const out = [],
           dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
         let end = -1;
@@ -2650,6 +2761,7 @@
         let p = dv.getUint32(end + 16, true);
         for (let k = dv.getUint16(end + 10, true); k > 0 && p + 46 <= bytes.length; k--) {
           const method = dv.getUint16(p + 10, true),
+            sum = dv.getUint32(p + 16, true),
             comp = dv.getUint32(p + 20, true),
             nameLen = dv.getUint16(p + 28, true);
           const extra = dv.getUint16(p + 30, true),
@@ -2657,7 +2769,7 @@
             local = dv.getUint32(p + 42, true);
           const name = new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + nameLen));
           p += 46 + nameLen + extra + note;
-          if (!/\.(bin|upg)$/i.test(name)) continue;
+          if (!want.test(name)) continue;
           const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true),
             raw = bytes.subarray(start, start + comp);
           let data = null;
@@ -2668,7 +2780,7 @@
                 new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')),
               ).arrayBuffer(),
             );
-          out.push({ name, data });
+          out.push({ name, data, sum });
         }
         return out;
       }
@@ -2759,6 +2871,7 @@
           ['settings', 'settings'],
           ['numbers', 'lnumbers'],
           ['slots', 'pslots'],
+          ['backup', 'pbackup'],
           ['diag', 'diag'],
         ],
       };
@@ -4634,6 +4747,190 @@
 
       // ---- what the number keys of the menu start (key_1... of loader.ini): an emulator and a version
       let numbersTurn = 0;
+
+      // ---- backup of the settings: loader.ini and the settings of each version, in a zip made and read here
+      const BK_SECRET = /^\s*(wifi_password|ap_password|ftp_password)\s*=/i,
+        BK_NETWORK = /^\s*(wifi_ssid|wifi_mode|wifi_password|ap_password|ftp_password)\s*=/i,
+        BK_PICTURE = /^\s*(video|video_try|csync|center_x|center_y)\s*=/i;
+      const bkLines = (text, re, keep) => text.split(/\r?\n/).filter(l => re.test(l) === keep);
+      const bkState = (text, bad) => {
+        $('bkstate').textContent = text;
+        $('bkstate').className = bad ? 'bad' : 'hint';
+      };
+      async function bkBytes(url) {
+        const r = await fetch(url);
+        if (!r.ok) throw new Error(tr('e_missing'));
+        return new Uint8Array(await r.arrayBuffer());
+      }
+      // a zip of the files given, deflated where the browser can
+      async function zipMake(files) {
+        const parts = [],
+          dir = [],
+          now = new Date(),
+          time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1),
+          date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+        let at = 0;
+        for (const f of files) {
+          const name = new TextEncoder().encode(f.name),
+            packed = window.CompressionStream
+              ? new Uint8Array(
+                  await new Response(
+                    new Blob([f.data]).stream().pipeThrough(new CompressionStream('deflate-raw')),
+                  ).arrayBuffer(),
+                )
+              : f.data,
+            head = new DataView(new ArrayBuffer(30)),
+            entry = new DataView(new ArrayBuffer(46));
+          const fields = [20, 0x800, window.CompressionStream ? 8 : 0, time, date];
+          head.setUint32(0, 0x04034b50, true);
+          entry.setUint32(0, 0x02014b50, true);
+          entry.setUint16(4, 20, true);
+          fields.forEach((v, i) => {
+            head.setUint16(4 + i * 2, v, true);
+            entry.setUint16(6 + i * 2, v, true);
+          });
+          [crc32(f.data), packed.length, f.data.length].forEach((v, i) => {
+            head.setUint32(14 + i * 4, v, true);
+            entry.setUint32(16 + i * 4, v, true);
+          });
+          head.setUint16(26, name.length, true);
+          entry.setUint16(28, name.length, true);
+          entry.setUint32(42, at, true);
+          parts.push(head, name, packed);
+          dir.push(entry, name);
+          at += 30 + name.length + packed.length;
+        }
+        const end = new DataView(new ArrayBuffer(22)),
+          size = dir.reduce((n, d) => n + d.byteLength, 0);
+        end.setUint32(0, 0x06054b50, true);
+        end.setUint16(8, files.length, true);
+        end.setUint16(10, files.length, true);
+        end.setUint32(12, size, true);
+        end.setUint32(16, at, true);
+        return [...parts, ...dir, end];
+      }
+      async function bkGet() {
+        $('bkget').disabled = true;
+        try {
+          const sources = await api('GET', '/api/nvs'),
+            loaded = sources[0].loaded || '',
+            ids = sources.slice(1).map(s => s.id),
+            enc8 = t => new TextEncoder().encode(t);
+          if (loaded && !ids.includes(loaded)) ids.push(loaded);
+          const ini = bkLines(
+              new TextDecoder().decode(await bkBytes('/api/sd?op=get&path=loader.ini')),
+              BK_SECRET,
+              false,
+            ).join('\n'),
+            files = [{ name: 'loader.ini', data: enc8(ini) }],
+            what = [];
+          for (const [i, id] of ids.entries()) {
+            bkState(tr('bkread', i + 1, ids.length));
+            // the settings of the version loaded are in the flash: its copy on the card is older
+            const data = await bkBytes(
+              id === loaded
+                ? '/api/nvs?from=flash&raw=1'
+                : '/api/sd?op=get&path=' + enc('.loader/settings/' + id + '/nvs.bin'),
+            );
+            files.push({ name: 'settings/' + id + '/nvs.bin', data });
+            what.push({ id, crc: hex8(crc32(data)) });
+          }
+          const made = new Date().toISOString(),
+            about = { format: 1, date: made, board: last.board || '', loader: last.version, loaded, files: what };
+          files.unshift({ name: 'backup.json', data: enc8(JSON.stringify(about)) });
+          const name = 'emu-loader-backup-' + made.slice(0, 10) + '.zip';
+          saveAs(await zipMake(files), name);
+          bkState(tr('bksaved', name));
+        } catch (e) {
+          bkState(tr('error') + ': ' + e.message, true);
+        }
+        $('bkget').disabled = false;
+      }
+      // a copy chosen: checked whole before anything is offered
+      let bkCopy = null;
+      async function bkOpen(file) {
+        bkCopy = null;
+        $('bkbox').hidden = true;
+        try {
+          const entries = await zipImages(new Uint8Array(await file.arrayBuffer()), /./),
+            find = n => entries.find(e => e.name === n),
+            about = JSON.parse(new TextDecoder().decode(find('backup.json').data)),
+            ini = find('loader.ini');
+          if (about.format !== 1 || !ini || !ini.data || crc32(ini.data) !== ini.sum) throw 0;
+          for (const f of about.files) {
+            const e = find('settings/' + f.id + '/nvs.bin');
+            if (!e || !e.data || hex8(crc32(e.data)) !== f.crc || crc32(e.data) !== e.sum) throw 0;
+            f.data = e.data;
+          }
+          bkCopy = { about, ini: new TextDecoder().decode(ini.data) };
+          $('bkof').textContent = tr(
+            'bkof',
+            new Date(about.date).toLocaleString(LANGS[lang]),
+            about.board || '?',
+            about.loader,
+          );
+          $('bkhas').textContent = tr(
+            'bkhas',
+            'loader.ini',
+            about.files.length,
+            about.files.map(f => f.id.split('/').pop()).join(', '),
+          );
+          // a copy from another board: its picture could leave this screen without one
+          $('bkkeep').checked = about.board !== (last.board || '');
+          $('bkbox').hidden = false;
+          bkState('');
+        } catch (e) {
+          bkState(tr('bkbad'), true);
+        }
+      }
+      async function bkPut(id, data, crc) {
+        const r = await sendFile('/api/nvs?op=put&from=' + enc(id) + '&crc=' + crc, new Blob([data]), () => {});
+        if (r.status !== 200) throw new Error(T['e_' + r.error] ? tr('e_' + r.error) : r.status || tr('e_net'));
+      }
+      async function bkRestore() {
+        if (!bkCopy || !(await ask(tr('bkq'), tr('bkq2'), tr('bkdo')))) return;
+        const { about, ini } = bkCopy,
+          keep = $('bkkeep').checked,
+          n = about.files.length + 1;
+        $('bkdo').disabled = true;
+        try {
+          // what this board keeps of its own loader.ini: its network and passwords, and its picture if asked
+          const mine = new TextDecoder().decode(await bkBytes('/api/sd?op=get&path=loader.ini')),
+            own = l => BK_NETWORK.test(l) || (keep && BK_PICTURE.test(l)),
+            text = [...ini.split(/\r?\n/).filter(l => !own(l)), ...mine.split(/\r?\n/).filter(own)].join('\n') + '\n',
+            iniData = new TextEncoder().encode(text);
+          await api('POST', '/api/nvs?op=begin');
+          for (const [i, f] of about.files.entries()) {
+            bkState(tr('bksend', i + 1, n));
+            await bkPut(f.id, f.data, f.crc);
+          }
+          bkState(tr('bksend', n, n));
+          await bkPut('ini', iniData, hex8(crc32(iniData)));
+          // all of it is on the card: the board checks that, then each one is applied, loader.ini last
+          const ids = [...about.files.map(f => f.id), 'ini'];
+          await api('POST', '/api/nvs?op=apply&check=1', 60000, ids.join('\n'));
+          for (const [i, id] of ids.entries()) {
+            bkState(tr('bkapply', i + 1, n));
+            await api('POST', '/api/nvs?op=apply', 120000, id);
+          }
+          $('bkbox').hidden = true;
+          bkCopy = null;
+          bkState(tr('bkdone'));
+        } catch (e) {
+          await api('POST', '/api/nvs?op=begin').catch(() => {});
+          bkState(tr('error') + ': ' + e.message, true);
+        }
+        $('bkdo').disabled = false;
+      }
+      $('bkget').onclick = bkGet;
+      $('bkbtn').onclick = () => $('bkpick').click();
+      $('bkpick').onchange = () => {
+        const f = $('bkpick').files[0];
+        $('bkpick').value = '';
+        if (f) bkOpen(f);
+      };
+      $('bkdo').onclick = bkRestore;
+
       async function numbersPage() {
         const turn = ++numbersTurn, // the page may be opened again meanwhile
           box = $('numbers'),
@@ -4929,6 +5226,8 @@
         $('t_shots').textContent = tr('shots');
         $('t_emu').textContent = tr('emu1');
         $('t_nvshint').textContent = tr('nvshint');
+        for (const k of ['bkhint', 'bkkeep']) $('t_' + k).textContent = tr(k);
+        for (const k of ['bkget', 'bkbtn', 'bkdo']) $(k).textContent = tr(k);
         $('nvsshow').textContent = tr('nvsshow');
         $('nvscmp').textContent = tr('nvscmp');
         if (!scan) $('vlast').textContent = tr('vnever');

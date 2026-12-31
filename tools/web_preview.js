@@ -213,7 +213,7 @@ let fault = {
 const card = new Map([
   ['.loader', null],
   ['.loader/firmwares', null],
-  ['loader.ini', Buffer.from('autoboot=3\n')],
+  ['loader.ini', Buffer.from('autoboot=3\nwifi_ssid=Home\nwifi_password=first\nvideo=vga400_60\n')],
   ['Games', null],
   ['Games/Manic Miner.tap', Buffer.alloc(41000, 7)],
   ['Games/Head over Heels.dsk', Buffer.alloc(194816, 1)],
@@ -310,6 +310,15 @@ const NVS = {
   'espectrum/ESPectrum.1.5.rc6': [{ s: 'espectrum', k: 'btKbdMAC', t: 'blob', v: '6 bytes, sha256 a1b2c3d4e5f6' }],
 };
 let nvsUndo = null;
+// the same settings as the files a backup takes: the whole partition, in the flash and in the copy of each version
+const NVS_SIZE = 217088;
+const nvsRaw = new Map([
+  ['flash', Buffer.alloc(NVS_SIZE, 0xff).fill(1, 0, 64)],
+  ['espectrum/ESPectrum.1.4.11', Buffer.alloc(NVS_SIZE, 0xff).fill(2, 0, 64)],
+  ['espectrum/ESPectrum.1.5.rc6', Buffer.alloc(NVS_SIZE, 0xff).fill(3, 0, 64)],
+]);
+const restoring = new Map(); // what a restore has sent, until it is applied
+let restoreSent = 0;
 
 const pieces = new Map(); // files that come in pieces: address without at= -> what came
 const server = http.createServer(function answer(req, res) {
@@ -414,12 +423,45 @@ const server = http.createServer(function answer(req, res) {
   if (u.pathname === '/api/db') return json(res, 200, db);
   if (u.pathname === '/api/nvs') {
     const from = q('from');
-    if (!from)
+    if (!from && req.method === 'GET')
       return json(res, 200, [
         { id: 'flash', loaded },
         { id: 'espectrum/ESPectrum.1.4.11', prev: true },
         { id: 'espectrum/ESPectrum.1.5.rc6', prev: false },
       ]);
+    if (from === 'flash' && q('raw') === '1') {
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+      return res.end(nvsRaw.get('flash'));
+    }
+    // a backup restored: kept apart, checked whole, then applied
+    if (req.method === 'POST' && ['begin', 'put', 'apply'].includes(q('op'))) {
+      const parts = [];
+      req.on('data', c => parts.push(c));
+      req.on('end', () => {
+        const body = Buffer.concat(parts);
+        if (q('op') === 'begin') {
+          restoring.clear();
+        } else if (q('op') === 'put') {
+          ++restoreSent;
+          const whole = Buffer.concat([+q('at') ? restoring.get(from) : Buffer.alloc(0), body]);
+          restoring.set(from, whole);
+          if (whole.length < +q('total')) return json(res, 200, {});
+          if (from !== 'ini' && whole.length !== NVS_SIZE) return json(res, 422, { error: 'restore' });
+          if (zlib.crc32(whole).toString(16).padStart(8, '0') !== q('crc')) return json(res, 422, { error: 'crc_net' });
+        } else {
+          const ids = body.toString().split('\n').filter(Boolean);
+          if (!ids.every(id => restoring.has(id))) return json(res, 409, { error: 'restore' });
+          if (q('check') !== '1')
+            for (const id of ids) {
+              if (id === 'ini') card.set('loader.ini', restoring.get(id));
+              else nvsRaw.set(id === loaded ? 'flash' : id, restoring.get(id));
+              restoring.delete(id);
+            }
+        }
+        json(res, 200, {});
+      });
+      return;
+    }
     if (!NVS[from]) return json(res, 404, { error: 'missing' });
     if (req.method === 'POST') {
       // the editor: op=save with the changes in the body, written at once (all sources alike here)
@@ -510,6 +552,8 @@ const server = http.createServer(function answer(req, res) {
       return json(res, 200, out);
     }
     if (req.method === 'GET' && op === 'get') {
+      const copy = /^\.loader\/settings\/(.+)\/nvs\.bin$/.exec(at);
+      if (copy && nvsRaw.has(copy[1])) return res.end(nvsRaw.get(copy[1]));
       if (!card.get(at)) return json(res, 404, { error: 'missing' });
       res.writeHead(200, { 'Content-Disposition': `attachment; filename="${at.split('/').pop()}"` });
       return res.end(partOf(card.get(at), q));
@@ -1357,7 +1401,75 @@ const server = http.createServer(function answer(req, res) {
   await p.waitForFunction(() => true);
   await new Promise(r => setTimeout(r, 300));
   check(settings.autoboot === 10, 'a value saved');
+
+  // the backup: a zip with loader.ini and the settings of each version, without the passwords
   await part('loader', 4);
+  const [copy] = await Promise.all([p.waitForEvent('download'), p.click('#bkget')]);
+  const zipPath = await copy.path(),
+    zip = fs.readFileSync(zipPath);
+  const inZip = name => {
+    // the entries in order, deflated, each with its sizes in its header
+    for (let at = 0; zip.readUInt32LE(at) === 0x04034b50;) {
+      const size = zip.readUInt32LE(at + 18),
+        nameLen = zip.readUInt16LE(at + 26),
+        from = at + 30 + nameLen + zip.readUInt16LE(at + 28);
+      if (zip.toString('utf8', at + 30, at + 30 + nameLen) === name)
+        return zlib.inflateRawSync(zip.subarray(from, from + size));
+      at = from + size;
+    }
+    return null;
+  };
+  const about = JSON.parse(inZip('backup.json'));
+  check(
+    about.format === 1 && about.board === 'TTGO VGA32' && about.files.length === 2 && zip.length < 4000,
+    'a backup downloaded: what it is, and a version for each copy',
+  );
+  check(
+    inZip('loader.ini').toString() === 'autoboot=3\nwifi_ssid=Home\nvideo=vga400_60\n',
+    'loader.ini in it, without the passwords',
+  );
+  check(
+    inZip('settings/espectrum/ESPectrum.1.5.rc6/nvs.bin').equals(nvsRaw.get('flash')) &&
+      inZip('settings/espectrum/ESPectrum.1.4.11/nvs.bin').equals(nvsRaw.get('espectrum/ESPectrum.1.4.11')),
+    'the settings of the version loaded come from the flash, the others from the card',
+  );
+  // a copy that is cut changes nothing
+  const cut = path.join(tmp, 'cut.zip');
+  fs.writeFileSync(cut, zip.subarray(0, zip.length - 300));
+  await p.setInputFiles('#bkpick', cut);
+  await p.waitForSelector('#bkstate.bad');
+  check((await p.isHidden('#bkbox')) && restoreSent === 0, 'a backup that is cut is refused, and nothing is sent');
+  // restored on a board that has changed since: its network, its passwords and, if asked, its picture stay
+  const before = [nvsRaw.get('flash'), nvsRaw.get('espectrum/ESPectrum.1.4.11')];
+  nvsRaw.set('flash', Buffer.alloc(NVS_SIZE, 9));
+  nvsRaw.set('espectrum/ESPectrum.1.4.11', Buffer.alloc(NVS_SIZE, 8));
+  card.set('loader.ini', Buffer.from('autoboot=9\nwifi_ssid=Other\nwifi_password=second\nvideo=crt384\n'));
+  await p.setInputFiles('#bkpick', zipPath);
+  await p.waitForSelector('#bkbox:not([hidden])');
+  check(
+    (await p.textContent('#bkhas')).includes('ESPectrum.1.4.11') && !(await p.isChecked('#bkkeep')),
+    'the page says what the backup has; the picture is not kept if it comes from the same board',
+  );
+  await p.check('#bkkeep');
+  await p.screenshot({ path: path.join(ROOT, `out/preview/web-backup-${lang}.png`), fullPage: true, style: CLEAN });
+  await p.click('#bkdo');
+  await answer(true);
+  await p.waitForSelector('#bkbox', { state: 'hidden' });
+  check(
+    nvsRaw.get('flash').equals(before[0]) && nvsRaw.get('espectrum/ESPectrum.1.4.11').equals(before[1]),
+    'the settings of each version restored, those of the one loaded to the flash',
+  );
+  const ini = card.get('loader.ini').toString().split('\n');
+  check(
+    ini.includes('autoboot=3') &&
+      ini.includes('wifi_ssid=Other') &&
+      ini.includes('wifi_password=second') &&
+      ini.includes('video=crt384') &&
+      !ini.includes('video=vga400_60') &&
+      !ini.includes('wifi_ssid=Home'),
+    'loader.ini restored, with the network, the passwords and the picture of this board',
+  );
+  await part('loader', 5);
   // the last fault: what a report needs, ready to copy, and where to report it
   await p.waitForSelector('#fault:not([hidden])');
   const report = await p.inputValue('#faulttext');

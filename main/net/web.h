@@ -17,6 +17,7 @@
 //   GET  /api/db                 the fingerprint database: [sha256, emulator, version, official, origin]...
 //   GET  /api/shots[?name=N]     screenshots: the list, or one; POST /api/shots?name=N deletes it
 //   GET  /api/settings           settings of loader.ini; POST with key=value changes and saves them
+//   POST /api/nvs?op=begin|put|apply   a backup of the settings restored (websettings.cpp)
 // Paths are relative to /.loader/firmwares (files.h). Errors: JSON {"error": "<code>"}.
 #pragma once
 #include <stdint.h>

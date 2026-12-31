@@ -525,6 +525,18 @@ bool nvsUndo() {
   return true;
 }
 
+bool nvsReplace(std::string const & file) {
+  CardFile f(file.c_str());
+  if (!f.isOpen() || !nvsUndoSave()) return false;
+  Reader source = [&f](uint32_t o, uint8_t * d, uint32_t n) { return f.read(o, d, n); };
+  SyncStats stats;
+  int64_t t = nowMs();
+  SyncResult r = flashSync(flashOf(nvsPart()), nvsPart()->size, source, [](int) {}, stats);
+  f.close();
+  logSync("NVS restored", stats, t);
+  return r == SYNC_OK;
+}
+
 // The type of a key now in the partition, NVS_TYPE_ANY if it is not there
 static nvs_type_t typeOf(const char * space, const char * key) {
   nvs_type_t type = NVS_TYPE_ANY;
