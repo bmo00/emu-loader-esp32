@@ -8,16 +8,12 @@ To change the code or the docs, start with [Building](docs/en/building.md): how 
 code style.
 
 ## From an issue to a version
-Faults, new features, docs, tools and CI all go the same way:
+Faults, new features, docs, tools and CI all go the same way: an issue, its milestone, a branch from `main`, the
+tests on boards and a pull request to `main` with `Closes #<issue>`. Nothing is changed without an issue. With every
+issue of the milestone closed, a pull request of its own publishes the version.
 
-1. **Issue.** Nothing is changed without one. It says what is wrong or missing, and when it is done.
-2. **Milestone.** The issues of a version are chosen before work starts. One can still be added until the version is
-   published: the boards are tried again in what it touches, and the number of the version changes if it has to.
-3. **Branch**, from `main`, for one issue or a few of the same subject.
-4. **Boards.** The change is tried on them before it is merged, and the results go in the issue. Without a board, say
-   so in the pull request.
-5. **Pull request** to `main`, with `Closes #<issue>`.
-6. **Version.** With every issue of the milestone closed, a pull request of its own publishes it: see [Releases](docs/en/releases.md).
+Each phase, the statuses and the data of an issue are in [Lifecycle of a change](docs/en/lifecycle.md), and how a
+version is published in [Releases](docs/en/releases.md).
 
 ## Version numbers
 The biggest change of the milestone decides:

@@ -1,8 +1,9 @@
 # Releases
 
-[README](../../README.es.md) · [Contribuir](../../CONTRIBUTING.md) · [Compilar](building.md) · [English](../en/releases.md)
+[README](../../README.es.md) · [Contribuir](../../CONTRIBUTING.md) · [Ciclo de vida](lifecycle.md) · [Compilar](building.md) · [English](../en/releases.md)
 
-Para quien prepare y publique una versión. Cómo se hace cada cambio está en [Contribuir](../../CONTRIBUTING.md) (en inglés).
+Para quien prepare y publique una versión. Cómo se hace cada cambio está en [Contribuir](../../CONTRIBUTING.md) (en inglés), y sus fases antes de la versión en
+[Ciclo de vida de un cambio](lifecycle.md).
 
 ## El camino de una versión
 
