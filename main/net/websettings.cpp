@@ -93,6 +93,22 @@ esp_err_t web::nvsApi(httpd_req_t * r) {
     s.add("]");
     return s.end();
   }
+  // the whole partition, for a backup: the settings of the version loaded are only there
+  if (from == "flash" && query(r, "raw") == "1") {
+    const esp_partition_t * p =
+        esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_NVS, "nvs");
+    Piece piece;
+    if (!p) return error(r, "404 Not Found", "missing");
+    if (!piece.data) return noMemory(r);
+    httpd_resp_set_type(r, "application/octet-stream");
+    httpd_resp_set_hdr(r, "Cache-Control", "no-store");
+    for (uint32_t at = 0; at < p->size; at += CHUNK) {
+      uint32_t n = std::min<uint32_t>(CHUNK, p->size - at);
+      if (esp_partition_read(p, at, piece.data, n) != ESP_OK || httpd_resp_send_chunk(r, piece.data, n) != ESP_OK)
+        return ESP_FAIL;
+    }
+    return httpd_resp_send_chunk(r, nullptr, 0);
+  }
   std::vector<NvsSetting> settings;
   bool read = false;
   if (from == "flash") {
@@ -143,6 +159,117 @@ esp_err_t web::nvsApi(httpd_req_t * r) {
   return httpd_resp_send_chunk(r, nullptr, 0);
 }
 
+// A backup restored (the page makes and reads the zip). Nothing is changed until everything has arrived:
+//   op=begin            forgets what a restore that was cut left
+//   op=put&from=<id>    the body is the nvs.bin of a version, or loader.ini with from=ini: kept apart
+//   op=apply            the body names what was sent, a line each: all of it is there, or nothing is done (check=1
+//                       only looks). The copy there was of each version stays as its previous one, and the settings
+//                       of the version loaded go to the flash too
+#define INI_PATH SD_ROOT "/loader.ini"
+static const char * const RESTORED = ".new";
+static const uint32_t INI_MAX = 65536;
+
+// What comes for a version: "ini", or <emulator>/<version> with nothing that leaves its folder
+static std::string restorePath(std::string const & id) {
+  if (id == "ini") return std::string(INI_PATH) + RESTORED;
+  size_t bar = id.find('/');
+  if (bar == std::string::npos || bar == 0 || bar + 1 >= id.size() || id.find('/', bar + 1) != std::string::npos ||
+      id.size() > 200 || id[0] == '.' || id[bar + 1] == '.' || id.find('\\') != std::string::npos || !iniTextOk(id))
+    return "";
+  return std::string(SETTINGS_DIR "/") + id + "/nvs.bin" + RESTORED;
+}
+
+static void restoreForget() {
+  remove((std::string(INI_PATH) + RESTORED).c_str());
+  DIR * emulators = opendir(SETTINGS_DIR);
+  if (!emulators) return;
+  while (dirent * e = readdir(emulators)) {
+    if (e->d_name[0] == '.' || e->d_type != DT_DIR) continue;
+    std::string folder = std::string(SETTINGS_DIR "/") + e->d_name;
+    DIR * versions = opendir(folder.c_str());
+    if (!versions) continue;
+    while (dirent * v = readdir(versions))
+      if (v->d_name[0] != '.' && v->d_type == DT_DIR) {
+        std::string dir = folder + "/" + v->d_name;
+        remove((dir + "/nvs.bin" + RESTORED).c_str());
+        rmdir(dir.c_str());  // only if a restore made it and left it empty
+      }
+    closedir(versions);
+  }
+  closedir(emulators);
+}
+
+static esp_err_t restoreApi(httpd_req_t * r, std::string const & op) {
+  const uint32_t nvsSize =
+      esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_NVS, "nvs")->size;
+  if (op == "begin") {
+    restoreForget();
+    return json(r, "{}");
+  }
+  if (op == "put") {
+    std::string id = query(r, "from"), path = restorePath(id);
+    uint32_t size = fileSize(r);
+    if (path.empty()) return error(r, "400 Bad Request", "path");
+    if (id == "ini" ? size == 0 || size > INI_MAX : size != nvsSize)
+      return error(r, "422 Unprocessable Entity", "restore");
+    if (id != "ini") {
+      mkdir(SETTINGS_DIR, 0777);
+      mkdir((std::string(SETTINGS_DIR "/") + id.substr(0, id.find('/'))).c_str(), 0777);
+      mkdir((std::string(SETTINGS_DIR "/") + id).c_str(), 0777);
+    }
+    esp_err_t e = receive(r, path, id == "ini" ? "loader.ini" : id);
+    if (e != ESP_OK) return e == ESP_FAIL ? ESP_FAIL : ESP_OK;
+    working(N_COUNT, "", 0, 0);
+    return json(r, "{}");
+  }
+  // op=apply: everything named has to be there, whole, before anything is touched
+  if (r->content_len == 0 || r->content_len > 16384) return error(r, "400 Bad Request", "restore");
+  Body body;
+  esp_err_t e;
+  if (!readBody(r, body, e)) return e;
+  std::vector<std::string> ids;
+  for (size_t at = 0; at < body.size;) {
+    const char * end = (const char *)memchr(body.data + at, '\n', body.size - at);
+    size_t n = end ? end - (body.data + at) : body.size - at;
+    if (n) ids.emplace_back(body.data + at, n);
+    at += n + 1;
+  }
+  for (auto const & id : ids) {
+    struct stat st;
+    std::string path = restorePath(id);
+    if (path.empty() || stat(path.c_str(), &st) != 0 ||
+        (id == "ini" ? st.st_size == 0 : (uint32_t)st.st_size != nvsSize))
+      return error(r, "409 Conflict", "restore");
+  }
+  if (query(r, "check") == "1") return json(r, "{}");
+  std::string loaded = loadedId();
+  bool ok = true;
+  for (auto const & id : ids) {
+    if (id == "ini") continue;
+    std::string part = restorePath(id), path = part.substr(0, part.size() - strlen(RESTORED));
+    {
+      CardFile f(part.c_str());
+      Reader source = [&f](uint32_t o, uint8_t * d, uint32_t n) { return f.read(o, d, n); };
+      SaveResult saved = f.isOpen() ? storeSave(path, nvsSize, source, true, [](int) {}) : SAVE_SOURCE_ERROR;
+      ok = saved == SAVE_OK || saved == SAVE_UNCHANGED;
+    }
+    if (ok && id == loaded) ok = nvsReplace(path);
+    if (!ok) {
+      LOG("web: restore stopped at %s", id.c_str());
+      return error(r, "500 Internal Server Error", "write");
+    }
+    remove(part.c_str());
+  }
+  // loader.ini last: with it the menu reads everything again
+  if (std::find(ids.begin(), ids.end(), "ini") != ids.end()) {
+    if (!replaceFile(std::string(INI_PATH) + RESTORED, INI_PATH)) return error(r, "500 Internal Server Error", "write");
+    webCardChanged(INI_PATH);
+  }
+  LOG("web: backup restored, %u files", (unsigned)ids.size());
+  imagesChanged();
+  return json(r, "{}");
+}
+
 // NVS editor. op=save writes the changes in the body (nvsedit.h, one per line): from=flash into the
 // settings of the emulator loaded, now (op=undo puts back the partition as it was before the last
 // save); from=<a saved copy> as pending until that version is loaded (op=forget drops one, s and k,
@@ -153,6 +280,7 @@ esp_err_t web::nvsEditApi(httpd_req_t * r) {
   std::lock_guard<std::recursive_mutex> g(card);
   cardCheck();
   std::string from = query(r, "from"), op = query(r, "op");
+  if (op == "begin" || op == "put" || op == "apply") return restoreApi(r, op);
   bool flash = from == "flash";
   if (!flash) {
     bool noRoom;

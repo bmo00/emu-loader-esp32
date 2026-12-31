@@ -42,7 +42,7 @@ It has four tabs, each one with its parts in a second row:
 | [Emulators](#emulators) | Versions, Settings, ROMs (ESPectrum) and Logo of the emulator chosen |
 | [SD card](#sd-card) | Files and Screenshots |
 | [News](#news) | New versions and Update the loader |
-| [Board](#board) | Settings, Numbers 1-9, Slots (on the boards that have them) and Diagnosis |
+| [Board](#board) | Settings, Numbers 1-9, Slots (on the boards that have them), Backup and Diagnosis |
 
 ### Emulators
 <img src="../images/web.png" width="640" alt="Emulators tab">
@@ -199,6 +199,27 @@ in `loader.ini`.
 #### Flash slots
 Only on boards that have [them](menu.md#flash-slots): what each one holds, with its size. *Boot it* starts
 its emulator and *Empty* frees the slot.
+
+#### Backup
+<img src="../images/web-backup.png" width="640" alt="A backup about to be restored">
+
+*Download a copy* saves one `.zip` with `loader.ini` and the settings of every version of each emulator, those of the
+version loaded included: to take them to another card, or to go back after trying things.
+
+- **No password is in it**: those of the WiFi, of the own network and of FTP are left out, also when they are
+  written in `loader.ini`. On another board they are typed again.
+- Images, games, logos and custom ROMs are not in it either.
+
+*Restore a copy* reads a zip made here. The page checks it whole first and says when it was made, on which board,
+with which loader and for which versions; a file that is cut or changed is refused and nothing is sent. Then:
+
+- The settings of the versions in the copy are replaced, and the copy there was of each one stays as its previous
+  one. The settings of the other versions are not touched.
+- The board keeps its network and its passwords.
+- *Keep the picture of this board* leaves its video mode, its centring and its composite sync as they are. It comes
+  ticked when the copy was made on another model of board: a copy from a CRT would leave a VGA monitor without a
+  picture.
+- Nothing changes until all of it is on the card. The options of `loader.ini` are applied when the menu starts again.
 
 #### Diagnosis
 - **The last fault**, if one restarted the loader: where it was, a button to copy it, a link to open a

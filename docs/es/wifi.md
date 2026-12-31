@@ -43,7 +43,7 @@ Tiene cuatro pestañas, cada una con sus apartados en una segunda fila:
 | [Emuladores](#emuladores) | Versiones, Ajustes, ROMs (ESPectrum) y Logo del emulador elegido |
 | [Tarjeta SD](#tarjeta-sd) | Ficheros y Capturas |
 | [Novedades](#novedades) | Versiones nuevas y Actualizar el loader |
-| [Placa](#placa) | Ajustes, Números 1-9, Huecos (en las placas que los tienen) y Diagnóstico |
+| [Placa](#placa) | Ajustes, Números 1-9, Huecos (en las placas que los tienen), Copia y Diagnóstico |
 
 ### Emuladores
 <img src="../images/web.png" width="640" alt="Pestaña Emuladores">
@@ -205,6 +205,27 @@ tarjeta sale en rojo. Cada cambio se guarda al momento en `loader.ini`.
 #### Huecos de la flash
 Solo en las placas que [los tienen](menu.md#huecos-de-la-flash): qué hay en cada uno, con su
 tamaño. *Arrancar* inicia su emulador y *Vaciar* libera el hueco.
+
+#### Copia
+<img src="../images/web-backup.png" width="640" alt="Una copia a punto de restaurarse">
+
+*Descargar una copia* guarda un `.zip` con `loader.ini` y los ajustes de cada versión de cada emulador, incluidos los
+de la versión cargada: para llevarlos a otra tarjeta, o para volver atrás después de probar cosas.
+
+- **No incluye ninguna contraseña**: las del WiFi, de la red propia y del FTP se quedan fuera, también cuando están
+  escritas en `loader.ini`. En otra placa hay que escribirlas de nuevo.
+- Tampoco incluye imágenes, juegos, logos ni ROMs personalizadas.
+
+*Restaurar una copia* lee un zip hecho aquí. La página lo comprueba entero antes y dice cuándo se hizo, en qué placa,
+con qué loader y de qué versiones; un fichero cortado o cambiado se rechaza y no se envía nada. Después:
+
+- Se sustituyen los ajustes de las versiones que contiene la copia, y la copia que había de cada una queda como la
+  anterior. Los ajustes de las demás versiones no se tocan.
+- La placa conserva su red y sus contraseñas.
+- *Mantener la imagen de esta placa* deja como están su modo de vídeo, su centrado y su sincronismo compuesto. Viene
+  marcada cuando la copia se hizo en otro modelo de placa: una copia de un CRT dejaría sin imagen un monitor VGA.
+- No cambia nada hasta que todo está en la tarjeta. Las opciones de `loader.ini` se aplican cuando el menú arranca
+  de nuevo.
 
 #### Diagnóstico
 - **El último fallo**, si alguno reinició el loader: dónde ocurrió, un botón para copiarlo, un enlace para

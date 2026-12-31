@@ -89,6 +89,9 @@ struct NvsEdit;
 esp_err_t nvsWriteEdits(std::vector<NvsEdit> const & edits);
 bool nvsUndoAvailable();
 bool nvsUndo();
+// The settings of the emulator loaded, replaced by a whole copy of the partition on the card (a backup restored).
+// The partition is copied first, as for a change
+bool nvsReplace(std::string const & file);
 // Where the pending changes of the copy saved for a version are kept
 std::string nvsEditsPath(std::string const & id);
 
