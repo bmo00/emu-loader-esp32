@@ -1,8 +1,9 @@
 # Releases
 
-[README](../../README.md) · [Contributing](../../CONTRIBUTING.md) · [Building](building.md) · [Español](../es/releases.md)
+[README](../../README.md) · [Contributing](../../CONTRIBUTING.md) · [Lifecycle](lifecycle.md) · [Building](building.md) · [Español](../es/releases.md)
 
-For whoever prepares and publishes a version. How each change is made is in [Contributing](../../CONTRIBUTING.md).
+For whoever prepares and publishes a version. How each change is made is in [Contributing](../../CONTRIBUTING.md), and its phases before the version in
+[Lifecycle of a change](lifecycle.md).
 
 ## The way of a version
 
