@@ -288,6 +288,19 @@ static int numberKey(std::string const & key) {
   return is ? key[4] - '1' : -1;
 }
 
+// Which emulator a setting is the video mode of; -1: another setting
+static int videoKey(std::string const & key) {
+  for (int i = 0; i < VIDEO_EMULATORS; ++i)
+    if (key == VIDEO_KEY[i]) return i;
+  return -1;
+}
+
+int Config::videoOf(std::string const & emulator) const {
+  for (int i = 0; i < VIDEO_EMULATORS; ++i)
+    if (emulator == VIDEO_EMULATOR[i]) return emulatorVideo[i];
+  return -1;
+}
+
 // Which folder of the games a setting is of; -1: another setting
 static int folderKey(std::string const & key) {
   for (int i = 0; i < GAME_FOLDERS; ++i)
@@ -367,6 +380,9 @@ bool Config::read(IniReader & in) {
         defaultBoot = value;
       } else if (numberKey(key) >= 0) {
         numberBoot[numberKey(key)] = value;
+      } else if (videoKey(key) >= 0) {
+        // empty, or a mode that is not one: as the menu
+        emulatorVideo[videoKey(key)] = videoIndex(value);
       } else if (folderKey(key) >= 0) {
         if (folderTextOk(value)) gameFolder[folderKey(key)] = value;
       } else if (key == "center_x") {
@@ -588,7 +604,15 @@ static const char * const KEY[] = { "autoboot",
                                     FOLDER_KEY[0],
                                     FOLDER_KEY[1],
                                     FOLDER_KEY[2],
-                                    FOLDER_KEY[3] };
+                                    FOLDER_KEY[3],
+                                    VIDEO_KEY[0],
+                                    VIDEO_KEY[1],
+                                    VIDEO_KEY[2] };
+
+static const char * ownVideo(Config const & c, int emulator) {
+  int mode = c.emulatorVideo[emulator];
+  return mode >= 0 && mode < VIDEO_COUNT ? VIDEO_INFO[mode].key : "";
+}
 
 // What save() writes for each key; nullptr: nothing
 struct Config::Values {
@@ -654,12 +678,16 @@ struct Config::Values {
                                c.gameFolder[0].c_str(),
                                c.gameFolder[1].c_str(),
                                c.gameFolder[2].c_str(),
-                               c.gameFolder[3].c_str() };
+                               c.gameFolder[3].c_str(),
+                               ownVideo(c, 0),
+                               ownVideo(c, 1),
+                               ownVideo(c, 2) };
     memcpy(value, all, sizeof(value));
   }
 };
 
-static_assert(sizeof(KEY) / sizeof(KEY[0]) == 37 + WEB_COUNT + NUMBER_KEYS + GAME_FOLDERS, "the keys");
+static_assert(sizeof(KEY) / sizeof(KEY[0]) == 37 + WEB_COUNT + NUMBER_KEYS + GAME_FOLDERS + VIDEO_EMULATORS,
+              "the keys");
 
 static int keyOf(const char * key) {
   int i = 0;
@@ -740,8 +768,9 @@ bool Config::save() const {
     fclose(in);
   }
   for (int i = 0; i < KEYS; ++i)
-    // a number or a folder with nothing only has a line if it was there
-    if (!done[i] && ours[i] && values[i] && (*values[i] || (numberKey(KEY[i]) < 0 && folderKey(KEY[i]) < 0)))
+    // a number, a folder or the video mode of an emulator with nothing only has a line if it was there
+    if (!done[i] && ours[i] && values[i] &&
+        (*values[i] || (numberKey(KEY[i]) < 0 && folderKey(KEY[i]) < 0 && videoKey(KEY[i]) < 0)))
       put(std::string(KEY[i]) + "=" + values[i] + "\n");
   ok = (fclose(f) == 0) && ok;
   if (!ok) {

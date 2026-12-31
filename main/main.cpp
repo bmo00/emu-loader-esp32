@@ -603,10 +603,15 @@ static Failure launchVersion(Version const & v, SwapUi & answers, bool shareBlue
   s.slot = slot;
   s.quiet = quiet;
   if (quiet) s.quietSoon = bluetoothStopSoon;
-  // one chosen by nobody (video=auto) is not given to the emulator, which has its own
-  s.videoMode = config.videoSync && !config.videoAuto ? config.video : -1;
+  // the mode of its own of the emulator, always; else the one of the menu, if asked for (video_sync): one chosen by
+  // nobody (video=auto) is not given to the emulator, which has its own
+  const int own = config.videoOf(emulatorKey(v.id));
+  s.videoMode = own >= 0 ? own : config.videoSync && !config.videoAuto ? config.video : -1;
   s.keys = keys;
-  s.compositeSync = config.videoSync && isCrtMode(config.video) ? config.compositeSync : -1;
+  // composite sync goes with a CRT mode: the one of the emulator, or the one of the menu
+  s.compositeSync =
+      (own >= 0 || config.videoSync) && isCrtMode(own >= 0 ? own : (int)config.video) ? config.compositeSync : -1;
+  if (own >= 0) LOG("%s starts in its own video mode, %s", v.id.c_str(), VIDEO_INFO[own].key);
   s.joystick = config.joystickSync;
   s.bluetooth = shareBluetooth;
   s.resetButtonOff = takeResetButtonOff(v);
@@ -885,8 +890,12 @@ static void deleteSettings(MenuState & m) {
 
 // The video modes (V, or the options): the one chosen is tried after a restart
 static void openVideo() {
-  int chosen = ui.chooseVideo();
-  if (ui.videoSync != config.videoSync) {
+  bool own = false;  // the mode of an emulator was changed
+  int chosen = ui.chooseVideo(config, own);
+  if (own)
+    LOG("video modes of the emulators (-1: as the menu): %d %d %d", config.emulatorVideo[0], config.emulatorVideo[1],
+        config.emulatorVideo[2]);
+  if (ui.videoSync != config.videoSync || own) {
     config.videoSync = ui.videoSync;
     if (!saveSettings()) {
       ui.notSaved(config);

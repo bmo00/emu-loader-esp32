@@ -603,22 +603,45 @@ void Ui::firstLanguage(Config & c) {
   c.lang = lang = (Lang)sel;
 }
 
-int Ui::chooseVideo() {
-  int sel = mode;
-  // a mode per line; 2+E is the same mode as 1+E: shown on that line
-  auto line = [&](int i) {
-    if (i == V_CRT384_2E) i = V_CRT384;
-    int y = 36 + (i > V_CRT384_2E ? i - 1 : i) * 15;
-    bool on = i == sel || (i == V_CRT384 && sel == V_CRT384_2E);
-    bool current = i == mode || (i == V_CRT384 && mode == V_CRT384_2E);
-    if (on)
-      box(24, y - 2, 272, 14, DARK, SELLINE);
-    else
-      box(24, y - 2, 272, 14, BLACK, BLACK, 0);
-    text(36, y, i == V_CRT384 ? "1+E 2+E" : VIDEO_INFO[i].keys, on ? CYAN : GREY, true);
-    text(96, y, VIDEO_INFO[i].name, current ? GREEN : WHITE, true);
+int Ui::chooseVideo(Config & c, bool & own) {
+  // who the mode is for: the menu (-1), or one of the emulators that can have its own (VIDEO_EMULATOR). An emulator
+  // has one more choice, the first one: as the menu
+  const int AS_MENU = -1;
+  int who = -1;
+  std::vector<int> choices;
+  int at = 0;  // the choice pointed at
+  auto current = [&]() {
+    int m = who < 0 ? (int)mode : c.emulatorVideo[who];
+    return m == V_CRT384_2E ? (int)V_CRT384 : m;  // 2+E is the same mode as 1+E: shown on that line
   };
-  // checkbox: write the mode into the emulator settings before booting
+  auto list = [&]() {
+    choices.clear();
+    if (who >= 0) choices.push_back(AS_MENU);
+    for (int i = 0; i < VIDEO_COUNT; ++i)
+      if (i != V_CRT384_2E) choices.push_back(i);
+    at = std::find(choices.begin(), choices.end(), current()) - choices.begin();
+    if (at >= (int)choices.size()) at = 0;
+  };
+  auto line = [&](int n) {
+    int i = choices[n], y = 48 + n * 14;
+    bool on = n == at;
+    if (on)
+      box(24, y - 2, 272, 13, DARK, SELLINE);
+    else
+      box(24, y - 2, 272, 13, BLACK, BLACK, 0);
+    if (i != AS_MENU) text(36, y, i == V_CRT384 ? "1+E 2+E" : VIDEO_INFO[i].keys, on ? CYAN : GREY, true);
+    text(96, y, i == AS_MENU ? tr(S_VIDEO_AS_MENU) : VIDEO_INFO[i].name, i == current() ? GREEN : WHITE, true);
+  };
+  auto target = [&]() {
+    const EmulatorInfo * e = who < 0 ? nullptr : findEmulator(VIDEO_EMULATOR[who]);
+    std::string name = who < 0 ? tr(S_VIDEO_MENU) : e ? e->title : VIDEO_EMULATOR[who];
+    box(24, 28, 272, 14, PANEL, DIM);
+    text(36, 31, tr(S_VIDEO_FOR), GREY, true);
+    triangle(100, 35, 0, CYAN);
+    text(110, 31, name, WHITE, true);
+    triangle(114 + textChars(name) * 6, 35, 1, CYAN);
+  };
+  // checkbox: write the mode of the menu into the emulator settings before booting
   auto sync = [&]() {
     box(28, 176, 264, 12, BLACK, BLACK, 0);
     checkbox(30, 178, videoSync);
@@ -631,38 +654,50 @@ int Ui::chooseVideo() {
   auto draw = [&]() {
     clear();
     header(tr(S_VIDEO_TITLE), WHITE);
-    for (int i = 0; i < VIDEO_COUNT; ++i)
-      if (i != V_CRT384_2E) line(i);
-    sync();
-    centered(160, 198, tr(S_VIDEO_HELP), GREY, true);
-    centered(160, 212, tr(S_VIDEO_BOOTKEYS), GREY, true);
+    target();
+    for (int n = 0; n < (int)choices.size(); ++n) line(n);
+    // the mode of an emulator is not tried, as the menu keeps its own
+    if (who < 0) sync();
+    centered(160, 198, tr(who < 0 ? S_VIDEO_HELP : S_VIDEO_OWN_HELP), GREY, true);
+    centered(160, 212, tr(who < 0 ? S_VIDEO_BOOTKEYS : S_VIDEO_OWN_NOTE), GREY, true);
     version();
   };
+  list();
   draw();
   for (;;) {
     bool down = false;
     auto k = waitKeyOf(ps2->keyboard(), &down, -1);
     if (!down) continue;
     if (followKeys()) draw();  // the help names the keys of what was used
-    if (sel == V_CRT384_2E) sel = V_CRT384;
-    int was = sel;
+    int was = at, count = choices.size();
     if (k == fabgl::VK_UP)
-      sel = (sel + VIDEO_COUNT - 1) % VIDEO_COUNT;
+      at = (at + count - 1) % count;
     else if (k == fabgl::VK_DOWN)
-      sel = (sel + 1) % VIDEO_COUNT;
-    if (sel == V_CRT384_2E)
-      sel = k == fabgl::VK_UP ? V_CRT384 : V_CRT768;
-    else if (k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER)
-      return sel;
-    else if (k == fabgl::VK_ESCAPE)
+      at = (at + 1) % count;
+    else if (k == fabgl::VK_LEFT || k == fabgl::VK_RIGHT) {
+      const int all = VIDEO_EMULATORS + 1;
+      who = (who + 1 + (k == fabgl::VK_LEFT ? all - 1 : 1)) % all - 1;
+      list();
+      draw();
+      continue;
+    } else if (k == fabgl::VK_ESCAPE)
       return -1;
-    else if (k == fabgl::VK_a || k == fabgl::VK_A || k == fabgl::VK_SPACE || k == fabgl::VK_O) {  // O: START
+    else if ((k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER) && who < 0)
+      return choices[at];
+    else if (k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER) {
+      // kept by who called; its lines again, as the one in green changes
+      own = own || c.emulatorVideo[who] != choices[at];
+      c.emulatorVideo[who] = choices[at];
+      for (int n = 0; n < count; ++n) line(n);
+      continue;
+    } else if (who < 0 &&
+               (k == fabgl::VK_a || k == fabgl::VK_A || k == fabgl::VK_SPACE || k == fabgl::VK_O)) {  // O: START
       videoSync = !videoSync;
       sync();
     }
-    if (was != sel) {
+    if (was != at) {
       line(was);
-      line(sel);
+      line(at);
     }
   }
 }

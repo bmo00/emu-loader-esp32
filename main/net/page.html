@@ -950,6 +950,11 @@
           <p class="hint" id="legend"></p>
         </div>
         <div id="e_settings" hidden>
+          <div class="row" id="vownrow" hidden>
+            <label id="t_vown" for="vown"></label
+            ><select id="vown"></select>
+          </div>
+          <p class="hint" id="vownhint" hidden></p>
           <p class="hint" id="t_nvshint"></p>
           <div class="row">
             <select id="nvsa"></select
@@ -2354,6 +2359,22 @@
           'Ciò che ogni emulatore conserva nella sua partizione NVS: quella del caricato sulla scheda, o la copia salvata di ogni versione. Confrontane due per vedere cosa cambia, o modifica un valore. I valori dei blob (associazioni Bluetooth) non vengono mostrati né modificati.',
           'Ce que chaque émulateur garde dans sa partition NVS : celle du chargé sur la carte, ou la copie enregistrée de chaque version. Comparez-en deux pour voir ce qui change, ou modifiez une valeur. Les valeurs des blobs (associations Bluetooth) ne sont ni affichées ni modifiées.',
         ],
+        vown: ['Video mode', 'Modo de vídeo', 'Modo de vídeo', 'Modalità video', 'Mode vidéo'],
+        vownmenu: ['As the menu', 'Como el menú', 'Como o menu', 'Come il menu', 'Comme le menu'],
+        vownhint: [
+          'With a mode of its own, this emulator always starts in it, whatever the mode of the menu is. It is not tried first: with a mode the screen does not show, the emulator starts in black, and the mode is changed back here or on the board (V).',
+          'Con un modo propio, este emulador arranca siempre en él, sea cual sea el del menú. No se prueba antes: con un modo que la pantalla no muestre, el emulador arranca en negro, y el modo se vuelve a cambiar aquí o en la placa (V).',
+          'Com um modo próprio, este emulador arranca sempre nele, seja qual for o do menu. Não é testado antes: com um modo que o ecrã não mostre, o emulador arranca a preto, e o modo volta a mudar-se aqui ou na placa (V).',
+          'Con un modo proprio, questo emulatore si avvia sempre in quello, qualunque sia quello del menu. Non viene provato prima: con un modo che lo schermo non mostra, l’emulatore si avvia in nero, e il modo si cambia di nuovo qui o sulla scheda (V).',
+          'Avec un mode propre, cet émulateur démarre toujours dans celui-ci, quel que soit celui du menu. Il n’est pas essayé avant : avec un mode que l’écran n’affiche pas, l’émulateur démarre en noir, et le mode se change de nouveau ici ou sur la carte (V).',
+        ],
+        vownsaved: [
+          'Video mode saved',
+          'Modo de vídeo guardado',
+          'Modo de vídeo guardado',
+          'Modalità video salvata',
+          'Mode vidéo enregistré',
+        ],
         nvsshow: ['Show', 'Ver', 'Ver', 'Mostra', 'Afficher'],
         nvssave: [
           'Save %1 changes',
@@ -3039,7 +3060,10 @@
         const k = part[page];
         if (page === 'emus') {
           if (k === 'versions') list();
-          if (k === 'settings') nvsSources();
+          if (k === 'settings') {
+            vownShow();
+            nvsSources();
+          }
           if (k === 'roms') romsLoad();
           if (k === 'logo') logoLoad();
         }
@@ -4788,6 +4812,33 @@
         ['sec_updates', [['loader_offer'], ['update_check'], ['prereleases'], ['db_update'], ['verify']]],
         ['sec_ftp', [['wifi_start'], ['ftp'], ['ftp_user', 'text'], ['ftp_password', 'password']]],
       ];
+      // ---- the video mode of its own of an emulator (video_espectrum... of loader.ini), for the ones that can have it
+      async function vownShow() {
+        const want = emu;
+        $('vownrow').hidden = $('vownhint').hidden = true;
+        try {
+          if (!settings) settings = await api('GET', '/api/settings');
+        } catch (e) {
+          return;
+        }
+        const own = settings.video_own || {};
+        if (want !== emu || !(emu in own)) return;
+        const s = $('vown');
+        s.textContent = '';
+        s.append(el('option', tr('vownmenu'), null, { value: '' }));
+        for (const [key, name] of settings.video_modes) s.append(el('option', name, null, { value: key }));
+        s.value = own[emu];
+        $('vownrow').hidden = $('vownhint').hidden = false;
+      }
+      $('vown').onchange = async () => {
+        try {
+          settings = await api('POST', '/api/settings?video_' + emu + '=' + enc($('vown').value));
+          toast(tr('vownsaved'));
+        } catch (e) {
+          toast(tr('error') + ': ' + e.message, true);
+        }
+        vownShow();
+      };
       // ---- settings of the emulators (/api/nvs): one source, or the differences between two
       async function nvsSources() {
         let list = [];
@@ -5573,6 +5624,8 @@
         $('t_shots').textContent = tr('shots');
         $('t_emu').textContent = tr('emu1');
         $('t_nvshint').textContent = tr('nvshint');
+        $('t_vown').textContent = tr('vown');
+        $('vownhint').textContent = tr('vownhint');
         for (const k of ['bkhint', 'bkkeep']) $('t_' + k).textContent = tr(k);
         for (const k of ['bkget', 'bkbtn', 'bkdo']) $(k).textContent = tr(k);
         $('nvsshow').textContent = tr('nvsshow');

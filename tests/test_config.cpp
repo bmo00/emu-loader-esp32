@@ -610,6 +610,22 @@ void testConfig() {
   text = read(SD_ROOT "/loader.ini");
   CHECK(text.find("folder_spectrum=\n") != std::string::npos && text.find("folder_msx=Carts\n") != std::string::npos);
   CHECK(text.find("folder_cpc=\n") != std::string::npos && text.find("folder_roms=\n") != std::string::npos);
+  // the video mode of its own of an emulator: empty or wrong is as the menu, and a line is only written if it was
+  // there or says something
+  write(SD_ROOT "/loader.ini", "video=vga400_60\nvideo_espectrum = CRT384\nvideo_cpcesp=nothing\n");
+  Config vo;
+  vo.load();
+  CHECK(vo.videoOf("espectrum") == V_CRT384 && vo.videoOf("cpcesp") == -1 && vo.videoOf("mspx") == -1);
+  CHECK(vo.videoOf("coco") == -1 && vo.video == V_VGA400_60);
+  vo.emulatorVideo[0] = -1;
+  vo.emulatorVideo[1] = V_VGA720X576_50;
+  CHECK(vo.save());
+  text = read(SD_ROOT "/loader.ini");
+  CHECK(text.find("video_espectrum=\n") != std::string::npos && text.find("video_mspx") == std::string::npos);
+  CHECK(text.find("video_cpcesp=vga720x576_50\n") != std::string::npos &&
+        text.find("video=vga400_60\n") != std::string::npos);
+  vo.emulatorVideo[2] = V_VGA384_50;
+  CHECK(vo.save() && read(SD_ROOT "/loader.ini").find("video_mspx=vga384_50\n") != std::string::npos);
 }
 
 // What a person writes in loader.ini by hand

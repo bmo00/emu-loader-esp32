@@ -36,6 +36,25 @@ With *Same video in the emulators*, the emulator starts in the video mode of the
 If the menu is in a CRT mode, ESPectrum from 1.5 and CPCESP from 1.0 also get its [composite
 sync](loader-ini.md#composite-sync) (`csync`).
 
+#### A video mode for each emulator
+ESPectrum, CPCESP and MSPX can each have a mode of their own, for example one on a VGA monitor and another on a CRT
+television. An emulator with its own mode always starts in it, whatever the mode of the menu is and with *Same video
+in the emulators* on or off. The others go on as above.
+
+- **On the board**: in the list of video modes (V), Left and Right change who the mode is for: the menu, ESPectrum,
+  CPCESP or MSPX. For an emulator, Enter keeps the mode, in green from then on, and *As the menu* takes it away.
+- **On the web page**: *Video mode*, in the tab *Emulators*, part *Settings*.
+- **In `loader.ini`**: `video_espectrum`, `video_cpcesp` and `video_mspx`, with the values of `video`; empty, as the
+  menu.
+
+<img src="../images/video-own.png" width="480" alt="Video mode of an emulator">
+
+The menu does not change its picture for it, so **the mode of an emulator is not tried first**. With a mode the screen
+does not show, the emulator starts in black: reset the board and change the mode back in the loader.
+
+The composite sync is given to the emulator only when its mode is a CRT one. An emulator that goes back to *As the
+menu* keeps the last mode written in its settings until the loader or its own menu changes it.
+
 ### Audio input
 To load tapes from a player or a phone. It has two options:
 

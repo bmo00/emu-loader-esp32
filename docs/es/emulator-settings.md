@@ -35,6 +35,25 @@ Con *Mismo vídeo en los emuladores*, el emulador arranca en el modo de vídeo d
 Si el menú está en un modo CRT, ESPectrum desde la 1.5 y CPCESP desde la 1.0 reciben también su
 [sincronismo compuesto](loader-ini.md#sincronismo-compuesto) (`csync`).
 
+#### Un modo de vídeo para cada emulador
+ESPectrum, CPCESP y MSPX pueden tener cada uno su modo, por ejemplo uno en un monitor VGA y otro en un televisor CRT.
+Un emulador con modo propio arranca siempre en él, sea cual sea el del menú y con *Mismo vídeo en los emuladores*
+activado o no. Los demás siguen como se explica arriba.
+
+- **En la placa**: en la lista de modos de vídeo (V), Izquierda y Derecha cambian para quién es el modo: el menú,
+  ESPectrum, CPCESP o MSPX. En un emulador, Enter guarda el modo, que queda en verde, y *Como el menú* se lo quita.
+- **En la página web**: *Modo de vídeo*, en la pestaña *Emuladores*, apartado *Ajustes*.
+- **En `loader.ini`**: `video_espectrum`, `video_cpcesp` y `video_mspx`, con los valores de `video`; vacío, como el
+  menú.
+
+<img src="../images/video-own.png" width="480" alt="Modo de vídeo de un emulador">
+
+El menú no cambia su imagen para esto, así que **el modo de un emulador no se prueba antes**. Con un modo que la
+pantalla no muestre, el emulador arranca en negro: se reinicia la placa y se vuelve a cambiar el modo en el loader.
+
+El sincronismo compuesto se le pasa al emulador solo cuando su modo es CRT. Un emulador que vuelve a *Como el menú*
+conserva el último modo escrito en su configuración hasta que lo cambie el loader o su propio menú.
+
 ### Entrada de audio
 Para cargar cintas desde un reproductor o un móvil. Son dos opciones:
 

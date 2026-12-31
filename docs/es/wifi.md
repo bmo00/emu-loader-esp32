@@ -91,6 +91,10 @@ renombrar, borrar o flashear una a una.
 <img src="../images/web-zip.png" width="640" alt="Imágenes dentro de un zip">
 
 #### Explorador NVS
+En ESPectrum, CPCESP y MSPX, el apartado *Ajustes* empieza con *Modo de vídeo*: [un modo
+propio](emulator-settings.md#un-modo-de-vídeo-para-cada-emulador) para ese emulador, que se guarda en cuanto se elige,
+o *Como el menú*.
+
 El apartado *Ajustes* muestra lo que guarda el emulador elegido (en una zona de la flash llamada NVS): su configuración en
 la placa, si es el cargado, y la copia de cada una de sus versiones de la tarjeta. *Ver* la muestra y *Comparar* presenta
 solo las diferencias entre dos.

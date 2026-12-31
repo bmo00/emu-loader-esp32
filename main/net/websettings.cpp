@@ -450,8 +450,17 @@ static std::string audioPins(Config const & c) {
 // The settings of loader.ini that make sense from the page (not the network: it is in use)
 // Not inside settingsApi(): its pieces took 1.5 KB of the stack of the server while loader.ini was saved
 static __attribute__((noinline)) esp_err_t settingsJson(httpd_req_t * r, Config const & c) {
-  std::string numbers, folders;
+  std::string numbers, folders, modes, own;
   for (int i = 0; i < GAME_FOLDERS; ++i) folders += (i ? "," : "") + jsonString(c.folderOf(i));
+  // the video modes, [key, name], and the one of its own of each emulator that can have it, {emulator: key}
+  for (int i = 0; i < VIDEO_COUNT; ++i)
+    if (i != V_CRT384_2E)
+      modes += std::string(modes.empty() ? "" : ",") + "[\"" + VIDEO_INFO[i].key + "\",\"" + VIDEO_INFO[i].name + "\"]";
+  for (int i = 0; i < VIDEO_EMULATORS; ++i) {
+    int mode = c.emulatorVideo[i] == V_CRT384_2E ? (int)V_CRT384 : c.emulatorVideo[i];
+    own +=
+        std::string(i ? "," : "") + "\"" + VIDEO_EMULATOR[i] + "\":\"" + (mode >= 0 ? VIDEO_INFO[mode].key : "") + "\"";
+  }
   for (auto const & n : c.numberBoot) numbers += (numbers.empty() ? "" : ",") + jsonString(n);
   int fixed = audioInputPin(hostBoard.board);
   Pieces p(r);
@@ -487,6 +496,8 @@ static __attribute__((noinline)) esp_err_t settingsJson(httpd_req_t * r, Config 
   p.member("ftp_password", !c.ftpPassword.empty());
   p.member("keys", "[" + numbers + "]");
   p.member("folders", "[" + folders + "]");
+  p.member("video_modes", "[" + modes + "]");
+  p.member("video_own", "{" + own + "}");
   return p.close();
 }
 
@@ -561,6 +572,15 @@ esp_err_t web::settingsApi(httpd_req_t * r) {
     for (int i = 0; i < NUMBER_KEYS; ++i) {
       std::string id;
       if (given(r, ("key_" + decimal(i + 1)).c_str(), id, iniTextOk)) c.numberBoot[i] = id;
+    }
+    for (int i = 0; i < VIDEO_EMULATORS; ++i) {
+      // the mode of its own of an emulator, by its key; empty: as the menu. Another text changes nothing
+      std::string mode;
+      if (!given(r, VIDEO_KEY[i], mode)) continue;
+      int found = -1;
+      for (int m = 0; m < VIDEO_COUNT; ++m)
+        if (mode == VIDEO_INFO[m].key) found = m;
+      if (found >= 0 || mode.empty()) c.emulatorVideo[i] = found;
     }
     for (int i = 0; i < GAME_FOLDERS; ++i) {
       std::string folder;

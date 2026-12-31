@@ -89,6 +89,10 @@ flashed one by one.
 <img src="../images/web-zip.png" width="640" alt="Images inside a zip">
 
 #### NVS explorer
+For ESPectrum, CPCESP and MSPX, the part *Settings* starts with *Video mode*: [a mode of its
+own](emulator-settings.md#a-video-mode-for-each-emulator) for that emulator, kept as soon as it is chosen, or *As the
+menu*.
+
 The part *Settings* shows what the emulator chosen keeps (in an area of the flash called NVS): its settings on
 the board, if it is the one loaded, and the copy of each of its versions on the card. *Show* lists them and
 *Compare* shows only what differs between two.

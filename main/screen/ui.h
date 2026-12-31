@@ -20,7 +20,9 @@ public:
   // Asks to keep the current video mode; false on ESC or after a timeout
   bool confirmVideoMode();
   void yesNoLine();
-  int chooseVideo();  // list of video modes; -1 if cancelled
+  // The list of video modes: the one chosen for the menu, to be tried; -1 if cancelled. Left and Right change who
+  // the mode is for: an emulator takes its own in c.emulatorVideo at once, and own says that one changed
+  int chooseVideo(Config & c, bool & own);
   // Language, checkboxes and values of loader.ini; changes them in place (the picture moves at once)
   void options(Config & c);
   void firstLanguage(Config & c);  // the first start: the language, by its flag

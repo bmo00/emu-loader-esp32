@@ -1492,8 +1492,9 @@ function chooseRom(s, { title, path, list, sel, none = false }) {
   versionLabel(s);
 }
 
-// list of video modes (V), as Ui::chooseVideo
-function videoModes(s, sel, current, sync) {
+// list of video modes (V), as Ui::chooseVideo. who: the emulator the mode is for, the menu without it; current: its
+// mode, -1 as the menu
+function videoModes(s, sel, current, sync, who) {
   const MODES = [
     ['1+Q', 'VGA 384x288 60Hz'],
     ['2+Q', 'VGA 400x300 60Hz'],
@@ -1505,18 +1506,32 @@ function videoModes(s, sel, current, sync) {
     ['3+E', 'CRT 768x288 50Hz'],
     ['4+W', 'VGA 720x576 50Hz'],
   ];
+  // Screen::triangle, to the left (0) or to the right (1)
+  const triangle = (cx, cy, dir) => {
+    for (let i = 0; i < 5; ++i) s.fill(cx + (dir ? 2 - i : i - 2), cy - i, 1, 2 * i + 1, CYAN);
+  };
+  const rows = who ? [['', s.tr('S_VIDEO_AS_MENU')], ...MODES] : MODES;
+  const name = who || s.tr('S_VIDEO_MENU');
   s.fill(0, 0, 320, 240, BLACK);
   header(s, s.tr('S_VIDEO_TITLE'), WHITE);
-  MODES.forEach(([keys, name], i) => {
-    const y = 36 + i * 15;
-    if (i === sel) s.box(24, y - 2, 272, 14, DARK, CYAN);
+  s.box(24, 28, 272, 14, PANEL, DIM);
+  s.text(36, 31, s.tr('S_VIDEO_FOR'), GREY, true);
+  triangle(100, 35, 0);
+  s.text(110, 31, name, WHITE, true);
+  triangle(114 + name.length * 6, 35, 1);
+  rows.forEach(([keys, text], n) => {
+    const y = 48 + n * 14,
+      i = who ? n - 1 : n;
+    if (i === sel) s.box(24, y - 2, 272, 13, DARK, SELLINE);
     s.text(36, y, keys, i === sel ? CYAN : GREY, true);
-    s.text(96, y, name, i === current ? GREEN : WHITE, true);
+    s.text(96, y, text, i === current ? GREEN : WHITE, true);
   });
-  checkbox(s, 30, 178, sync);
-  s.text(48, 179, s.tr('S_VIDEO_SYNC'), sync ? WHITE : GREY, true);
-  s.centered(160, 198, s.tr('S_VIDEO_HELP'), GREY, true);
-  s.centered(160, 212, s.tr('S_VIDEO_BOOTKEYS'), GREY, true);
+  if (!who) {
+    checkbox(s, 30, 178, sync);
+    s.text(48, 179, s.tr('S_VIDEO_SYNC'), sync ? WHITE : GREY, true);
+  }
+  s.centered(160, 198, s.tr(who ? 'S_VIDEO_OWN_HELP' : 'S_VIDEO_HELP'), GREY, true);
+  s.centered(160, 212, s.tr(who ? 'S_VIDEO_OWN_NOTE' : 'S_VIDEO_BOOTKEYS'), GREY, true);
   versionLabel(s);
 }
 
@@ -2412,6 +2427,7 @@ const shots = [
   ],
   ['readme-options', 'en', s => options(s, 15)],
   ['readme-video', 'en', s => videoModes(s, 6, 1, true)],
+  ['readme-video-own', 'en', s => videoModes(s, 6, 6, true, 'CPCESP')],
   ['8-scan-es', 'es', scan],
   ['7-help-es', 'es', help],
   ['help-pad-es', 'es', s => help(s, 1)],

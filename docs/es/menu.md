@@ -358,6 +358,9 @@ Son los modos de CPCESP 1.0, con los mismos números, teclas y tiempos.
   *Imagen, horizontal (CRT)* y *vertical* en las opciones.
 - Con la opción *Mismo vídeo en los emuladores*, los emuladores arrancan en el mismo modo:
   ver [Integraciones](emulator-settings.md#integraciones).
+- Izquierda y Derecha en la lista cambian para quién es el modo: el menú, o ESPectrum, CPCESP o MSPX, que pueden
+  tener cada uno [su propio modo](emulator-settings.md#un-modo-de-vídeo-para-cada-emulador). Ese se guarda con Enter
+  y no se prueba.
 
 ### Teclas de arranque de los emuladores
 Cada emulador tiene sus propias teclas para elegir el modo de vídeo al encender. Al arrancarlo desde
