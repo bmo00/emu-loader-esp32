@@ -56,9 +56,16 @@ esp_err_t web::lastFault(httpd_req_t * r) {
   }
   FaultInfo f;
   if (!faultLoad(f)) return json(r, "{\"fault\":null}");
-  return json(r, "{\"fault\":{\"version\":" + jsonString(f.version) + ",\"elf\":" + jsonString(f.elf) +
-                     ",\"where\":" + jsonString(f.where) + ",\"reason\":" + decimal(f.reason) +
-                     ",\"trace\":" + jsonString(f.trace) + ",\"count\":" + decimal(f.count) + "}}");
+  Pieces p(r);
+  p.add("{\"fault\":");
+  p.member("version", jsonString(f.version));
+  p.member("elf", jsonString(f.elf));
+  p.member("where", jsonString(f.where));
+  p.member("reason", f.reason);
+  p.member("trace", jsonString(f.trace));
+  p.member("count", f.count);
+  p.add("}");
+  return p.close();
 }
 
 // Screenshots (Print Screen): the list, one of them, or deleting one

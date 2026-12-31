@@ -144,6 +144,16 @@ esp_err_t web::json(httpd_req_t * r, std::string const & body, const char * stat
   return httpd_resp_send(r, body.data(), body.size());
 }
 
+void web::Pieces::member(const char * key, std::string const & value) {
+  text += opened ? ",\"" : "{\"";
+  opened = true;
+  text += key;
+  text += "\":";
+  add(value);
+}
+
+void web::Pieces::member(const char * key, int64_t value) { member(key, decimal(value)); }
+
 esp_err_t web::error(httpd_req_t * r, const char * status, const char * code) {
   return json(r, std::string("{\"error\":\"") + code + "\"}", status);
 }
@@ -350,16 +360,23 @@ esp_err_t web::info(httpd_req_t * r) {
     closedir(d);
   }
   cardUnlock();
-  std::string s =
-      "{\"version\":" + jsonString(esp_ota_get_app_description()->version) + ",\"board\":" + jsonString(runningOn) +
-      ",\"psram\":" + decimal(psramKB) + (hostBoard.zxBoard ? ",\"zx\":true" : "") +
-      ",\"network\":" + (network.empty() ? std::string("null") : network) + ",\"loaded\":" + jsonString(loaded) +
-      ",\"shots\":" + decimal(shots) + ",\"lang\":\"" + LANG_CODE[language] + "\",\"free\":" + decimal(space.free) +
-      ",\"total\":" + decimal(space.total) + ",\"emulators\":[";
+  Pieces p(r);
+  p.member("version", jsonString(esp_ota_get_app_description()->version));
+  p.member("board", jsonString(runningOn));
+  p.member("psram", psramKB);
+  if (hostBoard.zxBoard) p.member("zx", "true");
+  p.member("network", network.empty() ? "null" : network);
+  p.member("loaded", jsonString(loaded));
+  p.member("shots", shots);
+  p.member("lang", jsonString(LANG_CODE[language]));
+  p.member("free", space.free);
+  p.member("total", space.total);
+  p.member("emulators", "[");
   for (size_t i = 0; i < emulators().size(); ++i)
-    s += std::string(i ? "," : "") + "{\"key\":" + jsonString(emulators()[i].key) +
-         ",\"title\":" + jsonString(emulators()[i].title) + (emulators()[i].extra ? ",\"extra\":true}" : "}");
-  return json(r, s + "]}");
+    p.add(std::string(i ? "," : "") + "{\"key\":" + jsonString(emulators()[i].key) +
+          ",\"title\":" + jsonString(emulators()[i].title) + (emulators()[i].extra ? ",\"extra\":true}" : "}"));
+  p.add("]");
+  return p.close();
 }
 
 // What the server sends leaves in whole packets. ESP-IDF sends each header and the ends of each chunk on their own, and
