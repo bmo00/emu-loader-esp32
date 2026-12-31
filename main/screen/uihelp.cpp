@@ -193,7 +193,7 @@ void Ui::help() {
     int y = TOP + 2;
     auto row = [&](Str what) {
       text(RX + 30, y, tr(what), WHITE, true);
-      y += 16;
+      y += 15;  // nine rows and three lines under them
     };
     for (int o = 0; o < 4; ++o) icon(RX + 8, y + 1, 11 + o, WHITE), row((Str)(S_HV_GITHUB + o));
     icon(RX + 8, y + 1, 1, GREEN), row(S_HV_OFFICIAL);
@@ -205,7 +205,7 @@ void Ui::help() {
     text(RX + 78, y, "RC Pre Beta Alpha", PURE_AMBER, true);
     y += 12;
     text(RX + 30, y, tr(S_HV_KINDS), WHITE, true);
-    y += 14;
+    y += 12;
     text(RX + 8, y, "H", CYAN, true);
     text(RX + 30, y, tr(S_HV_HIDE), WHITE, true);
     y += 12;

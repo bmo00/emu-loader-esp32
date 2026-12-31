@@ -697,7 +697,7 @@ static const char * const STRINGS[S_COUNT] = {
     "Un préréglage est illisible : recréez-le sur la page web"),
   T("start with a preset (also Shift+Enter)", "arrancar con un preset (o Mayús+Enter)",
     "arrancar com um preset (ou Shift+Enter)", "avviare con un preset (o Maiusc+Invio)",
-    "démarrer avec un préréglage (ou Maj+Entrée)"),
+    "avec un préréglage (ou Maj+Entrée)"),
 };
 
 const char * textOf(Str s, Lang lang) {
