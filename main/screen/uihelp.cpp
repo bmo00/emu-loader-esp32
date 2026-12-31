@@ -208,6 +208,9 @@ void Ui::help() {
     y += 14;
     text(RX + 8, y, "H", CYAN, true);
     text(RX + 30, y, tr(S_HV_HIDE), WHITE, true);
+    y += 12;
+    text(RX + 8, y, "P", CYAN, true);
+    text(RX + 30, y, tr(S_HV_PRESET), WHITE, true);
   };
   bool full = true;
   for (;;) {

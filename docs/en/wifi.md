@@ -93,6 +93,11 @@ For ESPectrum, CPCESP and MSPX, the part *Settings* starts with *Video mode*: [a
 own](emulator-settings.md#a-video-mode-for-each-emulator) for that emulator, kept as soon as it is chosen, or *As the
 menu*.
 
+*Presets* lists the [presets](emulator-settings.md#presets) of the emulator, with the versions each one is for. *New
+preset* opens one to fill in: its name, the versions it is for, the model of the machine where the page knows it
+(ESPectrum and CPCESP) and its settings, added by name or taken from those of a version. *Change*, *Duplicate* and
+*Delete* are next to each one.
+
 The part *Settings* shows what the emulator chosen keeps (in an area of the flash called NVS): its settings on
 the board, if it is the one loaded, and the copy of each of its versions on the card. *Show* lists them and
 *Compare* shows only what differs between two.
@@ -232,6 +237,9 @@ inside a zip included. The first option of the list leaves the number without an
 CPCESP and MSPX, and the others nothing. A version that is no longer on the card is in red. Each change is saved at once
 in `loader.ini`.
 
+If the version of a number has [presets](emulator-settings.md#presets), one more list chooses the one it starts with.
+Choosing another version leaves the number without a preset.
+
 #### Flash slots
 Only on boards that have [them](menu.md#flash-slots): what each one holds, with its size. *Boot it* starts
 its emulator and *Empty* frees the slot.
@@ -239,8 +247,8 @@ its emulator and *Empty* frees the slot.
 #### Backup
 <img src="../images/web-backup.png" width="640" alt="A backup about to be restored">
 
-*Download a copy* saves one `.zip` with `loader.ini` and the settings of every version of each emulator, those of the
-version loaded included: to take them to another card, or to go back after trying things.
+*Download a copy* saves one `.zip` with `loader.ini`, the settings of every version of each emulator, those of the
+version loaded included, and their presets: to take them to another card, or to go back after trying things.
 
 - **No password is in it**: those of the WiFi, of the own network and of FTP are left out, also when they are
   written in `loader.ini`. On another board they are typed again.

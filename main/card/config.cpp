@@ -17,6 +17,7 @@
 #include "binfile.h"
 #include "catalog.h"
 #include "logger.h"
+#include "presets.h"
 #include "room.h"
 #include "secret.h"
 #include "store.h"
@@ -288,6 +289,12 @@ static int numberKey(std::string const & key) {
   return is ? key[4] - '1' : -1;
 }
 
+// Which number key a setting is the preset of, from 0; -1: another setting
+static int presetKey(std::string const & key) {
+  bool is = key.size() == 8 && key.compare(0, 7, "preset_") == 0 && key[7] >= '1' && key[7] < '1' + NUMBER_KEYS;
+  return is ? key[7] - '1' : -1;
+}
+
 // Which emulator a setting is the video mode of; -1: another setting
 static int videoKey(std::string const & key) {
   for (int i = 0; i < VIDEO_EMULATORS; ++i)
@@ -380,6 +387,8 @@ bool Config::read(IniReader & in) {
         defaultBoot = value;
       } else if (numberKey(key) >= 0) {
         numberBoot[numberKey(key)] = value;
+      } else if (presetKey(key) >= 0) {
+        if (value.empty() || presetNameOk(value)) numberPreset[presetKey(key)] = value;
       } else if (videoKey(key) >= 0) {
         // empty, or a mode that is not one: as the menu
         emulatorVideo[videoKey(key)] = videoIndex(value);
@@ -607,7 +616,16 @@ static const char * const KEY[] = { "autoboot",
                                     FOLDER_KEY[3],
                                     VIDEO_KEY[0],
                                     VIDEO_KEY[1],
-                                    VIDEO_KEY[2] };
+                                    VIDEO_KEY[2],
+                                    "preset_1",
+                                    "preset_2",
+                                    "preset_3",
+                                    "preset_4",
+                                    "preset_5",
+                                    "preset_6",
+                                    "preset_7",
+                                    "preset_8",
+                                    "preset_9" };
 
 static const char * ownVideo(Config const & c, int emulator) {
   int mode = c.emulatorVideo[emulator];
@@ -681,12 +699,21 @@ struct Config::Values {
                                c.gameFolder[3].c_str(),
                                ownVideo(c, 0),
                                ownVideo(c, 1),
-                               ownVideo(c, 2) };
+                               ownVideo(c, 2),
+                               c.numberPreset[0].c_str(),
+                               c.numberPreset[1].c_str(),
+                               c.numberPreset[2].c_str(),
+                               c.numberPreset[3].c_str(),
+                               c.numberPreset[4].c_str(),
+                               c.numberPreset[5].c_str(),
+                               c.numberPreset[6].c_str(),
+                               c.numberPreset[7].c_str(),
+                               c.numberPreset[8].c_str() };
     memcpy(value, all, sizeof(value));
   }
 };
 
-static_assert(sizeof(KEY) / sizeof(KEY[0]) == 37 + WEB_COUNT + NUMBER_KEYS + GAME_FOLDERS + VIDEO_EMULATORS,
+static_assert(sizeof(KEY) / sizeof(KEY[0]) == 37 + WEB_COUNT + 2 * NUMBER_KEYS + GAME_FOLDERS + VIDEO_EMULATORS,
               "the keys");
 
 static int keyOf(const char * key) {
@@ -768,9 +795,10 @@ bool Config::save() const {
     fclose(in);
   }
   for (int i = 0; i < KEYS; ++i)
-    // a number, a folder or the video mode of an emulator with nothing only has a line if it was there
+    // a number, its preset, a folder or the video mode of an emulator with nothing only has a line if it was there
     if (!done[i] && ours[i] && values[i] &&
-        (*values[i] || (numberKey(KEY[i]) < 0 && folderKey(KEY[i]) < 0 && videoKey(KEY[i]) < 0)))
+        (*values[i] ||
+         (numberKey(KEY[i]) < 0 && presetKey(KEY[i]) < 0 && folderKey(KEY[i]) < 0 && videoKey(KEY[i]) < 0)))
       put(std::string(KEY[i]) + "=" + values[i] + "\n");
   ok = (fclose(f) == 0) && ok;
   if (!ok) {

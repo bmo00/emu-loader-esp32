@@ -31,6 +31,8 @@ bool versionBefore(std::string const & version, const char * ref);
 // True if both versions have the same first two release numbers ("1.5.rc5" and "1.5.rc6"):
 // settings are only offered between those, as a new line may need clean ones (ESPectrum 1.5)
 bool sameReleaseLine(std::string const & a, std::string const & b);
+// The release line of a version, as text: its first two numbers ("1.5" for "1.5.rc6"); empty if it has fewer
+std::string releaseLine(std::string const & version);
 // True if version `to` of an emulator can start with the settings of `from`: an older one of the same
 // line. CPCESP 1.0 asks for clean settings after its test versions
 bool settingsCarryOver(std::string const & emulator, std::string const & from, std::string const & to);

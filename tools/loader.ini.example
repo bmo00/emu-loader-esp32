@@ -55,6 +55,21 @@ key_7=
 key_8=
 key_9=
 
+; The preset each number key starts its version with (presets are made on the web page, tab
+; Emulators, Settings): its name, as written there. It has to be one of the release line of that
+; version. Also on the web page, with the numbers.
+;   (empty) = without a preset
+; Default: empty
+preset_1=
+preset_2=
+preset_3=
+preset_4=
+preset_5=
+preset_6=
+preset_7=
+preset_8=
+preset_9=
+
 ; Minutes without a key in the menu before the screen saver (the logo moving over a black
 ; screen; any key brings the menu back). Also in the O screen.
 ;   0 = never, 1..60

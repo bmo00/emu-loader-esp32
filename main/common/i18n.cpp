@@ -682,6 +682,22 @@ static const char * const STRINGS[S_COUNT] = {
   T("Not tried here: if nothing shows, change it back", "No se prueba aquí: si no se ve, vuelve a cambiarlo",
     "Não é testado aqui: se não aparecer, volte a mudá-lo", "Qui non viene provato: se non si vede, cambialo",
     "Non essayé ici : si rien ne s'affiche, changez-le"),
+  T("Presets", "Presets", "Presets", "Preset", "Préréglages"),
+  T("No presets for this version: they are made on the web page",
+    "No hay presets para esta versión: se crean en la página web",
+    "Não há presets para esta versão: criam-se na página web",
+    "Nessun preset per questa versione: si creano dalla pagina web",
+    "Aucun préréglage pour cette version : ils se créent sur la page web"),
+  T("That preset is not on the card", "Ese preset no está en la tarjeta", "Esse preset não está no cartão",
+    "Quel preset non è sulla scheda", "Ce préréglage n'est pas sur la carte"),
+  T("A preset cannot be read: make it again on the web page",
+    "Un preset no se puede leer: créalo de nuevo en la página web",
+    "Um preset não pode ser lido: crie-o de novo na página web",
+    "Un preset non si può leggere: ricrealo dalla pagina web",
+    "Un préréglage est illisible : recréez-le sur la page web"),
+  T("start with a preset (also Shift+Enter)", "arrancar con un preset (o Mayús+Enter)",
+    "arrancar com um preset (ou Shift+Enter)", "avviare con un preset (o Maiusc+Invio)",
+    "démarrer avec un préréglage (ou Maj+Entrée)"),
 };
 
 const char * textOf(Str s, Lang lang) {

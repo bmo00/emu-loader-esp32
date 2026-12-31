@@ -95,6 +95,11 @@ En ESPectrum, CPCESP y MSPX, el apartado *Ajustes* empieza con *Modo de vídeo*:
 propio](emulator-settings.md#un-modo-de-vídeo-para-cada-emulador) para ese emulador, que se guarda en cuanto se elige,
 o *Como el menú*.
 
+*Presets* muestra los [presets](emulator-settings.md#presets) del emulador, con las versiones para las que es cada uno.
+*Nuevo preset* abre uno para rellenar: su nombre, las versiones para las que es, el modelo de la máquina donde la página
+lo conoce (ESPectrum y CPCESP) y sus ajustes, añadidos por nombre o tomados de los de una versión. *Cambiar*,
+*Duplicar* y *Borrar* están junto a cada uno.
+
 El apartado *Ajustes* muestra lo que guarda el emulador elegido (en una zona de la flash llamada NVS): su configuración en
 la placa, si es el cargado, y la copia de cada una de sus versiones de la tarjeta. *Ver* la muestra y *Comparar* presenta
 solo las diferencias entre dos.
@@ -239,6 +244,9 @@ tarjeta, también las que están dentro de un zip. La primera opción de la list
 arrancan entonces ESPectrum, CPCESP y MSPX, y los demás nada. Una versión que ya no está en la
 tarjeta sale en rojo. Cada cambio se guarda al momento en `loader.ini`.
 
+Si la versión de un número tiene [presets](emulator-settings.md#presets), otra lista elige con cuál arranca. Al elegir
+otra versión, el número se queda sin preset.
+
 #### Huecos de la flash
 Solo en las placas que [los tienen](menu.md#huecos-de-la-flash): qué hay en cada uno, con su
 tamaño. *Arrancar* inicia su emulador y *Vaciar* libera el hueco.
@@ -246,8 +254,8 @@ tamaño. *Arrancar* inicia su emulador y *Vaciar* libera el hueco.
 #### Copia
 <img src="../images/web-backup.png" width="640" alt="Una copia a punto de restaurarse">
 
-*Descargar una copia* guarda un `.zip` con `loader.ini` y los ajustes de cada versión de cada emulador, incluidos los
-de la versión cargada: para llevarlos a otra tarjeta, o para volver atrás después de probar cosas.
+*Descargar una copia* guarda un `.zip` con `loader.ini`, los ajustes de cada versión de cada emulador, incluidos los
+de la versión cargada, y sus presets: para llevarlos a otra tarjeta, o para volver atrás después de probar cosas.
 
 - **No incluye ninguna contraseña**: las del WiFi, de la red propia y del FTP se quedan fuera, también cuando están
   escritas en `loader.ini`. En otra placa hay que escribirlas de nuevo.

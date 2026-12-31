@@ -86,6 +86,7 @@ struct Config {
   int sdKHz = 19000;             // SD card clock; 19000 is what ESPectrum uses on this board
   // What each number key starts, written as defaultBoot; empty: numberEmulator() (menu.h)
   std::string numberBoot[NUMBER_KEYS];
+  std::string numberPreset[NUMBER_KEYS];  // the preset each number starts its version with (preset_1..9); empty: none
   // The video mode each of VIDEO_EMULATOR always starts in; -1: as the menu (video, with video_sync)
   int emulatorVideo[VIDEO_EMULATORS] = { -1, -1, -1 };
   int videoOf(std::string const & emulator) const;  // the one of an emulator by its key, -1 if none
@@ -134,7 +135,7 @@ struct Config {
   void keepFtpPassword();  // the same, of the FTP server
 
 private:
-  static constexpr int KEYS = 37 + WEB_COUNT + NUMBER_KEYS + GAME_FOLDERS + VIDEO_EMULATORS;
+  static constexpr int KEYS = 37 + WEB_COUNT + 2 * NUMBER_KEYS + GAME_FOLDERS + VIDEO_EMULATORS;
   struct Values;
   bool read(class IniReader & in);
   void sums(uint32_t (&out)[KEYS]) const;

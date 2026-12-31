@@ -109,6 +109,7 @@ struct LaunchSettings {
   bool audioOn = false;         // the audio input on from the start (audio_on)
   bool easterEggs = false;      // its easter egg unlocked, if it keeps one (easter_eggs)
   int slot = -1;                // the slot chosen by hand; -1: the loader chooses
+  std::string preset;           // the preset to write over its settings (presets.h), by its name; empty: none
   // Called once every question is answered, before the flash and the settings are written: the menu
   // stops Bluetooth then, not before (a question could not be answered with a Bluetooth pad)
   void (*quiet)() = nullptr;

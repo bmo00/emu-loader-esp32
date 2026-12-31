@@ -179,6 +179,34 @@ ESPectrum.
 
 <img src="../images/custom-roms-explorer.png" width="480" alt="Explorer of the card for a custom ROM">
 
+## Presets
+A preset is a short list of settings with a name: "128K in Spanish", "6128", "48K with scanlines"... It is not a whole
+copy of the settings: only the values it names are written, over the settings of the version that is started with it.
+
+- **Made on the web page**, tab *Emulators*, part *Settings*, in two ways that can be mixed: choosing the **model** of
+  the machine (ESPectrum: the model and its ROM; CPCESP: 464, 664 or 6128), and **taking settings** from those of a
+  version, marking the ones that go in. Any other setting can be added by its name. *Change* opens one again, also to
+  give it another name; *Duplicate* makes a copy, which can be for other versions; *Delete* removes it.
+- **For the versions of a release line**: those whose first two numbers match. A preset made for 1.5 serves 1.5.rc1,
+  1.5.rc2 and 1.5, and is not offered to 1.4 nor to 1.6, where the settings may have other names or values. A copy taken
+  to another line is written where that line keeps its settings.
+- **Used in the menu** with [P or Shift+Enter](menu.md#presets), or with a [number key](menu.md#number-keys) that has
+  one.
+- **It stays applied.** After starting with a preset, the settings of that version keep what it wrote.
+- **What the loader writes before booting** (video mode, DB9 adapter, Bluetooth) goes over the preset.
+
+They are kept in `/.loader/presets/<emulator>.txt`, and the [backup](wifi.md#backup) has them.
+
+Three things keep a preset from leaving the settings in a bad state:
+
+- A setting the version already holds with another kind of value (a number where the preset has a text) is left as it
+  is, and the log says so.
+- The copy of the settings made before flashing is still there: the previous one is kept too, and Delete in the menu
+  starts from empty settings.
+- A preset whose file has a line that is not a setting is not used, and the menu says so.
+
+The emulator has to know the model a preset names: an older version may not have one that a newer one has.
+
 ## Saved for each version
 - **They are saved and restored automatically.** Before flashing another version, the loader copies the
   settings to the card, in `/.loader/settings/<emulator>/<version>/`. When that version is booted again, it

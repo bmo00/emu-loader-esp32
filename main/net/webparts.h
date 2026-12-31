@@ -140,6 +140,7 @@ esp_err_t knownImages(httpd_req_t * r);
 // websettings.cpp
 esp_err_t nvsApi(httpd_req_t * r);
 esp_err_t nvsEditApi(httpd_req_t * r);
+esp_err_t presetsApi(httpd_req_t * r);
 esp_err_t logo(httpd_req_t * r);
 esp_err_t roms(httpd_req_t * r);
 esp_err_t settingsApi(httpd_req_t * r);
