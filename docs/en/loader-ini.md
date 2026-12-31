@@ -68,6 +68,7 @@ What the loader sets up in ESPectrum, CPCESP and MSPX before starting them, expl
 | Setting | In `loader.ini` | Values | Default | Changed from |
 |---|---|---|---|---|
 | Same video in the emulators | `video_sync` | 1 starts the emulator in the mode of the menu | 1 | O, web |
+| [Video mode of an emulator](emulator-settings.md#a-video-mode-for-each-emulator) | `video_espectrum`, `video_cpcesp`, `video_mspx` | a mode, as in `video`: the emulator always starts in it. Empty: as the menu | empty | V, web |
 | Audio input | `audio_in` | GPIO of the [tape input](emulator-settings.md#audio-input): 0 (none), 34, 39, 26 or 27. Not used on the boards with their own socket | 0 | O, web |
 | Listen from the start | `audio_on` | 1 turns the audio input on from the start of the emulator; 0 leaves it as it is | 0 | O, web |
 | Detect the board | `board_sync` | 1 tells the emulators [which board they run on](emulator-settings.md#board) and how much PSRAM it has; on the ESPectrum+, also the tape input, the reset button and the AY chip | 1 | O, web |

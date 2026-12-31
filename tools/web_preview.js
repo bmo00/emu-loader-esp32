@@ -154,6 +154,11 @@ const partOf = (data, q) => (q('len') ? data.subarray(+q('at'), +q('at') + +q('l
 const FOLDER_KEYS = ['folder_spectrum', 'folder_cpc', 'folder_msx', 'folder_roms'];
 let settings = {
   folders: ['SPECTRUM', 'CPC', 'MSX', 'SPECTRUM/ROMS'],
+  video_modes: [
+    ['vga400_60', 'VGA 400x300 60Hz'],
+    ['crt384', 'CRT 384x288 50Hz'],
+  ],
+  video_own: { espectrum: '', cpcesp: '', mspx: '' },
   language: lang,
   theme: 'grafito',
   menu: 'cards',
@@ -642,6 +647,7 @@ const server = http.createServer(function answer(req, res) {
       for (const [k, v] of u.searchParams)
         if (/^key_[1-9]$/.test(k)) settings.keys[k[4] - 1] = v;
         else if (FOLDER_KEYS.includes(k)) settings.folders[FOLDER_KEYS.indexOf(k)] = v;
+        else if (/^video_(espectrum|cpcesp|mspx)$/.test(k)) settings.video_own[k.slice(6)] = v;
         else if (k in settings)
           settings[k] = k === 'ftp_password' ? (v ? 1 : 0) : /^(language|theme|menu|ftp_user)$/.test(k) ? v : Number(v);
     return json(res, 200, settings);
@@ -1449,6 +1455,17 @@ const server = http.createServer(function answer(req, res) {
   // settings of the emulators, in the tab of the emulators
   await tab(1);
   await part('emus', 2);
+  // the video mode of its own of the emulator, kept as soon as it is chosen
+  const vownOf = await p.$eval('#emu', e => e.value);
+  await p.waitForSelector('#vownrow:not([hidden])');
+  await p.selectOption('#vown', 'crt384');
+  await p.waitForFunction(() => document.getElementById('toasts').textContent.length > 0);
+  check(settings.video_own[vownOf] === 'crt384', 'a video mode of its own for the emulator');
+  await p.evaluate(() => (document.getElementById('toasts').textContent = ''));
+  await p.selectOption('#vown', '');
+  await p.waitForFunction(() => document.getElementById('toasts').textContent.length > 0);
+  check(settings.video_own[vownOf] === '' && (await p.$eval('#vown', e => e.value)) === '', 'and as the menu again');
+  await p.evaluate(() => (document.getElementById('toasts').textContent = ''));
   await p.waitForFunction(() => document.getElementById('nvsb').options.length > 2);
   await p.click('#nvsshow');
   await p.waitForSelector('#nvsout table');

@@ -356,6 +356,9 @@ They are the modes of CPCESP 1.0, with the same numbers, keys and timing.
   horizontal (CRT)* and *vertical* in the options.
 - With the option *Same video in the emulators*, the emulators start in the same mode: see
   [Integrations](emulator-settings.md#integrations).
+- Left and Right in the list change who the mode is for: the menu, or ESPectrum, CPCESP or MSPX, which can each have
+  [a mode of their own](emulator-settings.md#a-video-mode-for-each-emulator). That one is kept with Enter and is not
+  tried.
 
 ### Boot keys of the emulators
 Each emulator has its own keys to choose the video mode at power on. When it is started from the loader

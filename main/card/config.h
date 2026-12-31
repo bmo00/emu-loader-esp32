@@ -27,6 +27,11 @@ static const int NUMBER_KEYS = 9;
 
 // Where the web page puts the games it sends: one folder of the card for each built-in emulator, and one for the
 // ROMs of the Spectrum (folder_spectrum, folder_cpc, folder_msx, folder_roms)
+// The emulators that can have a video mode of their own (video_espectrum, video_cpcesp, video_mspx): the ones the
+// loader sets the mode of
+static const int VIDEO_EMULATORS = 3;
+static const char * const VIDEO_EMULATOR[VIDEO_EMULATORS] = { "espectrum", "cpcesp", "mspx" };
+static const char * const VIDEO_KEY[VIDEO_EMULATORS] = { "video_espectrum", "video_cpcesp", "video_mspx" };
 static const int GAME_FOLDERS = 4;
 static const char * const GAME_FOLDER[GAME_FOLDERS] = { "SPECTRUM", "CPC", "MSX", "SPECTRUM/ROMS" };
 static const char * const FOLDER_KEY[GAME_FOLDERS] = { "folder_spectrum", "folder_cpc", "folder_msx", "folder_roms" };
@@ -81,6 +86,9 @@ struct Config {
   int sdKHz = 19000;             // SD card clock; 19000 is what ESPectrum uses on this board
   // What each number key starts, written as defaultBoot; empty: numberEmulator() (menu.h)
   std::string numberBoot[NUMBER_KEYS];
+  // The video mode each of VIDEO_EMULATOR always starts in; -1: as the menu (video, with video_sync)
+  int emulatorVideo[VIDEO_EMULATORS] = { -1, -1, -1 };
+  int videoOf(std::string const & emulator) const;  // the one of an emulator by its key, -1 if none
   // Where the games sent from the web page go; empty: GAME_FOLDER
   std::string gameFolder[GAME_FOLDERS];
   std::string folderOf(int which) const { return gameFolder[which].empty() ? GAME_FOLDER[which] : gameFolder[which]; }
@@ -126,7 +134,7 @@ struct Config {
   void keepFtpPassword();  // the same, of the FTP server
 
 private:
-  static constexpr int KEYS = 37 + WEB_COUNT + NUMBER_KEYS + GAME_FOLDERS;
+  static constexpr int KEYS = 37 + WEB_COUNT + NUMBER_KEYS + GAME_FOLDERS + VIDEO_EMULATORS;
   struct Values;
   bool read(class IniReader & in);
   void sums(uint32_t (&out)[KEYS]) const;

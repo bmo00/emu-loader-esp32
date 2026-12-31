@@ -97,9 +97,9 @@ std::string nvsEditsPath(std::string const & id);
 
 // What the loader writes into the settings of the emulator before booting it
 struct LaunchSettings {
-  int videoMode = -1;           // the mode of the menu (video_sync), -1 none
+  int videoMode = -1;           // the mode of its own of the emulator, or the one of the menu (video_sync); -1 none
   BootKeys keys;                // held in the menu: they win over videoMode
-  int compositeSync = -1;       // csync of the menu in a CRT mode (video_sync), -1 none
+  int compositeSync = -1;       // csync of the menu when that mode is a CRT one, -1 none
   bool joystick = false;        // turn on the DB9 adapter or mouse where one was found (joystick_sync)
   bool bluetooth = false;       // the pairings to ESPectrum and MSPX (bluetooth_share)
   bool resetButtonOff = false;  // its hardware reset button setting to 0 (reset_button_off)

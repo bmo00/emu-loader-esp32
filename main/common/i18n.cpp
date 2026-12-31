@@ -669,6 +669,14 @@ static const char * const STRINGS[S_COUNT] = {
   T("hide a version; with Shift, see them all", "ocultar una versión; con Mayús, verlas",
     "ocultar uma versão; com Shift, vê-las", "nascondere una versione; con Maiusc, tutte",
     "masquer une version ; avec Maj, toutes"),
+  T("Mode of:", "Modo de:", "Modo de:", "Modo di:", "Mode de :"),
+  T("the menu", "el menú", "o menu", "il menu", "le menu"),
+  T("As the menu", "Como el menú", "Como o menu", "Come il menu", "Comme le menu"),
+  T("ENTER Choose     ESC Back", "ENTER Elegir     ESC Volver", "ENTER Escolher     ESC Voltar",
+    "ENTER Scegli     ESC Indietro", "ENTRÉE Choisir     ESC Retour"),
+  T("Not tried here: if nothing shows, change it back", "No se prueba aquí: si no se ve, vuelve a cambiarlo",
+    "Não é testado aqui: se não aparecer, volte a mudá-lo", "Qui non viene provato: se non si vede, cambialo",
+    "Non essayé ici : si rien ne s'affiche, changez-le"),
 };
 
 const char * textIn(const char * all, Lang lang) {

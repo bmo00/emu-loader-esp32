@@ -158,6 +158,19 @@ center_y=0
 ; Default: 1
 video_sync=1
 
+; Video mode of its own for an emulator: it always starts in it, whatever the mode of
+; the menu is and with video_sync on or off. Useful with two screens: one emulator on
+; a VGA monitor and another on a CRT television. The values are the ones of video.
+; The loader does not try it first: with a mode the screen does not show, the
+; emulator starts in black; change it here, on the V screen or on the web page.
+; Composite sync (csync) is given to the emulator only when its mode is a CRT one.
+; Also on the V screen (Left and Right choose the emulator) and on the web page.
+;   (empty) = as the menu
+; Default: empty
+video_espectrum=
+video_cpcesp=
+video_mspx=
+
 ; Tell the emulators the board they run on, as they find it at their first start: the board, its
 ; PSRAM and what goes with the board (second PS/2 device, reset button, audio input, AY chip). Some
 ; versions only look at the board while they show their start message (ESPectrum 1.4.11 to 1.4.15,
