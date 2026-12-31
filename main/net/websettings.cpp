@@ -450,7 +450,8 @@ static std::string audioPins(Config const & c) {
 // The settings of loader.ini that make sense from the page (not the network: it is in use)
 // Not inside settingsApi(): its pieces took 1.5 KB of the stack of the server while loader.ini was saved
 static __attribute__((noinline)) esp_err_t settingsJson(httpd_req_t * r, Config const & c) {
-  std::string numbers;
+  std::string numbers, folders;
+  for (int i = 0; i < GAME_FOLDERS; ++i) folders += (i ? "," : "") + jsonString(c.folderOf(i));
   for (auto const & n : c.numberBoot) numbers += (numbers.empty() ? "" : ",") + jsonString(n);
   int fixed = audioInputPin(hostBoard.board);
   Pieces p(r);
@@ -485,6 +486,7 @@ static __attribute__((noinline)) esp_err_t settingsJson(httpd_req_t * r, Config 
   p.member("ftp_user", jsonString(c.ftpUser));
   p.member("ftp_password", !c.ftpPassword.empty());
   p.member("keys", "[" + numbers + "]");
+  p.member("folders", "[" + folders + "]");
   return p.close();
 }
 
@@ -559,6 +561,11 @@ esp_err_t web::settingsApi(httpd_req_t * r) {
     for (int i = 0; i < NUMBER_KEYS; ++i) {
       std::string id;
       if (given(r, ("key_" + decimal(i + 1)).c_str(), id, iniTextOk)) c.numberBoot[i] = id;
+    }
+    for (int i = 0; i < GAME_FOLDERS; ++i) {
+      std::string folder;
+      // the one it has without a line is not written: a later version may change it
+      if (given(r, FOLDER_KEY[i], folder, folderTextOk)) c.gameFolder[i] = folder == GAME_FOLDER[i] ? "" : folder;
     }
     if (!c.save()) return error(r, "500 Internal Server Error", "write");
     ftpConfigure(FtpSettings(c.ftp, c.ftpUser, c.ftpPassword));

@@ -594,6 +594,22 @@ void testConfig() {
   Config back;
   back.load();
   CHECK(back.numberBoot[4] == "mspx/MSPX 0.28" && back.numberBoot[8].empty());
+
+  // the folders of the games: the ones that cannot be a folder are not taken, and one with nothing has no line
+  CHECK(folderTextOk("") && folderTextOk("GAMES/ZX Spectrum") && !folderTextOk("/A") && !folderTextOk("A/"));
+  CHECK(!folderTextOk("A//B") && !folderTextOk("A/../B") && !folderTextOk(".loader") && !folderTextOk("A;B"));
+  CHECK(!folderTextOk("A/B.") && !folderTextOk("A\\B") && !folderTextOk(std::string(64, 'A')));
+  write(SD_ROOT "/loader.ini", "folder_spectrum = ZX/Games\nfolder_cpc=../x\nfolder_roms=\n");
+  Config fo;
+  fo.load();
+  CHECK(fo.folderOf(0) == "ZX/Games" && fo.folderOf(1) == "CPC" && fo.folderOf(2) == "MSX");
+  CHECK(fo.folderOf(3) == "SPECTRUM/ROMS" && fo.gameFolder[1].empty());
+  fo.gameFolder[2] = "Carts";
+  fo.gameFolder[0].clear();
+  CHECK(fo.save());
+  text = read(SD_ROOT "/loader.ini");
+  CHECK(text.find("folder_spectrum=\n") != std::string::npos && text.find("folder_msx=Carts\n") != std::string::npos);
+  CHECK(text.find("folder_cpc=\n") != std::string::npos && text.find("folder_roms=\n") != std::string::npos);
 }
 
 // What a person writes in loader.ini by hand

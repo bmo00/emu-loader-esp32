@@ -680,6 +680,31 @@
         font-weight: normal;
         color: #0ff;
       }
+      .sg {
+        border-top: 1px solid #333;
+        padding: 6px 0;
+      }
+      .sg .name {
+        flex: 1 1 12em;
+        overflow-wrap: anywhere;
+      }
+      .sg select {
+        flex: 1 1 14em;
+        min-width: 0;
+      }
+      #sgdirs label {
+        flex: 0 0 9em;
+      }
+      #sgdirs input {
+        flex: 1 1 10em;
+        min-width: 0;
+      }
+      #sgdirs input.bad {
+        border-color: #f55;
+      }
+      #sgsum.warn {
+        color: #fa0;
+      }
       #logbox {
         width: 100%;
         height: 360px;
@@ -948,10 +973,23 @@
         <div id="s_files">
           <nav class="crumbs" id="crumbs"></nav>
           <div class="row">
-            <button class="btn main" id="sdup"></button><button class="btn" id="sdnew"></button
-            ><input type="search" id="sdsearch" />
+            <button class="btn main" id="sdup"></button><button class="btn" id="sdgames"></button
+            ><button class="btn" id="sdnew"></button><input type="search" id="sdsearch" />
           </div>
-          <input type="file" id="sdpick" multiple hidden />
+          <input type="file" id="sdpick" multiple hidden /><input type="file" id="sgpick" multiple hidden />
+          <div class="box" id="sgbox" hidden>
+            <h4 id="t_sg"></h4>
+            <p class="hint" id="t_sghint"></p>
+            <div id="sglist"></div>
+            <details id="sgfolders">
+              <summary id="t_sgfolders"></summary>
+              <div id="sgdirs"></div>
+            </details>
+            <p class="hint" id="sgsum"></p>
+            <div class="row">
+              <button class="btn main" id="sgsend"></button><button class="btn" id="sgcancel"></button>
+            </div>
+          </div>
           <p class="hint" id="sdnote"></p>
           <details class="box" id="formats">
             <summary id="t_formats"></summary>
@@ -2141,6 +2179,49 @@
           'Carica file qui',
           'Envoyer des fichiers ici',
         ],
+        sdgames: ['Send games', 'Enviar juegos', 'Enviar jogos', 'Invia giochi', 'Envoyer des jeux'],
+        sghint: [
+          'Each file goes to the folder of the emulator that reads it. Nothing is sent until you press Send.',
+          'Cada fichero va a la carpeta del emulador que lo lee. No se envía nada hasta pulsar Enviar.',
+          'Cada ficheiro vai para a pasta do emulador que o lê. Nada é enviado até premir Enviar.',
+          "Ogni file va nella cartella dell'emulatore che lo legge. Non si invia nulla finché non si preme Invia.",
+          "Chaque fichier va dans le dossier de l'émulateur qui le lit. Rien n'est envoyé avant d'appuyer sur Envoyer.",
+        ],
+        sgfolders: ['Folders', 'Carpetas', 'Pastas', 'Cartelle', 'Dossiers'],
+        sgroms: ['Spectrum ROMs', 'ROM del Spectrum', 'ROM do Spectrum', 'ROM dello Spectrum', 'ROM du Spectrum'],
+        sgchoose: ['Choose...', 'Elegir...', 'Escolher...', 'Scegliere...', 'Choisir...'],
+        sgnone: [
+          'no emulator reads it',
+          'ningún emulador lo lee',
+          'nenhum emulador o lê',
+          'nessun emulatore lo legge',
+          'aucun émulateur ne le lit',
+        ],
+        sgbin: [
+          'an image of an emulator: it is sent from Emulators',
+          'una imagen de un emulador: se envía desde Emuladores',
+          'uma imagem de um emulador: envia-se a partir de Emuladores',
+          "un'immagine di un emulatore: si invia da Emulatori",
+          "une image d'un émulateur : elle s'envoie depuis Émulateurs",
+        ],
+        sgsum: [
+          '%1 files · %2 · about %3',
+          '%1 ficheros · %2 · unos %3',
+          '%1 ficheiros · %2 · cerca de %3',
+          '%1 file · %2 · circa %3',
+          '%1 fichiers · %2 · environ %3',
+        ],
+        sgmany: [
+          'The card and the WiFi of the board are slow: for many games, a card reader is quicker.',
+          'La tarjeta y el WiFi de la placa son lentos: para muchos juegos, un lector de tarjetas es más rápido.',
+          'O cartão e o WiFi da placa são lentos: para muitos jogos, um leitor de cartões é mais rápido.',
+          'La scheda e il WiFi della scheda sono lenti: per molti giochi, un lettore di schede è più veloce.',
+          'La carte SD et le WiFi de la carte sont lents : pour beaucoup de jeux, un lecteur de cartes est plus rapide.',
+        ],
+        sgsend: ['Send', 'Enviar', 'Enviar', 'Invia', 'Envoyer'],
+        sgall: ['%1 all', '%1 todos', '%1 todos', '%1 tutti', '%1 tous'],
+        sgskipped: ['not sent', 'no enviado', 'não enviado', 'non inviato', 'non envoyé'],
+        sgdone: ['%1 sent', '%1 enviados', '%1 enviados', '%1 inviati', '%1 envoyés'],
         sdnew: ['New folder', 'Carpeta nueva', 'Pasta nova', 'Nuova cartella', 'Nouveau dossier'],
         sdnote: [
           'Everything on the card: games, programs, ROMs, as the emulators read them. Files can also be dropped on the page. /.loader holds the files of the loader: read only here (the images of the emulators are in Emulators).',
@@ -3764,7 +3845,8 @@
         e.preventDefault();
         part[page] = page === 'sd' ? 'files' : 'versions';
         parts();
-        (page === 'sd' ? sdUpload : upload)([...e.dataTransfer.files]);
+        // at the root of the card, each one to the folder of its emulator
+        (page !== 'sd' ? upload : sdDir ? sdUpload : sgOpen)([...e.dataTransfer.files]);
       });
 
       // ---- files the emulators read, found in their images (ESPectrum 1.4.15, 1.5 and its test versions:
@@ -3989,6 +4071,214 @@
         $('sdpick').value = '';
       };
       $('sdsearch').oninput = sdDraw;
+
+      // ---- games and ROMs sent each one to the folder of its emulator (folder_... of loader.ini, in the order of SG_EMU
+      // and then the ROMs of the Spectrum)
+      const SG_EMU = ['espectrum', 'cpcesp', 'mspx'],
+        SG_KEY = ['folder_spectrum', 'folder_cpc', 'folder_msx', 'folder_roms'];
+      let sgRows = [],
+        sgDirs = [],
+        sgBusy = false;
+      const sgExt = name => (name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : '');
+      // as the board takes them (folderTextOk)
+      const sgDirOk = d =>
+        d.length < 64 && !/[\x00-\x1f\x7f\\:*?"<>|;#]/.test(d) && d.split('/').every(p => p && !/^[. ]|[. ]$/.test(p));
+      // where a file can go, by its extension: [folder, since]
+      const sgPlaces = ext =>
+        FORMATS.filter(f => f[2].includes(ext)).map(f => [f[1] === 'k_rom' ? 3 : SG_EMU.indexOf(f[0]), f[3]]);
+      function zipNames(b) {
+        const out = [],
+          dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+        let p = b.length - 22;
+        while (p >= 0 && dv.getUint32(p, true) !== 0x06054b50) p--;
+        if (p < 0) return out;
+        let k = dv.getUint16(p + 10, true);
+        for (p = dv.getUint32(p + 16, true); k-- > 0 && p + 46 <= b.length;) {
+          const n = dv.getUint16(p + 28, true);
+          out.push(new TextDecoder().decode(b.subarray(p + 46, p + 46 + n)));
+          p += 46 + n + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+        }
+        return out;
+      }
+      // which of its places a file is for, when what it has inside tells; -1: it is asked
+      async function sgGuess(file, ext, places) {
+        if (places.length < 2) return places.length ? places[0][0] : -1;
+        const b = new Uint8Array(await file.slice(0, ext === 'zip' ? file.size : 0x4002).arrayBuffer()),
+          has = (at, text) => [...text].every((c, i) => b[at + i] === c.charCodeAt(0));
+        if (ext === 'sna') return has(0, 'MV - SNA') ? 1 : 0;
+        // an MSX cartridge says so; what is left with the size of a ROM of the Spectrum is taken as one
+        if (ext === 'rom')
+          return has(0, 'AB') || has(0x4000, 'AB') ? 2 : file.size % 16384 || file.size > 65536 ? -1 : 3;
+        const found = new Set();
+        if (ext === 'zip')
+          for (const n of zipNames(b)) {
+            const inside = sgPlaces(sgExt(n)).filter(p => p[0] < 2 && !/^(zip|rom)$/.test(sgExt(n)));
+            if (inside.length) found.add(inside.length > 1 ? -1 : inside[0][0]);
+          }
+        return found.size === 1 ? [...found][0] : -1;
+      }
+      const sgLabel = (to, from) =>
+        (to === 3 ? tr('sgroms') : emuTitle(SG_EMU[to]) + since(from)) + ' · /' + sgDirs[to];
+      const sgSending = () => sgRows.filter(r => r.box.checked && r.to.value !== '' && !r.done);
+      function sgSum() {
+        const list = sgSending(),
+          bytes = list.reduce((n, r) => n + r.file.size, 0),
+          secs = Math.ceil(bytes / 210000 + list.length),
+          many = list.length > 20 || bytes > 10485760,
+          ok = sgDirs.every(sgDirOk);
+        $('sgsum').textContent =
+          tr('sgsum', list.length, size(bytes), secs < 90 ? secs + ' s' : Math.round(secs / 60) + ' min') +
+          (many ? '. ' + tr('sgmany') : '');
+        $('sgsum').className = 'hint' + (many ? ' warn' : '');
+        $('sgsend').disabled = sgBusy || !list.length || !ok;
+        $('sgsend').hidden = !sgRows.some(r => !r.done);
+        $('sgcancel').textContent = tr($('sgsend').hidden ? 'close' : 'cancel');
+        $('sgcancel').disabled = sgBusy;
+      }
+      function sgDraw() {
+        const dirs = $('sgdirs');
+        dirs.textContent = '';
+        sgDirs.forEach((d, i) => {
+          const r = el('div', null, 'row'),
+            id = 'sgdir' + i,
+            input = el('input', null, sgDirOk(d) ? '' : 'bad', { type: 'text', id, value: d, maxLength: 63 });
+          input.disabled = sgBusy;
+          input.oninput = () => {
+            sgDirs[i] = input.value.trim().replace(/^\/+|\/+$/g, '');
+            input.className = sgDirOk(sgDirs[i]) ? '' : 'bad';
+            for (const row of sgRows)
+              for (const o of row.to.options) if (o.value !== '') o.textContent = sgLabel(+o.value, o.from);
+            sgSum();
+          };
+          r.append(el('label', i === 3 ? tr('sgroms') : emuTitle(SG_EMU[i]), null, { htmlFor: id }), input);
+          dirs.append(r);
+        });
+        for (const row of sgRows) {
+          const keep = row.to.value;
+          row.to.textContent = '';
+          if (row.guess < 0) row.to.append(el('option', tr('sgchoose'), null, { value: '' }));
+          for (const [to, from] of row.places)
+            row.to.append(el('option', sgLabel(to, from), null, { value: to, from }));
+          row.to.value = keep;
+          row.to.setAttribute('aria-label', tr('folder'));
+          if (row.note) row.note.textContent = tr(row.bin ? 'sgbin' : 'sgnone');
+        }
+        sgSum();
+      }
+      async function sgOpen(list) {
+        if (sgBusy || !list.length) return;
+        try {
+          if (!settings) settings = await api('GET', '/api/settings');
+        } catch (e) {
+          toast(tr('error') + ': ' + e.message, true);
+          return;
+        }
+        if (!sgRows.length) sgDirs = [...settings.folders];
+        for (const file of list) {
+          const ext = sgExt(file.name),
+            known = sgPlaces(ext),
+            // a file nobody reads can go to any of them, if it is wanted
+            places = known.length ? known : [[0], [1], [2], [3]],
+            guess = known.length ? await sgGuess(file, ext, known) : -1,
+            row = el('div', null, 'sg'),
+            head = el('div', null, 'row'),
+            box = el('input', null, null, { type: 'checkbox', checked: guess >= 0 }),
+            to = el('select'),
+            r = { file, ext, places, guess, row, box, to, bin: /^(bin|upg)$/.test(ext) };
+          box.setAttribute('aria-label', file.name);
+          head.append(box, el('span', file.name, 'name'), el('span', size(file.size), 'count'), to);
+          row.append(head);
+          if (!known.length) row.append((r.note = el('div', '', 'hint')));
+          box.onchange = sgSum;
+          to.onchange = () => {
+            // the same for the others of its kind that are still to be chosen
+            for (const o of sgRows)
+              if (o.ext === ext && o.to.value === '' && !o.note && to.value !== '') {
+                o.to.value = to.value;
+                o.box.checked = true;
+              }
+            if (to.value !== '') box.checked = true;
+            sgSum();
+          };
+          sgRows.push(r);
+          $('sglist').append(row);
+          sgDraw();
+          to.value = guess >= 0 ? guess : '';
+        }
+        $('sgbox').hidden = false;
+        sgSum();
+      }
+      function sgClose() {
+        sgRows = [];
+        $('sglist').textContent = '';
+        $('sgbox').hidden = true;
+      }
+      async function sgSend() {
+        const list = sgSending();
+        sgBusy = true;
+        for (const r of sgRows) r.box.disabled = r.to.disabled = true;
+        sgDraw();
+        let all = '',
+          sent = 0;
+        try {
+          const changed = sgDirs
+            .map((d, i) => (d === settings.folders[i] ? '' : SG_KEY[i] + '=' + enc(d)))
+            .filter(x => x);
+          if (changed.length) settings = await api('POST', '/api/settings?' + changed.join('&'));
+          for (const r of list) {
+            const path = sgDirs[+r.to.value] + '/' + joined(r.file.name),
+              crc = hex8(crc32(new Uint8Array(await r.file.arrayBuffer()))),
+              put = replace => send(r.file, path, replace, crc, r.row, '/api/sd?op=upload&path=');
+            let res = await put(all === 'r');
+            if (res.status === 409) {
+              const q = el('div', tr('replace', r.file.name));
+              r.row.append(q);
+              const what =
+                all ||
+                (await choice(r.row, [
+                  [tr('replacebtn'), 'r', 'main'],
+                  [tr('sgall', tr('replacebtn')), 'R'],
+                  [tr('skip'), 's'],
+                  [tr('sgall', tr('skip')), 'S'],
+                ]));
+              q.remove();
+              if (what === 'R' || what === 'S') all = what.toLowerCase();
+              if (what.toLowerCase() === 'r') res = await put(true);
+            }
+            r.done = true;
+            const ok = res.status === 200;
+            sent += ok;
+            r.row.append(
+              el(
+                'div',
+                ok
+                  ? '/' + path + ' · ' + tr('verified')
+                  : res.status === 409
+                    ? tr('sgskipped')
+                    : tr('error') + ': ' + (T['e_' + res.error] ? tr('e_' + res.error) : res.status),
+                ok ? 'hint' : 'bad',
+              ),
+            );
+          }
+          toast(tr('sgdone', sent));
+        } catch (e) {
+          toast(tr('error') + ': ' + e.message, true);
+        }
+        sgBusy = false;
+        for (const r of sgRows) r.box.disabled = r.to.disabled = !!r.done;
+        sgDraw();
+        if (!sdDir || sgDirs.some(d => (d + '/').startsWith(sdDir + '/'))) sdLoad();
+        info().catch(() => {});
+      }
+      $('sdgames').onclick = () => $('sgpick').click();
+      $('sgpick').onchange = () => {
+        sgOpen([...$('sgpick').files]);
+        $('sgpick').value = '';
+      };
+      $('sgcancel').onclick = sgClose;
+      $('sgsend').onclick = () => {
+        sdBusy = sdBusy.then(sgSend);
+      };
       $('sdnew').onclick = async () => {
         const r = await ask(tr('sdnew'), '/' + sdDir, tr('ok'), [{ key: 'name', label: tr('foldername'), value: '' }]);
         const name = r && r.name.replace(/^\/+|\/+$/g, '');
@@ -5201,6 +5491,12 @@
         if (emulators.length) formatTable();
         $('sdup').textContent = tr('sdup');
         $('sdnew').textContent = tr('sdnew');
+        $('sdgames').textContent = tr('sdgames');
+        $('t_sg').textContent = tr('sdgames');
+        $('t_sghint').textContent = tr('sghint');
+        $('t_sgfolders').textContent = tr('sgfolders');
+        $('sgsend').textContent = tr('sgsend');
+        if (sgRows.length) sgDraw();
         $('sdnote').textContent = tr('sdnote');
         $('sdsearch').placeholder = tr('search');
         $('sdsearch').setAttribute('aria-label', tr('search'));

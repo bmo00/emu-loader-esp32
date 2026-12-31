@@ -95,6 +95,7 @@ The [custom ROMs](emulator-settings.md#custom-roms) of ESPectrum are an integrat
 | Name on the network | `hostname` | the page is at `http://<hostname>.local` | `esp32loader` | |
 | WiFi on in the menu | `wifi_start` | 1 starts the page and the FTP server [behind the menu](wifi.md). It needs PSRAM and a chip of revision 3 | 0 | O, web |
 | Keyboard layout for typing | `keyboard` | `us`, `uk`, `es`, `it`, `fr`, `de`, `be`, `no`; empty: from the language | empty | F2 while typing |
+| Folders of [Send games](wifi.md#send-games) | `folder_spectrum`, `folder_cpc`, `folder_msx`, `folder_roms` | a folder of the card, such as `Games/MSX`; empty: `SPECTRUM`, `CPC`, `MSX` and `SPECTRUM/ROMS` | empty | web |
 
 ## FTP
 The [FTP server](wifi.md#ftp) of the WiFi mode.

@@ -151,7 +151,9 @@ const db = [
 ];
 // the piece of a file a request asks for (at= and len=), as the board gives it
 const partOf = (data, q) => (q('len') ? data.subarray(+q('at'), +q('at') + +q('len')) : data);
+const FOLDER_KEYS = ['folder_spectrum', 'folder_cpc', 'folder_msx', 'folder_roms'];
 let settings = {
+  folders: ['SPECTRUM', 'CPC', 'MSX', 'SPECTRUM/ROMS'],
   language: lang,
   theme: 'grafito',
   menu: 'cards',
@@ -638,6 +640,7 @@ const server = http.createServer(function answer(req, res) {
     if (req.method === 'POST')
       for (const [k, v] of u.searchParams)
         if (/^key_[1-9]$/.test(k)) settings.keys[k[4] - 1] = v;
+        else if (FOLDER_KEYS.includes(k)) settings.folders[FOLDER_KEYS.indexOf(k)] = v;
         else if (k in settings)
           settings[k] = k === 'ftp_password' ? (v ? 1 : 0) : /^(language|theme|menu|ftp_user)$/.test(k) ? v : Number(v);
     return json(res, 200, settings);
@@ -1210,6 +1213,111 @@ const server = http.createServer(function answer(req, res) {
     document.getElementById('toasts').textContent = '';
   });
   await p.screenshot({ path: path.join(ROOT, `out/preview/web-sd-${lang}.png`), fullPage: true, style: CLEAN });
+
+  // games sent each one to the folder of its emulator: a list first, nothing sent until it is confirmed
+  const game = (name, size, head = '') => ({
+    name,
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.concat([Buffer.from(head, 'latin1'), Buffer.alloc(size)]).subarray(0, Math.max(size, head.length)),
+  });
+  // a zip with one stored entry of nothing
+  const zipOf = inside => {
+    const n = Buffer.from(inside),
+      local = Buffer.alloc(30),
+      dir = Buffer.alloc(46),
+      end = Buffer.alloc(22);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(n.length, 26);
+    dir.writeUInt32LE(0x02014b50, 0);
+    dir.writeUInt16LE(n.length, 28);
+    end.writeUInt32LE(0x06054b50, 0);
+    end.writeUInt16LE(1, 8);
+    end.writeUInt16LE(1, 10);
+    end.writeUInt32LE(46 + n.length, 12);
+    end.writeUInt32LE(30 + n.length, 16);
+    return Buffer.concat([local, n, dir, n, end]);
+  };
+  const sgTo = name => p.$eval(`#sglist .sg:has-text("${name}") select`, e => e.selectedOptions[0].textContent);
+  const sgOn = name => p.isChecked(`#sglist .sg:has-text("${name}") input`);
+  const cardBefore = card.size;
+  await p.setInputFiles('#sgpick', [
+    game('Jet Set Willy.tap', 3000),
+    game('zx.sna', 49179),
+    game('cpc.sna', 65792, 'MV - SNA'),
+    game('one.dsk', 2000),
+    game('two.dsk', 2000),
+    game('cart.rom', 16384, 'AB'),
+    game('48.rom', 16384),
+    game('odd one.rom', 5000),
+    game('todo.md', 10),
+    { name: 'tapes.zip', mimeType: 'application/zip', buffer: zipOf('side a.tzx') },
+  ]);
+  await p.waitForSelector('#sglist .sg:has-text("tapes.zip")');
+  check(card.size === cardBefore, 'games listed, nothing sent yet');
+  check(
+    (await sgTo('Jet Set Willy.tap')).endsWith('/SPECTRUM') &&
+      (await sgTo('zx.sna')).startsWith('ESPectrum') &&
+      (await sgTo('cpc.sna')).endsWith('/CPC') &&
+      (await sgTo('tapes.zip')).endsWith('/SPECTRUM'),
+    'each game with its emulator, a snapshot and a zip by what they have inside',
+  );
+  check(
+    (await sgTo('cart.rom')).endsWith('/MSX') && (await sgTo('48.rom')).endsWith('/SPECTRUM/ROMS'),
+    'a .rom proposed as an MSX cartridge or as a ROM of the Spectrum',
+  );
+  check(
+    !(await sgOn('one.dsk')) && !(await sgOn('odd one.rom')) && !(await sgOn('todo.md')) && (await sgOn('zx.sna')),
+    'what has to be asked or nobody reads is not ticked',
+  );
+  check((await p.$$('#sglist .sg:has-text("todo.md") .hint')).length === 1, 'a file nobody reads is told');
+  await p.selectOption('#sglist .sg:has-text("one.dsk") select', '1');
+  check((await sgOn('two.dsk')) && (await sgTo('two.dsk')).endsWith('/CPC'), 'a disk asked once for all of them');
+  await p.click('#t_sgfolders');
+  await p.fill('#sgdir2', '../x');
+  check(await p.isDisabled('#sgsend'), 'a folder that cannot be is not taken');
+  await p.fill('#sgdir2', 'Carts/MSX');
+  check((await sgTo('cart.rom')).endsWith('/Carts/MSX'), 'a folder changed in the list');
+  const narrow = p.viewportSize();
+  await p.setViewportSize({ width: 390, height: 844 });
+  check(await p.evaluate(() => document.documentElement.scrollWidth <= 392), 'the list of games fits on a phone');
+  await p.locator('#sgbox').screenshot({ path: path.join(ROOT, `out/preview/web-games-${lang}.png`), style: CLEAN });
+  await p.setViewportSize(narrow);
+  await p.click('#sgsend');
+  await p.waitForSelector('#sglist .sg:has-text("48.rom") .hint');
+  await p.waitForSelector('#sgcancel:enabled');
+  check(
+    card.has('SPECTRUM/Jet Set Willy.tap') &&
+      card.has('SPECTRUM/zx.sna') &&
+      card.has('SPECTRUM/tapes.zip') &&
+      card.has('CPC/cpc.sna') &&
+      card.has('CPC/one.dsk') &&
+      card.has('CPC/two.dsk') &&
+      card.has('Carts/MSX/cart.rom') &&
+      card.has('SPECTRUM/ROMS/48.rom'),
+    'each game sent to its folder',
+  );
+  check(![...card.keys()].some(k => /todo\.md|odd one\.rom/.test(k)), 'what was not ticked is not sent');
+  check(settings.folders[2] === 'Carts/MSX' && settings.folders[0] === 'SPECTRUM', 'the folder changed is kept');
+  await p.waitForSelector('#sdlist button.name:text-is("SPECTRUM")');
+  await p.click('#sgcancel');
+  check(await p.isHidden('#sgbox'), 'the list closed');
+  // a file that is there: asked, for one or for all
+  await p.setInputFiles('#sgpick', [game('Jet Set Willy.tap', 4000), game('zx.sna', 49179, 'x'), game('new.tap', 10)]);
+  await p.waitForSelector('#sglist .sg:has-text("new.tap")');
+  await p.click('#sgsend');
+  await p.click('#sglist .sg:has-text("Jet Set Willy.tap") .row button:nth-child(3)');
+  await p.click('#sglist .sg:has-text("zx.sna") .row button:nth-child(2)');
+  await p.waitForSelector('#sglist .sg:has-text("new.tap") .hint');
+  await p.waitForSelector('#sgcancel:enabled');
+  check(
+    card.get('SPECTRUM/Jet Set Willy.tap').length === 3000 && card.get('SPECTRUM/zx.sna')[0] === 120,
+    'a game that is there: skipped or replaced as it is answered',
+  );
+  check(card.has('SPECTRUM/new.tap'), 'the rest go on');
+  await p.click('#sgcancel');
+  await p.evaluate(() => {
+    document.getElementById('toasts').textContent = '';
+  });
 
   // versions on GitHub: search, by what they are for, get one, get all the new ones
   await tab(3);

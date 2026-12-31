@@ -97,6 +97,7 @@ están en `loader.ini`: el loader las guarda en la tarjeta.
 | Nombre en la red | `hostname` | la página está en `http://<hostname>.local` | `esp32loader` | |
 | WiFi activo en el menú | `wifi_start` | 1 inicia la página y el servidor FTP [detrás del menú](wifi.md). Requiere PSRAM y un chip de revisión 3 | 0 | O, web |
 | Distribución del teclado al escribir | `keyboard` | `us`, `uk`, `es`, `it`, `fr`, `de`, `be`, `no`; vacío: según el idioma | vacío | F2 al escribir |
+| Carpetas de [Enviar juegos](wifi.md#enviar-juegos) | `folder_spectrum`, `folder_cpc`, `folder_msx`, `folder_roms` | una carpeta de la tarjeta, como `Juegos/MSX`; vacío: `SPECTRUM`, `CPC`, `MSX` y `SPECTRUM/ROMS` | vacío | web |
 
 ## FTP
 El [servidor FTP](wifi.md#ftp) del modo WiFi.
