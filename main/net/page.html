@@ -114,28 +114,92 @@
       #banner.on {
         display: block;
       }
+      /* two rows, alike in every tab: what is worked on, then which part of it */
       nav.tabs {
         display: flex;
         max-width: 900px;
-        margin: 10px auto 0;
-        padding: 0 12px;
-        gap: 4px;
+        margin: 4px auto 0;
+        border-bottom: 1px solid #444;
+      }
+      nav.tabs button,
+      nav.parts button {
+        background: none;
+        color: #aaa;
+        border: 0;
+        border-bottom: 3px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
       }
       nav.tabs button {
         flex: 1;
-        max-width: 200px;
-        background: #000;
-        color: #aaa;
-        border: 2px solid #555;
-        border-bottom: 0;
-        padding: 10px;
-        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        position: relative;
+        padding: 7px 2px 6px;
+        font-size: 14px;
         min-height: 44px;
       }
+      nav.tabs svg {
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
       nav.tabs button.on {
-        background: #05a;
+        color: #0ff;
+        border-bottom-color: #0ff;
+      }
+      nav.tabs .badge {
+        position: absolute;
+        top: 3px;
+        left: calc(50% + 6px);
+        margin: 0;
+      }
+      /* on a narrow screen the second row is scrolled sideways, and does not wrap */
+      nav.parts {
+        display: flex;
+        gap: 18px;
+        position: relative;
+        margin: 0 0 14px;
+        padding: 0 4px;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      nav.parts::-webkit-scrollbar {
+        display: none;
+      }
+      nav.parts button {
+        flex: none;
+        border-bottom-width: 2px;
+        padding: 8px 0;
+        font-size: 14px;
+        min-height: 40px;
+      }
+      nav.parts button.on {
         color: #fff;
-        border-color: #0ff;
+        border-bottom-color: #fff;
+      }
+      nav.parts button:focus-visible {
+        outline-offset: -2px;
+      }
+      .pick {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin: 0 0 6px;
+        padding: 0 4px;
+      }
+      .pick select {
+        flex: 1;
+        min-width: 0;
+        max-width: 280px;
+        height: 32px;
+        font-size: 15px;
       }
       .badge {
         display: inline-block;
@@ -150,7 +214,6 @@
         max-width: 900px;
         margin: auto;
         padding: 12px;
-        border-top: 1px solid #555;
       }
       section[hidden] {
         display: none;
@@ -222,6 +285,7 @@
       input[type='password'],
       input[type='search'] {
         box-sizing: border-box;
+        max-width: 100%;
         height: 26px;
         padding: 1px 6px;
         font: 14px monospace;
@@ -235,25 +299,6 @@
       input[type='search']:focus {
         border-color: #0cc;
         outline: none;
-      }
-      #emus {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        margin-bottom: 10px;
-      }
-      #emus button {
-        background: #000;
-        color: #aaa;
-        border: 2px solid #555;
-        padding: 8px 12px;
-        cursor: pointer;
-        min-height: 40px;
-      }
-      #emus button.on {
-        background: #05a;
-        color: #fff;
-        border-color: #0ff;
       }
       [hidden] {
         display: none !important;
@@ -276,7 +321,7 @@
         flex-basis: 100%;
         margin: 0;
       }
-      #rombox .item b {
+      #roms .item b {
         flex: 0 0 48px;
         color: #0cc;
       }
@@ -635,25 +680,6 @@
         font-weight: normal;
         color: #0ff;
       }
-      nav.subtabs {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        margin-bottom: 12px;
-      }
-      nav.subtabs button {
-        background: #000;
-        color: #aaa;
-        border: 2px solid #555;
-        padding: 8px 12px;
-        cursor: pointer;
-        min-height: 40px;
-      }
-      nav.subtabs button.on {
-        background: #05a;
-        color: #fff;
-        border-color: #0ff;
-      }
       #logbox {
         width: 100%;
         height: 360px;
@@ -837,13 +863,6 @@
         .item .acts {
           order: 2;
         }
-        nav.tabs {
-          padding: 0 6px;
-        }
-        nav.tabs button {
-          padding-left: 4px;
-          padding-right: 4px;
-        }
         main {
           padding: 10px 8px;
         }
@@ -880,66 +899,100 @@
     <div id="loadernotice" hidden></div>
     <main>
       <section id="p_emus">
-        <div id="emus"></div>
-        <div id="logobox">
-          <canvas id="logocv" width="96" height="32"></canvas>
-          <button class="btn" id="logoset"></button><button class="btn" id="logodel" hidden></button>
-          <input type="file" id="logopick" accept="image/*" hidden />
-          <p class="hint" id="logohint"></p>
+        <div class="pick">
+          <label id="t_emu" for="emu"></label
+          ><select id="emu"></select>
         </div>
-        <details class="box" id="rombox" hidden>
-          <summary id="t_roms"></summary>
+        <nav class="parts" id="parts_emus"></nav>
+        <div id="e_versions">
+          <div id="fitbox" hidden></div>
+          <div id="drop">
+            <div id="t_drop"></div>
+            <div class="row">
+              <button class="btn main" id="choose"></button><label id="t_savein" for="folder"></label
+              ><select id="folder"></select>
+            </div>
+            <input type="file" id="pick" multiple accept=".bin,.upg,.zip" hidden />
+          </div>
+          <div class="queue" id="queue"></div>
+          <div class="row"><input type="search" id="search" /><span class="bad" id="space"></span></div>
+          <div id="files"></div>
+          <p class="hint" id="legend"></p>
+        </div>
+        <div id="e_settings" hidden>
+          <p class="hint" id="t_nvshint"></p>
+          <div class="row">
+            <select id="nvsa"></select
+            ><select id="nvsb"></select
+            ><button class="btn" id="nvsshow"></button><button class="btn" id="nvscmp"></button>
+          </div>
+          <div id="nvsout"></div>
+        </div>
+        <div id="e_roms" hidden>
           <p class="hint" id="t_romhint"></p>
           <div id="roms"></div>
           <div id="rompick" hidden></div>
           <input type="file" id="romfile" accept=".rom" hidden />
-        </details>
-        <details class="box" id="fitbox" hidden>
-          <summary id="t_fits"></summary>
-          <div id="fits"></div>
-        </details>
-        <details class="box" id="slotbox" hidden>
-          <summary id="t_slots"></summary>
-          <p class="hint" id="t_slothint"></p>
-          <div id="slots"></div>
-        </details>
-        <div id="drop">
-          <div id="t_drop"></div>
-          <div class="row">
-            <button class="btn main" id="choose"></button><label id="t_savein" for="folder"></label
-            ><select id="folder"></select>
-          </div>
-          <input type="file" id="pick" multiple accept=".bin,.upg,.zip" hidden />
         </div>
-        <div class="queue" id="queue"></div>
-        <div class="row"><input type="search" id="search" /><span class="bad" id="space"></span></div>
-        <div id="files"></div>
-        <p class="hint" id="legend"></p>
+        <div id="e_logo" hidden>
+          <div id="logobox">
+            <canvas id="logocv" width="96" height="32"></canvas>
+            <button class="btn" id="logoset"></button><button class="btn" id="logodel" hidden></button>
+            <input type="file" id="logopick" accept="image/*" hidden />
+            <p class="hint" id="logohint"></p>
+          </div>
+        </div>
       </section>
       <section id="p_sd" hidden>
-        <nav class="crumbs" id="crumbs"></nav>
-        <div class="row">
-          <button class="btn main" id="sdup"></button><button class="btn" id="sdnew"></button
-          ><input type="search" id="sdsearch" />
+        <nav class="parts" id="parts_sd"></nav>
+        <div id="s_files">
+          <nav class="crumbs" id="crumbs"></nav>
+          <div class="row">
+            <button class="btn main" id="sdup"></button><button class="btn" id="sdnew"></button
+            ><input type="search" id="sdsearch" />
+          </div>
+          <input type="file" id="sdpick" multiple hidden />
+          <p class="hint" id="sdnote"></p>
+          <details class="box" id="formats">
+            <summary id="t_formats"></summary>
+            <div id="fmtable"></div>
+          </details>
+          <div class="queue" id="sdqueue"></div>
+          <div id="sdlist"></div>
         </div>
-        <input type="file" id="sdpick" multiple hidden />
-        <p class="hint" id="sdnote"></p>
-        <details class="box" id="formats">
-          <summary id="t_formats"></summary>
-          <div id="fmtable"></div>
-        </details>
-        <div class="queue" id="sdqueue"></div>
-        <div id="sdlist"></div>
+        <div id="s_shots" hidden>
+          <p class="hint" id="t_shots"></p>
+          <div class="shots" id="shots"></div>
+        </div>
       </section>
       <section id="p_news" hidden>
-        <h3 id="t_vtitle"></h3>
-        <p class="hint" id="t_vhint"></p>
-        <div class="row"><button class="btn main" id="vscan"></button><span class="count" id="vlast"></span></div>
-        <div id="vstate"></div>
-        <div id="vlist"></div>
+        <nav class="parts" id="parts_news"></nav>
+        <div id="n_new">
+          <h3 id="t_vtitle"></h3>
+          <p class="hint" id="t_vhint"></p>
+          <div class="row"><button class="btn main" id="vscan"></button><span class="count" id="vlast"></span></div>
+          <div id="vstate"></div>
+          <div id="vlist"></div>
+        </div>
+        <div id="n_update" hidden>
+          <div id="sysinfo"></div>
+          <div id="sysnew"></div>
+          <div class="box">
+            <div id="t_fromfile"></div>
+            <p class="hint" id="t_syshint"></p>
+            <button class="btn" id="sysbtn"></button><input type="file" id="syspick" accept=".bin" hidden />
+          </div>
+          <div class="box">
+            <div id="t_known"></div>
+            <p class="hint" id="knowninfo"></p>
+            <button class="btn" id="knownbtn"></button><button class="btn" id="knownbuiltin" hidden></button
+            ><input type="file" id="knownpick" accept=".db" hidden />
+          </div>
+          <div id="sysstate" class="steps3"></div>
+        </div>
       </section>
       <section id="p_loader" hidden>
-        <nav class="subtabs" id="subtabs"></nav>
+        <nav class="parts" id="parts_loader"></nav>
         <div id="l_settings">
           <p class="hint" id="t_setnote"></p>
           <div id="settings"></div>
@@ -947,6 +1000,10 @@
         <div id="l_numbers" hidden>
           <p class="hint" id="t_numnote"></p>
           <div id="numbers"></div>
+        </div>
+        <div id="l_slots" hidden>
+          <p class="hint" id="t_slothint"></p>
+          <div id="slots"></div>
         </div>
         <div id="l_diag" hidden>
           <div class="box fault" id="fault" hidden>
@@ -968,33 +1025,6 @@
             ><button class="btn danger" id="logclear"></button>
           </div>
           <textarea id="logbox" readonly spellcheck="false"></textarea>
-          <h4 id="t_shots"></h4>
-          <div class="shots" id="shots"></div>
-        </div>
-        <div id="l_nvs" hidden>
-          <p class="hint" id="t_nvshint"></p>
-          <div class="row">
-            <select id="nvsa"></select
-            ><select id="nvsb"></select
-            ><button class="btn" id="nvsshow"></button><button class="btn" id="nvscmp"></button>
-          </div>
-          <div id="nvsout"></div>
-        </div>
-        <div id="l_update" hidden>
-          <div id="sysinfo"></div>
-          <div id="sysnew"></div>
-          <div class="box">
-            <div id="t_fromfile"></div>
-            <p class="hint" id="t_syshint"></p>
-            <button class="btn" id="sysbtn"></button><input type="file" id="syspick" accept=".bin" hidden />
-          </div>
-          <div class="box">
-            <div id="t_known"></div>
-            <p class="hint" id="knowninfo"></p>
-            <button class="btn" id="knownbtn"></button><button class="btn" id="knownbuiltin" hidden></button
-            ><input type="file" id="knownpick" accept=".db" hidden />
-          </div>
-          <div id="sysstate" class="steps3"></div>
         </div>
       </section>
     </main>
@@ -1021,6 +1051,22 @@
       // texts: [en, es, pt, it, fr]
       const T = {
         emus: ['Emulators', 'Emuladores', 'Emuladores', 'Emulatori', 'Émulateurs'],
+        emu1: ['Emulator', 'Emulador', 'Emulador', 'Emulatore', 'Émulateur'],
+        board: ['Board', 'Placa', 'Placa', 'Scheda', 'Carte'],
+        pversions: ['Versions', 'Versiones', 'Versões', 'Versioni', 'Versions'],
+        proms: ['ROMs', 'ROMs', 'ROMs', 'ROM', 'ROM'],
+        plogo: ['Logo', 'Logo', 'Logótipo', 'Logo', 'Logo'],
+        pfiles: ['Files', 'Ficheros', 'Ficheiros', 'File', 'Fichiers'],
+        pshots: ['Screenshots', 'Capturas', 'Capturas', 'Schermate', 'Captures'],
+        pnew: ['New versions', 'Versiones nuevas', 'Novas versões', 'Nuove versioni', 'Nouvelles versions'],
+        pupdate: [
+          'Update the loader',
+          'Actualizar el loader',
+          'Atualizar o loader',
+          'Aggiorna il loader',
+          'Mettre à jour le loader',
+        ],
+        pslots: ['Slots', 'Huecos', 'Espaços', 'Spazi', 'Emplacements'],
         logoset: ['Change logo', 'Cambiar logo', 'Mudar logótipo', 'Cambia logo', 'Changer le logo'],
         logodel: ['Remove logo', 'Quitar logo', 'Remover logótipo', 'Rimuovi logo', 'Retirer le logo'],
         logohint: [
@@ -1046,13 +1092,6 @@
           'Impossibile leggere l\u2019immagine',
           'Impossible de lire cette image',
         ],
-        runs: [
-          'Compatibility with this board',
-          'Compatibilidad con esta placa',
-          'Compatibilidade com esta placa',
-          'Compatibilità con questa scheda',
-          'Compatibilité avec cette carte',
-        ],
         runpsram: ['PSRAM: %1', 'PSRAM: %1', 'PSRAM: %1', 'PSRAM: %1', 'PSRAM : %1'],
         runnone: ['none', 'no tiene', 'não tem', 'assente', 'aucune'],
         runzx: [
@@ -1061,20 +1100,6 @@
           'teclado da placa: ZX Spectrum',
           'tastiera della scheda: ZX Spectrum',
           'clavier de la carte : ZX Spectrum',
-        ],
-        rununknown: [
-          'Not checked yet (the menu does it while it waits)',
-          'Sin comprobar (lo hace el menú mientras espera)',
-          'Por verificar (o menu fá-lo enquanto espera)',
-          'Da controllare (lo fa il menu mentre attende)',
-          'Pas encore vérifié (le menu le fait pendant l’attente)',
-        ],
-        run0: [
-          'No known problems',
-          'Sin problemas conocidos',
-          'Sem problemas conhecidos',
-          'Nessun problema noto',
-          'Aucun problème connu',
         ],
         run1: [
           'Does not start, old partitions',
@@ -1111,7 +1136,6 @@
           'Emulatore extra: senza integrazioni. Il loader non vi configura nulla automaticamente, e dei suoi requisiti conosce solo ciò che indica l’immagine: vedere la pagina dell’autore.',
           'Émulateur supplémentaire : sans intégrations. Le loader n’y configure rien, et ne connaît de ses besoins que ce que dit son image : voir la page de son auteur.',
         ],
-        runwarn: ['%1 with a warning', '%1 con aviso', '%1 com aviso', '%1 con avviso', '%1 avec un avis'],
         slots: ['Flash slots', 'Huecos de la flash', 'Espaços da flash', 'Spazi della flash', 'Emplacements flash'],
         slothint: [
           'The emulators in a slot start without flashing. The loader chooses the slot; when flashing a version, another one can be chosen.',
@@ -1179,7 +1203,6 @@
           'aucun ESPectrum de la carte n\u2019a le BASIC 48',
         ],
         news: ['News', 'Novedades', 'Novidades', 'Novità', 'Nouveautés'],
-        loader: ['Loader', 'Loader', 'Loader', 'Loader', 'Loader'],
         drop: [
           'Drop .bin, .upg or .zip files on the page',
           'Arrastre a la página ficheros .bin, .upg o .zip',
@@ -1573,11 +1596,11 @@
         ],
         faultclear: ['Delete', 'Borrar', 'Apagar', 'Cancella', 'Effacer'],
         faultnote: [
-          'The loader stopped after a fault and restarted. Details in Loader → Diagnosis.',
-          'El loader se detuvo por un fallo y se reinició. Detalles en Loader → Diagnóstico.',
-          'O loader parou devido a uma falha e reiniciou. Detalhes em Loader → Diagnóstico.',
-          'Il loader si è arrestato per un errore e si è riavviato. Dettagli in Loader → Diagnostica.',
-          'Le loader s’est arrêté à cause d’une panne et a redémarré. Détails dans Loader → Diagnostic.',
+          'The loader stopped after a fault and restarted. Details in Board → Diagnosis.',
+          'El loader se detuvo por un fallo y se reinició. Detalles en Placa → Diagnóstico.',
+          'O loader parou devido a uma falha e reiniciou. Detalhes em Placa → Diagnóstico.',
+          'Il loader si è arrestato per un errore e si è riavviato. Dettagli in Scheda → Diagnostica.',
+          'Le loader s’est arrêté à cause d’une panne et a redémarré. Détails dans Carte → Diagnostic.',
         ],
         known: [
           'List of known versions (fingerprints)',
@@ -2202,7 +2225,6 @@
           'Il log è vuoto',
           'Le journal est vide',
         ],
-        lupdate: ['Update', 'Actualizar', 'Atualizar', 'Aggiorna', 'Mise à jour'],
         lnumbers: ['Numbers 1-9', 'Números 1-9', 'Números 1-9', 'Numeri 1-9', 'Numéros 1-9'],
         numnote: [
           'What each number key starts in the menu of the board. Saved in loader.ini; the menu uses it at its next start.',
@@ -2234,7 +2256,6 @@
           'Nessuna sua versione sulla scheda',
           'Aucune version sur la carte',
         ],
-        lnvs: ['NVS explorer', 'Explorador NVS', 'Explorador NVS', 'Esplora NVS', 'Explorateur NVS'],
         logdown: [
           'Download the log',
           'Descargar el log',
@@ -2709,14 +2730,51 @@
         }
       }
 
-      // ---- tabs
+      // ---- tabs: the first row says what is worked on, and the second one which part of it
+      const PAGES = ['emus', 'sd', 'news', 'loader'];
+      // a small drawing over each name: a screen, a card, an arrow down and two sliders
+      const ICONS = [
+        'M3 5h18v12H3zM8 21h8M12 17v4',
+        'M6 3h9l4 4v14H6zM10 3v4M13 3v4',
+        'M12 4v11M7 11l5 5 5-5M4 20h16',
+        'M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+      ];
+      // [part, its name]; the block of a part is <first letter of the tab>_<part>
+      const PARTS = {
+        emus: [
+          ['versions', 'pversions'],
+          ['settings', 'settings'],
+          ['roms', 'proms'],
+          ['logo', 'plogo'],
+        ],
+        sd: [
+          ['files', 'pfiles'],
+          ['shots', 'pshots'],
+        ],
+        news: [
+          ['new', 'pnew'],
+          ['update', 'pupdate'],
+        ],
+        loader: [
+          ['settings', 'settings'],
+          ['numbers', 'lnumbers'],
+          ['slots', 'pslots'],
+          ['diag', 'diag'],
+        ],
+      };
       let page = 'emus';
+      const part = { emus: 'versions', sd: 'files', news: 'new', loader: 'settings' };
+      // only ESPectrum has custom ROMs, and only some boards have flash slots
+      const partHere = k => (k !== 'roms' || emu === 'espectrum') && (k !== 'slots' || slots.length > 0);
       function tabs() {
         const nav = $('tabs');
         nav.textContent = '';
         const fresh = scan ? scan.offers.filter(o => o.state === 'new').length : 0;
-        for (const p of ['emus', 'sd', 'news', 'loader']) {
-          const b = el('button', tr(p), p === page ? 'on' : '');
+        PAGES.forEach((p, i) => {
+          const b = el('button', null, p === page ? 'on' : '');
+          b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[i] + '"/></svg>';
+          b.append(tr(p === 'loader' ? 'board' : p));
+          if (p === page) b.setAttribute('aria-current', 'page');
           if (p === 'news' && fresh) b.append(el('span', fresh, 'badge'));
           b.onclick = () => {
             page = p;
@@ -2724,15 +2782,44 @@
             show();
           };
           nav.append(b);
+        });
+        for (const p of PAGES) $('p_' + p).hidden = p !== page;
+      }
+      // the second row of the open tab, and its part
+      function parts() {
+        const nav = $('parts_' + page),
+          here = PARTS[page].filter(([k]) => partHere(k));
+        if (!here.some(([k]) => k === part[page])) part[page] = here[0][0];
+        nav.textContent = '';
+        for (const [k, name] of here) {
+          const b = el('button', tr(name), k === part[page] ? 'on' : '');
+          if (k === part[page]) b.setAttribute('aria-current', 'true');
+          b.onclick = () => {
+            part[page] = k;
+            show();
+          };
+          nav.append(b);
         }
-        for (const p of ['emus', 'sd', 'news', 'loader']) $('p_' + p).hidden = p !== page;
+        for (const [k] of PARTS[page]) $(page[0] + '_' + k).hidden = k !== part[page];
+        // the open one in sight, where the row is scrolled
+        const on = nav.querySelector('.on');
+        if (on.offsetLeft + on.offsetWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - 16;
       }
       function show() {
-        if (page === 'emus') list();
-        if (page === 'sd') sdLoad();
-        if (page === 'loader') {
-          loaderPage();
+        parts();
+        const k = part[page];
+        if (page === 'emus') {
+          if (k === 'versions') list();
+          if (k === 'settings') nvsSources();
+          if (k === 'roms') romsLoad();
+          if (k === 'logo') logoLoad();
         }
+        if (page === 'sd') {
+          if (k === 'files') sdLoad();
+          else shotsList();
+        }
+        if (page === 'news' && k === 'update') knownInfo();
+        if (page === 'loader') loaderPage();
       }
 
       // ---- logo of the emulator on the card of the menu (/api/logo): "IMG2", width, height (16 bit),
@@ -2855,12 +2942,12 @@
         logoLoad();
       };
 
-      // ---- the slots of a board with more flash (/api/slots); an empty list, and no box, on the others
+      // ---- the slots of a board with more flash (/api/slots); an empty list, and no part, on the others
       let slots = [];
       async function slotsLoad() {
+        const had = slots.length > 0;
         slots = await api('GET', '/api/slots').catch(() => []);
-        $('slotbox').hidden = !slots.length;
-        $('t_slots').textContent = tr('slots') + ' (' + slots.filter(s => s.id).length + ')';
+        if (had !== slots.length > 0) parts();
         $('t_slothint').textContent = tr('slothint');
         const box = $('slots');
         box.textContent = '';
@@ -2900,13 +2987,8 @@
       let romDir = '';
       const romFits = (s, n) => (s.whole ? n === s.max || n === s.max / 2 : n > 0 && n <= s.max);
       async function romsLoad() {
-        const on = emu === 'espectrum';
-        $('rombox').hidden = !on;
         $('rompick').hidden = true;
-        if (!on) return;
         const slots = await api('GET', '/api/roms').catch(() => []);
-        const used = slots.filter(s => s.name).length;
-        $('t_roms').textContent = tr('roms') + (used ? ' (' + used + ')' : '');
         $('t_romhint').textContent = tr('romhint');
         const box = $('roms');
         box.textContent = '';
@@ -2998,21 +3080,17 @@
       }
 
       // ---- files of an emulator
-      function emuButtons() {
-        const box = $('emus');
-        box.textContent = '';
-        for (const e of emulators) {
-          const b = el('button', e.title, e.key === emu ? 'on' : '');
-          b.onclick = () => {
-            emu = e.key;
-            emuButtons();
-            list();
-            logoLoad();
-            romsLoad();
-          };
-          box.append(b);
-        }
+      function emuSelect() {
+        const s = $('emu');
+        s.textContent = '';
+        for (const e of emulators) s.append(el('option', e.title, null, { value: e.key }));
+        s.value = emu;
       }
+      $('emu').onchange = () => {
+        emu = $('emu').value;
+        $('nvsout').textContent = '';
+        show();
+      };
       // numbers first, then kind (release over rc over pr over beta over alpha), as the menu sorts
       function versionKey(v) {
         const m = String(v || '').toLowerCase(),
@@ -3276,7 +3354,7 @@
       // ---- what this board has, and which versions of the emulator run on it (fit: Problem, catalog.h)
       function fitDraw() {
         const groups = {},
-          box = $('fits');
+          box = $('fitbox');
         for (const f of files)
           for (const v of f.entries || [f]) {
             const fit = v.ok === false ? 4 : v.fit;
@@ -3290,21 +3368,19 @@
           3: ['!', 'known'],
           4: ['✗', 'bad'],
         };
-        $('fitbox').hidden = !last;
+        box.hidden = !last;
         if (!last) return;
-        const some = [1, 2, 3, 4].reduce((n, k) => n + (groups[k] || []).length, 0);
-        $('t_fits').textContent = tr('runs') + (some ? ' (' + tr('runwarn', some) + ')' : '');
         box.textContent = '';
         const board = [last.board || tr('unknownboard')];
         if (last.psram >= 0) board.push(tr('runpsram', last.psram ? size(last.psram * 1024) : tr('runnone')));
         if (last.zx) board.push(tr('runzx'));
-        box.append(el('p', board.join(' · ')));
-        for (const k of [0, 3, 2, 1, 4, -1]) {
+        box.append(el('p', board.join(' · '), 'hint'));
+        // only what has something to say: the versions that do not run here, or run with a warning
+        for (const k of [3, 2, 1, 4]) {
           if (!groups[k]) continue;
           const r = el('div', null, 'item'),
-            what = el('div', tr(k < 0 ? 'rununknown' : 'run' + k) + ': ' + groups[k].length, 'what');
-          // which ones, but for those without anything to say
-          if (k > 0) what.append(el('div', groups[k].join(', '), 'hint'));
+            what = el('div', tr('run' + k) + ': ' + groups[k].length, 'what');
+          what.append(el('div', groups[k].join(', '), 'hint'));
           r.append(el('b', marks[k][0], marks[k][1] + ' icon'), what);
           box.append(r);
         }
@@ -3573,6 +3649,8 @@
         document.body.classList.remove('over');
         if (page !== 'emus' && page !== 'sd') return;
         e.preventDefault();
+        part[page] = page === 'sd' ? 'files' : 'versions';
+        parts();
         (page === 'sd' ? sdUpload : upload)([...e.dataTransfer.files]);
       });
 
@@ -3947,9 +4025,11 @@
             3600000,
           );
           if (r.done === 'update') {
-            if (page !== 'loader') {
-              page = 'loader';
+            if (page !== 'news' || part.news !== 'update') {
+              page = 'news';
+              part.news = 'update';
               tabs();
+              parts();
             }
             await waitBack(o.version, true);
             return;
@@ -3969,17 +4049,16 @@
         const box = $('sysnew');
         box.textContent = '';
         const o = scan && scan.offers.find(o => o.target === 'loader' && o.state === 'new');
-        // the notice at the top of every tab, with a way to the update part of the Loader tab
+        // the notice at the top of every tab, with a way to the part where the loader is updated
         const top = $('loadernotice');
         top.textContent = '';
         top.hidden = !o;
         if (!o) return;
         const go = el('button', tr('vinstall') + ' ' + o.version, 'btn main');
         go.onclick = () => {
-          page = 'loader';
-          loaderPart = 'update';
+          page = 'news';
+          part.news = 'update';
           tabs();
-          subtabs();
           show();
         };
         top.append(el('span', tr('sysnew', o.version)), go);
@@ -4134,9 +4213,8 @@
       }
       $('faultnote').onclick = () => {
         page = 'loader';
-        loaderPart = 'diag';
+        part.loader = 'diag';
         tabs();
-        subtabs();
         show();
       };
       $('faultcopy').onclick = async () => {
@@ -4264,6 +4342,10 @@
         } catch (e) {
           return;
         }
+        // those of the emulator chosen: the one loaded on the board, if it is one of its versions, and its copies
+        list = list.filter(s => (s.id === 'flash' ? s.loaded || '' : s.id).startsWith(emu + '/'));
+        $('nvsshow').disabled = $('nvscmp').disabled = !list.length;
+        if (!list.length) $('nvsout').replaceChildren(el('p', tr('nvsempty'), 'hint'));
         for (const [select, extra] of [
           [$('nvsa'), null],
           [$('nvsb'), tr('nvsother')],
@@ -4550,29 +4632,6 @@
         }
       };
 
-      // the parts of the Loader tab: settings, diagnosis (log and screenshots), NVS explorer, update
-      const LOADER_PARTS = [
-        ['settings', 'settings'],
-        ['numbers', 'lnumbers'],
-        ['diag', 'diag'],
-        ['nvs', 'lnvs'],
-        ['update', 'lupdate'],
-      ];
-      let loaderPart = 'settings';
-      function subtabs() {
-        const nav = $('subtabs');
-        nav.textContent = '';
-        for (const [part, label] of LOADER_PARTS) {
-          const b = el('button', tr(label), part === loaderPart ? 'on' : '');
-          b.onclick = () => {
-            loaderPart = part;
-            subtabs();
-            loaderPage();
-          };
-          nav.append(b);
-        }
-        for (const [part] of LOADER_PARTS) $('l_' + part).hidden = part !== loaderPart;
-      }
       // ---- what the number keys of the menu start (key_1... of loader.ini): an emulator and a version
       let numbersTurn = 0;
       async function numbersPage() {
@@ -4703,17 +4762,15 @@
       $('logload').onclick = logLoad;
 
       async function loaderPage() {
-        subtabs();
-        if (loaderPart === 'diag') {
+        const k = part.loader;
+        if (k === 'diag') {
           faultShow();
           logLoad();
-          shotsList();
           statsLive();
         }
-        if (loaderPart === 'numbers') numbersPage();
-        if (loaderPart === 'nvs') nvsSources();
-        if (loaderPart === 'update') knownInfo();
-        if (loaderPart !== 'settings') return;
+        if (k === 'numbers') numbersPage();
+        if (k === 'slots') slotsLoad();
+        if (k !== 'settings') return;
         try {
           settings = await api('GET', '/api/settings');
         } catch (e) {
@@ -4780,7 +4837,8 @@
                     await info();
                     texts();
                     tabs();
-                    loaderPage();
+                    emuSelect();
+                    show();
                   }
                 } catch (e) {
                   toast(tr('error') + ': ' + e.message, true);
@@ -4869,6 +4927,7 @@
         $('logdown').textContent = tr('logdown');
         $('logclear').textContent = tr('logclear');
         $('t_shots').textContent = tr('shots');
+        $('t_emu').textContent = tr('emu1');
         $('t_nvshint').textContent = tr('nvshint');
         $('nvsshow').textContent = tr('nvsshow');
         $('nvscmp').textContent = tr('nvscmp');
@@ -4883,10 +4942,8 @@
         formatTable();
         $('vscan').onclick = () => scanVersions(false);
         tabs();
-        emuButtons();
-        list();
-        logoLoad();
-        romsLoad();
+        emuSelect();
+        show();
         slotsLoad();
         scanVersions(true); // what the board found already, if anything
         faultCheck(); // a line at the top if the loader stopped after a fault
