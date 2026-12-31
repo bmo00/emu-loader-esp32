@@ -67,6 +67,14 @@ public:
     text += s;
     if (text.size() >= 1024) send();
   }
+  // A member of the object of the answer: its key and its value, which is JSON already, or a number (a flag is 0 or
+  // 1). The first one opens the object; close() ends it
+  void member(const char * key, std::string const & value);
+  void member(const char * key, int64_t value);
+  esp_err_t close() {
+    add("}");
+    return end();
+  }
   esp_err_t end() {
     send();
     return ok ? httpd_resp_send_chunk(r, nullptr, 0) : ESP_FAIL;
@@ -79,7 +87,7 @@ private:
   }
   httpd_req_t * r;
   std::string text;
-  bool ok = true;
+  bool ok = true, opened = false;
 };
 
 // A request: its parameters and its answers

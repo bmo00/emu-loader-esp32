@@ -286,6 +286,10 @@ esp_err_t web::knownImages(httpd_req_t * r) {
     if (!checked) return json(r, "{\"error\":" + jsonString(info.error) + "}", "422 Unprocessable Entity");
     if (!newer) return json(r, "{\"error\":\"older\"}", "409 Conflict");
   }
-  return json(r, "{\"revision\":" + decimal(dbRevision()) + ",\"builtin\":" + decimal(dbBuiltInRevision()) +
-                     ",\"card\":" + (dbFromCard() ? "true" : "false") + ",\"lines\":" + decimal(dbCount()) + "}");
+  Pieces p(r);
+  p.member("revision", dbRevision());
+  p.member("builtin", dbBuiltInRevision());
+  p.member("card", dbFromCard() ? "true" : "false");
+  p.member("lines", dbCount());
+  return p.close();
 }

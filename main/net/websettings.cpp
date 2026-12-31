@@ -321,26 +321,43 @@ static std::string audioPins(Config const & c) {
 
 // The settings of loader.ini that make sense from the page (not the network: it is in use)
 // Not inside settingsApi(): its pieces took 1.5 KB of the stack of the server while loader.ini was saved
-static __attribute__((noinline)) std::string settingsJson(Config const & c) {
+static __attribute__((noinline)) esp_err_t settingsJson(httpd_req_t * r, Config const & c) {
   std::string numbers;
   for (auto const & n : c.numberBoot) numbers += (numbers.empty() ? "" : ",") + jsonString(n);
-  return std::string("{\"language\":\"") + LANG_CODE[c.lang] + "\",\"theme\":\"" + THEME_KEYS[c.theme] +
-         "\",\"menu\":\"" + MENU_KEYS[c.menu] + "\",\"autoboot\":" + decimal(c.autoboot) +
-         ",\"screensaver\":" + decimal(c.screensaver) + ",\"verify\":" + (c.verify ? "1" : "0") +
-         ",\"video_sync\":" + (c.videoSync ? "1" : "0") + ",\"joystick_sync\":" + (c.joystickSync ? "1" : "0") +
-         ",\"reset_button_off\":" + (c.resetButtonOff ? "1" : "0") + ",\"easter_eggs\":" + (c.easterEggs ? "1" : "0") +
-         ",\"board_sync\":" + (c.boardSync ? "1" : "0") + ",\"start_msg_off\":" + (c.startMsgOff ? "1" : "0") +
-         ",\"audio_in\":" + decimal(audioInputPin(hostBoard.board) ? audioInputPin(hostBoard.board) : c.audioIn) +
-         ",\"audio_on\":" + (c.audioOn ? "1" : "0") + ",\"audio_pins\":[" + audioPins(c) + "]" +
-         ",\"loader_offer\":" + (c.loaderOffer ? "1" : "0") + ",\"crt\":" + (videoIsCrt() ? "1" : "0") +
-         ",\"csync\":" + (c.compositeSync && videoIsCrt() ? "1" : "0") +
-         ",\"wifi_start\":" + (c.wifiStart ? "1" : "0") + ",\"wifi_menu\":" + (bigStacksInPsram() ? "1" : "0") +
-         ",\"bluetooth\":" + (c.bluetooth ? "1" : "0") + ",\"bluetooth_share\":" + (c.bluetoothShare ? "1" : "0") +
-         ",\"log\":" + (c.log ? "1" : "0") + ",\"prereleases\":" + (c.updatePrereleases ? "1" : "0") +
-         ",\"update_check\":" + (c.updateCheck ? "1" : "0") + ",\"db_update\":" + (c.dbUpdate ? "1" : "0") +
-         ",\"scan_seconds\":" + decimal(c.scanSeconds) + ",\"ftp\":" + (c.ftp ? "1" : "0") +
-         ",\"ftp_user\":" + jsonString(c.ftpUser) + ",\"ftp_password\":" + (c.ftpPassword.empty() ? "0" : "1") +
-         ",\"keys\":[" + numbers + "]}";
+  int fixed = audioInputPin(hostBoard.board);
+  Pieces p(r);
+  p.member("language", jsonString(LANG_CODE[c.lang]));
+  p.member("theme", jsonString(THEME_KEYS[c.theme]));
+  p.member("menu", jsonString(MENU_KEYS[c.menu]));
+  p.member("autoboot", c.autoboot);
+  p.member("screensaver", c.screensaver);
+  p.member("verify", c.verify);
+  p.member("video_sync", c.videoSync);
+  p.member("joystick_sync", c.joystickSync);
+  p.member("reset_button_off", c.resetButtonOff);
+  p.member("easter_eggs", c.easterEggs);
+  p.member("board_sync", c.boardSync);
+  p.member("start_msg_off", c.startMsgOff);
+  p.member("audio_in", fixed ? fixed : c.audioIn);
+  p.member("audio_on", c.audioOn);
+  p.member("audio_pins", "[" + audioPins(c) + "]");
+  p.member("loader_offer", c.loaderOffer);
+  p.member("crt", videoIsCrt());
+  p.member("csync", c.compositeSync && videoIsCrt());
+  p.member("wifi_start", c.wifiStart);
+  p.member("wifi_menu", bigStacksInPsram());
+  p.member("bluetooth", c.bluetooth);
+  p.member("bluetooth_share", c.bluetoothShare);
+  p.member("log", c.log);
+  p.member("prereleases", c.updatePrereleases);
+  p.member("update_check", c.updateCheck);
+  p.member("db_update", c.dbUpdate);
+  p.member("scan_seconds", c.scanSeconds);
+  p.member("ftp", c.ftp);
+  p.member("ftp_user", jsonString(c.ftpUser));
+  p.member("ftp_password", !c.ftpPassword.empty());
+  p.member("keys", "[" + numbers + "]");
+  return p.close();
 }
 
 // A text that can be kept in loader.ini: a parameter that is there, even empty
@@ -422,5 +439,5 @@ esp_err_t web::settingsApi(httpd_req_t * r) {
     std::lock_guard<std::mutex> a(activityLock);
     ++activity.settings;
   }
-  return json(r, settingsJson(*settings));
+  return settingsJson(r, *settings);
 }
