@@ -250,6 +250,7 @@ let scanned = false,
   bootSlot = null,
   logCleared = false,
   booted = '';
+const hidden = new Set(); // ids of the versions left out of the menu of the board
 const idOf = (p, entry) =>
   p.split('/')[0] +
   '/' +
@@ -397,7 +398,7 @@ const server = http.createServer(function answer(req, res) {
                 time,
                 entries: zips.get(p).map(([name, size, ok, w]) => ({ name, size, ok, id: w.v && idOf(p, name), ...w })),
               }
-            : { path: p, size, time, id: idOf(p), ...what, loaded: idOf(p) === loaded },
+            : { path: p, size, time, id: idOf(p), ...what, loaded: idOf(p) === loaded, hidden: hidden.has(idOf(p)) },
         ),
     );
   // the last fault of the loader (faultlog.h), deleted from the page
@@ -788,6 +789,10 @@ const server = http.createServer(function answer(req, res) {
     files.set(o.target + '/' + o.asset, [o.size, 1767000000, { v: o.version, stage: 4, check: 3, origin: 1 }]);
     return json(res, 200, { done: 'saved' });
   }
+  if (u.pathname === '/api/hide') {
+    q('hide') === '0' ? hidden.delete(q('id')) : hidden.add(q('id'));
+    return json(res, 200, {});
+  }
   if (u.pathname === '/api/delete')
     return files.delete(q('path')) ? json(res, 200, {}) : json(res, 404, { error: 'missing' });
   if (u.pathname === '/api/rename') {
@@ -934,6 +939,16 @@ const server = http.createServer(function answer(req, res) {
   check((await answer(true)).includes('mine'), 'deleting asked');
   await gone('mine.bin');
   check(true, 'deleted');
+  // a version out of the menu of the board, and back in it
+  const hideRow = rowSel('Betas/ESPectrum.1.4.11.bin');
+  await p.click(`${hideRow} .menu > button`);
+  await p.click(`${hideRow} .pop .act-hide`);
+  await p.waitForSelector(`${hideRow}.hid .is-hidden`);
+  check(hidden.size === 1, 'a version hidden in the menu of the board, shown in grey');
+  await p.click(`${hideRow} .menu > button`);
+  await p.click(`${hideRow} .pop .act-hide`);
+  await p.waitForSelector(`${hideRow}:not(.hid)`);
+  check(hidden.size === 0, 'and shown in it again');
   await p.fill('#search', '1.5');
   check(
     (await paths()).every(x => x.includes('1.5')),

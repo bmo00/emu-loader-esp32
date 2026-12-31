@@ -125,6 +125,7 @@ esp_err_t info(httpd_req_t * r);
 esp_err_t list(httpd_req_t * r);
 esp_err_t upload(httpd_req_t * r);
 esp_err_t erase(httpd_req_t * r);
+esp_err_t hide(httpd_req_t * r);
 esp_err_t move(httpd_req_t * r);
 esp_err_t download(httpd_req_t * r);
 esp_err_t sdFiles(httpd_req_t * r);

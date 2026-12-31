@@ -203,6 +203,7 @@ void Ui::versionRow(int x0, int y, int w, Version const & v, bool on, Held where
   size_t room = marks ? 10 : NAME_CHARS;
   field(x0 + 6, y, marks ? 64 : 86, utf8(shorten(name, room)),
         on         ? SELTEXT
+        : v.hidden ? DIM
         : where    ? heldColor(where)
         : selected ? WHITE
                    : GREY,
@@ -216,6 +217,7 @@ void Ui::versionRow(int x0, int y, int w, Version const & v, bool on, Held where
   int stage = v.stage >= 0 && v.stage < STAGE_COUNT ? (int)v.stage : (int)STAGE_RELEASE;
   field(x0 + 92, y, 50, STAGE_SHORT[stage],
         on                       ? SELTEXT
+        : v.hidden               ? DIM
         : stage == STAGE_RELEASE ? RGB888(85, 255, 85)
                                  : PURE_AMBER,
         row.fill);
@@ -223,7 +225,7 @@ void Ui::versionRow(int x0, int y, int w, Version const & v, bool on, Held where
   if (v.date)
     snprintf(date, sizeof(date), "%02u/%02u/%02u", (unsigned)(v.date % 100), (unsigned)(v.date / 100 % 100),
              (unsigned)(v.date / 10000 % 100));
-  field(x0 + 142, y, w - 144, date, on ? SELTEXT : GREY, row.fill);
+  field(x0 + 142, y, w - 144, date, on ? SELTEXT : v.hidden ? DIM : GREY, row.fill);
 }
 
 // The line under the versions of the list, each part always in the same place: on the left where the
@@ -236,10 +238,11 @@ void Ui::versionLine(int x0, int y, int chars, Emulator const & e, Version const
     snprintf(pos, sizeof(pos), "%d/%d", at + 1, count);
   static const Str PROBLEM_TEXT[] = { S_COUNT, S_OLD_LAYOUT, S_NEEDS_PSRAM, S_NO_ZX_KEYBOARD };
   Problem p = problem(v);
-  std::string why = p == PROBLEM_NONE ? "" : tr(PROBLEM_TEXT[p]);
+  std::string why = p != PROBLEM_NONE ? tr(PROBLEM_TEXT[p]) : v.hidden ? tr(S_HIDDEN) : "";
   int width = textChars(why);
-  line(x0, y, chars - width, pos, filter == FILTER_ALL ? GREY : AMBER, true);
-  if (width) line(x0 + (chars - width) * 6, y, width, why, p == PROBLEM_KEYBOARD ? AMBER : RED, true);
+  line(x0, y, chars - width, pos, count < (int)e.versions.size() ? AMBER : GREY, true);
+  if (width)
+    line(x0 + (chars - width) * 6, y, width, why, p == PROBLEM_NONE ? GREY : p == PROBLEM_KEYBOARD ? AMBER : RED, true);
 }
 
 // Under the versions: where the selected one is among them, its whole name, and what keeps it from
@@ -259,16 +262,17 @@ void Ui::versionDetail(int x, int y, int chars, Emulator const & e, Version cons
   else if (v.app())
     d += " (upg)";
   if (Held where = held(v, loaded)) d += std::string(" · ") + tr(HELD_TEXT[where]);
+  if (v.hidden) d += std::string(" · ") + tr(S_HIDDEN);
   int left = before.size(), right = latin1(d).size(), room = chars - left - right;
   if ((int)latin1(v.shown()).size() <= room) {
     name.text.clear();
     line(x, y, chars, before + v.shown() + d, WHITE, true);
     // over its first letters, centred as line() does
-    if (filter != FILTER_ALL)
+    if (count < (int)e.versions.size())
       text(x + (chars - left - right - (int)latin1(v.shown()).size()) / 2 * 6, y, pos, AMBER, true);
     return;
   }
-  line(x, y, left, before, filter == FILTER_ALL ? WHITE : AMBER, true);
+  line(x, y, left, before, count < (int)e.versions.size() ? AMBER : WHITE, true);
   line(x + (chars - right) * 6, y, right, d, WHITE, true);
   longName({ v.shown(), x + left * 6, y, room, true, WHITE, BLACK });
 }
@@ -293,9 +297,9 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
     modelsX = -1;
     name.text.clear();
     if (full) {
-      centered(160, 92, tr(S_NO_BIN), AMBER);
+      centered(160, 92, tr(allHidden ? S_ALL_HIDDEN : S_NO_BIN), AMBER);
       keysOn = PADSCREEN_MENU;  // "W for WiFi": the button of the menu (MODE, SELECT)
-      centered(160, 112, tr(S_NO_BIN_HINT), GREY, true);
+      centered(160, 112, tr(allHidden ? S_ALL_HIDDEN_HINT : S_NO_BIN_HINT), GREY, true);
       keysOn = PADSCREEN_OTHER;
     }
     countdown(seconds);
@@ -440,6 +444,7 @@ void Ui::menuCards(std::vector<Emulator> const & list, std::vector<int> const & 
   else if (v.app())
     pieces.push_back({ "(upg)", CYAN, 0 });
   if (Held where = held(v, loaded)) pieces.push_back({ tr(HELD_TEXT[where]), heldColor(where), 0 });
+  if (v.hidden) pieces.push_back({ tr(S_HIDDEN), GREY, 0 });
   if (verify) {
     static const int ICON[] = { 3, 2, 1, 1, 2 };  // by Check
     const RGB888 ICON_COLOR[] = { GREY, RED, AMBER, GREEN, RED };
@@ -448,7 +453,7 @@ void Ui::menuCards(std::vector<Emulator> const & list, std::vector<int> const & 
   // small font (6 px), inside the box and right of the arrows (x 10-18), which it would cover
   const int X0 = 22, CHARS = 47, END = X0 + CHARS * 6;
   int posChars = latin1(pos).size();
-  line(X0, g.line2, posChars, pos, filter == FILTER_ALL ? GREY : AMBER, true);
+  line(X0, g.line2, posChars, pos, visible.size() < e.versions.size() ? AMBER : GREY, true);
   int x = X0 + posChars * 6;
   // the centred part: " - " between texts (18 px), one space before the mark
   auto gap = [&](size_t i) { return i == 0 ? 0 : pieces[i].icon ? 6 : 18; };
@@ -577,7 +582,7 @@ void Ui::menuList(std::vector<Emulator> const & list, std::vector<int> const & v
     Version const & v = e.versions[visible[top + r]];
     bool on = top + r == at;
     Held where = held(v, loaded);
-    int key = ((visible[top + r] * 3 + on + (on && onVersions)) * 3 + where) * 8 + (int)v.check;
+    int key = (((visible[top + r] * 3 + on + (on && onVersions)) * 3 + where) * 8 + (int)v.check) * 2 + v.hidden;
     if (rowKey[r] == key) continue;
     rowKey[r] = key;
     versionRow(114, 50 + r * 16, 192, v, on, where, false, onVersions);
@@ -665,7 +670,7 @@ void Ui::menuCarousel(std::vector<Emulator> const & list, std::vector<int> const
     }
     Version const & v = e.versions[visible[i]];
     Held where = held(v, loaded);
-    int key = ((visible[i] * 2 + (r == 0)) * 3 + where) * 8 + (int)v.check;
+    int key = (((visible[i] * 2 + (r == 0)) * 3 + where) * 8 + (int)v.check) * 2 + v.hidden;
     if (rowKey[r + 1] == key) continue;
     rowKey[r + 1] = key;
     versionRow(64, y, 192, v, r == 0, where);

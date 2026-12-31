@@ -205,6 +205,9 @@ void Ui::help() {
     text(RX + 78, y, "RC Pre Beta Alpha", PURE_AMBER, true);
     y += 12;
     text(RX + 30, y, tr(S_HV_KINDS), WHITE, true);
+    y += 14;
+    text(RX + 8, y, "H", CYAN, true);
+    text(RX + 30, y, tr(S_HV_HIDE), WHITE, true);
   };
   bool full = true;
   for (;;) {

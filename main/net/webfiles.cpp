@@ -21,6 +21,7 @@
 #include "files.h"
 #include "fingerprint.h"
 #include "github.h"
+#include "hidden.h"
 #include "logger.h"
 #include "sdcard.h"
 #include "store.h"
@@ -77,8 +78,9 @@ static int fitHere(Version const & v) {
 
 // What the menu knows of an image: its version (from the fingerprint database when it is there),
 // kind, fingerprint, where it is published, the version an update file updates, loaded, PSRAM; id: as the number
-// keys take it (key_1... of loader.ini)
-static std::string described(Version const * v, std::string const & loaded, std::vector<std::string> const & flashed) {
+// keys take it (key_1... of loader.ini); hidden: left out of the menu (hidden.h)
+static std::string described(Version const * v, std::string const & loaded, std::vector<std::string> const & flashed,
+                             std::vector<std::string> const & hidden) {
   if (!v) return "";
   std::string shown = v->shown();
   bool psram = v->features > 0 && (v->features & FEATURE_NEEDS_PSRAM) && psramKB == 0;
@@ -89,7 +91,9 @@ static std::string described(Version const * v, std::string const & loaded, std:
          (v->id == loaded                                                     ? ",\"loaded\":true"
           : std::find(flashed.begin(), flashed.end(), v->id) != flashed.end() ? ",\"flashed\":true"
                                                                               : "") +
-         (psram ? ",\"psram\":true" : "") + ",\"fit\":" + decimal(fitHere(*v));
+         (psram ? ",\"psram\":true" : "") +
+         (std::find(hidden.begin(), hidden.end(), v->id) != hidden.end() ? ",\"hidden\":true" : "") +
+         ",\"fit\":" + decimal(fitHere(*v));
 }
 
 esp_err_t web::list(httpd_req_t * r) {
@@ -102,6 +106,7 @@ esp_err_t web::list(httpd_req_t * r) {
   std::vector<FileInfo> files = listFirmwares(emu, cut);
   std::string loaded = loadedId();
   std::vector<std::string> flashed = flashedIds();
+  std::vector<std::string> hidden = hiddenIds();
   cardUnlock();
   if (files.empty()) return json(r, "[]");
   // What the menu knows of them, with the fingerprints it cached: of that emulator alone (the whole card took 3.5 s
@@ -135,7 +140,7 @@ esp_err_t web::list(httpd_req_t * r) {
       look(i);
     }
     s.add(std::string(i ? "," : "") + "{\"path\":" + jsonString(files[i].path) + ",\"size\":" + decimal(files[i].size) +
-          ",\"time\":" + decimal(files[i].time) + described(find(files[i].path, ""), loaded, flashed));
+          ",\"time\":" + decimal(files[i].time) + described(find(files[i].path, ""), loaded, flashed, hidden));
     // the entries of a zip, as a subtree
     std::string const & p = files[i].path;
     ZipDir zip;
@@ -154,7 +159,8 @@ esp_err_t web::list(httpd_req_t * r) {
         for (bool first = true; any; any = next(false)) {
           if (zipJunk(z.name)) continue;
           s.add(std::string(first ? "" : ",") + "{\"name\":" + jsonString(z.name) + ",\"size\":" + decimal(z.size) +
-                ",\"ok\":" + (zipSupported(z) ? "true" : "false") + described(find(p, z.name), loaded, flashed) + "}");
+                ",\"ok\":" + (zipSupported(z) ? "true" : "false") +
+                described(find(p, z.name), loaded, flashed, hidden) + "}");
           first = false;
         }
         s.add("]");
@@ -419,6 +425,19 @@ esp_err_t web::erase(httpd_req_t * r) {
   removeEmptyParents(path);
   event(N_DELETED, baseName(rel));
   LOG("web: %s deleted", rel.c_str());
+  return json(r, "{}");
+}
+
+// A version left out of the menu of the board (hide=1), or back in it (hide=0), by its id
+esp_err_t web::hide(httpd_req_t * r) {
+  std::string id = query(r, "id");
+  bool hidden = query(r, "hide") != "0";
+  if (id.empty()) return error(r, "400 Bad Request", "id");
+  std::lock_guard<std::recursive_mutex> g(card);
+  cardCheck();
+  if (!setHidden(id, hidden)) return error(r, "500 Internal Server Error", "write");
+  LOG("web: %s %s", id.c_str(), hidden ? "hidden" : "shown again");
+  imagesChanged();
   return json(r, "{}");
 }
 

@@ -18,6 +18,7 @@
 #include "faultlog.h"
 #include "files.h"
 #include "fingerprint.h"
+#include "hidden.h"
 #include "layout.h"
 #include "logos.h"
 #include "menu.h"
@@ -249,6 +250,36 @@ void testMenu() {
   Emulator const & msx = list[2];
 
   CHECK(visibleVersions(zx, FILTER_ALL, "", "").size() == zx.versions.size());
+  {
+    // hidden versions: kept in a file of the card, out of the menu until all are asked for or one is kept in view
+    const std::string a = zx.versions[0].id, b = zx.versions[1].id;
+    const size_t all = zx.versions.size();
+    CHECK(hiddenIds().empty() && markHidden(list) == 0);
+    CHECK(setHidden(a, true) && setHidden(b, true) && setHidden(a, true));  // twice is once
+    CHECK(read(HIDDEN_FILE) == a + "\n" + b + "\n" && markHidden(list) == 2);
+    CHECK(zx.versions[0].hidden && zx.versions[1].hidden && !zx.versions[2].hidden);
+    std::vector<int> shown = visibleVersions(zx, FILTER_ALL, a, b);  // loaded or default=: hidden all the same
+    CHECK(shown.size() == all - 2 && shown[0] == 2);
+    CHECK(snapVersion(shown, 0) == 2 && quickVersion(zx, FILTER_ALL, a, "") == 0);  // not listed, but it still boots
+    hiddenKeep(a);
+    CHECK(visibleVersions(zx, FILTER_ALL, "", "").size() == all - 1 && versionShown(zx.versions[0]));
+    hiddenKeep("");
+    hiddenView(true);
+    CHECK(hiddenViewAll() && visibleVersions(zx, FILTER_ALL, "", "").size() == all);
+    hiddenView(false);
+    // an emulator with all of them hidden is not shown
+    for (auto const & v : msx.versions) CHECK(setHidden(v.id, true));
+    markHidden(list);
+    CHECK(!emulatorShown(msx) && emulatorShown(zx) && visibleVersions(msx, FILTER_ALL, "", "").empty());
+    hiddenKeep(msx.versions[0].id);
+    CHECK(emulatorShown(msx));
+    hiddenKeep("");
+    for (auto const & v : msx.versions) CHECK(setHidden(v.id, false));
+    CHECK(setHidden(b, false) && read(HIDDEN_FILE) == a + "\n");
+    CHECK(setHidden(a, false) && !exists(HIDDEN_FILE) && setHidden(a, false));
+    CHECK(!setHidden("", true) && !setHidden("a\nb", true));
+    CHECK(markHidden(list) == 0 && visibleVersions(zx, FILTER_ALL, "", "").size() == all);
+  }
   std::vector<int> stable = visibleVersions(zx, FILTER_RELEASE, "", "");
   CHECK(stable.size() == 5 && zx.versions[stable[0]].version == "1.4.11");
   CHECK(visibleVersions(zx, FILTER_RELEASE, zx.versions[0].id, "").size() == 6);  // the loaded one stays

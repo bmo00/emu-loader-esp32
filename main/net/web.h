@@ -4,6 +4,7 @@
 //   GET  /api/list?emu=E         files of an emulator
 //   POST /api/upload?path=P&mtime=T[&replace=1]   body: the file
 //   POST /api/delete?path=P
+//   POST /api/hide?id=V&hide=1|0  a version out of the menu of the board, or back in it (hidden.h)
 //   POST /api/rename?path=P (the new path in the body)
 //   GET  /api/download?path=P
 //   GET  /api/log                /loader.old.log and /loader.log, for diagnosis

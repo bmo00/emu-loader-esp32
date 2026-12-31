@@ -110,6 +110,7 @@ que indica la tabla:
 | `update.bin` | un loader nuevo pendiente de instalar |
 | `update.tries` | número de intentos de instalación: se cancela tras dos |
 | `update.restore` | el emulador cargado cuando empezó la actualización, que se vuelve a grabar al finalizar |
+| `hidden.txt` | las versiones [ocultas](menu.md#ocultar-versiones) en el menú, una por línea |
 | `slots.no` | no se quiso utilizar el resto de la flash: no se vuelve a preguntar |
 | `flash-start.bin` | el principio de la flash (bootloader y tabla de particiones) antes de crear los [huecos de la flash](menu.md#huecos-de-la-flash) |
 | `/loader.log` | mensajes, con *Fichero de log* activado (`/loader.old.log`: los anteriores) |

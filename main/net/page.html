@@ -389,6 +389,10 @@
       .item.entry {
         padding-left: 22px;
       }
+      .item.hid .v,
+      .item.hid .tags > * {
+        color: #777;
+      }
       .item.zip .v {
         color: #ddd;
       }
@@ -1460,6 +1464,35 @@
         more: ['More actions', 'Más acciones', 'Mais ações', 'Altre azioni', "Plus d'actions"],
         ren: ['Rename or move', 'Renombrar o mover', 'Renomear ou mover', 'Rinomina o sposta', 'Renommer ou déplacer'],
         del: ['Delete', 'Borrar', 'Apagar', 'Elimina', 'Supprimer'],
+        hide: [
+          'Hide in the menu',
+          'Ocultar en el menú',
+          'Ocultar no menu',
+          'Nascondi nel menu',
+          'Masquer dans le menu',
+        ],
+        unhide: [
+          'Show in the menu',
+          'Mostrar en el menú',
+          'Mostrar no menu',
+          'Mostra nel menu',
+          'Afficher dans le menu',
+        ],
+        hidden: ['hidden', 'oculta', 'oculta', 'nascosta', 'masquée'],
+        hid: [
+          '%1 is no longer in the menu of the board',
+          '%1 ya no sale en el menú de la placa',
+          '%1 já não aparece no menu da placa',
+          '%1 non compare più nel menu della scheda',
+          '%1 n’apparaît plus dans le menu de la carte',
+        ],
+        unhid: [
+          '%1 is in the menu of the board again',
+          '%1 vuelve a salir en el menú de la placa',
+          '%1 volta a aparecer no menu da placa',
+          '%1 compare di nuovo nel menu della scheda',
+          '%1 apparaît de nouveau dans le menu de la carte',
+        ],
         cancel: ['Cancel', 'Cancelar', 'Cancelar', 'Annulla', 'Annuler'],
         close: ['Close', 'Cerrar', 'Fechar', 'Chiudi', 'Fermer'],
         ok: ['OK', 'Aceptar', 'OK', 'OK', 'OK'],
@@ -3356,6 +3389,7 @@
           const d = String(x.date);
           t.append(el('span', `(${d.slice(6, 8)}-${d.slice(4, 6)}-${d.slice(0, 4)})`, 'dim'));
         }
+        if (x.hidden) t.append(el('span', tr('hidden'), 'dim is-hidden'));
         if (x.loaded) t.append(el('span', '⚑ ' + tr('loaded'), 'loaded'));
         else if (x.flashed) t.append(el('span', '⚑ ' + tr('slot2'), 'cyan flashed'));
         const o = originMark(x.origin);
@@ -3374,13 +3408,13 @@
       }
       function itemRow(x, path, entry, cls) {
         const shown = entry || path.slice(emu.length + 1),
-          r = el('div', null, 'item' + (cls ? ' ' + cls : ''));
+          r = el('div', null, 'item' + (cls ? ' ' + cls : '') + (x.hidden ? ' hid' : ''));
         const what = el('div', null, 'what'),
           name = shown.split('/').pop();
         what.append(el('span', x.v || name, 'v'), tagsOf(x));
         what.append(el('div', shown, 'path'));
         const meta = el('div', size(x.size) + (x.time ? ' · ' + when(x.time) : ''), 'meta');
-        r.append(what, meta, actions(path, entry, shown, x.v || name));
+        r.append(what, meta, actions(path, entry, shown, x.v || name, x));
         return r;
       }
       // Boots or flashes a version, after asking. q: what it is, for /api/boot; choose: also in which slot
@@ -3437,7 +3471,7 @@
         toast(tr('flashfail', title), true);
         refresh();
       }
-      function actions(path, entry, shown, title) {
+      function actions(path, entry, shown, title, x) {
         const a = el('div', null, 'acts row'),
           q = 'path=' + enc(path) + (entry ? '&entry=' + enc(entry) : '');
         const down = el('button', tr('down'), 'link');
@@ -3519,6 +3553,21 @@
           boot.onclick = () => go('boot');
           flash.onclick = () => go('flash');
           pop.append(boot, flash);
+        }
+        // a version the menu lists: out of it, or back in it (it still starts by itself or by its number key)
+        if (x && x.id) {
+          const hide = el('button', tr(x.hidden ? 'unhide' : 'hide'), 'link act-hide');
+          hide.onclick = async () => {
+            m.classList.remove('open');
+            try {
+              await api('POST', '/api/hide?id=' + enc(x.id) + '&hide=' + (x.hidden ? 0 : 1), 30000);
+              toast(tr(x.hidden ? 'unhid' : 'hid', title));
+            } catch (e) {
+              toast(tr('error') + ': ' + e.message, true);
+            }
+            list();
+          };
+          pop.append(hide);
         }
         pop.append(ren, del);
         m.append(more, pop);

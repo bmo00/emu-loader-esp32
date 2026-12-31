@@ -28,6 +28,7 @@
 #include "faultlog.h"
 #include "files.h"
 #include "fingerprint.h"
+#include "hidden.h"
 #include "input.h"
 #include "logger.h"
 #include "menu.h"
@@ -74,7 +75,10 @@ static int64_t nowMs() { return esp_timer_get_time() / 1000; }
 // What the menu shows and works on.
 struct MenuState {
   std::vector<Emulator> list;
-  std::vector<int> ver;      // the version shown of each emulator
+  std::vector<int> ver;  // the version shown of each emulator
+  // the emulators with every version hidden, out of the menu, and the version each would show
+  std::vector<Emulator> away;
+  std::vector<int> awayVer;
   int sel = 0;               // the emulator selected
   std::string loaded;        // id of the version in the emulator slot; empty if none
   int countdown = 0;         // seconds left before the auto boot; 0 when off
@@ -411,6 +415,64 @@ static VideoMode startVideoMode(int64_t keyboardStart, bool & trying) {
 
 // ---- Catalogue ----
 
+// The emulators with every version hidden leave the menu (m.away), and come back when one is shown again; the
+// selected one stays so if it is still there. To be called when what is hidden or shown changes
+static void arrange(MenuState & m) {
+  std::string key = m.empty() ? "" : m.list[m.sel].key;
+  bool moved = false;
+  for (auto const & e : m.list) moved = moved || !emulatorShown(e);
+  for (auto const & e : m.away) moved = moved || emulatorShown(e);
+  ui.allHidden = false;
+  if (moved) {
+    std::vector<std::pair<Emulator, int>> all;
+    for (size_t i = 0; i < m.list.size(); ++i) all.push_back({ std::move(m.list[i]), m.ver[i] });
+    for (size_t i = 0; i < m.away.size(); ++i) all.push_back({ std::move(m.away[i]), m.awayVer[i] });
+    std::stable_sort(all.begin(), all.end(),
+                     [](std::pair<Emulator, int> const & a, std::pair<Emulator, int> const & b) {
+                       return emulatorBefore(a.first, b.first);
+                     });
+    m.list.clear(), m.ver.clear(), m.away.clear(), m.awayVer.clear();
+    for (auto & e : all) {
+      bool shown = emulatorShown(e.first);
+      (shown ? m.ver : m.awayVer).push_back(e.second);
+      (shown ? m.list : m.away).push_back(std::move(e.first));
+    }
+    ui.loadImages(m.list);
+  }
+  ui.allHidden = m.list.empty() && !m.away.empty();
+  m.sel = std::max(0, std::min(m.sel, (int)m.list.size() - 1));
+  for (int i = 0; i < (int)m.list.size(); ++i)
+    if (m.list[i].key == key) m.sel = i;
+}
+
+// The hidden version kept in view (hiddenKeep) goes once it is not the selected one. True if it went
+static bool dropKept(MenuState & m) {
+  if (hiddenKept().empty() || (!m.empty() && m.selected().id == hiddenKept())) return false;
+  hiddenKeep("");
+  arrange(m);
+  return true;
+}
+
+// Selects a version by its id, also of an emulator out of the menu, which comes back for it. False if it is not there
+static bool selectId(MenuState & m, std::string const & id) {
+  for (int i = 0; i < (int)m.away.size(); ++i)
+    for (auto const & v : m.away[i].versions)
+      if (v.id == id) {
+        hiddenKeep(id);
+        arrange(m);
+        i = m.away.size();
+        break;
+      }
+  for (int i = 0; i < (int)m.list.size(); ++i)
+    for (int j = 0; j < (int)m.list[i].versions.size(); ++j)
+      if (m.list[i].versions[j].id == id) {
+        m.sel = i;
+        m.ver[i] = j;
+        return true;
+      }
+  return false;
+}
+
 // Moves the selected version to one the filter shows.
 static void applyFilter(MenuState & m) {
   if (m.empty()) return;
@@ -421,6 +483,10 @@ static void applyFilter(MenuState & m) {
 // The menu again after a version that did not boot: one chosen by its number may be hidden by the filter
 static void backToMenu(MenuState & m) {
   m.asked = false;
+  if (!hiddenKept().empty()) {  // chosen by its number, of an emulator out of the menu
+    hiddenKeep("");
+    arrange(m);
+  }
   applyFilter(m);
   m.draw();
 }
@@ -438,6 +504,10 @@ static void listCard(MenuState & m) {
   createFolders();
   catalogKeepFree(ROOM_MENU);
   m.list = scanCatalog();
+  m.away.clear();
+  m.awayVer.clear();
+  int hidden = markHidden(m.list);
+  if (hidden) LOG("%d versions hidden", hidden);
   m.cut = catalogCut();
   if (m.cut) LOG("too many images on the card: only the newest ones are listed");
   int64_t scanned = nowMs();
@@ -452,7 +522,6 @@ static void readCard(MenuState & m, bool quiet = false, bool listed = false) {
   if (!quiet) ui.opening();
   int64_t t = nowMs();
   if (!listed) listCard(m);
-  ui.loadImages(m.list);
   // the version shown first: the loaded one, else the last booted or the default of each emulator;
   // default= in loader.ini wins over both
   readFlash(m);
@@ -477,6 +546,10 @@ static void readCard(MenuState & m, bool quiet = false, bool listed = false) {
     } else
       LOG("default=%s not found", config.defaultBoot.c_str());
   }
+  // a hidden version that boots by itself is seen meanwhile; an emulator with all of them hidden is not in the menu
+  hiddenKeep(!m.empty() && m.preselected && config.autoboot && m.selected().hidden ? m.selected().id : "");
+  arrange(m);
+  ui.loadImages(m.list);
   applyFilter(m);
   LOG("card read in %d ms, loaded: %s", (int)(nowMs() - t), m.loaded.empty() ? "none" : m.loaded.c_str());
 }
@@ -793,12 +866,7 @@ static bool openSlots(MenuState & m) {
   bool any = !m.empty() && !visibleVersions(m.list[m.sel], ui.filter, m.loaded, ui.pinned).empty();
   bool boot = ui.slots(m.list, any ? &m.selected() : nullptr, id, m.slot);
   readFlash(m);
-  for (int i = 0; boot && i < (int)m.list.size(); ++i)
-    for (int j = 0; j < (int)m.list[i].versions.size(); ++j)
-      if (m.list[i].versions[j].id == id) {
-        m.sel = i;
-        m.ver[i] = j;
-      }
+  if (boot) selectId(m, id);
   return boot;
 }
 
@@ -850,6 +918,7 @@ static void readAgain(MenuState & m, bool quiet) {
         m.sel = i;
         m.ver[i] = j;
       }
+  dropKept(m);
   applyFilter(m);
 }
 
@@ -925,7 +994,10 @@ static int digitHeld() {
 // notice, if it is no longer on the card.
 static bool selectNumber(MenuState & m, int digit) {
   int e, v;
-  if (!numberVersion(m.list, config.numberBoot[digit - 1], m.loaded, ui.pinned, e, v)) {
+  std::string const & spec = config.numberBoot[digit - 1];
+  // of an emulator out of the menu, with all its versions hidden: it comes back for this
+  if (numberVersion(m.away, spec, m.loaded, ui.pinned, e, v)) selectId(m, std::string(m.away[e].versions[v].id));
+  if (!numberVersion(m.list, spec, m.loaded, ui.pinned, e, v)) {
     LOG("number key %d: %s is not on the card", digit, config.numberBoot[digit - 1].c_str());
     ui.notice(S_NUM_GONE);
     m.draw();
@@ -1018,6 +1090,35 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
     ui.filter = config.filter = (Filter)((ui.filter + 1) % FILTER_COUNT);
     settingsSaved(saveSettings());
     applyFilter(m);
+    break;
+  case fabgl::VK_h:
+  case fabgl::VK_H:
+    // H hides the selected version, or shows it again; with Shift, the hidden ones are listed too, or not
+    fingerprints.stop();
+    if (k == fabgl::VK_H) {
+      hiddenView(!hiddenViewAll());
+      hiddenKeep("");
+      LOG("hidden versions %s", hiddenViewAll() ? "listed" : "out of the menu");
+    } else if (visible.empty()) {
+      nothing = true;
+      break;
+    } else {
+      Version const & v = m.selected();
+      cardLock();
+      bool saved = setHidden(v.id, !v.hidden);
+      cardUnlock();
+      if (!saved) {
+        ui.notice(S_ERR_SAVE);
+        partial = false;
+        break;
+      }
+      v.hidden = !v.hidden;
+      LOG("%s %s", v.id.c_str(), v.hidden ? "hidden" : "shown again");
+      if (hiddenKept() == v.id) hiddenKeep("");
+    }
+    arrange(m);
+    applyFilter(m);
+    partial = false;
     break;
   case fabgl::VK_F12: restartToMenu();  // ESP32 reset, as in ESPectrum
   case fabgl::VK_v:
@@ -1247,6 +1348,11 @@ static void runMenu(MenuState & m) {
       m.countdown = 0;
       bool partial = false, nothing = false;
       boot = handleKey(m, k, fingerprints, partial, nothing);
+      // a hidden version shown while it was the one to boot: it goes with the first key that leaves it
+      if (!boot && dropKept(m)) {
+        applyFilter(m);
+        partial = false;
+      }
       // the time without keys counts from now: a key may have opened a screen (options, help,
       // Bluetooth...) for minutes, after which the screen saver would start at once
       lastKey = nowMs();

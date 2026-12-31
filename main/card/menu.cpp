@@ -5,11 +5,27 @@
 #include <strings.h>
 #include <sys/stat.h>
 
+static bool allHidden = false;
+static std::string keptHidden;
+
+void hiddenView(bool all) { allHidden = all; }
+bool hiddenViewAll() { return allHidden; }
+void hiddenKeep(std::string const & id) { keptHidden = id; }
+std::string const & hiddenKept() { return keptHidden; }
+bool versionShown(Version const & v) { return !v.hidden || allHidden || v.id == keptHidden; }
+
+bool emulatorShown(Emulator const & e) {
+  for (auto const & v : e.versions)
+    if (versionShown(v)) return true;
+  return false;
+}
+
 std::vector<int> visibleVersions(Emulator const & e, Filter filter, std::string const & keep,
                                  std::string const & pinned) {
   std::vector<int> v;
   for (int i = 0; i < (int)e.versions.size(); ++i) {
     Version const & x = e.versions[i];
+    if (!versionShown(x)) continue;
     bool ok = filter == FILTER_ALL || x.stage == STAGE_RELEASE + FILTER_RELEASE - filter;
     if (ok || x.id == keep || x.id == pinned) v.push_back(i);
   }

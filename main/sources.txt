@@ -18,6 +18,7 @@ card/config.cpp pc
 card/customrom.cpp pc
 card/emulators.cpp pc ftp
 card/fingerprint.cpp pc
+card/hidden.cpp pc
 card/logos.cpp pc
 card/menu.cpp pc
 card/sdcard.cpp

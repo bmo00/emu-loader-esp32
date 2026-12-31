@@ -65,6 +65,7 @@ struct Version {
   mutable signed char origin;      // Origin (fingerprint.h): where the database says it is published
   mutable uint32_t date;           // when the database says it was published, yyyymmdd; 0 if not known
   uint32_t fileSize, fileTime;     // of the file, as stat() gives them; 0 if not known
+  mutable bool hidden;             // left out of the menu (hidden.h)
   // An app alone (.upg, the update file of the emulators), without bootloader nor partition table:
   // its version is the one of the database (dbVersion); booting one it does not know asks first
   bool app() const;
@@ -87,6 +88,9 @@ struct Emulator {
 // of the fingerprint database; one without a date keeps its place by version, next to the one before
 // it that has one (1.5.pr1 to pr3, undated, stay between 1.4.15 and 1.5.pr4)
 void sortByDate(std::vector<Version> & versions);
+// The order of the emulators in the menu: the built-in ones first, then the extra ones of loader.ini, in their order;
+// the rest alphabetically
+bool emulatorBefore(Emulator const & a, Emulator const & b);
 // only: the key of one emulator, or all; id: that version alone, or all. A card with more images than fit keeps the
 // newest ones of each emulator
 std::vector<Emulator> scanCatalog(std::string const & only = "", std::string const & id = "");

@@ -75,6 +75,7 @@ exactamente lo que se envió. Si ya hay un fichero con ese nombre, solicita conf
 |---|---|
 | Arrancar | la placa sale del modo WiFi, flashea la versión si hace falta y la arranca, como Enter en el menú. La página deja de responder; para recuperarla, reset y W |
 | Flashear y seguir en WiFi | la placa la flashea y vuelve al modo WiFi, en aproximadamente un minuto. La página espera y la marca como cargada |
+| Ocultar en el menú, Mostrar en el menú | la versión deja de salir en el menú de la placa, o vuelve a él; aquí se ve en gris. Ver [Ocultar versiones](menu.md#ocultar-versiones) |
 | Renombrar o mover | otro nombre, u otra carpeta |
 | Borrar | solicita confirmación. La configuración guardada de esa versión se conserva en la tarjeta |
 
