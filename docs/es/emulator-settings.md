@@ -135,7 +135,7 @@ ESPectrum.
 
 1. Pulse R en el menú, o abra *ROMs personalizadas* en la sección Integraciones de las opciones.
 2. Elija un hueco y pulse Enter: el explorador muestra las carpetas y los ficheros `.rom` de la tarjeta. Supr, o
-   *(ninguna)* en el explorador, quita la ROM. La [página web](wifi.md#emuladores) permite lo mismo, y además
+   *(ninguna)* en el explorador, quita la ROM. La [página web](wifi.md#roms-personalizadas) permite lo mismo, y además
    enviar una ROM desde el ordenador.
 3. Arranque ESPectrum desde el menú. Se vuelve a flashear, solo la parte que cambia, si las ROMs no son las que
    ya tiene.

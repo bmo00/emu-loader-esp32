@@ -300,7 +300,7 @@ size and one of these texts:
 
 The loader always keeps one slot for its own updates.
 
-The [web page](wifi.md#emulators) shows the slots too. The layout is in [How the loader
+The [web page](wifi.md#flash-slots) shows the slots too. The layout is in [How the loader
 works](technical.md#boards-with-16-mb).
 
 ## Video modes

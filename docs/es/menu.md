@@ -302,7 +302,7 @@ versión, su tamaño y uno de estos textos:
 
 El loader reserva siempre un hueco para sus propias actualizaciones.
 
-La [página web](wifi.md#emuladores) también muestra los huecos. El reparto está en [Cómo funciona el
+La [página web](wifi.md#huecos-de-la-flash) también muestra los huecos. El reparto está en [Cómo funciona el
 loader](technical.md#placas-con-16-mb).
 
 ## Modos de vídeo

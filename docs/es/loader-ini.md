@@ -20,7 +20,7 @@ defecto y solo conserva los emuladores extra.
 La columna *Se cambia desde* indica dónde se puede cambiar cada ajuste, además de en el fichero:
 
 - **O**: las [opciones](menu.md#opciones) del menú.
-- **web**: la pestaña *Loader* de la [página web](wifi.md#loader).
+- **web**: la pestaña *Placa* de la [página web](wifi.md#placa).
 - Otra letra: esa tecla del menú.
 
 En los ajustes que solo admiten 0 o 1, 1 es activado y 0 desactivado; también valen `yes`/`no`, `on`/`off` y
@@ -159,7 +159,7 @@ El loader [guarda y restaura](emulator-settings.md) la configuración de los emu
 los demás, pero no tienen [integraciones](#integraciones): no escribe en ella el modo de vídeo, la placa, el adaptador DB9 ni el Bluetooth. Las
 imágenes que no pueden funcionar en la placa se marcan igual que las demás.
 
-**Logo.** Sin logo, la tarjeta muestra el nombre. Se puede añadir desde la [página web](wifi.md#emuladores)
+**Logo.** Sin logo, la tarjeta muestra el nombre. Se puede añadir desde la [página web](wifi.md#logo)
 (*Cambiar logo*, cualquier imagen) o con `tools/make_logo.py <imagen.png> <carpeta> <tarjeta>`; se guarda
 como `/.loader/logos/<carpeta>.img`.
 
