@@ -603,6 +603,12 @@ puede ocupar 1.710.000 bytes de los 1.900.544 de su partición.
 | Copia del bootloader, comprimida (para las placas con huecos) | 15 | `bootloader_components/` |
 | Salvapantallas | 6 | `demo` |
 
+Desde la 1.2.0 los textos ocupan 38 KB donde ocuparían 64: el programa los lleva empaquetados, con las parejas de bytes más usadas
+en los cinco idiomas escritas como un solo byte (las representan los bytes que ningún texto usa, y una pareja puede
+contener otras). `tools/pack_texts.py` los genera a partir de las tablas de `i18n.cpp` y `net_i18n.cpp`, que siguen como
+están escritas. Un texto se expande cuando una pantalla lo pide, en 640 bytes de RAM estática que se usan una y otra vez:
+dura lo suficiente para dibujarlo o copiarlo, y no se guarda en memoria ninguna tabla con todos los textos.
+
 Memoria estática de la misma compilación (`idf_size.py` de ESP-IDF): 52 KB de RAM estática (límite de 57.000 bytes) y
 102 KB de IRAM (límite de 108.500 bytes; 128 KB en total, donde vive el controlador Bluetooth). Lo que queda libre en cada
 modo está en [Memoria](#memoria).

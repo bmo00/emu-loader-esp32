@@ -595,6 +595,12 @@ emulators, 4 KB). `tools/check_sizes.py` checks every build against `tools/size_
 | Copy of the bootloader, compressed (for the boards with slots) | 15 | `bootloader_components/` |
 | Screensaver | 6 | `demo` |
 
+Since 1.2.0 the texts take 38 KB where they would take 64: the program holds them packed, with the pairs of bytes most used in the
+five languages written as one byte (the bytes no text uses stand for them, and a pair may hold other pairs).
+`tools/pack_texts.py` makes them from the tables of `i18n.cpp` and `net_i18n.cpp`, which stay as they are written. A text
+is expanded when a screen asks for it, into 640 bytes of static RAM that are used again and again: it lasts long enough
+to be drawn or copied, and no table with every text is kept in memory.
+
 Static memory of the same build (ESP-IDF's `idf_size.py`): 52 KB of static RAM (limit 57,000 bytes) and 102 KB of IRAM
 (limit 108,500 bytes; 128 KB in all, where the Bluetooth controller lives). What is left free in each mode is in
 [Memory](#memory).

@@ -35,6 +35,7 @@ import make_changelog  # noqa: E402
 import make_db  # noqa: E402
 import make_ini  # noqa: E402
 import make_page  # noqa: E402
+import pack_texts  # noqa: E402
 import pages_site  # noqa: E402
 import release_notes  # noqa: E402
 
@@ -486,6 +487,22 @@ class Generated(unittest.TestCase):
         size, text = make_ini.packed(make_ini.TARGET.read_text(encoding="utf-8"))
         self.assertEqual(text, make_ini.source(), "loader_ini.inc is not up to date: run tools/make_ini.py")
         self.assertEqual(size, len(text))
+
+    def test_packed_texts(self) -> None:
+        """The packed texts come from the tables of texts (tools/pack_texts.py), and expand to them."""
+        for path, text in pack_texts.build().items():
+            self.assertEqual(
+                path.read_text(encoding="utf-8"),
+                text,
+                f"{path.name} is not up to date: run tools/pack_texts.py",
+            )
+        texts = [b"abcabcabc abc", b"", b"caf\xc3\xa9 abc abc"]
+        pairs, packed = pack_texts.pack(texts * 2)
+        self.assertTrue(pairs)
+        self.assertLess(sum(map(len, packed)), sum(map(len, texts)) * 2)
+        self.assertEqual([pack_texts.expand(t, pairs) for t in packed], texts * 2)
+        # a byte of a pair is one no text has
+        self.assertFalse(set(pairs) & {c for t in texts for c in t})
 
     def test_page(self) -> None:
         """The page loses its indentation and comments, nothing else, and texts of several lines stop it."""

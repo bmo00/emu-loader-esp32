@@ -1,6 +1,8 @@
 // UI strings (UTF-8).
 #pragma once
 
+#include <stdint.h>
+
 enum Lang { LANG_EN, LANG_ES, LANG_PT, LANG_IT, LANG_FR, LANG_COUNT };
 
 static const char * const LANG_CODE[LANG_COUNT] = { "en", "es", "pt", "it", "fr" };
@@ -333,7 +335,9 @@ enum Str {
   S_COUNT
 };
 
-// A text of the loader in a language
+// A text of the loader in a language. It is expanded when asked for and lasts for a while, enough to draw
+// it or to copy it: do not keep the pointer
 const char * textOf(Str s, Lang lang);
-// The one of a language in a text that holds them all, one after another (i18n.cpp)
-const char * textIn(const char * all, Lang lang);
+// The one of a language in the packed texts of one (i18n.cpp, tools/pack_texts.py), expanded. It lasts for
+// a while, not for ever: see textIn there
+const char * textIn(const uint8_t * packed, Lang lang);

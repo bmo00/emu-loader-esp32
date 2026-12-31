@@ -52,7 +52,7 @@ ESP-IDF 4.4.8 con Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 y su BTstack como
   idiomas y con todos los teclados (de `main/screen/layout.h`).
   Después va `tests/test_tools.py`: las herramientas de las que dependen los workflows (notas de la
   release, plan de CI, tabla de tamaños) y que los ficheros generados (`main/card/firmware_db.inc`,
-  `main/card/loader_ini.inc`) están al día. Cada test muestra su tiempo y la memoria que ha tomado en el
+  `main/card/loader_ini.inc`, los textos empaquetados) están al día. Cada test muestra su tiempo y la memoria que ha tomado en el
   PC; `TEST_FLAGS` los compila con otras opciones, como los sanitizers.
 - Cada push y pull request ejecuta `.github/workflows/ci.yml`, cuyos jobs van a la vez y solo cuando
   el cambio los pide (`tools/ci_plan.py`: la documentación sola no compila nada):
@@ -155,6 +155,7 @@ Cómo se prepara y se publica una versión está en [Releases](releases.md).
 | `tools/make_db.py revision` | sube la revisión de `tools/firmware.db` tras editarla a mano (el CI lo pide) |
 | `tools/make_db.py add [--origin github\|patreon\|web\|private] <carpetas>` | añade imágenes a la base de huellas, y el `.upg` de cada `.bin` de ESPectrum desde la 1.2; `tools/make_db.py` regenera `main/card/firmware_db.inc` |
 | `tools/make_ini.py` | genera `main/card/loader_ini.inc` a partir de `tools/loader.ini.example`: el `loader.ini` que crea el loader es ese fichero, comprimido en el programa (los tests del PC comprueban que coinciden) |
+| `tools/pack_texts.py` | genera los textos que lleva el programa (`main/common/i18n_packed.inc`, `main/net/net_i18n_packed.inc`) a partir de las tablas de `main/common/i18n.cpp` y `main/net/net_i18n.cpp`. Hay que ejecutarlo al cambiar o añadir un texto: los tests del PC se paran si no se hizo, y comprueban que cada texto se expande a lo que está escrito |
 | `tools/make_page.py <page.html> <page.html.gz>` | la página del modo WiFi tal como va en el programa: minificada y comprimida (la ejecuta la compilación). Usa dos partes opcionales, y avisa si falta alguna: los paquetes de `tools/minify_page.js` (4,7 KB menos; sin ellos solo se quitan las sangrías y los comentarios) y Zopfli (`pip install zopfli`, 2,5 KB menos) |
 | `tools/minify_page.js` | minifica esa página: HTML, CSS y script, con los textos de cada idioma juntos, que se comprimen mejor (la ejecuta `make_page.py`; `npm install --prefix tools`, Node 22.13 o posterior) |
 | `tools/nvs_dump.py <origen> [<otro>]` | los ajustes de una partición NVS (un `nvs.bin` que guarda el loader, o una copia completa de la flash), o solo lo que cambia entre dos |

@@ -1,8 +1,12 @@
 // The texts of the WiFi mode (UTF-8), in the order of NStr (net_i18n.h) and Lang (main/common/i18n.h).
 #include "net_i18n.h"
 
-// One text in every language, in the order of Lang, as a single piece with a 0 between them: a pointer for each
-// text and not for each language of it (4 bytes each: 4.7 KB of flash in all)
+// Packed in the firmware, as the texts of the menu are (main/common/i18n.cpp, tools/pack_texts.py): this table is only
+// compiled by the PC tests (TEXTS_PLAIN)
+#ifdef TEXTS_PLAIN
+#include <string.h>
+
+// One text in every language, in the order of Lang, as a single piece with a 0 between them
 #define T(en, es, pt, it, fr) en "\0" es "\0" pt "\0" it "\0" fr
 
 static const char * const NSTRINGS[N_COUNT] = {
@@ -218,4 +222,16 @@ static const char * const NSTRINGS[N_COUNT] = {
   T("Failed: %s", "Han fallado: %s", "Falharam: %s", "Non riuscite: %s", "Échecs : %s"),
 };
 
-const char * netTextOf(NStr s, Lang lang) { return textIn(NSTRINGS[s], lang); }
+const char * netTextOf(NStr s, Lang lang) {
+  const char * all = NSTRINGS[s];
+  for (int i = 0; i < lang; ++i) all += strlen(all) + 1;
+  return all;
+}
+#undef T
+#else
+#include "net_i18n_packed.inc"
+
+static_assert(sizeof(NTEXT_AT) / sizeof(NTEXT_AT[0]) == N_COUNT, "run tools/pack_texts.py");
+
+const char * netTextOf(NStr s, Lang lang) { return textIn(NTEXT_PACKED + NTEXT_AT[s], lang); }
+#endif
