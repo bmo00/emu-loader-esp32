@@ -3,10 +3,10 @@
   "private": true,
   "description": "Versions of the Node tools: prettier (tools/check_format.sh), Playwright (artwork, screenshots and the checks of the web pages) and the minifiers of the page of the WiFi mode (tools/minify_page.js). Install with: npm install --prefix tools",
   "devDependencies": {
-    "html-minifier": "5.5.0",
+    "html-minifier": "5.7.0",
     "lightningcss": "1.33.0",
-    "playwright": "1.65.2",
-    "prettier": "3.10.2",
+    "playwright": "1.66.1",
+    "prettier": "3.10.3",
     "terser": "5.51.4"
   }
 }
